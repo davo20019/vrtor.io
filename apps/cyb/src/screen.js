@@ -1513,7 +1513,7 @@ function drawView(ctx, state, at, here, items, hit, ui) {
     line(s0, s1, -1.7, C.centre, 2.2);
     line(s0, s1, 1.85, C.edge, 3);
     line(s0, s1, -5.45, C.edge, 3);
-    if (state.running) {
+    if (state.running && !state.manual) {
       ctx.globalAlpha = 0.9;
       strip(state.s + 2.5, Math.min(state.s + 90, state.end), -0.55, 0.55, BLUE);
       ctx.globalAlpha = 1;
@@ -1585,10 +1585,11 @@ function drawView(ctx, state, at, here, items, hit, ui) {
   ctx.fillStyle = C.muted;
   ctx.fillText('MPH', mid, 138);
   sign(ctx, 84, 96);
-  wheelIcon(ctx, VW - 52, 88, state.running ? BLUE : C.dim);
+  const itself = state.running && !state.manual;
+  wheelIcon(ctx, VW - 52, 88, itself ? BLUE : C.dim);
   ctx.font = `600 14px ${FONT}`;
-  ctx.fillStyle = state.running ? (C.name === 'dark' ? '#8fb0ff' : BLUE) : C.muted;
-  ctx.fillText(state.running ? 'Self-driving' : state.done ? 'Parked' : state.paused ? (state.v > 0.05 ? 'Stopping' : 'Stopped') : 'Ready', VW - 52, 128);
+  ctx.fillStyle = itself ? (C.name === 'dark' ? '#8fb0ff' : BLUE) : C.muted;
+  ctx.fillText(state.manual ? 'Manual' : state.running ? 'Self-driving' : state.done ? 'Parked' : state.paused ? (state.v > 0.05 ? 'Stopping' : 'Stopped') : 'Ready', VW - 52, 128);
 }
 
 // The truck as the model measures it (assets-src/cybertruck/spec.md, params.json), in metres: w across

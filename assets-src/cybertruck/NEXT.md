@@ -96,3 +96,7 @@ with the cover on (review/seats/sheet.png). Check the same on any new padded par
 GPU still draws), 309 meshes, 2.97 MB against the 3 MB limit (2026-10-12, 192 parts). The 60,000-triangle budget is already exceeded. Measure the frame rate
 on the Quest in the showroom with every part laid out on the plinth before adding more, then set the budget from
 that measurement.
+
+On the Quest (2026-12-10, headset lying still): outside 52 fps, driver's seat 59, the Big Sur ride 40 to 43. The limit
+is draw calls on its processor, not triangles: whole, the truck is drawn in batches (apps/cyb/src/batch.js); in parts it
+isn't. Not measured yet: with every part on the plinth. Next, if more is wanted: multiview (one draw for both eyes).

@@ -925,7 +925,7 @@ CAB = dict(floor=400.0, wall=60.0, trim_t=110.0, cab_front_s=1250.0, cab_rear_s=
            yoke=(1683.0, 1150.0), yoke_w=318.0, yoke_hgt=215.3, yoke_tilt=22.0, screen_y=1160.0, screen_s=1510.0,
            screen_tilt=7.0, console_end_s=2600.0, pedal_s=1348.0, door_arm_h=943.0, back_h=940.0,
            head_rear=991.9, head_front=1058.8, hip_half=1453.4 / 2, shoulder_front=1608.0 / 2,
-           shoulder_rear=1576.4 / 2, header=(1739.0, 1905.0))
+           shoulder_rear=1576.4 / 2, header=1825.0)
 
 def Z(s):
     return ZF - s
@@ -1088,6 +1088,11 @@ def rod(a, b, up, w, t):
     x = np.cross(y, d)
     pl = Plane(origin=tuple((a + b) / 2), x_dir=tuple(x), z_dir=tuple(d))
     return Box(w, t, L).moved(Location(pl))
+
+def slab(pts, along, t):
+    """A flat polygon of model points, extruded t along a direction."""
+    w = Wire.make_polygon([tuple(np.asarray(q, float)) for q in pts], close=True)
+    return extrude(Face(w), amount=t, dir=tuple(along))
 
 def rods(pts, up, w, t):
     """Strips along a polyline of model points, overlapping at the joints."""
@@ -1848,13 +1853,14 @@ def interior(p):
     out['belts'] = Compound(belts)
     out['belt_hw'] = Compound(hw)
     # (each door's trim is its own: door_assembly)
-    # ---- pillars, headliner, roof beams (dgRcedIkNOM-31: suede trim, the header beam with the sun visors;
-    # the windshield's top edge measured through the dash render's camera at 1,739 back, the dome light under
-    # the header at 1,826; the header's rear edge is a guess).
+    # ---- pillars, headliner, roof beams. Ahead of the header the sun visors lie flat against the windshield: the dash
+    # render shows their front edge 1,745 to 1,757 back on the glass (which an earlier reading took for the header's)
+    # and the header's lower front edge, with the dome light on it, behind them at 1,825, close up under the glass.
+    # int-athens-2, from the driver's eye, shows clear glass where a beam 84 deep at 1,739 would hang.
     band = ceiling_band(p, 2, 24)
     def sband(s0, s1):
         return Box(2400, 2400, s1 - s0, align=(Align.CENTER, Align.MIN, Align.MAX)).moved(Location((0, 0, Z(s0))))
-    h0, h1 = c['header']
+    h0 = c['header']
     roof_only = Box(1300, 700, 8000).moved(Location((0, 1650, 0)))       # |x| < 650, above 1,300: the roof's layer only
     # The beam across the roof at the apex: its front face is where the front head room's line (8 degrees
     # behind vertical from the measured H-point, 1,058.8 - 102 long) meets the ceiling, so the published head
@@ -1865,14 +1871,26 @@ def interior(p):
     # Behind the header the suede headliner runs on, under the windshield's upper part, back to this beam
     # (dgRcedIkNOM-31: dark suede behind the lowered visor, no glass overhead; c134: from above, the clear glass
     # shows nothing behind the mirror housing). Before, bare glass there showed the seats from outside.
-    beams = [band & sband(h0, apex_front + 5) & roof_only, ceiling_band(p, 10 - c['wall'], 24) & sband(apex_front, p['apex_s'] + 40) & roof_only]
+    head_s = apex_front + 5
+    head_up = lambda s, t: roof_inner_h(p, s, t)
+    # From 30 under the skin at its front edge it deepens evenly to the beam's 84; its top lies 12 under the skin, below the glass.
+    header = SH([(h0, head_up(h0, 12)), (head_s, head_up(head_s, 12)), (head_s, head_up(head_s, c['wall'] + 24)),
+                 (h0 + 12, head_up(h0 + 12, 34)), (h0, head_up(h0, 27))], -900, 900)
+    # It runs out to the A-pillars' trim on both sides (the dash render), meeting it under the glass's black band.
+    wide = hull(p, inset=10)
+    for k in ('window_l', 'window_r'):
+        wide = halfspace_cut(wide, *planes(p)[k], c['wall'] + 24)
+    # (no deeper than its 84: `wide` is the whole cabin's width, not the ceiling's layer)
+    beam = ceiling_band(p, 10 - c['wall'], 24) & sband(apex_front, p['apex_s'] + 40)
+    beams = [header & wide, (beam & roof_only) + (beam & wide & Box(2400, 700, 4000, align=(Align.CENTER, Align.CENTER, Align.MIN)).moved(Location((0, 1650, Z(p['apex_s'])))))]
     rails = []
     # The windshield bar already carries the front roof-edge trim. A second ceiling-band
     # rail intersected it at a different depth and made two open slits over the quarter glass.
     for ka, kb, s0, s1, reach in (('deck', 'window_l', p['apex_s'], c['cab_rear_s'] - 10, 45),
                                   ('deck', 'window_r', p['apex_s'], c['cab_rear_s'] - 10, 45)):
         rails.append(band & sband(s0, s1) & edge_wedge(p, ka, kb, reach))
-    head = Compound(beams + rails)
+    head = Compound(rails)
+    out['headliner_beams'] = beams[0] + beams[1]
     out['headliner'] = fixed(head & Box(2400, 2400, 8000, align=(Align.CENTER, Align.MIN, Align.CENTER)).moved(Location((0, c['dash_h'] + 40, 0))))
     # B-pillar trim between the doors (fixed), the cab's back wall above the rear seat.
     b0, b1 = p['seam_2'] - PILLAR_HALF + 2, p['seam_2'] + PILLAR_HALF - 2
@@ -1995,27 +2013,23 @@ def interior(p):
     out['tweeters'] = fixed(Compound(grilles))         # the speaker grilles on the post and the strip (both drawn above)
     out['window_edge'] = Compound([window_edge(p, 1), window_edge(p, -1)])
     out['rear_wall'] = (SH([(c['cab_rear_s'] - 26, c['floor']), (c['cab_rear_s'] + 5, c['floor']), (c['cab_rear_s'] + 5, 2000), (c['cab_rear_s'] - 26, 2000)], -1300, 1300) & inner)
-    # Sun visors, stowed flat under the header (dgRcedIkNOM-31; the manual's dash render shows none over the
-    # glass). Sizes are guesses.
-    vis = ceiling_band(p, 24.5, 40) & sband(h0 + 10, h1 - 10) & roof_only
-    out['visors'] = vis & (Box(640, 3000, 8000).moved(Location((370, 1500, 0))) + Box(640, 3000, 8000).moved(Location((-370, 1500, 0))))
-    # Overhead console: a plate from the header down to the rear-view mirror (dash render: its lower corners
-    # ±136 wide at 1,490 high, 1,578 back; the mirror below, measured in int-athens-3).
-    hy = roof_inner_h(p, h0 + 60, c['wall'] + 20)
-    oc = [np.array([30, hy + 30, Z(h0 + 60)]), np.array([-30, hy + 30, Z(h0 + 60)]), np.array([-136, 1490, Z(1578)]), np.array([136, 1490, Z(1578)])]
-    ocp = Wire.make_polygon([tuple(q) for q in oc], close=True)
-    nrm = np.cross(oc[1] - oc[0], oc[2] - oc[0]); nrm /= np.linalg.norm(nrm)
-    up_n = nrm if nrm[1] > 0 else -nrm
-    # That plate is the mirror mount's light grey housing. In front of it (dash render, zoomed): a dark strip
-    # down from the header with the drive-mode buttons (P R N D, the hazard light above them), the pod with
-    # the cabin camera at its foot, and two thin arms from the header's ends meeting the strip: the V.
-    out['overhead'] = extrude(Face(ocp), amount=24, dir=tuple(up_n))
-    # On the housing's cabin-side face (it lies along the windshield glass, so it's seen at a grazing angle).
-    top_mid, bot_mid = (oc[0] + oc[1]) / 2, (oc[2] + oc[3]) / 2
-    top_c = top_mid - up_n * 4
-    bot_c = bot_mid + (top_mid - bot_mid) * 0.12 - up_n * 4
-    strip = rod(top_c, bot_c, -up_n, 78, 16)
-    pod = rod(bot_c + (top_c - bot_c) * 0.02, bot_c - (top_c - bot_c) / np.linalg.norm(top_c - bot_c) * 55, -up_n, 92, 30)
+    # Sun visors, stowed flat against the windshield ahead of the header: outlines cast from the dash render through its
+    # solved camera (measure/int/dash-cam) onto a plane 20 under the glass, the two sides averaged about the centreline.
+    roof_pt, roof_n = planes(p)['roof']
+    roof_n = np.array(roof_n, float)
+    roof_n = roof_n if roof_n[1] > 0 else -roof_n
+    def under_glass(x, sq, inset):
+        return on_plane((np.array(roof_pt, float) - roof_n * inset, roof_n), x=x, z=Z(sq))
+    out['visors'] = Compound([slab([under_glass(sd * x, sq, 14) for x, sq in ((88, 1757), (598, 1752), (577, h0 - 1), (150, h0 - 1))], -roof_n, 13)
+                              for sd in (1, -1)])
+    # Overhead console: the mirror mount's light grey housing lying along the windshield (dash render through the same camera:
+    # its lower corners 1,640 back, 240 apart), then, proud of it, a dark strip down from the header with the hazard
+    # light and the drive-mode buttons (P R N D), and the pod with the cabin camera at its foot.
+    out['overhead'] = slab([under_glass(x, sq, 12) for x, sq in ((38, 1760), (-38, 1760), (-120, 1640), (120, 1640))], -roof_n, 20)
+    up_n = roof_n
+    top_c, bot_c = under_glass(0, h0 + 2, 34), under_glass(0, 1690, 38)
+    strip = rod(top_c, bot_c, -up_n, 78, 14)
+    pod = rod(bot_c + (top_c - bot_c) * 0.02, bot_c - (top_c - bot_c) / np.linalg.norm(top_c - bot_c) * 50, -up_n, 92, 26)
     out['overhead_strip'] = strip + pod
     keys = []
     dirv = (bot_c - top_c) / np.linalg.norm(bot_c - top_c)
@@ -2025,12 +2039,8 @@ def interior(p):
     lens = bot_c + dirv * 30 - up_n * 26
     keys.append(rod(lens - dirv * 9, lens + dirv * 9, -up_n, 18, 4))
     out['overhead_keys'] = Compound(keys)
-    hx = roof_inner_h(p, h0 + 5, c['wall'] + 26)
-    arms = []
-    for sd in (1, -1):
-        a0 = np.array([sd * 235, hx, Z(h0 + 5)])
-        a1 = top_c + dirv * 60 + np.array([sd * 36, 0, 0])
-        arms.append(rod(a0, a1, -up_n, 18, 14))
+    # The visors' inner ends clip to the strip: a short light grey bar each side.
+    arms = [rod(under_glass(sd * 92, 1772, 22), under_glass(sd * 36, 1772, 30), -up_n, 14, 9) for sd in (1, -1)]
     out['overhead_arms'] = Compound(arms)
     # The rear-view mirror, turned 18 degrees toward the driver as it is driven: the glass's lower corners through
     # int-athens-3's camera (measure/console/athens3-mirror.md) with the glass centred on the truck, level, and
@@ -2041,7 +2051,7 @@ def interior(p):
     fc = np.array([0.0, 1450.0 + mh / 2, Z(m_face)])
     m_ax = Axis(tuple(fc), (0, 1, 0))                              # turned about the face's centre, the driver's end forward
     fwd = np.array([-math.sin(math.radians(m_yaw)), 0.0, math.cos(math.radians(m_yaw))])
-    stem = rod((0.0, 1525.0, Z(1600)), fc + fwd * md + np.array([0.0, mh / 2 - 12, 0.0]), (1, 0, 0), 26, 22)
+    stem = rod(under_glass(0, 1668, 40), fc + fwd * md * 0.6 + np.array([0.0, mh / 2 - 8, 0.0]), (1, 0, 0), 26, 22)
     out['rear_mirror'] = Box(mw, mh, md).moved(Location(tuple(fc + [0, 0, md / 2]))).rotate(m_ax, -m_yaw) + stem
     out['mirror_glass'] = Box(mw - 8, mh - 8, 2).moved(Location(tuple(fc - [0, 0, 0.6]))).rotate(m_ax, -m_yaw)     # its face, toward the cabin: bright in the dash render
     # ---- floor: carpet over the cabin floor, mats on it, pedals (brake outboard of the accelerator, x
@@ -2119,16 +2129,14 @@ def interior(p):
     # and the carpets: driver's and front passenger's ahead of the B-pillar, the rear one behind it (Carpet
     # Assembly - Rear, photo 9D85EEAE: it starts behind the front seats).
     half = lambda sd: Box(2000, 4000, 9000, align=(Align.MIN if sd > 0 else Align.MAX, Align.CENTER, Align.CENTER))
-    mid = Box(1300, 4000, 9000)
     head = out.pop('headliner')
-    out['headliner__front'] = head & mid
-    rails = head - mid
+    out['headliner__front'] = out.pop('headliner_beams')
     vis = out.pop('visors')
     pil = out.pop('pillar_trim')
     apil = out.pop('a_pillar_inner')
     tw = out.pop('tweeters')
     for side, sd in (('l', 1), ('r', -1)):
-        out[f'headliner__cantrail_{side}'] = rails & half(sd)
+        out[f'headliner__cantrail_{side}'] = head & half(sd)
         out[f'visors__{side}'] = vis & half(sd)
         out[f'pillar_trim__{side}'] = pil & half(sd)
         out[f'a_pillar_inner__{side}'] = apil & half(sd)

@@ -70,9 +70,12 @@ GLASS_VLT = {'windshield': 0.76, 'front_side': 0.72, 'rear_side': 0.23, 'roof': 
 def glass_alpha(vlt):
     return round(1 - vlt ** (1 / 2.2), 3)
 
+# The black plastics, rubber, leather and carpet reflect 2.5 to 3.5% (46 to 50 in 8 bits), as such materials do: the numbers
+# read off exposed photos (30 and under) were those pixels' own exposure, and left the wheels, cladding and seats
+# without any form.
 M = {
     'steel': material('brushed_stainless', srgb(196, 196, 192), 0.33, metallic=1.0, rough_map=PARTS / 'steel_rough.png'),
-    'liner': material('wheel_well_black', srgb(22, 22, 23), 0.85),
+    'liner': material('wheel_well_black', srgb(27, 27, 28), 0.85),
     # Glass is neutral-density black at the opacity that passes the real truck's light. The B-pillar between the
     # doors is black glass, opaque.
     'glass': material('glass_pillar', srgb(8, 9, 10), 0.04),
@@ -85,7 +88,7 @@ M = {
     # The dash top and pillars are mid-grey suede in the walkaround frames (dgRcedIkNOM-14, -30, -31), not charcoal.
     'dash_top': material('dash_suede', srgb(78, 78, 80), 0.97, normal_map=PARTS / 'suede_normal.png', normal_strength=0.5),
     'ambient': material('ambient_light', srgb(240, 240, 255), 0.3, emit=(0.85, 0.9, 1.0), emit_strength=3.0),
-    'seat': material('seat_black', srgb(30, 30, 31), 0.5, normal_map=PARTS / 'leather_normal.png', normal_strength=0.6),
+    'seat': material('seat_black', srgb(46, 46, 47), 0.5, normal_map=PARTS / 'leather_normal.png', normal_strength=0.6),
     'yoke': material('yoke_black', srgb(22, 22, 22), 0.45),
     'yoke_pod': material('yoke_pod', (1, 1, 1), 0.3, image=PARTS / 'yoke_icons.png'),     # gloss black with the printed symbols
     'yoke_face': material('yoke_horn_face', srgb(62, 62, 64), 0.4),                          # the recessed face on the pad, lighter in the manual render
@@ -100,7 +103,7 @@ M = {
     'armrest': material('armrest_grey', srgb(52, 52, 54), 0.55, normal_map=PARTS / 'leather_normal.png', normal_strength=0.5),
     'switch': material('switch_grey', srgb(150, 150, 152), 0.35),
     'piping': material('seat_piping', srgb(176, 176, 174), 0.45),          # the light grey piping on the seats (dgRcedIkNOM-13)
-    'belt': material('belt_webbing', srgb(34, 34, 36), 0.8),
+    'belt': material('belt_webbing', srgb(42, 42, 44), 0.8),
     # The shelf in front of the driver is a fine woven finish, like carbon fibre (dgRcedIkNOM-14), not suede.
     'dash_shelf': material('dash_weave', srgb(70, 70, 72), 0.75, normal_map=PARTS / 'weave_normal.png', normal_strength=0.7),
     'overhead': material('mirror_mount_grey', srgb(118, 118, 120), 0.6),
@@ -109,11 +112,11 @@ M = {
     # brushed aluminium, light in the manual render; fully metallic it mirrored the dark footwell and read black
     'pedal': material('pedal_metal', srgb(176, 176, 178), 0.4, metallic=0.6),
     'silver': material('satin_silver', srgb(168, 168, 170), 0.35, metallic=0.6),
-    'carpet': material('carpet_black', srgb(26, 26, 27), 1.0, normal_map=PARTS / 'carpet_normal.png', normal_strength=0.5),
-    'door_dark': material('door_panel_dark', srgb(34, 34, 36), 0.7),
-    'mat': material('floor_mat', srgb(30, 30, 31), 0.95, normal_map=PARTS / 'mat_normal.png', normal_strength=0.4),
-    'mat_edge': material('mat_binding', srgb(22, 22, 23), 0.7),
-    'pillar': material('pillar_black', srgb(14, 14, 15), 0.45),
+    'carpet': material('carpet_black', srgb(40, 40, 41), 1.0, normal_map=PARTS / 'carpet_normal.png', normal_strength=0.5),
+    'door_dark': material('door_panel_dark', srgb(44, 44, 46), 0.7),
+    'mat': material('floor_mat', srgb(42, 42, 43), 0.95, normal_map=PARTS / 'mat_normal.png', normal_strength=0.4),
+    'mat_edge': material('mat_binding', srgb(34, 34, 35), 0.7),
+    'pillar': material('pillar_black', srgb(22, 22, 23), 0.45),
     # the windshield's black band seen from the cabin: fired enamel on the glass's inner face, matte (int-athens-1:
     # a dark lip beside the A-pillar strip); the gloss was reflecting the sky as a light sliver at the lower corner
     'frit': material('frit_black', srgb(12, 12, 13), 0.85),
@@ -124,17 +127,17 @@ M = {
     # cells on the centre face a lighter satin silver behind the smoked strip (c150)
     'lamp_head': material('headlamp_reflector', srgb(128, 130, 134), 0.2, metallic=0.9),
     'lamp_cell': material('headlamp_cells', srgb(78, 80, 84), 0.3, metallic=0.5),
-    'tow_cap': material('tow_cover', srgb(58, 58, 60), 0.6),
+    'tow_cap': material('tow_cover', srgb(60, 60, 62), 0.6),
     'lens_black': material('camera_lens', srgb(4, 4, 5), 0.05),
     'intake': material('intake_black', srgb(6, 6, 7), 0.9),
     'lamp_lower': material('lamp_lower_smoked', srgb(22, 22, 24), 0.12),
     'marker_red': material('marker_red', srgb(150, 15, 12), 0.2, emit=(1.0, 0.05, 0.03), emit_strength=0.4),
-    'clad': material('cladding_black', srgb(32, 32, 34), 0.72),
+    'clad': material('cladding_black', srgb(58, 59, 62), 0.72),
     'foam': material('seat_foam', srgb(214, 200, 150), 0.95),          # the seats' foam under their covers (yellowish PU)
-    'tonneau': material('tonneau_black', srgb(26, 26, 28), 0.5, normal_map=PARTS / 'tonneau_normal.png', normal_strength=0.6),
-    'slat': material('tonneau_slat', srgb(26, 26, 28), 0.5),
-    'bed': material('bed_liner', srgb(34, 34, 36), 0.8),
-    'bed_floor': material('bed_floor', srgb(34, 34, 36), 0.8, normal_map=PARTS / 'bedfloor_normal.png', normal_strength=0.8),
+    'tonneau': material('tonneau_black', srgb(42, 42, 44), 0.5, normal_map=PARTS / 'tonneau_normal.png', normal_strength=0.6),
+    'slat': material('tonneau_slat', srgb(40, 40, 42), 0.5),
+    'bed': material('bed_liner', srgb(44, 44, 46), 0.8),
+    'bed_floor': material('bed_floor', srgb(44, 44, 46), 0.8, normal_map=PARTS / 'bedfloor_normal.png', normal_strength=0.8),
     'bed_light': material('bed_light', srgb(235, 238, 245), 0.2, emit=(1, 1, 1), emit_strength=4.0),
     'switch_key': material('switch_key', srgb(40, 40, 42), 0.3),
     'tiedown': material('tiedown_metal', srgb(70, 70, 72), 0.45, metallic=0.7),
@@ -150,13 +153,13 @@ M = {
     'light_rev': material('light_reverse', srgb(150, 150, 154), 0.1),
     # Virginia's standard plate, personalised BELLA (textures.py); printed, not lit
     'plate': material('licence_plate', (1, 1, 1), 0.4, image=PARTS / 'plate.png'),
-    'mirror': material('mirror_black', srgb(20, 20, 21), 0.35),
+    'mirror': material('mirror_black', srgb(30, 30, 31), 0.35),
     'mirror_cap': material('mirror_cap_grey', srgb(78, 80, 84), 0.4),     # the door mirrors' satin grey cap (c003, dgRcedIkNOM-04)
-    'wiper': material('wiper_black', srgb(18, 18, 18), 0.6),
-    'tyre': material('rubber', srgb(30, 30, 30), 0.88, normal_map=PARTS / 'tyre_normal.png'),
-    'rim': material('rim_satin_black', srgb(38, 38, 40), 0.45),
+    'wiper': material('wiper_black', srgb(30, 30, 30), 0.6),
+    'tyre': material('rubber', srgb(46, 46, 46), 0.88, normal_map=PARTS / 'tyre_normal.png'),
+    'rim': material('rim_satin_black', srgb(44, 44, 46), 0.45),
     'lug': material('lug_chrome', srgb(220, 220, 220), 0.2, metallic=1.0),
-    'cover': material('aero_cover_black', srgb(28, 28, 30), 0.6),
+    'cover': material('aero_cover_black', srgb(46, 46, 48), 0.6),
     'disc': material('brake_disc', srgb(70, 68, 66), 0.6, metallic=1.0),
     'caliper': material('caliper_silver', srgb(175, 175, 175), 0.4, metallic=0.6),
 }
