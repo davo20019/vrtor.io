@@ -496,6 +496,12 @@ def cena():
         area(x, -D + 3.4, 2.8, (0, -D, 5), .4, 2, 160, '#ffe9cc', math.radians(120))
 
 
+# where a visitor can look from in the Tribune and its halls (the crossing's middle is y = -4.75)
+DAVID_EYES = ([(x, -4.75 + y, z) for x in (-3.4, 0, 3.4) for y in (-3.4, 0, 3.4) for z in (.3, 1.7, 4.5, 7.5)]
+              + [(x, y, z) for z in (1.7, 4.5) for x, y in ((-2.2, 1.6), (0, 2.6), (2.2, 1.6), (-8.5, -4.75), (8.5, -4.75), (-14, -4.75),
+                 (14, -4.75), (0, -13.5), (0, -20), (0, -28), (-2.5, -16), (2.5, -16))])
+
+
 def david():
     """The Accademia's Tribune (De Fabris, 1873 to 1882), read off a 2022 photograph with the statue's 5.17 m as the
     scale: opening 7.7 m, the arches springing at 7.3 m, the ring under the glass dome at about 12 m."""
@@ -530,6 +536,9 @@ def david():
         grid('dband', lambda a, e: (rr * math.cos(a) * math.cos(e), ay + rr * math.sin(a) * math.cos(e), ZI + rr * math.sin(e)), A(48), [e0, e1], wall)
     lathe('wains', 0, ay, [(AR - .04, 0), (AR - .04, 1.75), (AR - .07, 1.78), (AR - .07, 1.84), (AR, 1.86)], wood, 0, pi, 96)
     lathe('cornice_apse', 0, ay, [(AR, ZI - .62), (AR - .05, ZI - .60), (AR - .05, ZI - .36), (AR - .12, ZI - .30), (AR - .26, ZI - .12), (AR - .26, ZI - .04), (AR, ZI)], wall, 0, pi, 96)
+    cor = [(AR, ZI - .62), (AR - .05, ZI - .60), (AR - .05, ZI - .36), (AR - .12, ZI - .30), (AR - .26, ZI - .12), (AR - .26, ZI - .04), (AR, ZI)]
+    for s in (-1, 1):                                  # its ends
+        mesh('cornice_end', [(s * r, ay, z) for r, z in cor], [list(range(len(cor)))[::s]], wall)
     for s in (-1, 1):                                  # the arch's jambs down to the floor
         quad('jamb', *(((s * R, 0, 0), (s * R, ay, 0), (s * R, ay, ZI), (s * R, 0, ZI))[::s]), wall)
         quad('jambstep', *(((s * R, ay, 0), (s * AR, ay, 0), (s * AR, ay, ZI), (s * R, ay, ZI))[::s]), wall)
@@ -774,4 +783,4 @@ if __name__ == '__main__':
         if '--look' in args:
             look(n)
         else:
-            finish(n, 1024 if fast else 2048, 48 if fast else 700, .0015 if n == 'david' else .003)
+            finish(n, 1024 if fast else 2048, 48 if fast else 700, .0015 if n == 'david' else .003, eyes=DAVID_EYES if n == 'david' else ())

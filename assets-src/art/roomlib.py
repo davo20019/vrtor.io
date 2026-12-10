@@ -188,10 +188,11 @@ def gpu(samples):
         print('[room] no GPU', e)
 
 
-def face_in(room, others):
+def face_in(room, others, eyes=()):
     """Turns round the faces that look out of the room: those from whose front rays escape that don't from their
     back, and those that look at the wall they lie on.
-    (The bake lights a face's front, so one the wrong way round would be black.)"""
+    (The bake lights a face's front, so one the wrong way round would be black.)
+    Then those that the eyes, places a visitor can look from, see from behind more than from in front."""
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
     vs, fs = [], []
@@ -229,11 +230,28 @@ def face_in(room, others):
         if votes > .6 * len(pts):
             bad.append(f)
     bmesh.ops.reverse_faces(bm, faces=bad)
+    bm.normal_update()
+    wrong = []
+    for f in bm.faces if eyes else ():
+        mid = f.calc_center_median(); d = f.normal; votes = 0
+        for c in [mid] + [mid.lerp(v.co, .8) for v in f.verts]:
+            for e in eyes:
+                to = Vector(e) - c
+                far = to.length; to /= far
+                side = to.dot(d)
+                if abs(side) < .03:
+                    continue
+                start = c + d * (.003 if side > 0 else -.003) + to * .001
+                if tree.ray_cast(start, to, far - .004)[0] is None:
+                    votes += 1 if side > 0 else -1
+        if votes < 0:
+            wrong.append(f)
+    bmesh.ops.reverse_faces(bm, faces=wrong)
     bm.to_mesh(room.data); bm.free(); room.data.update()
-    print(f'[room] turned {len(bad)} faces')
+    print(f'[room] turned {len(bad)} faces, then {len(wrong)} seen from behind')
 
 
-def finish(name, size=2048, samples=512, margin=0.003, extra=None):
+def finish(name, size=2048, samples=512, margin=0.003, extra=None, eyes=()):
     """Joins, unwraps, bakes and writes work/<name>_light.npy and work/<name>.glb."""
     names = lambda o: [m.name for m in o.data.materials]
     objs = [o for o in bpy.data.objects if o.type == 'MESH']
@@ -244,7 +262,7 @@ def finish(name, size=2048, samples=512, margin=0.003, extra=None):
     bpy.context.view_layer.objects.active = baked[0]
     bpy.ops.object.join()
     room = baked[0]; room.name = 'baked'
-    face_in(room, [o for o in objs if o not in baked and not o.name.startswith(('oc_', 'vc_'))])
+    face_in(room, [o for o in objs if o not in baked and not o.name.startswith(('oc_', 'vc_'))], eyes)
     lm = room.data.uv_layers.new(name='Lightmap'); room.data.uv_layers.active = lm
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=margin, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
