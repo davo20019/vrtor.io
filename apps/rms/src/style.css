@@ -1,1 +1,5 @@
 @import '@vrtor/stage/style.css';
+:root { --accent: #e9c27a; --line: rgba(233, 194, 122, 0.4); --bg: #07080d; --fact: #f0d9a8; }
+.btn-primary:hover, .vr-cta:hover { background: #f3d79d; }
+.veil { position: fixed; inset: 0; background: #050508; opacity: 0; pointer-events: none; transition: opacity 0.24s; display: grid; place-content: center; color: var(--muted); z-index: 1; }
+.veil.on { opacity: 1; }
