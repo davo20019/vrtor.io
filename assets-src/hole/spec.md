@@ -23,20 +23,27 @@ c = 1. Physics: `apps/hole/src/schwarzschild.js`, tested in `apps/hole/test`. Pi
 1. `u_b(θ)`: one fixed texture (384 x 512, integrated), rows crowded at b_c.
 2. S(a), how far round the hole a ray goes: 640 entries a side, crowded logarithmically at the shadow's edge, worked
    out again on every frame you move (0.4 ms on an M4 Pro). Right to 2e-4 rad.
-3. A pixel reads S (4 fetches), the sky's cube (1), and within b = 14, the curve table (2) and the gas's noise (2 for
-   each time it cuts the disk). 7 to 11 reads, no loops, about 200 operations.
-4. Edges are widened by the pixel's own size. The third and later images are a line of the right place and light.
-5. Both eyes trace from one point: at these sizes a real hole has no parallax. The deck, rail, panel and beam table do.
+3. A pixel reads S (4 fetches), the sky's cube (1), the glow (1), and within b = 14, the curve table (2) and the gas
+   (2 for each time it cuts the disk). 8 to 12 reads, no loops, about 220 operations.
+4. Edges are widened by the pixel's own size, and by the gas's depth where the view slants through it. The third and
+   later images are a line of the right place and light.
+5. The glow: the disk's light, blurred, in a 32 x 32 map round the hole, drawn again each frame (25 samples a pixel).
+6. Both eyes trace from one point: at these sizes a real hole has no parallax. The deck, rail, panel and beam table do.
 
 Cube faces checked against the Magellanic Clouds (not mirrored). Right side brighter: the gas there comes towards you.
 
 ## Approximate, or not real
 
-- Temperature: peak 5,200 K (film 4,300 K). The real inner disk shines in X-rays; Sagittarius A* has only thin gas.
-- The disk is flat, sharp at 3 rs, and partly see-through. Its streaks are noise sheared at the right speeds, 42 times
-  too fast. Light's travel time across the disk is left out.
+- Temperature: about 3,300 K at its hottest before the shifts (film 3,600 K), falling with r half as steeply again as
+  Shakura and Sunyaev's (power 1.5), and brightness squeezed (power 0.58), so deep orange and white-hot fit one
+  exposure. The real inner disk shines in X-rays; Sagittarius A* has only thin gas.
+- The gas is a still picture of turbulence (`prepare_gas.py`: eddies of every size, drawn out by the shear) carried
+  round at each radius's speed, 42 times too fast, two copies fading into each other. The look was checked against
+  NASA Goddard's black hole visualisation (https://svs.gsfc.nasa.gov/13326). Light's travel time across the disk is
+  left out, and the disk thins to wisps from 7.5 to 12 rs.
+- The glow is an eye's or a lens's, not the hole's. Weaker close in, or the shadow would not be black.
 - Film colours: no Doppler or gravity shift, as the film left them out.
-- Sky: Earth's. Its brightness shift is the square root of the true one, else it goes past black and white. Its colour
+- Sky: Earth's, its unresolved starlight taken off and its dim parts and colour eased (`prepare_sky.py`). Its brightness shift is the square root of the true one, else it goes past black and white. Its colour
   shift treats it as a 5,500 K blackbody; infrared and ultraviolet that would shift into view are missing.
 - Exposure follows you, as a camera's would.
 - Stars: two images each (the shadow holds infinitely many more, all faint).

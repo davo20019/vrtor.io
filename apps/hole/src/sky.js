@@ -5,7 +5,7 @@
 // first and second gives (the curve table, a read each) how far out it cuts it: the disk, and its image bent up over
 // the top. The images after those make the thin ring, drawn as a line.
 import {
-  Constants, CubeTexture, Effect, FromHalfFloat, Mesh, RawTexture, ShaderMaterial, Texture, ToHalfFloat, Vector2, Vector3, Vector4, VertexData,
+  Constants, CubeTexture, Effect, FromHalfFloat, Mesh, ProceduralTexture, RawTexture, ShaderMaterial, Texture, ToHalfFloat, Vector2, Vector3, Vector4, VertexData,
 } from '@babylonjs/core';
 import { CURVES, CURVE_LOGS, EDGE, R_ISCO, curveTable, inverseTable, viewTable } from './schwarzschild.js';
 
@@ -57,50 +57,112 @@ void main() {
   gl_Position = vec4(p.xy, p.w * 0.99999, p.w);
 }`;
 
-Effect.ShadersStore.holeFragmentShader = `${COMMON}
-precision highp samplerCube;
-varying vec3 vDir;
-uniform samplerCube uSky;
-uniform sampler2D uNoise;
-uniform mat4 uToSky;
+/** The glow's map: this many pixels square, worked out again each frame. */
+const GLOW = 32;
+const IN = (1 / DISK.inner).toFixed(6), OUT = (1 / DISK.outer).toFixed(6);
+
+const GAS = `${COMMON}
+uniform sampler2D uGas;
 uniform vec3 uDX;
 uniform vec3 uDY;
 uniform vec4 uDisk;     // shown, peak temperature (K), brightness, 1 = with Doppler and gravity's shift
-uniform vec4 uGain;     // sky, disk, fade, rings marked
-uniform vec4 uTime;     // seconds (disk's own), vignette, sky shift on, unused
-uniform vec3 uForward;
-const vec3 K = vec3(23590.0, 26160.0, 30940.0);          // hc/(k λ) at 610, 550 and 465 nm
-const vec3 WHITE = vec3(36.69, 54.97, 115.8);            // exp(K / 6500) - 1
-const vec3 SKYT = vec3(71.96, 115.3, 276.6);             // exp(K / 5500) - 1
-vec3 heat(float t) { return WHITE / (exp(K / t) - 1.0); }
+uniform vec4 uTime;     // seconds (disk's own), vignette, sky shift on, how strong the glow is
+const vec3 K = vec3(23206.0, 26644.0, 31973.0);          // hc/(k λ) at 620, 540 and 450 nm
+const vec3 WHITE = vec3(34.5, 59.3, 135.9);              // exp(K / 6500) - 1
 
-/** The disk where a ray cuts it at 1/r = u: its light (premultiplied) and how much it hides. */
-vec4 gas(float u, float f, vec3 at, float b, float lz, float energy) {
-  float cover = clamp((min(u + f * 0.5, ${(1 / DISK.inner).toFixed(6)}) - max(u - f * 0.5, ${(1 / DISK.outer).toFixed(6)})) / max(f, 1e-5), 0.0, 1.0);
+/** The disk where a ray cuts it at 1/r = u (a pixel spans f in u and "turning" in angle; the depth of the layer spans "thick" in u): its light, premultiplied, and how much it hides. */
+vec4 gas(float u, float f, float thick, float turning, vec3 at, float b, float lz, float energy) {
+  float w = f + thick;
+  float cover = clamp((min(u + w * 0.5, ${IN}) - max(u - w * 0.5, ${OUT})) / w, 0.0, 1.0);
   if (cover <= 0.0) return vec4(0.0);
-  float r = 1.0 / clamp(u, ${(1 / DISK.outer).toFixed(6)}, ${(1 / DISK.inner - 0.0008).toFixed(6)});
+  float r = 1.0 / clamp(u, ${OUT}, ${(1 / DISK.inner - 0.0008).toFixed(6)});
   float omega = 0.70710678 * inversesqrt(r * r * r);
-  // Streaks sheared round by the orbits: two copies, each wound from fresh and faded out before it winds too far.
+  // Turbulence (assets-src/hole/prepare_gas.py) carried round at each radius's own speed: two copies, each wound up
+  // by the shear and faded out before it winds too far.
   float turn = atan(dot(at, uDY), dot(at, uDX));
   float p = uTime.x * 0.04;
   float p1 = fract(p), p2 = fract(p + 0.5);
-  float lod = log2(max(f * r * r * 100.0, 1.0));
-  float a1 = (turn - omega * (p1 - 0.5) * 25.0) * 0.3183099;
-  float a2 = (turn - omega * (p2 - 0.5) * 25.0) * 0.3183099;
-  float n1 = textureLod(uNoise, vec2(a1 + floor(p) * 0.37, r * 0.28), lod).r;
-  float n2 = textureLod(uNoise, vec2(a2 + floor(p + 0.5) * 0.37 + 0.5, r * 0.28), lod).g;
-  float n = mix(n2, n1, 1.0 - abs(2.0 * p1 - 1.0));
-  float edge = smoothstep(${DISK.outer.toFixed(1)}, ${(DISK.outer * 0.62).toFixed(1)}, r);
-  float t = uDisk.y * sqrt(sqrt(max(0.004, 1.0 - sqrt(${DISK.inner.toFixed(1)} / r)) / (r * r * r))) * 4.671;
-  t *= 0.86 + 0.28 * n;
+  float lod = log2(max(max((f * 0.6 + thick * 0.12) * r * 739.0, turning * 70.0), 1.0));
+  float v = log(r) * 0.7213475 - 0.7924813;
+  float a1 = (turn - omega * (p1 - 0.5) * 25.0) * 0.1591549;
+  float a2 = (turn - omega * (p2 - 0.5) * 25.0) * 0.1591549;
+  float n1 = textureLod(uGas, vec2(a1 + floor(p) * 0.37, v), lod).r;
+  float n2 = textureLod(uGas, vec2(a2 + floor(p + 0.5) * 0.37 + 0.5, v), lod).r;
+  float n = (mix(n2, n1, 1.0 - abs(2.0 * p1 - 1.0)) - 0.5) * 1.2;
+  // Thick and bright inside, torn to wisps at the rim.
+  float x = clamp((${DISK.outer.toFixed(1)} - r) * 0.22, 0.0, 1.0);
+  float edge = smoothstep(0.0, 1.0, x * (1.0 + 2.2 * n * (1.2 - x)));
+  // Shakura and Sunyaev's temperatures, spread half as wide again so the eye sees the range.
+  float t = sqrt(sqrt(max(0.004, 1.0 - sqrt(${DISK.inner.toFixed(1)} / r)) / (r * r * r))) * 4.671;
+  t *= sqrt(t) * uDisk.y * (0.97 + 0.3 * n);
   // Seen from here: the gas's own speed and its climb out of the hole (and yours) shift its light.
-  float g = sqrt(1.0 - 1.5 / r) / (energy * (1.0 - omega * lz));
-  t *= mix(1.0, g, uDisk.w);
-  float alpha = cover * edge * clamp(0.62 + 0.6 * n, 0.0, 0.98);
-  return vec4(min(heat(t) * uDisk.z * (0.35 + 1.3 * n * n), vec3(60.0)) * alpha, alpha);
+  t *= mix(1.0, sqrt(1.0 - 1.5 / r) / (energy * (1.0 - omega * lz)), uDisk.w);
+  float alpha = cover * edge * clamp(0.9 + 0.7 * n - 0.25 * (1.0 - x), 0.0, 0.98);
+  vec3 hot = WHITE / (exp(K / t) - 1.0);
+  // Its range of brightness squeezed, as an eye or a film would: the true one runs to thousands.
+  hot *= pow(max(hot.r, 1e-5), -0.42);
+  return vec4(min(hot * uDisk.z * exp(3.6 * n), vec3(30.0)) * alpha, alpha);
 }
+`;
 
-vec3 film(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+Effect.ShadersStore.holeGlowFragmentShader = `${GAS}
+varying vec2 vUV;
+uniform vec3 uGlowX;
+uniform vec3 uGlowY;
+vec3 light(vec2 q) {
+  float rho = length(q);
+  float away = 1.5 * (PI - uObs.w) * rho / max(1.0 - rho, 0.02);
+  if (rho < 1e-3 || away > PI) return vec3(0.0);
+  float a = PI - away, s = sin(a), c = cos(a);
+  vec3 et = (q.x * uGlowX + q.y * uGlowY) / rho;
+  float e = max(uObs.z + uObs.y * c, 1e-3);
+  float b = uObs.x * s / e;
+  float del = uObs.w - a;
+  if (b > 14.0) return vec3(0.0);
+  vec2 sw = sweep(del);
+  if (sw.x < -50.0) return vec3(0.0);
+  float na = dot(uEr, uN), nt = dot(et, uN);
+  na = abs(na) < 1e-3 ? (na < 0.0 ? -1e-3 : 1e-3) : na;
+  float ih = inversesqrt(na * na + nt * nt);
+  float sp = abs(na) * ih, cp = -nt * sign(na) * ih;
+  float phi = atan(sp, cp);
+  vec3 at = cp * uEr + sp * et;
+  float lz = -b * dot(cross(uEr, et), uN);
+  float row = curveRow(b);
+  vec2 swept = vec2(phi, phi + PI);
+  vec2 th = min(abs(sw.x - swept), sw.y + swept);
+  vec2 u = vec2(curve(th.x, row), curve(th.y, row));
+  if (del > 0.0) u *= step(swept, vec2(sw.x));
+  // Each tap stands for a patch this wide: the thin arcs give it their share, not all or nothing.
+  float k = 1.5 * (PI - uObs.w), patch_ = 0.07 * (away + k) * (away + k) / k;
+  vec4 one = gas(u.x, 0.12, 0.0, 1.0, at, b, lz, e);
+  vec4 two = gas(u.y, 0.1 + 0.3 * patch_ / (abs(del) + 0.25 * patch_), 0.0, 1.0, -at, b, lz, e);
+  return min(one.rgb + two.rgb * (1.0 - one.a), vec3(6.0));
+}
+void main() {
+  vec3 sum = vec3(0.0);
+  float all = 0.0;
+  for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
+    vec2 o = vec2(float(i), float(j));
+    float d = dot(o, o), w = exp(-d * 0.55);
+    all += w;
+    sum += w * light(vUV * 2.0 - 1.0 + o * 0.066);
+  }
+  gl_FragColor = vec4(sqrt(min(sum / all * 0.1, vec3(1.0))), 1.0);
+}`;
+
+Effect.ShadersStore.holeFragmentShader = `
+precision highp samplerCube;
+${GAS}
+varying vec3 vDir;
+uniform samplerCube uSky;
+uniform sampler2D uGlow;
+uniform vec3 uGlowX;
+uniform vec3 uGlowY;
+uniform mat4 uToSky;
+uniform vec4 uGain;     // sky, disk, fade, rings marked
+uniform vec3 uForward;
+const vec3 SKYT = vec3(67.0, 126.0, 333.7);             // exp(K / 5500) - 1
 
 void main() {
   vec3 d = normalize(vDir);
@@ -156,13 +218,17 @@ void main() {
     f.y = max(f.y, 0.3 * pixel / (abs(del) + 0.25 * pixel));
     vec4 sum = vec4(0.0);
     if (uDisk.x > 0.0) {
-      sum = gas(u.x, f.x, at, b, lz, energy);
-      vec4 g2 = gas(u.y, f.y, -at, b, lz, energy);
+      // The gas is a layer, a tenth as thick as it is wide of the hole: a slanting ray takes in a spread of it.
+      vec2 slope = sqrt(max(vec2(1.0 / (b * b)) - u * u + u * u * u, 0.0));
+      vec2 thick = slope * min(0.05 * ih, 0.4);
+      float turning = length(fwidth(at));
+      sum = gas(u.x, f.x, thick.x, turning, at, b, lz, energy);
+      vec4 g2 = gas(u.y, f.y, thick.y, turning, -at, b, lz, energy);
       sum += g2 * (1.0 - sum.a);
       // The third image and all the rest are a line about 1/450 of the shadow's radius wide, thinner than a pixel
       // from most places: drawn as a soft line of that much light.
-      float line = exp(-2.0 * del * del / (pixel * pixel)) * min(0.0022 * (PI - uObs.w) / pixel, 1.0);
-      if (line > 0.01) sum += gas(0.22, 2e-4, at, b, lz, energy) * line * (1.0 - sum.a);
+      float line = 0.6 * exp(-0.8 * del * del / (pixel * pixel)) * min(0.0022 * (PI - uObs.w) / pixel, 1.0);
+      if (line > 0.004) sum += gas(0.22, 0.2, 0.0, turning, at, b, lz, energy) * line * (1.0 - sum.a);
       sum *= uDisk.x;
     }
     col = col * (1.0 - sum.a) + sum.rgb * uGain.y;
@@ -176,9 +242,20 @@ void main() {
       }
     }
   }
+  // The glow round bright gas, as it would spread in an eye or a lens: read from its small blurred map.
+  if (uDisk.x > 0.0) {
+    float away = PI - a;
+    vec2 q = vec2(dot(et, uGlowX), dot(et, uGlowY)) * (away / (away + 1.5 * (PI - uObs.w)));
+    vec3 g = textureLod(uGlow, q * 0.5 + 0.5, 0.0).rgb;
+    col += g * g * (uGain.y * uDisk.x * uTime.w);
+  }
   // Round the edge of what you see while you fall, if you want it: less rushing past the corner of the eye.
   col *= mix(1.0, smoothstep(0.62, 0.86, dot(d, uForward)), uTime.y);
-  col = film(col * uGain.z);
+  // A soft shoulder on the brightest channel, so bright gas keeps its colour and its detail, only paling at the top.
+  col *= uGain.z;
+  float top = max(col.r, max(col.g, col.b));
+  float to = top / (top + 0.8);
+  col = mix(col * (to / max(top, 1e-5)), vec3(to), 0.8 * smoothstep(0.6, 1.0, to));
   col = pow(col, vec3(0.4545)) + (fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584)))) - 0.5) / 255.0;
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -255,38 +332,6 @@ void main() {
 /** A star's temperature from its B-V colour (Ballesteros 2012). */
 const temperature = (bv) => 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
 
-/** Tiling noise, stretched round the disk into streaks; two different patterns in red and green. */
-function noiseTexture(scene) {
-  const W = 256, H = 256;
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const data = new Uint8Array(W * H * 4);
-  for (let ch = 0; ch < 2; ch++) {
-    const sum = new Float32Array(W * H);
-    let amp = 1;
-    for (const [nx, ny] of [[3, 10], [5, 24], [9, 52], [16, 100], [32, 128]]) {
-      const g = Float32Array.from({ length: nx * ny }, rnd);
-      for (let y = 0; y < H; y++) {
-        for (let x = 0; x < W; x++) {
-          const fx = (x / W) * nx, fy = (y / H) * ny;
-          const x0 = Math.floor(fx), y0 = Math.floor(fy);
-          const sx = fx - x0, sy = fy - y0;
-          const tx = sx * sx * (3 - 2 * sx), ty = sy * sy * (3 - 2 * sy);
-          const v = (i, j) => g[((y0 + j) % ny) * nx + ((x0 + i) % nx)];
-          sum[y * W + x] += amp * ((v(0, 0) * (1 - tx) + v(1, 0) * tx) * (1 - ty) + (v(0, 1) * (1 - tx) + v(1, 1) * tx) * ty);
-        }
-      }
-      amp *= 0.62;
-    }
-    const sorted = Float32Array.from(sum).sort();
-    const lo = sorted[Math.floor(W * H * 0.02)], hi = sorted[Math.floor(W * H * 0.98)];
-    for (let i = 0; i < W * H; i++) data[i * 4 + ch] = Math.max(0, Math.min(255, (255 * (sum[i] - lo)) / (hi - lo)));
-  }
-  const t = RawTexture.CreateRGBATexture(data, W, H, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
-  t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
-  return t;
-}
-
 export function createSky(scene, engine) {
   const table = new Float32Array(N * 5);
   const viewTex = new RawTexture(table, N, 5, Constants.TEXTUREFORMAT_R, scene, false, false, Texture.NEAREST_SAMPLINGMODE, Constants.TEXTURETYPE_FLOAT);
@@ -300,6 +345,8 @@ export function createSky(scene, engine) {
   const curveTex = new RawTexture(half, CURVES.width, CURVES.height, Constants.TEXTUREFORMAT_RG, scene, false, false, Texture.BILINEAR_SAMPLINGMODE, Constants.TEXTURETYPE_HALF_FLOAT);
   for (const t of [viewTex, curveTex]) t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
   const cube = CubeTexture.CreateFromImages(['px', 'py', 'pz', 'nx', 'ny', 'nz'].map((f) => `${BASE}sky/${f}.jpg`), scene);
+  const gas = new Texture(`${BASE}gas.jpg`, scene, false, false, Texture.TRILINEAR_SAMPLINGMODE);
+  gas.wrapV = Texture.CLAMP_ADDRESSMODE;
   const shared = ['view', 'projection', 'uEr', 'uN', 'uObs', 'uLogs', 'uBoost'];
 
   const box = new Mesh('sky', scene);
@@ -309,13 +356,17 @@ export function createSky(scene, engine) {
   bd.applyToMesh(box);
   const mat = new ShaderMaterial('hole', scene, { vertex: 'hole', fragment: 'hole' }, {
     attributes: ['position'],
-    uniforms: [...shared, 'uToSky', 'uDX', 'uDY', 'uDisk', 'uGain', 'uTime', 'uForward'],
-    samplers: ['uView', 'uCurve', 'uSky', 'uNoise'],
+    uniforms: [...shared, 'uToSky', 'uDX', 'uDY', 'uDisk', 'uGain', 'uTime', 'uForward', 'uGlowX', 'uGlowY'],
+    samplers: ['uView', 'uCurve', 'uSky', 'uGas', 'uGlow'],
   });
   mat.backFaceCulling = false;
   mat.disableDepthWrite = true;
   mat.setTexture('uSky', cube);
-  mat.setTexture('uNoise', noiseTexture(scene));
+  mat.setTexture('uGas', gas);
+  const glow = new ProceduralTexture('glow', GLOW, 'holeGlow', scene, null, false);
+  glow.wrapU = glow.wrapV = Texture.CLAMP_ADDRESSMODE;
+  glow.setTexture('uGas', gas);
+  mat.setTexture('uGlow', glow);
   box.material = mat;
 
   const stars = new Mesh('stars', scene);
@@ -331,7 +382,7 @@ export function createSky(scene, engine) {
   smat.backFaceCulling = false;
   stars.material = smat;
   stars.setEnabled(false);
-  for (const m of [mat, smat]) {
+  for (const m of [mat, smat, glow]) {
     m.setTexture('uView', viewTex);
     m.setTexture('uCurve', curveTex);
   }
@@ -372,6 +423,7 @@ export function createSky(scene, engine) {
     .catch((err) => console.warn('[hole] no stars', err));
 
   let was = '';
+  const up = new Vector3(), across = new Vector3();
   const set4 = (m, name, x, y, z, w) => m.setVector4(name, new Vector4(x, y, z, w));
   return {
     ready,
@@ -388,26 +440,33 @@ export function createSky(scene, engine) {
         const t = viewTable(r, frame, N, table);
         inverseTable(t, N, N, table.subarray(N * 2, N * 3));
         viewTex.update(table);
-        for (const m of [mat, smat]) {
+        for (const m of [mat, smat, glow]) {
           const energy = frame === 'hover' ? Math.sqrt(1 - 1 / r) : 1;
           set4(m, 'uObs', r, frame === 'fall' ? 1 / Math.sqrt(r) : 0, energy, t.edge);
           m.setVector2('uLogs', new Vector2((N - 1) / t.k[0], (N - 1) / t.k[1]));
         }
       }
-      for (const m of [mat, smat]) {
+      // The glow's map is laid out round the way to the hole, the disk's axis up.
+      up.copyFrom(n).subtractInPlace(er.scaleToRef(Vector3.Dot(n, er), across)).normalize();
+      Vector3.CrossToRef(up, er, across);
+      for (const m of [mat, glow]) {
+        m.setVector3('uGlowX', across);
+        m.setVector3('uGlowY', up);
+        m.setVector3('uDX', dx);
+        m.setVector3('uDY', dy);
+        set4(m, 'uDisk', disk, peak, bright, shift ? 1 : 0);
+        set4(m, 'uTime', time, vignette, 1, Math.min(1, r / 7));
+      }
+      for (const m of [mat, smat, glow]) {
         m.setVector3('uEr', er);
         m.setVector3('uN', n);
         set4(m, 'uBoost', boost.dir.x, boost.dir.y, boost.dir.z, boost.speed);
       }
       mat.setMatrix('uToSky', toSky);
       smat.setMatrix('uFromSky', fromSky);
-      mat.setVector3('uDX', dx);
-      mat.setVector3('uDY', dy);
-      set4(mat, 'uDisk', disk, peak, bright, shift ? 1 : 0);
       set4(mat, 'uGain', skyGain, diskGain, fade, marks);
-      set4(mat, 'uTime', time, vignette, 1, 0);
       const px = scene.activeCamera && engine.getRenderHeight() / 1000;
-      set4(smat, 'uPoint', Math.max(1, px || 1), fade, disk, Math.max(0.02, skyGain / 0.32));
+      set4(smat, 'uPoint', Math.max(1, px || 1), fade, disk, Math.max(0.02, skyGain / 0.16));
     },
   };
 }

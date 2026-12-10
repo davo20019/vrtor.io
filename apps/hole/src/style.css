@@ -21,5 +21,6 @@
   .dash-clocks p { display: flex; gap: 8px; align-items: baseline; }
   .dash-clocks b { font-size: 15px; }
   .dash-note { display: none; }
-  .card { max-height: 46vh; }
+  .card { max-height: 52vh; }
+  .card p:not([class*="kicker"]) { font-size: 14px; line-height: 1.4; }
 }

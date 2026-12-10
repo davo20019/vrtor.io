@@ -16,7 +16,7 @@ const $ = (sel) => document.querySelector(sel);
 const canvas = $('#scene');
 const V = (x, y, z) => new Vector3(x, y, z);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const phone = matchMedia('(pointer: coarse)').matches;
+const phone = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 900);
 
 /** How near and far you can hover (rs), and where a plunge starts and ends. */
 const NEAR = 1.06, FAR = 60, ORBIT_MIN = 3, FALL_FROM = 14, FALL_END = 0.022;
@@ -107,13 +107,13 @@ function drawSky() {
   // Close in, everything arrives brighter by the fourth power of your slow clock: your eyes (a camera's exposure) adapt.
   // Falling, it is what's ahead that brightens and what's behind that dims.
   const ahead = 1 + Math.cos(shadowEdge(st.r, 'fall')) / Math.sqrt(st.r);
-  const adapt = fall ? ahead ** 3.2 : (1 - 1 / st.r) ** 2.2;
-  const behind = fall ? 1 + 1.4 * clamp((4 - st.r) / 3, 0, 1) : (1 - 1 / st.r) ** 0.4;
+  const adapt = fall ? ahead ** 1.8 : (1 - 1 / st.r) ** 1.2;
+  const behind = fall ? 1 + 1.6 * clamp((4 - st.r) / 3, 0, 1) : (1 - 1 / st.r) ** 0.4;
   sky.update({
     r: st.r, frame, er: ER, n, dx, dy, toSky, fromSky,
     boost: orbit ? orbiting : still,
-    disk: st.disk, peak: st.film ? 4300 : 5200, bright: st.film ? 5 : 3.2, shift: !st.film,
-    skyGain: 0.32 * behind, diskGain: adapt, fade: st.fade, marks: st.marks ? 0.85 : 0,
+    disk: st.disk, peak: st.film ? 3600 : 3300, bright: st.film ? 4.5 : 9, shift: !st.film,
+    skyGain: 0.16 * behind, diskGain: adapt, fade: st.fade, marks: st.marks ? 0.85 : 0,
     time, vignette: fall && vignette ? (inXr() ? 1 : 0) : 0,
   });
 }
@@ -372,6 +372,15 @@ addEventListener('keydown', (e) => {
   k?.();
 });
 
+let lift = 0, aim = 0;
+/** On a tall screen: how far down to look so that the hole sits in the middle of what the panels leave clear (rad). */
+function clearAim() {
+  if (inXr() || st.lab || innerWidth >= innerHeight) return 0;
+  const panel = $('.card');
+  const top = dash.el.hidden ? 0 : dash.el.getBoundingClientRect().bottom;
+  const bottom = panel.hidden ? innerHeight * 0.8 : panel.getBoundingClientRect().top;
+  return Math.atan((1 - (top + bottom) / innerHeight) * Math.tan(eye.fov / 2));
+}
 const dash = { el: $('.dash'), far: $('[data-far]'), farIn: $('[data-far-in]'), tilt: $('[data-tilt]'), tiltIn: $('[data-tilt-in]'), mine: $('[data-mine]'), theirs: $('[data-theirs]'), mineLabel: $('[data-mine-label]'), theirsLabel: $('[data-theirs-label]'), note: $('[data-note]') };
 const toSlider = (r) => Math.log(r / NEAR) / Math.log(FAR / NEAR);
 const fallSlider = (r) => Math.log(r / FALL_END) / Math.log(FALL_FROM / FALL_END);
@@ -484,7 +493,8 @@ function frame(dt) {
     pitch += (lookGoal.pitch - pitch) * k;
     if (Math.abs(lookGoal.pitch - pitch) < 0.002 && Math.abs(lookGoal.yaw - yaw) < 0.002) lookGoal = null;
   }
-  eye.rotation.set(pitch, yaw, 0);
+  lift += (aim - lift) * (1 - Math.exp(-dt * 4));
+  eye.rotation.set(clamp(pitch + lift, -1.5, 1.5), yaw, 0);
   // A tall, narrow screen needs a taller view to keep the hole's width in it.
   const aspect = engine.getAspectRatio(eye);
   const wide = aspect >= 1.1 ? 0.95 : clamp(2 * Math.atan(Math.tan(0.5) / aspect), 0.95, 1.45);
@@ -498,6 +508,7 @@ function frame(dt) {
   sinceDash += dt;
   if (sinceDash > 0.1) {
     sinceDash = 0;
+    aim = clearAim();
     readout();
   }
 }
