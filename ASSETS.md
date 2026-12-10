@@ -20,6 +20,7 @@ overview.
 | Human body | [apps/bdy/public/models/CREDITS.md](apps/bdy/public/models/CREDITS.md) |
 | The heart, Mona Lisa, Coronation, Great Pyramid | the About text in `apps/<code>/src/content.js` |
 | Great Wall | [apps/wall/public/CREDITS.md](apps/wall/public/CREDITS.md) |
+| Starry Night, Last Supper, David, The Scream, The Great Wave | [assets-src/art/SOURCES.md](assets-src/art/SOURCES.md) |
 | Parachute | `apps/jump/index.html`, `apps/jump/public/models/ec135.json` |
 | Cybertruck | `apps/cyb/public/models/cybertruck.json`, `apps/cyb/public/bigsur/bigsur.json` |
 
@@ -29,7 +30,8 @@ overview.
 Smithsonian CC0 scans (Apollo 11 command module Columbia, 1903 Wright Flyer); NASA imagery and models
 (Perseverance, Moon, Earth); Poly Haven and ambientCG textures; USGS terrain and NAIP imagery; Mapzen
 terrain tiles; the Mona Lisa (C2RMF scan) and the Coronation of Napoleon (photograph), both
-public-domain paintings; the US National Park Service orca recording.
+public-domain paintings; the Starry Night, Scream, Last Supper and Great Wave photographs, the paintings
+and prints round them, and the Bearded Slave (a cast's scan, Statens Museum for Kunst); the US National Park Service orca recording.
 
 **MIT**: Microsoft Rocketbox avatars and animations.
 
@@ -42,8 +44,10 @@ Machu Picchu model; the Taj Mahal model by Dinendra Neyo; "EC135" by NG; the Caf
 Keynote hall venues; Sentinel-2 cloudless 2016 imagery by EOX.
 
 **CC BY-SA 4.0**: attribution, and adaptations must use the same licence.
-The University of Pisa orca and dolphin scans and the orca card image; Z-Anatomy and Wikipedia text
+Michelangelo's David (Scan the World); The University of Pisa orca and dolphin scans and the orca card image; Z-Anatomy and Wikipedia text
 in the human body.
+
+**CC BY-SA 3.0**: the refectory's left wall in the Last Supper (a photograph on Wikimedia Commons).
 
 **ODbL**: OpenStreetMap-derived data (`apps/mpc/public/models/citadel-*.json`,
 `apps/cyb/public/bigsur/map.json`, `apps/wall/public/site/site.json`); share-alike for derived databases.

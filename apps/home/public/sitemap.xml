@@ -67,4 +67,29 @@
     <lastmod>2026-10-01</lastmod>
     <image:image><image:loc>https://vrtor.io/assets/cards/machu-picchu.jpg</image:loc></image:image>
   </url>
+  <url>
+    <loc>https://vrtor.io/starry/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <image:image><image:loc>https://vrtor.io/assets/cards/starry.jpg</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://vrtor.io/cena/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <image:image><image:loc>https://vrtor.io/assets/cards/cena.jpg</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://vrtor.io/david/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <image:image><image:loc>https://vrtor.io/assets/cards/david.jpg</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://vrtor.io/scream/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <image:image><image:loc>https://vrtor.io/assets/cards/scream.jpg</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://vrtor.io/wave/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <image:image><image:loc>https://vrtor.io/assets/cards/wave.jpg</image:loc></image:image>
+  </url>
 </urlset>
