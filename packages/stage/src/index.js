@@ -1,6 +1,8 @@
 // The page round a subject's scene: the info card (HTML on flat screens, a floating panel in the headset),
 // the buttons along the foot, the loading screen, Enter VR and the menu button. A subject says what to show
 // (content, bar, tools) and calls render() when that changes; the same words and buttons appear in both places.
+// Tracked hands are drawn from a .glb: without its loader the headset throws when hands are used.
+import '@babylonjs/loaders/glTF/index.js';
 import { continueInVr, createCard, createMenuControls, createXr, headsetNote, roomsCard, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
 
 const $ = (sel) => document.querySelector(sel);
