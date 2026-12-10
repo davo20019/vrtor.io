@@ -1,11 +1,10 @@
 // The body drawn in a few dozen draw calls instead of 3,273: every opaque part is copied, where it belongs, into one
-// mesh per tissue material (the batches), and the parts themselves stop drawing. A part that is lit, held, moving,
+// mesh per tissue and stretch of the body (the batches), and the parts themselves stop drawing. A part that is lit, held, moving,
 // out of its place or hidden drops out of its batch (its vertices are collapsed in the vertex shader) and draws
 // as itself again, so everything that moves or lights a part keeps working on the part's own mesh. Picking and
 // the hand's reach still use the parts' own meshes; the batches can't be picked.
 //
 // Why: on a Quest the CPU cost of a draw call, twice a frame (one per eye), held the whole body to 9 fps.
-// See-through tissues (fascia, lungs, capsules...) stay as separate parts, so they are still sorted back to front.
 import { Matrix, MaterialPluginBase, Mesh, Vector3, VertexBuffer } from '@babylonjs/core';
 import { F_ATTR, giveDetail, partDetail } from './detail.js';
 
@@ -37,86 +36,176 @@ class BatchPlugin extends MaterialPluginBase {
 }
 
 /**
- * Builds the batches under `frame` from `meshes` (the parts, all at home and frozen). Returns { sync }: call it after
- * anything that changes which parts are lit, moving, out of place or shown.
+ * The stretch of the body a part is drawn with, by its centre in the body's frame (m, y up). A batch is one tissue in
+ * one stretch: what's out of view isn't drawn, and what's further off is drawn with fewer triangles.
  */
-export function createBatches(scene, frame, meshes) {
+const REGIONS = ['head', 'torso', 'arms', 'legs'];
+function regionOf(x, y) {
+  if (y > 1.43) return 'head';
+  if (Math.abs(x) > 0.21 && y > 0.6) return 'arms';
+  return y > 0.82 ? 'torso' : 'legs';
+}
+/** A tissue with fewer triangles than this, all told, isn't split. */
+const SPLIT = 12000;
+/**
+ * Within NEAR metres of the eye a batch draws every triangle; to FAR its first reduction; beyond, its second. In the
+ * headset never every triangle: leaning in drew 1.5 million of them, at 47 frames a second, for a difference (0.5 mm)
+ * hardly to be seen. A part in the hand isn't in a batch, and always draws all of its own.
+ */
+const NEAR = 0.3, FAR = 0.85;
+/** How much further or nearer than that before it changes back (so it doesn't flicker between two). */
+const SLACK = 0.06;
+
+/**
+ * Builds the batches under `frame` from `meshes` (the parts, all at home and frozen); `surface` is surface.js's (or
+ * null). Returns { sync, setHeadset, ... }: call sync after anything that changes which parts are lit, moving, out of place
+ * or shown; setHeadset(true) draws with fewer triangles.
+ */
+export function createBatches(scene, frame, meshes, surface = null) {
   const engine = scene.getEngine();
   frame.computeWorldMatrix(true);
   const toFrame = Matrix.Invert(frame.getWorldMatrix());
-  const groups = new Map();
-  const rel0 = new Matrix();
+  const byMaterial = new Map();
+  const centre = new Vector3();
   for (const m of meshes) {
     if (!m.material) continue;
-    if (m.material.needAlphaBlending()) {
-      // Never batched: it draws as itself from the start, so it carries its surface's data from the start.
-      m.getWorldMatrix().multiplyToRef(toFrame, rel0);
-      giveDetail(m, partDetail(m, rel0));
+    if (!byMaterial.has(m.material)) byMaterial.set(m.material, []);
+    byMaterial.get(m.material).push(m);
+  }
+  const groups = [];      // { mat, region, list }
+  for (const [mat, list] of byMaterial) {
+    if (!mat.pluginManager?.getPlugin('BodyBatch')) new BatchPlugin(mat);
+    // A see-through tissue stays whole, so its parts keep one order, back to front.
+    if (mat.needAlphaBlending() || list.reduce((a, m) => a + m.getTotalIndices() / 3, 0) < SPLIT) {
+      groups.push({ mat, region: 'all', list });
       continue;
     }
-    if (!groups.has(m.material)) groups.set(m.material, []);
-    groups.get(m.material).push(m);
+    const split = Object.fromEntries(REGIONS.map((r) => [r, []]));
+    for (const m of list) {
+      Vector3.TransformCoordinatesToRef(m.getBoundingInfo().boundingBox.centerWorld, toFrame, centre);
+      split[regionOf(centre.x, centre.y)].push(m);
+    }
+    for (const region of REGIONS) if (split[region].length) groups.push({ mat, region, list: split[region] });
   }
-  for (const mat of groups.keys()) if (!mat.pluginManager?.getPlugin('BodyBatch')) new BatchPlugin(mat);
 
   const parts = [];        // { mesh, batch, start, count, home (Float32Array 16), on }
   const batches = [];
   const rel = new Matrix(), nrm = new Matrix(), p = new Vector3(), n = new Vector3();
-  for (const [mat, list] of groups) {
-    let verts = 0, idx = 0;
-    for (const m of list) {
+  const LEVELS = 3;
+  for (const { mat, region, list } of groups) {
+    const extra = list.map((m) => {
+      const s = surface?.get(m.name);
+      return s && s.verts === m.getTotalVertices() && s.indices === m.getTotalIndices() ? s : null;
+    });
+    let verts = 0;
+    const size = new Array(LEVELS).fill(0);
+    list.forEach((m, i) => {
       verts += m.getTotalVertices();
-      idx += m.getTotalIndices();
-    }
-    const pos = new Float32Array(verts * 3), nor = new Float32Array(verts * 3), col = new Float32Array(verts * 4);
+      for (let l = 0; l < LEVELS; l++) size[l] += l && extra[i] ? extra[i].levels[l - 1].length : m.getTotalIndices();
+    });
+    // Small numbers (a byte a colour, two a normal): half the data for the headset to read per vertex.
+    const pos = new Float32Array(verts * 3), nor = new Int16Array(verts * 4), col = new Uint8Array(verts * 4);
     const on = new Float32Array(verts);
     const fibrous = !!mat.pluginManager?.getPlugin('BodyDetail')?.fibre;
-    const fib = fibrous ? new Float32Array(verts * 4) : null;
-    const ind = new Uint32Array(idx);
-    let v0 = 0, i0 = 0;
-    const batch = new Mesh(`batch-${mat.name}`, scene);
-    for (const m of list) {
+    const fib = fibrous ? new Int8Array(verts * 4) : null;
+    // Every level's triangles one after another in one list; which stretch is drawn is the batch's level.
+    const ind = new Uint32Array(size[0] + size[1] + size[2]);
+    const first = [0, size[0], size[0] + size[1]];
+    const fill = first.slice();
+    let v0 = 0;
+    const batch = new Mesh(`batch-${mat.name}-${region}`, scene);
+    const list0 = list[0];
+    list.forEach((m, i) => {
       m.getWorldMatrix().multiplyToRef(toFrame, rel);
       rel.toNormalMatrix(nrm);
       const P = m.getVerticesData(VertexBuffer.PositionKind), N = m.getVerticesData(VertexBuffer.NormalKind);
       const C = m.getVerticesData(VertexBuffer.ColorKind), I = m.getIndices();
       const count = m.getTotalVertices();
+      const light = extra[i]?.light;
       for (let k = 0; k < count; k++) {
+        const v = v0 + k;
         Vector3.TransformCoordinatesFromFloatsToRef(P[k * 3], P[k * 3 + 1], P[k * 3 + 2], rel, p);
-        pos[(v0 + k) * 3] = p.x; pos[(v0 + k) * 3 + 1] = p.y; pos[(v0 + k) * 3 + 2] = p.z;
+        pos[v * 3] = p.x; pos[v * 3 + 1] = p.y; pos[v * 3 + 2] = p.z;
         Vector3.TransformNormalFromFloatsToRef(N[k * 3], N[k * 3 + 1], N[k * 3 + 2], nrm, n);
         n.normalize();
-        nor[(v0 + k) * 3] = n.x; nor[(v0 + k) * 3 + 1] = n.y; nor[(v0 + k) * 3 + 2] = n.z;
+        nor[v * 4] = n.x * 32767; nor[v * 4 + 1] = n.y * 32767; nor[v * 4 + 2] = n.z * 32767;
+        for (let c = 0; c < 3; c++) col[v * 4 + c] = C ? C[k * 4 + c] * 255 : 255;
+        // The colour's fourth number is the light that reaches the vertex with the body whole (detail.js reads it); a
+        // part drawn as itself has 1 there, so taken out it's lit as a thing on its own.
+        col[v * 4 + 3] = light ? light[k] : 255;
       }
-      if (C) col.set(C.subarray(0, count * 4), v0 * 4);
-      else col.fill(1, v0 * 4, (v0 + count) * 4);
-      for (let k = 0; k < I.length; k++) ind[i0 + k] = I[k] + v0;
+      for (let l = 0; l < LEVELS; l++) {
+        const T = l && extra[i] ? extra[i].levels[l - 1] : I;
+        for (let k = 0; k < T.length; k++) ind[fill[l]++] = T[k] + v0;
+      }
       // The fibres are worked out once, here, from the part's vertices in the body; the part gets its own copy
       // (and its vertices' places in the body) only when it first draws as itself: see sync().
       const fibres = fib ? partDetail(m, rel).fibres : null;
-      if (fibres) fib.set(fibres, v0 * 4);
+      if (fibres) for (let k = 0; k < fibres.length; k++) fib[v0 * 4 + k] = fibres[k] * 127;
       parts.push({ mesh: m, batch, start: v0, count, home: Float32Array.from(m.getWorldMatrix().m), on: false, detail: false });
       v0 += count;
-      i0 += I.length;
-    }
+    });
     batch.setVerticesData(VertexBuffer.PositionKind, pos, false);
-    batch.setVerticesData(VertexBuffer.NormalKind, nor, false);
-    batch.setVerticesData(VertexBuffer.ColorKind, col, false, 4);
+    batch.setVerticesBuffer(new VertexBuffer(engine, nor, VertexBuffer.NormalKind, false, false, 8, false, 0, 3, VertexBuffer.SHORT, true, true));
+    batch.setVerticesBuffer(new VertexBuffer(engine, col, VertexBuffer.ColorKind, false, false, 4, false, 0, 4, VertexBuffer.UNSIGNED_BYTE, true, true));
+    batch.hasVertexAlpha = false;
     batch.setIndices(ind, verts);
-    if (fib) batch.setVerticesBuffer(new VertexBuffer(engine, fib, F_ATTR, false, false, 4));
+    if (fib) batch.setVerticesBuffer(new VertexBuffer(engine, fib, F_ATTR, false, false, 4, false, 0, 4, VertexBuffer.BYTE, true, true));
     batch.metadata = { batch: true, fib };
     const onBuffer = new VertexBuffer(engine, on, ATTR, true, false, 1);
     batch.setVerticesBuffer(onBuffer);
     // The glTF parts wind their triangles the other way from a new mesh's default.
-    batch.sideOrientation = list[0].sideOrientation;
+    batch.sideOrientation = list0.sideOrientation;
     batch.parent = frame;
     batch.material = mat;
     batch.isPickable = false;
     batch.computeWorldMatrix(true);
     batch.freezeWorldMatrix();
-    batches.push({ mesh: batch, on, onBuffer, lo: Infinity, hi: -1 });
+    const sub = batch.subMeshes[0];
+    sub.setBoundingInfo(batch.getBoundingInfo());
+    const b = { mesh: batch, tissue: mat.name.slice(7), on, onBuffer, lo: Infinity, hi: -1, sub, first, size, level: -1 };
+    setLevel(b, 0);
+    batches.push(b);
     batch.metadata.index = batches.length - 1;
   }
+
+  function setLevel(b, level) {
+    if (b.level === level) return;
+    b.level = level;
+    b.sub.indexStart = b.first[level];
+    b.sub.indexCount = b.size[level];
+  }
+  // Each frame, each batch's level: from how far the eye is from its box.
+  let headset = false;
+  // What muscle covers, while it's all on: it can't be seen but past an edge, so it's drawn with the fewest.
+  const COVERED = new Set(['heart', 'valve', 'liver', 'bile', 'stomach', 'gut', 'kidney', 'spleen', 'pancreas', 'bladder', 'gland', 'bronchus', 'brain', 'whitematter', 'node']);
+  let clothed = false;
+  scene.onBeforeRenderObservable.add(() => {
+    const eye = scene.activeCamera?.globalPosition;
+    if (!eye) return;
+    for (const b of batches) {
+      const { minimumWorld: lo, maximumWorld: hi } = b.mesh.getBoundingInfo().boundingBox;
+      const dx = Math.max(lo.x - eye.x, 0, eye.x - hi.x), dy = Math.max(lo.y - eye.y, 0, eye.y - hi.y), dz = Math.max(lo.z - eye.z, 0, eye.z - hi.z);
+      const d = clothed && COVERED.has(b.tissue) ? Infinity : Math.hypot(dx, dy, dz);
+      const near = headset ? -1 : NEAR + (b.level === 0 ? SLACK : 0), far = FAR + (b.level < 2 ? SLACK : 0);
+      setLevel(b, d < near ? 0 : d < far ? 1 : 2);
+    }
+  });
+
+  // With the whole skin on, nothing under it can be seen (and the thin muscles of the face, an atlas's and not this
+  // man's, don't show through it): only what's at the surface draws.
+  const SURFACE = new Set(['skin', 'hair', 'sclera', 'eyedark', 'lens', 'tooth']);
+  const skin = parts.filter((q) => q.batch.material.name === 'tissue-skin');
+  const muscles = parts.filter((q) => q.batch.material.name === 'tissue-muscle');
+
+  const skinBatches = [...new Set(skin.map((q) => q.batch))];
+  const skinReady = () => skinBatches.every((m) => m.isReady(true));
+  // Compiled now, not when the skin is first asked for.
+  for (const m of skinBatches) m.material.forceCompilation(m);
+  let waiting = false;
+  scene.onBeforeRenderObservable.add(() => {
+    if (waiting && skinReady()) sync();
+  });
 
   const atHome = (part) => {
     const w = part.mesh.getWorldMatrix().m, h = part.home;
@@ -131,7 +220,7 @@ export function createBatches(scene, frame, meshes) {
         part.detail = true;
         const b = part.batch, fib = b.metadata.fib;
         const pos = b.getVerticesData(VertexBuffer.PositionKind).subarray(part.start * 3, (part.start + part.count) * 3);
-        giveDetail(m, { pos: pos.slice(), fibres: fib ? fib.slice(part.start * 4, (part.start + part.count) * 4) : null });
+        giveDetail(m, { pos: pos.slice(), fibres: fib ? Float32Array.from(fib.subarray(part.start * 4, (part.start + part.count) * 4), (x) => x / 127) : null });
       }
       m.layerMask = inBatch ? 0 : SHOWN;
       if (inBatch === part.on) continue;
@@ -141,14 +230,21 @@ export function createBatches(scene, frame, meshes) {
       b.lo = Math.min(b.lo, part.start);
       b.hi = Math.max(b.hi, part.start + part.count);
     }
+    clothed = muscles.filter((q) => q.on).length > muscles.length * 0.97;
+    const whole = skin.length > 0 && skin.every((q) => q.mesh.isEnabled() && q.mesh.isWorldMatrixFrozen && atHome(q));
+    // Not before the skin can be drawn: till its shader is compiled it isn't, and the body would be a pair of eyes and teeth.
+    const covered = whole && skinReady();
+    waiting = whole && !covered;
     for (const b of batches) {
-      if (b.hi < 0) continue;
-      b.onBuffer.updateDirectly(b.on.subarray(b.lo, b.hi), b.lo);
-      b.mesh.setEnabled(b.on.includes(1));
-      b.lo = Infinity;
-      b.hi = -1;
+      if (b.hi >= 0) {
+        b.onBuffer.updateDirectly(b.on.subarray(b.lo, b.hi), b.lo);
+        b.any = b.on.includes(1);
+        b.lo = Infinity;
+        b.hi = -1;
+      }
+      b.mesh.setEnabled(!!b.any && (!covered || SURFACE.has(b.tissue)));
     }
   }
   sync();
-  return { sync, batches: batches.map((b) => b.mesh) };
+  return { sync, batches: batches.map((b) => b.mesh), setHeadset: (on) => (headset = on), levels: () => batches.map((b) => [b.mesh.name, b.level, b.size]) };
 }

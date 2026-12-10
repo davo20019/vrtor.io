@@ -7,9 +7,8 @@ import { Color3, DynamicTexture, ImageProcessingConfiguration, Mesh, MeshBuilder
 const BASE = import.meta.env.BASE_URL;
 
 async function load(path, kind) {
-  const r = await fetch(`${BASE}bigsur/${path}`);
-  if (!r.ok) throw new Error(`Big Sur file ${path} could not load.`);
-  return kind === 'json' ? r.json() : r.arrayBuffer();
+  const bytes = await download(path, () => {});
+  return kind === 'json' ? JSON.parse(new TextDecoder().decode(bytes)) : bytes;
 }
 
 /**
@@ -17,6 +16,54 @@ async function load(path, kind) {
  * steps. The scene's own frame, not requestAnimationFrame: the window's stops in an immersive session.
  */
 const nextFrame = (scene) => new Promise((r) => scene.onAfterRenderObservable.addOnce(() => setTimeout(r, 0)));
+
+/** A download that sends nothing for this long has stalled (Wi-Fi that dropped out): it's asked for again. */
+const STALL_MS = 12000;
+const TRIES = 4;
+
+/**
+ * One file's bytes. onBytes(got, size) as they come: size from its header, or 0 if there's none. A download that
+ * stalls or breaks is tried again, so one bad moment doesn't lose the whole ride.
+ */
+async function download(path, onBytes) {
+  for (let n = 1; ; n++) {
+    const stop = new AbortController();
+    let timer;
+    const alive = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => stop.abort(), STALL_MS);
+    };
+    try {
+      alive();
+      const r = await fetch(`${BASE}bigsur/${path}`, { signal: stop.signal });
+      if (!r.ok) throw new Error(`Big Sur file ${path} could not load.`);
+      const size = r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length') || 0;
+      onBytes(0, size);
+      if (!r.body) return await r.arrayBuffer();
+      const chunks = [];
+      let got = 0;
+      for (const reader = r.body.getReader(); ;) {
+        alive();
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        onBytes((got += value.byteLength), size);
+      }
+      const out = new Uint8Array(got);
+      let o = 0;
+      for (const c of chunks) {
+        out.set(c, o);
+        o += c.byteLength;
+      }
+      return out.buffer;
+    } catch (err) {
+      if (n >= TRIES) throw err;
+      await new Promise((r) => setTimeout(r, 500 * n));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
 
 /**
  * Downloads every Big Sur file (about 15 MB, most of it the aerial photos), reporting
@@ -26,40 +73,21 @@ const nextFrame = (scene) => new Promise((r) => scene.onAfterRenderObservable.ad
 export async function fetchBigSur(onProgress) {
   const [meta, map] = await Promise.all([load('bigsur.json', 'json'), load('map.json', 'json')]);
   const files = [...meta.levels.flatMap((l) => [l.heights, l.texture]), meta.road.corridor.file];
-  // All started together; each file's size from its header, or what has come so far if there's none.
-  const responses = await Promise.all(files.map(async (f) => {
-    const r = await fetch(`${BASE}bigsur/${f}`);
-    if (!r.ok) throw new Error(`Big Sur file ${f} could not load.`);
-    return r;
-  }));
-  const size = responses.map((r) => (r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length') || 0));
-  const got = files.map(() => 0);
+  const got = files.map(() => 0), size = files.map(() => null);
   let last = 0;
   const report = () => {
     const now = performance.now();
-    if (now - last < 100) return;
+    // Not until every file's size is known, or the progress would run backwards.
+    if (now - last < 100 || size.includes(null)) return;
     last = now;
     const loaded = got.reduce((a, b) => a + b, 0);
     onProgress?.({ loaded, total: got.reduce((a, b, i) => a + Math.max(b, size[i]), 0) });
   };
-  const bodies = await Promise.all(responses.map(async (r, i) => {
-    if (!r.body) return r.arrayBuffer();
-    const chunks = [];
-    for (const reader = r.body.getReader(); ;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
-      got[i] += value.byteLength;
-      report();
-    }
-    const out = new Uint8Array(got[i]);
-    let o = 0;
-    for (const c of chunks) {
-      out.set(c, o);
-      o += c.byteLength;
-    }
-    return out.buffer;
-  }));
+  const bodies = await Promise.all(files.map((f, i) => download(f, (bytes, of) => {
+    got[i] = bytes;
+    size[i] = of;
+    report();
+  })));
   const total = got.reduce((a, b) => a + b, 0);
   onProgress?.({ loaded: total, total });
   return { meta, map, files: Object.fromEntries(files.map((f, i) => [f, bodies[i]])) };
@@ -69,7 +97,7 @@ export async function fetchBigSur(onProgress) {
  * Builds the coast from fetchBigSur's files, hidden, and resolves once its photos are decoded and
  * its shaders compiled, so it shows complete the moment it's switched on. onStep(f) runs 0 to 1.
  */
-export async function buildBigSur(scene, { meta, map, files }, onStep) {
+export async function buildBigSur(scene, { meta, map, files }, { onStep, behind }) {
   let steps = 0;
   const STEPS = meta.levels.length * 2 + 5;
   const step = async () => {
@@ -186,6 +214,7 @@ export async function buildBigSur(scene, { meta, map, files }, onStep) {
   sea.parent = root;
   sea.isPickable = false;
 
+  behind(root.getChildMeshes());
   await Promise.all(decoded);
   await step();
   // Compiled now, while the showroom is still in view: otherwise it happens on the first frame of
@@ -227,10 +256,11 @@ function wallsBeside(info, heights, py, step) {
   return { left: smooth(raw.left), right: smooth(raw.right) };
 }
 
-/** Cells along a ground tile's side: about 320 m of l0, 2.5 km of l1, 20 km of l2. */
-const TILE = 64;
+/** Cells along a ground tile's side: about 640 m of l0, 5 km of l1, 40 km of l2. (Half that was 115 of them in view:
+ *  on a headset each is drawn twice, and its processor, not its triangles, is what runs out.) */
+const TILE = 128;
 /** A tile drops to every 2nd and then every 4th point this many tile-widths away. */
-const LOD_TILES = [2.2, 5];
+const LOD_TILES = [1.2, 2.6];
 
 /**
  * A level's grid (rows south to north), without the cells inside the next finer level, cut into tiles
@@ -313,7 +343,7 @@ function gridTiles(scene, level, heights, inner) {
 /** The strip of lidar ground either side of the road, on l0's photo, in lengths of road so the ones out of view aren't drawn. */
 function corridorMeshes(scene, info, heights, { px, pz, rx, rz }, l0) {
   const rows = info.rows, cols = info.offsets.length;
-  const CHUNK = 128;
+  const CHUNK = 256;
   const meshes = [];
   for (let i0 = 0; i0 < rows - 1; i0 += CHUNK) {
     const i1 = Math.min(rows - 1, i0 + CHUNK);
@@ -372,7 +402,7 @@ function roadMesh(scene, { px, py, pz, rx, rz }, half, anisotropy) {
   const W = 1024, H = 1024;
   const tex = new DynamicTexture('asphalt', { width: W, height: H }, scene, true);
   const ctx = tex.getContext();
-  ctx.fillStyle = '#4a4a48';
+  ctx.fillStyle = '#605f5c';
   ctx.fillRect(0, 0, W, H);
   // Worn and fresher patches, a metre or two across, tiling with the 8 m repeat.
   const patches = noiseCanvas(W, H, [[8, 0.6], [16, 0.4]]);
@@ -383,7 +413,7 @@ function roadMesh(scene, { px, py, pz, rx, rz }, half, anisotropy) {
   ctx.globalAlpha = 1;
   // Aggregate, 1 to 2 cm stones, light and dark, so it reads as asphalt up close.
   for (let i = 0; i < 60000; i++) {
-    const v = Math.random() < 0.5 ? 40 + Math.floor(Math.random() * 25) : 85 + Math.floor(Math.random() * 60);
+    const v = Math.random() < 0.5 ? 66 + Math.floor(Math.random() * 22) : 104 + Math.floor(Math.random() * 34);
     const r = 0.8 + Math.random() * 1.4;
     const x = Math.random() * W, y = Math.random() * H;
     ctx.fillStyle = `rgb(${v},${v},${v - 3})`;
@@ -401,7 +431,7 @@ function roadMesh(scene, { px, py, pz, rx, rz }, half, anisotropy) {
   stripe(-3.65, 0.12, '#e8e6df');
   stripe(3.65, 0.12, '#e8e6df');
   // The paint is worn through to the stones in places.
-  ctx.fillStyle = 'rgba(74,74,72,0.55)';
+  ctx.fillStyle = 'rgba(96,95,92,0.55)';
   for (const d of [-0.1, 0.1, -3.65, 3.65]) {
     for (let i = 0; i < 700; i++) {
       const x = (d + half) / mpx + (Math.random() - 0.5) * 0.12 / mpx;
@@ -419,6 +449,9 @@ function roadMesh(scene, { px, py, pz, rx, rz }, half, anisotropy) {
   tex.wrapV = Texture.WRAP_ADDRESSMODE;
   const mat = new StandardMaterial('asphalt', scene);
   mat.diffuseTexture = tex;
+  // Sunlit, old chip seal is a mid grey: brought up to sit with the photographs beside it, which aren't lit at all.
+  mat.emissiveColor = new Color3(0.16, 0.16, 0.16);
+  mat.useEmissiveAsIllumination = false;
   mat.specularColor = new Color3(0.06, 0.06, 0.06);
   mesh.material = mat;
   return mesh;

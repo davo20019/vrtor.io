@@ -12,7 +12,6 @@ import {
   ArcRotateCamera,
   Color3,
   Color4,
-  Constants,
   DirectionalLight,
   DynamicTexture,
   Engine,
@@ -28,8 +27,8 @@ import {
   PointerEventTypes,
   Quaternion,
   MeshBuilder,
-  ReflectionProbe,
   RenderTargetTexture,
+  RenderingManager,
   Scene,
   ShadowGenerator,
   StandardMaterial,
@@ -52,12 +51,18 @@ import {
   xrSupported,
 } from '@vrtor/xr-shell';
 import { buildBigSur, fetchBigSur } from './bigsur.js';
-import { createDrive } from './drive.js';
+import { createDrive, createSteeringGear } from './drive.js';
+import { createCabHands } from './hands.js';
+import { createEffects } from './effects.js';
+import { YOKE_MAX, ratioAt, rearFor } from './steering.js';
 import { createYokeControls } from './yoke.js';
 import { createScreen } from './screen.js';
 import { createLoaderStrip, drawLoader } from './loader.js';
+import { STUDIO_ROOM, coastLight, coastSky, createEnvironment, studioLight } from './environment.js';
+import { createGroundShadow } from './groundShadow.js';
 import { createShowroom } from './showroom.js';
 import { createDisassembly } from './disassembly.js';
+import { createBatches } from './batch.js';
 import './style.css';
 
 const BASE = import.meta.env.BASE_URL;
@@ -90,19 +95,31 @@ const ui = {
 const SKY_TOP = Color3.FromHexString('#7fa6cf');
 const SKY_HORIZON = Color3.FromHexString('#dfe7ee');
 const SKY_BELOW = Color3.FromHexString('#8d8f8c');
-/** Mid-afternoon sun, high and off to the front left, so the steel catches it. */
-const TO_SUN = new Vector3(-0.45, 0.75, 0.48).normalize();
+/** The showroom's softboxes, all but overhead. */
+const TO_CANOPY = new Vector3(-0.1, 1, 0.06).normalize();
 /** Big Sur: the afternoon sun over the sea, to the south-west. */
 const TO_SUN_BIGSUR = new Vector3(-0.6, 0.62, -0.5).normalize();
 /** The coast's haze: distant ridges and the sea's horizon fade into it. */
 const HAZE = Color3.FromHexString('#cfd9e0');
-/** Far enough for the horizon from Hurricane Point; logarithmic depth keeps near and far sharp. */
+/** Far enough for the horizon from Hurricane Point. */
 const FAR = 200000;
+/** The rendering group behind all the others, for the coast. Its materials write logarithmic depth, which keeps a road's
+ *  paint and ridges 40 km off apart. The truck must not: a fragment's depth is worked out at the pixel's middle, so the
+ *  edge-on sides of parts behind the steel came out in front of it, as specks and dashes on the doors; and the GPU
+ *  can't skip what's hidden. */
+const BEHIND = -1;
+function behind(meshes) {
+  for (const m of meshes) {
+    m.renderingGroupId = BEHIND;
+    if (m.material) m.material.useLogarithmicDepth = true;
+  }
+}
 
 const engine = new Engine(canvas, true, { xrCompatible: true, stencil: true }, true);
+// The coast and its sky draw first, in a group of their own (behind(), below), then the depth buffer is cleared for
+// everything near: the truck and ridges 40 km off can't share one.
+RenderingManager.MIN_RENDERINGGROUPS = BEHIND;
 const scene = new Scene(engine);
-// Dashboards and ridges 40 km off share one depth buffer: every material writes logarithmic depth.
-scene.onNewMaterialAddedObservable.add((m) => { m.useLogarithmicDepth = true; });
 /** Behind the showroom's walls (seen only from outside it); on the road the haze. */
 const SHOWROOM_CLEAR = Color4.FromColor3(Color3.FromHexString('#1b1e22'));
 scene.clearColor = SHOWROOM_CLEAR;
@@ -115,7 +132,8 @@ scene.fogDensity = 0;
 scene.ambientColor = new Color3(0.3, 0.3, 0.32);
 const ip = scene.imageProcessingConfiguration;
 ip.toneMappingEnabled = true;
-ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+// Neutral: colours stay true and only the brightest lights are rolled off (ACES greyed the hall and crushed the blacks).
+ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_KHR_PBR_NEUTRAL;
 ip.exposure = 1.0;
 
 const camera = new ArcRotateCamera('orbit', -2.3, 1.25, 9, new Vector3(0, 0.9, 0), scene);
@@ -153,14 +171,45 @@ function skyTexture(below, horizon) {
   tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE;
   return tex;
 }
-const skyTextures = { plaza: skyTexture(SKY_BELOW, SKY_HORIZON), bigsur: skyTexture(HAZE, HAZE) };
+const skyTextures = { plaza: skyTexture(SKY_BELOW, SKY_HORIZON), bigsur: coastSkyTexture() };
 
+/** The coast's sky: the one the truck reflects (environment.js), with thin high cloud, its horizon the haze's colour. */
+function coastSkyTexture() {
+  const W = 1024, H = 512;
+  const tex = new DynamicTexture('coast-sky', { width: W, height: H }, scene, true);
+  const ctx = tex.getContext();
+  const img = ctx.createImageData(W, H);
+  const haze = [HAZE.r, HAZE.g, HAZE.b], out = [0, 0, 0];
+  for (let j = 0; j < H; j++) {
+    const lat = ((j + 0.5) / H - 0.5) * Math.PI;          // the dome samples it bottom-up: the ground side first
+    for (let i = 0; i < W; i++) {
+      // The dome's u runs round from +x through +z (measured on the sphere: u 0 at +x, 0.25 at +z).
+      const az = ((i + 0.5) / W) * 2 * Math.PI;
+      coastSky(Math.cos(lat) * Math.cos(az), Math.sin(lat), Math.cos(lat) * Math.sin(az), out);
+      const k = (j * W + i) * 4;
+      const low = Math.max(0, Math.min(1, lat / 0.16));   // the haze, up to about 9 degrees
+      for (let c = 0; c < 3; c++) {
+        const lit = 255 * Math.min(1, out[c]) ** (1 / 2.2);
+        img.data[k + c] = haze[c] * 255 * (1 - low) ** 2 + lit * (1 - (1 - low) ** 2);
+      }
+      img.data[k + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  tex.update();
+  tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+  return tex;
+}
+
+const asDrawnSky = new ImageProcessingConfiguration();       // painted as seen: not tone-mapped again
+asDrawnSky.toneMappingEnabled = false;
 function skyDome() {
   const dome = MeshBuilder.CreateSphere('sky', { diameter: 1500, segments: 24, sideOrientation: Mesh.BACKSIDE }, scene);
   const mat = new StandardMaterial('sky', scene);
   mat.disableLighting = true;
   mat.fogEnabled = false;
   mat.emissiveTexture = skyTextures.plaza;
+  mat.imageProcessingConfiguration = asDrawnSky;
   mat.diffuseColor = Color3.Black();
   mat.specularColor = Color3.Black();
   mat.backFaceCulling = false;
@@ -172,39 +221,46 @@ function skyDome() {
 
 // The sky is for the road; the truck is shown indoors.
 const sky = skyDome();
+behind([sky]);
 sky.setEnabled(false);
 const showroom = createShowroom(scene);
 const hemi = new HemisphericLight('hemi', new Vector3(0, 1, 0), scene);
 hemi.diffuse = Color3.FromHexString('#e6eef6');
 hemi.groundColor = Color3.FromHexString('#8a8780');
 hemi.specular = Color3.Black();
-hemi.intensity = 0.7;
-const sun = new DirectionalLight('sun', TO_SUN.scale(-1), scene);
-sun.position = TO_SUN.scale(30);
-sun.intensity = 2.0;
+const sun = new DirectionalLight('sun', TO_CANOPY.scale(-1), scene);
+// The sun's shadow, for the road: drawn every frame there, not at all indoors.
 const shadows = new ShadowGenerator(2048, sun);
 shadows.usePercentageCloserFiltering = true;
 shadows.filteringQuality = ShadowGenerator.QUALITY_LOW;
 shadows.bias = 0.0015;
 shadows.normalBias = 0.02;
+/**
+ * The two worlds' light. Indoors it comes from the softboxes overhead (its shadow is groundShadow.js's); on the coast
+ * from the sun.
+ */
+function lightWorld(big) {
+  const toSun = big ? TO_SUN_BIGSUR : TO_CANOPY;
+  sun.direction = toSun.scale(-1);
+  sun.position = pose.position.add(toSun.scale(30));
+  sun.intensity = big ? 2.6 : 0.5;
+  hemi.intensity = big ? 0.7 : 0.55;
+  scene.environmentTexture = environments[big ? 'bigsur' : 'showroom'] ?? null;
+}
+/** What the truck reflects in each world (environment.js). */
+const environments = {};
 sun.autoCalcShadowZBounds = true;
-/** In the showroom the shadow is drawn once; a door, window, gate or cover that moves asks for it again. */
+/** The showroom's soft shadow (groundShadow.js), drawn once; a door, window, gate or cover that moves asks for it again. */
+let groundShadow = null;
 let shadowStale = false;
 const shadowMoved = () => { shadowStale = true; };
 scene.onBeforeRenderObservable.add(() => {
   if (!shadowStale) return;
   shadowStale = false;
-  shadows.getShadowMap().resetRefreshCounter();
+  if (ride.world !== 'bigsur') groundShadow?.refresh();
 });
 
-// Brushed stainless is metallic: it shows whatever surrounds it, so the scene needs an environment.
-// A probe renders the showroom (or the road) once into a cube map for every metal surface to reflect.
-const probe = new ReflectionProbe('env', 128, scene);
-probe.position = new Vector3(0, 1.0, 0);
-probe.renderList.push(...showroom.envMeshes);
-probe.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
-scene.environmentTexture = probe.cubeTexture;
-scene.environmentIntensity = 0.9;
+scene.environmentIntensity = 1;
 
 // ---------------------------------------------------------------- the truck
 
@@ -227,7 +283,7 @@ const doors = {};
 const doorTargets = new Map();
 
 /** The model's version: both its files are cached for an hour at a stable path, so the app asks for this one. */
-const MODEL_V = '8ba259a57a10';
+const MODEL_V = '8e45745fe967';
 
 async function loadTruck() {
   const info = await (await fetch(`${BASE}models/cybertruck.json?v=${MODEL_V}`)).json();   // the json goes with its model: same version
@@ -239,24 +295,18 @@ async function loadTruck() {
   const root = container.meshes[0];
   root.parent = pose;
   for (const n of [...container.transformNodes, ...container.meshes]) n.computeWorldMatrix(true);
-  for (const m of container.meshes) {
-    if (m.getTotalVertices() > 0) shadows.addShadowCaster(m, false);
-  }
   // The cabin's baked light (assemble.py) comes as each cabin material's occlusion map: it dims the sun and
   // the sky light too, not just the reflections, so the cabin is shaded as the real one is.
-  // The probe's cube map isn't prefiltered: brushed metal read its plain mips, which show as blocky steps
-  // wherever the surroundings change brightness. Filtering it per pixel blurs it smoothly, as a real
-  // brushed finish does; 8 samples is enough for it and cheap enough for Quest.
   for (const mat of container.materials) {
     if (mat.name === 'windshield_clear') {
+      windshield = mat;
       // Clear head-on, with stronger reflections at the windshield's shallow viewing angle.
       mat.useLinearAlphaFresnel = true;
       mat.backFaceCulling = true;
     }
-    if (mat.ambientTexture) mat.ambientTextureImpactOnAnalyticalLights = 1;
-    if (mat.metallic >= 0.5 && !mat.reflectionTexture) {
-      mat.realTimeFiltering = true;
-      mat.realTimeFilteringQuality = Constants.TEXTURE_FILTERING_QUALITY_LOW;
+    if (mat.ambientTexture) {
+      mat.ambientTextureImpactOnAnalyticalLights = 1;
+      mat.ambientTextureStrength = 0.86;           // your eyes adjust to the cabin: its darkest corners aren't black
     }
   }
   // The json is in glTF's frame; the loader's root turns that into Babylon's.
@@ -269,9 +319,57 @@ async function loadTruck() {
   setUpWindows(byName);
   setUpTonneau(container, info);
   setUpHinged(container, info);
-  shadows.getShadowMap().refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
-  return { root, info, byName };
+  return { root, info, byName, meshes: container.meshes.filter((m) => m.getTotalVertices() > 0) };
 }
+
+// ---------------------------------------------------------------- how it's drawn
+
+/** The truck drawn in batches while it's whole (batch.js). */
+let batches = null;
+const BATCHED_OPENINGS = ['door_fl', 'door_fr', 'door_rl', 'door_rr', 'tailgate', 'bedlid', 'outlet_cover'];
+
+/** Once everything that gives a part its own material has run. */
+function setUpBatches() {
+  const { info, root, meshes, byName } = truck;
+  const moving = [...info.spin.nodes, ...info.steer.nodes, ...info.tonneau.slats, info.wiper?.node, ...info.yoke.parts].map((n) => n && byName(n)).filter(Boolean);
+  batches = createBatches(scene, {
+    meshes, root, moving,
+    opening: BATCHED_OPENINGS.map(byName).filter(Boolean),
+    // The wheel covers come off on their own; the yoke's parts turn with a pivot made on the first ride (drive.js).
+    keep: (m) => covers.some((c) => m === c || m.isDescendantOf(c)) || info.yoke.parts.some((n) => m.name.startsWith(n)),
+  });
+  const all = [...meshes, ...batches.meshes];
+  groundShadow = createGroundShadow(scene, { meshes: all, floor: showroom.plinthTop, parent: showroom.root });
+  // On the road the sun's shadow: what's outside, not the cabin's few hundred pieces.
+  sunShadowMap.renderList = all.filter((m) => !/_cabin$/.test(m.material?.name ?? '') || /_steel|_glass/.test(m.name));
+  scene.onBeforeRenderObservable.add(chooseBatches);
+  chooseBatches();
+}
+
+/** Shut up and whole, open, or in parts: which of the truck's meshes are drawn. */
+function chooseBatches() {
+  const apart = takingApart || parts?.offCount > 0 || parts?.running;
+  const open = Object.values(doors).some((d) => d.t > 0 || d.target > 0) || Object.values(hinged).some((h) => h.t > 0 || h.target > 0);
+  if (batches.set(apart ? 'parts' : open ? 'open' : 'shut')) shadowMoved();
+}
+
+/** The sun's shadow map on the road: drawn once a frame, before the eyes. (Left to Babylon it's drawn again for each
+ *  eye, in the middle of that eye's picture, which the headset's GPU then has to put away and fetch back.) */
+const sunShadowMap = shadows.getShadowMap();
+let shadowFrame = 0;
+sunShadowMap.refreshRate = 1e6;                      // only when asked (a rate of 0 would check every mesh was ready, every frame)
+sunShadowMap.getCustomRenderList = (face, list) => list.filter((m) => m.layerMask);
+scene.onBeforeRenderObservable.add(() => {
+  const list = scene.customRenderTargets, i = list.indexOf(sunShadowMap);
+  const on = ride.world === 'bigsur';
+  if (on && i < 0) list.push(sunShadowMap);
+  else if (!on && i >= 0) list.splice(i, 1);
+  // (From a seat, every fourth frame: it goes with the truck, which is all that casts one.)
+  if (on && (seat === 'outside' || ++shadowFrame % 4 === 0)) sunShadowMap.resetRefreshCounter();
+  // Babylon hands the scene's targets on to each of the headset's eyes and never takes them back, so every mirror was
+  // drawn again for each eye, and for each eye of its overlay: 13 of them a frame. Once a frame, before the eyes, is enough.
+  for (const eye of scene.activeCamera?.rigCameras ?? []) eye.customRenderTargets.length = 0;
+});
 
 
 // ---------------------------------------------------------------- see every part
@@ -1040,6 +1138,19 @@ scene.onPointerObservable.add((info) => {
     }
     return;
   }
+  const source = xrPointer ? rig?.xr.pointerSelection?.getXRControllerByPointerId(info.event.pointerId) : null;
+  if (source && cabHands?.holding(source.uniqueId)) return;      // its trigger is a pedal now
+  if (sitTo) sitIn(sitTo);
+  else if (!pressOn(pick, xrPointer)) return;
+  try {
+    source?.motionController?.pulse(0.4, 25);
+  } catch {}
+});
+
+/** Presses what's there: a button, or with `onScreens` a touchscreen. True if there was something. */
+function pressOn(pick, onScreens) {
+  const key = doorTargets.get(pick?.pickedMesh) ?? null;
+  const yokeKey = yokeControls?.targets.get(pick?.pickedMesh) ?? null;
   if (yokeKey) yokeControls.press(yokeKey);
   else if (key?.startsWith('tonneau:')) tonneauPress(key.slice(8));
   else if (key === 'tailgate:open') setTailgate(true);
@@ -1047,8 +1158,134 @@ scene.onPointerObservable.add((info) => {
   else if (key === 'window:driver') windowPress(driverKey(pick));
   else if (key?.startsWith('window:')) windowPress(key.slice(7));
   else if (key) toggleDoor(key);
-  else if (sitTo) sitIn(sitTo);
-  else if (xrPointer) screen?.tap(pick);
+  else if (onScreens && screen?.tap(pick)) return effects.play('tap', pick.pickedPoint), true;
+  else return false;
+  if (yokeKey !== 'horn' && !key?.startsWith('hinge:')) effects.play('click', pick.pickedPoint);
+  return true;
+}
+
+// ---------------------------------------------------------------- your hands on the yoke
+
+/** The yoke's pivot and the wheels it turns (drive.js), and what your hands do (hands.js). */
+let steeringGear = null;
+let cabHands = null;
+/** Let go of the yoke this long and it drives itself again (s). */
+const HAND_BACK_S = 1.5;
+/** on: you're driving. yoke: where you hold it. pedals: whether you've touched them since taking it (until then it
+ *  keeps its own speed). letGoAt: when you let go, or 0. */
+const hands = { on: false, yoke: 0, pedals: false, letGoAt: 0, parked: 0, parkedHeld: false };
+const PEDAL_TRAVEL = 0.06;
+
+const whole = () => !takingApart && !parts?.offCount && !parts?.running;
+function mayHold(source) {
+  if (seat !== 'driver' || !whole()) return false;
+  if (source && card.isCard(rig.xr.pointerSelection?.getMeshUnderPointer(source.uniqueId))) return false;   // it moves the card
+  return ride.world === 'showroom' || (ride.world === 'bigsur' && ride.drive.state.running);
+}
+
+/** You have it: yoke, an angle or null (it steers); push, -1 to 1 or null (it minds its speed). */
+function takeYoke(yoke, push) {
+  hands.letGoAt = 0;
+  if (!hands.on) {
+    hands.on = true;
+    effects.play('yours', steeringGear.yoke.centre);
+    if (inXr()) close();
+    else render();
+  }
+  ride.drive.hands = { yoke, push };
+}
+
+function handBack(chime = true) {
+  if (!hands.on) return;
+  hands.on = false;
+  if (ride.drive) ride.drive.hands = null;
+  if (chime) ride.drive?.sound.chime();
+  render();
+}
+
+/** Held in the headset, this frame: hands.js. */
+function yokeHeld({ turn, right, left }) {
+  if (ride.world === 'bigsur') {
+    if (!ride.drive.state.running) return;
+    if (!hands.on || hands.letGoAt) {
+      hands.yoke = ride.drive.state.yoke;
+      if (!hands.on) hands.pedals = false;
+    }
+    hands.yoke = Math.max(-YOKE_MAX, Math.min(YOKE_MAX, hands.yoke + turn));
+    const go = right ?? 0, stop = left ?? 0;
+    if (go > PEDAL_TRAVEL || stop > PEDAL_TRAVEL) hands.pedals = true;
+    takeYoke(hands.yoke, !hands.pedals ? null : stop > PEDAL_TRAVEL ? -stop : go > PEDAL_TRAVEL ? go : 0);
+  } else if (ride.world === 'showroom') {
+    hands.parkedHeld = true;
+    turnParked(hands.parked + turn);
+  }
+}
+
+function yokeLetGo() {
+  hands.parkedHeld = false;
+  if (!hands.on) return;
+  hands.letGoAt = performance.now() / 1000;
+  ride.drive.hands = { yoke: null, push: null };     // it has the lane at once, and the chime says so when it keeps it
+}
+
+/** Standing still the yoke still turns the wheels: it's all by wire. */
+function turnParked(yoke) {
+  hands.parked = Math.max(-YOKE_MAX, Math.min(YOKE_MAX, yoke));
+  const front = hands.parked / ratioAt(0);
+  steeringGear.set(front, rearFor(front, 0), hands.parked);
+}
+
+// W and S go and stop, A and D steer: the same on a computer.
+const keysDown = new Set();
+const DRIVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD'];
+const KEY_STEER = 1.5;                               // rad/s the keys turn the yoke
+addEventListener('keydown', (e) => {
+  if (!DRIVE_KEYS.includes(e.code) || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea')) return;
+  if (!inXr() && ride.world === 'bigsur' && mayHold()) keysDown.add(e.code);
+});
+addEventListener('keyup', (e) => keysDown.delete(e.code));
+addEventListener('blur', () => keysDown.clear());
+
+scene.onBeforeRenderObservable.add(() => {
+  const now = performance.now() / 1000, dt = engine.getDeltaTime() / 1000;
+  if (hands.on && (ride.world !== 'bigsur' || !ride.drive?.state.running || seat !== 'driver')) {
+    keysDown.clear();
+    handBack(false);                                 // stopped, arrived, or out of the seat
+  }
+  if (!inXr() && keysDown.size && ride.drive?.state.running) {
+    const way = keysDown.has('KeyD') - keysDown.has('KeyA'), push = keysDown.has('KeyW') - keysDown.has('KeyS');
+    if (!hands.on) Object.assign(hands, { pedals: false, yoke: ride.drive.state.yoke });
+    if (push) hands.pedals = true;
+    // As far round as the speed allows; let go of A and D and it steers itself down the lane.
+    const most = 1.2 - 0.8 * Math.min(1, ride.drive.state.v / 25);
+    hands.yoke = way ? Math.max(-most, Math.min(most, hands.yoke + way * KEY_STEER * dt)) : ride.drive.state.yoke;
+    takeYoke(way ? hands.yoke : null, hands.pedals ? push : null);
+  } else if (!inXr() && hands.on && !hands.letGoAt) yokeLetGo();
+  if (hands.on && hands.letGoAt && now - hands.letGoAt > HAND_BACK_S) handBack();
+  if (hands.parked && !hands.parkedHeld && ride.world === 'showroom') turnParked(Math.abs(hands.parked) < 0.01 ? 0 : hands.parked * Math.exp(-dt * 5));
+});
+
+// ---------------------------------------------------------------- the truck's sounds
+
+/** The door latches, the motors and the clicks (effects.js), heard as things move. */
+const effects = createEffects(scene);
+const moved = new Map();
+scene.onBeforeRenderObservable.add(() => {
+  const follow = (key, t, node, opens, shuts) => {
+    const was = moved.get(key) ?? t;
+    moved.set(key, t);
+    if (was === 0 && t > 0) effects.play(opens, node);
+    else if (was > 0 && t === 0) effects.play(shuts, node);
+    return t !== was;
+  };
+  for (const [key, d] of Object.entries(doors)) follow(`door:${key}`, d.t, d.node, 'unlatch', 'shut');
+  for (const [key, h] of Object.entries(hinged)) {
+    const moving = follow(`hinge:${key}`, h.t, h.node, 'unlatch', 'clunk');
+    if (key === 'tailgate') effects.motor('tailgate', 'gate', moving && h.target > 0, h.node);
+  }
+  for (const [key, w] of Object.entries(panes)) effects.motor(`window:${key}`, 'window', !!w.dir || (w.drop > 0 && w.drop < 1), w.door);
+  const slat = tonneau.slats[0]?.node;
+  if (slat) effects.motor('tonneau', 'tonneau', !!tonneau.dir, slat);
 });
 
 // ---------------------------------------------------------------- mirrors
@@ -1057,17 +1294,19 @@ scene.onPointerObservable.add((info) => {
  * The rear-view and door mirrors show what's behind: a small camera at each glass looks back, and its picture is
  * drawn on the glass (the model's mirror_glass and door_f*_mirrorglass carry UVs across each pane). A render
  * target draws every mesh it's given, so each mirror is given only what's inside its own view; and they take
- * turns, one a frame, only while you're in a seat: about a fifth of a second view's cost, not three.
+ * turns, only while you're in a seat and facing them: on a headset all three every frame took a quarter of it.
  */
+const inCabin = (m) => /_cabin$/.test(m.material?.name ?? '');
 const MIRRORS = [
-  // name, picture size, vertical field of view, and how far it's turned out from straight back (radians, + to the truck's left)
+  // name, picture size, what it can see (the headset draws only that), vertical field of view, and how far it's turned out from straight back (radians, + to the truck's left)
   // The cab's back wall is solid in the model, so the rear-view looks down a little, at the back seats and whoever sits there.
-  { name: 'int_mirror_glass', w: 448, h: 100, fov: 0.2, out: 0, down: 0.1 },
-  { name: 'door_fl_mirrorglass', w: 224, h: 224, fov: 0.36, out: 0.14, down: 0.06 },
-  { name: 'door_fr_mirrorglass', w: 224, h: 224, fov: 0.36, out: -0.14, down: 0.06 },
+  { name: 'int_mirror_glass', w: 448, h: 100, fov: 0.2, out: 0, down: 0.1, sees: (m) => m.renderingGroupId === 0 },
+  { name: 'door_fl_mirrorglass', w: 224, h: 224, fov: 0.36, out: 0.14, down: 0.06, sees: (m) => !inCabin(m) },
+  { name: 'door_fr_mirrorglass', w: 224, h: 224, fov: 0.36, out: -0.14, down: 0.06, sees: (m) => !inCabin(m) },
 ];
 const mirrors = [];
-let mirrorTurn = 0;
+let mirrorTurn = 0, mirrorFrame = 0;
+const MIRROR_FACING = Math.cos(1.05);                // a headset sees about 55 degrees to each side
 const asDrawn = new ImageProcessingConfiguration();
 asDrawn.toneMappingEnabled = false;
 
@@ -1086,10 +1325,25 @@ function setUpMirrors(byName) {
     rtt.refreshRate = 1;
     rtt.clearColor = scene.clearColor;
     const planes = Frustum.GetPlanes(Matrix.Identity());
-    rtt.renderListPredicate = (m) => m.isEnabled() && m.isVisible && !skip.has(m) && m.renderingGroupId === 0 && m.name !== 'xr-fade' && m.isInFrustum(planes);
+    // Its own list, worked out once a frame. (Not a renderListPredicate: that empties and refills the target's list,
+    // and Babylon takes an emptied list to mean the lights changed, so every material in the scene was worked out
+    // again for every draw: 230 of them a frame, most of a headset's frame time in a seat.)
+    const list = [];
+    let listed = -1;
+    rtt.renderList = [];
+    rtt.getCustomRenderList = () => {
+      if (listed === scene.getFrameId()) return list;
+      listed = scene.getFrameId();
+      Frustum.GetPlanesToRef(cam.getTransformationMatrix(true), planes);
+      list.length = 0;
+      for (const m of scene.meshes) {
+        if (m.layerMask && m.visibility && m.isVisible && m.renderingGroupId <= 0 && m.isEnabled() && !skip.has(m) && m.name !== 'xr-fade'
+          && m.getTotalVertices() && spec.sees(m) && m.isInFrustum(planes)) list.push(m);
+      }
+      return list;
+    };
     rtt.onBeforeRenderObservable.add(() => {
       rtt.clearColor = scene.clearColor;
-      Frustum.GetPlanesToRef(cam.getTransformationMatrix(true), planes);
     });
     const mat = new StandardMaterial(`${spec.name}-mat`, scene);
     mat.disableLighting = true;
@@ -1116,7 +1370,15 @@ scene.onBeforeRenderObservable.add(() => {
     if (i >= 0) list.splice(i, 1);
   }
   if (!mirrors.length || seat === 'outside') return;
-  const m = mirrors[mirrorTurn++ % mirrors.length];
+  // Every other frame on the move, a few times a second parked; and only a mirror you're facing.
+  if (++mirrorFrame % (ride.world === 'bigsur' ? 2 : 8)) return;
+  const head = scene.activeCamera.globalPosition, ahead = scene.activeCamera.getForwardRay(1).direction;
+  const m = mirrors.map((_, i) => mirrors[(mirrorTurn + 1 + i) % mirrors.length]).find(({ glass }) => {
+    const to = glass.getBoundingInfo().boundingBox.centerWorld.subtract(head);
+    return glass.isEnabled() && Vector3.Dot(to, ahead) > MIRROR_FACING * to.length();
+  });
+  if (!m) return;
+  mirrorTurn = mirrors.indexOf(m);
   const world = pose.computeWorldMatrix(true);
   const back = Vector3.TransformNormal(new Vector3(0, 0, -1), world).normalize();
   const up = Vector3.TransformNormal(Vector3.Up(), world).normalize();
@@ -1211,17 +1473,23 @@ function applyGlows() {
 /**
  * The windows, each tinted as the new truck's glass is (the model's materials carry the factory light transmission:
  * front side glass 72%, rear side 23%, roof 3%; each door pane has its own copy, for its clip plane). From outside
- * they show as they are. From a seat the eye has adjusted to the tint, so the view out is kept close to clear: no
+ * the eye is set for the bright hall or the sky, which the cabin is several times darker than: the glass passes
+ * half of what's inside, and what it reflects stands out. From a seat the eye has adjusted to the tint, so the view out is kept close to clear: no
  * pane is darker than 0.35. The B-pillar glass between the doors is opaque black and stays so.
  */
-let roofGlass = null;
+let roofGlass = null, windshield = null, windshieldTint = null;
 const restAlpha = new Map();
 function updateGlass() {
   const alpha = (mat) => {
     if (!restAlpha.has(mat)) restAlpha.set(mat, mat.alpha);
-    return seat === 'outside' ? restAlpha.get(mat) : Math.min(restAlpha.get(mat), 0.35);
+    return seat === 'outside' ? 1 - (1 - restAlpha.get(mat)) * 0.55 : Math.min(restAlpha.get(mat), 0.35);
   };
-  if (roofGlass) roofGlass.alpha = alpha(roofGlass);
+  for (const mat of [roofGlass, windshield]) if (mat) mat.alpha = alpha(mat);
+  // The windshield's own tint, deep from outside: a light one would lay a milky veil over what's behind it.
+  if (windshield) {
+    windshieldTint ??= windshield.albedoColor.clone();
+    windshield.albedoColor = seat === 'outside' ? windshieldTint.scale(0.12) : windshieldTint;
+  }
   for (const w of Object.values(panes)) w.mat.alpha = alpha(w.mat);
 }
 
@@ -1511,13 +1779,16 @@ function fetchRide() {
 }
 
 function loadBigSur() {
-  ride.loading ??= fetchRide().then((files) => buildBigSur(scene, files, (f) => {
-    ride.built = f;
-    showProgress();
+  ride.loading ??= fetchRide().then((files) => buildBigSur(scene, files, {
+    behind,
+    onStep: (f) => {
+      ride.built = f;
+      showProgress();
+    },
   })).then((world) => {
     ride.bigsur = world;
     // Made in the showroom, while the truck stands unturned on the turntable: the yoke and screen are measured there.
-    ride.drive = createDrive(scene, { pose, truckInfo: truck.info, nodes: truck.byName, screen, road: world.road, windows: windowOpenings });
+    ride.drive = createDrive(scene, { pose, truckInfo: truck.info, nodes: truck.byName, gear: steeringGear, screen, road: world.road, windows: windowOpenings });
     return world;
   });
   return ride.loading;
@@ -1548,18 +1819,7 @@ function applyWorld(to) {
   scene.fogDensity = big ? FOG_BIGSUR : 0;
   if (big) ride.drive.reset();
   else ride.drive.park();
-  const toSun = big ? TO_SUN_BIGSUR : TO_SUN;
-  sun.direction = toSun.scale(-1);
-  sun.position = pose.position.add(toSun.scale(30));
-  // The truck moves on the road, so its shadow is drawn every frame there.
-  const map = shadows.getShadowMap();
-  map.refreshRate = big ? 1 : RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
-  map.resetRefreshCounter();
-  // The steel reflects whichever world it's in.
-  probe.position = pose.position.add(new Vector3(0, 1, 0));
-  probe.renderList.length = 0;
-  probe.renderList.push(...(big ? [sky, ...ride.bigsur.root.getChildMeshes().filter((m) => !m.isBlocked)] : showroom.envMeshes));
-  probe.cubeTexture.resetRefreshCounter();
+  lightWorld(big);
   updateTeleport();
 }
 
@@ -1674,6 +1934,8 @@ async function startRide() {
     applyWorld('bigsur');
     // Behind the fade, until the coast draws complete (it was prepared ahead, so this is short).
     await coastReady();
+    // Nothing about the land's materials changes after this: the headset is spared working them out for every draw.
+    for (const m of ride.bigsur.root.getChildMeshes()) m.material?.freeze();
   });
   cardOpen = !inXr();
   render();
@@ -1875,9 +2137,9 @@ function rideContent() {
   }
   return {
     kicker,
-    title: st.running ? 'Driving itself south' : 'Ready',
-    body: 'From Bixby Creek Bridge over Hurricane Point to the Little Sur River: 5 km of the real road, on its real heights. Stay seated and let it drive, or stop to get out; the centre screen shows the lane, the path it plans and the map.',
-    fact: inXr() ? 'A or X opens and closes this menu. Press a door’s button to stop and open it.' : credits,
+    title: hands.on ? 'You’re driving' : st.running ? 'Driving itself south' : 'Ready',
+    body: `From Bixby Creek Bridge over Hurricane Point to the Little Sur River: 5 km of the real road, on its real heights. Let it drive, or take the yoke yourself: ${inXr() ? 'hold it with the grips, right trigger to go, left to brake' : 'W and S to go and brake, A and D to steer'}. Let go and it drives itself again.`,
+    fact: inXr() ? 'A or X opens and closes this menu. Touch the screen and the buttons with your finger.' : credits,
     actions: [
       ...seats,
       ...(st.running ? [{ label: 'Stop here', onClick: () => stopHere() }] : []),
@@ -1893,6 +2155,9 @@ async function start() {
     world: ride.world, s: ride.drive ? Math.round(ride.drive.state.s) : undefined, v: ride.drive ? +ride.drive.state.v.toFixed(1) : undefined,
     tonneau: +tonneau.u.toFixed(2), tailgate: +(hinged.tailgate?.t ?? 0).toFixed(2),
     doorsOpen: Object.entries(doors).filter(([, d]) => d.target > 0.5).map(([k]) => k).join(',') }));
+  // Before the truck, so its materials compile once, against the light they're shown in.
+  [environments.showroom, environments.bigsur] = await Promise.all([createEnvironment(scene, 'studio', studioLight, STUDIO_ROOM), createEnvironment(scene, 'coast', coastLight)]);
+  lightWorld(false);
   truck = await loadTruck();
   // Only the door buttons, the screens and (from the driver's seat) the yoke's controls take the pointer:
   // the rest of the dash would catch presses meant for the card.
@@ -1918,7 +2183,9 @@ async function start() {
   roofGlass = truck.root.getChildMeshes().find((m) => m.name === 'roof_glass')?.material ?? null;
   setUpSeatSpots();
   for (const m of truck.root.getChildMeshes()) m.isPickable = doorTargets.has(m) || screen.meshes.includes(m);
+  steeringGear = createSteeringGear(scene, { truckInfo: truck.info, nodes: truck.byName });
   setUpParts();
+  setUpBatches();
   if (yokeControls) {
     yokeControls.active = false;
     scene.onBeforeRenderObservable.add(() => {
@@ -1995,6 +2262,25 @@ async function start() {
     // A, X or the menu button: the card in front of you, or away when it's already there.
     createMenuControls(scene, rig, card, { open, close });
     setUpGrab(rig);
+    cabHands = createCabHands(scene, rig, {
+      frame: pose,
+      yoke: steeringGear.yoke,
+      on: {
+        inside: inXr,
+        mayHold,
+        held: yokeHeld,
+        letGo: yokeLetGo,
+        // A finger presses the buttons themselves (a door's is inside a far bigger target, for the ray).
+        touchable: (m) => m.isPickable && m.isEnabled() && !takingApart
+          && (screen.meshes.includes(m) || yokeControls?.targets.has(m) || (doorTargets.has(m) && !(m.name.endsWith('-target') && doors[doorTargets.get(m)]) && !doorTargets.get(m).startsWith('hinge:'))),
+        // (nothing that opens while it's moving: a hand waved by the door isn't asking it to stop)
+        touch: (pick) => {
+          const key = doorTargets.get(pick.pickedMesh);
+          if (key && !key.startsWith('window:') && ride.world === 'bigsur' && !ride.drive.stopped) return false;
+          return pressOn(pick, true);
+        },
+      },
+    });
   }
 
   continueInVr(rig, ui.vr);
@@ -2034,4 +2320,4 @@ start().catch((err) => {
 });
 
 // For automated checks in a browser.
-window.__cyb = { get parts() { return parts; }, get presence() { return presence; }, setTakingApart, get yoke() { return yokeControls; }, controls: screenControls, mirrors, scene, camera, sitIn, startRide, endRide, stopHere, stepOutOnRoad, driveOn, open, close, ride, pose, toggleCovers, toggleDoor, setDoorsAll, tonneauPress, tonneau, hinged, setTailgate, hingePress, get doors() { return doors; }, get eyes() { return eyes; }, get truck() { return truck; }, get screen() { return screen; } };
+window.__cyb = { get batches() { return batches; }, get parts() { return parts; }, get presence() { return presence; }, setTakingApart, get yoke() { return yokeControls; }, hands, yokeHeld, yokeLetGo, effects, get rig() { return rig; }, get gear() { return steeringGear; }, controls: screenControls, mirrors, scene, camera, sitIn, startRide, endRide, stopHere, stepOutOnRoad, driveOn, open, close, ride, pose, toggleCovers, toggleDoor, setDoorsAll, tonneauPress, tonneau, hinged, setTailgate, hingePress, get doors() { return doors; }, get eyes() { return eyes; }, get truck() { return truck; }, get screen() { return screen; } };

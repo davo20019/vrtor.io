@@ -33,6 +33,16 @@ const HEART = { name: 'The heart', code: 'hrt', service: 'HRT' };
 const MONA = { name: 'Mona Lisa', code: 'mona', service: 'MONA' };
 // David's Coronation of Napoleon at its real size, in its frame on the Salle Daru's red wall (apps/sacre).
 const SACRE = { name: 'The Coronation of Napoleon', code: 'sacre', service: 'SACRE' };
+// Van Gogh's Starry Night at its real size in a gallery like MoMA's (apps/starry).
+const STARRY = { name: 'The Starry Night', code: 'starry', service: 'STARRY' };
+// Leonardo's Last Supper on its wall in Milan (apps/cena).
+const CENA = { name: 'The Last Supper', code: 'cena', service: 'CENA' };
+// Michelangelo's David at its real size in the Accademia (apps/david).
+const DAVID = { name: "Michelangelo's David", code: 'david', service: 'DAVID' };
+// Munch's Scream in the National Museum's Munch room (apps/scream).
+const SCREAM = { name: 'The Scream', code: 'scream', service: 'SCREAM' };
+// Hokusai's Great Wave, in a frame and in your hands (apps/wave).
+const WAVE = { name: 'The Great Wave', code: 'wave', service: 'WAVE' };
 // Khufu's pyramid at its real size, course by course from Petrie's survey, inside and out (apps/giza).
 const GIZA = { name: 'The Great Pyramid', code: 'giza', service: 'GIZA' };
 // The Great Wall at Huanghuacheng: walk the wall on its real ridge (apps/wall).
@@ -167,6 +177,38 @@ export const SUBJECTS = {
   'sacre-de-napoleon': SACRE,
   napoleon: SACRE,
   couronnement: SACRE,
+
+  starry: STARRY,
+  'starry-night': STARRY,
+  starrynight: STARRY,
+  'the-starry-night': STARRY,
+  'van-gogh': STARRY,
+  vangogh: STARRY,
+
+  cena: CENA,
+  'last-supper': CENA,
+  lastsupper: CENA,
+  'the-last-supper': CENA,
+  cenacolo: CENA,
+  'ultima-cena': CENA,
+  'la-ultima-cena': CENA,
+
+  david: DAVID,
+  michelangelo: DAVID,
+  'the-david': DAVID,
+
+  scream: SCREAM,
+  'the-scream': SCREAM,
+  munch: SCREAM,
+  skrik: SCREAM,
+  'el-grito': SCREAM,
+
+  wave: WAVE,
+  'great-wave': WAVE,
+  greatwave: WAVE,
+  'the-great-wave': WAVE,
+  hokusai: WAVE,
+  kanagawa: WAVE,
 
   giza: GIZA,
   pyramid: GIZA,

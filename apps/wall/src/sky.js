@@ -24,7 +24,7 @@ export function createSky(scene){
       for(let k=0;k<3;k++){
         const key=['r','g','b'][k];
         const base=(zenith[key]+(horizon[key]-zenith[key])*haze)*(1+below*.35);
-        colors[j+k]=Math.min(1,base+glow[key]*scatter);
+        colors[j+k]=base+(glow[key]-base)*Math.min(1,scatter*1.6);
       }
       colors[j+3]=1;
     }

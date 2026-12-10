@@ -85,6 +85,8 @@ function noiseTexture(scene) {
 
 const FRAGMENT_DEFS = `
 #ifdef BODY_DETAIL
+// How open this point is to the light (1: nothing near it), set below and used again once the light is worked out.
+float bodyOpen = 1.0;
 varying vec3 vBodyP;
 uniform sampler2D bodyNoise;
 #ifdef BODY_FIBRE
@@ -138,6 +140,20 @@ const FRAGMENT_MAIN = `
   tone *= 1.0 - 0.6 * tendon;
 #endif
   surfaceAlbedo *= tint * (1.0 + tone * (h - 0.5) * 2.0) * (1.0 + bodyDetailK.w * (blotch - 0.5) * 2.0);
+#ifdef BODY_SKIN
+  // Skin isn't one colour: blood shows through it in patches a few centimetres wide, redder here, sallower there.
+  vec3 ws = nB * nB;
+  float flush = bodyTap(bp.zy * 2.3).w * ws.x + bodyTap(bp.xz * 2.3 + 0.2).w * ws.y + bodyTap(bp.xy * 2.3 + 0.6).w * ws.z;
+  surfaceAlbedo *= mix(vec3(1.03, 1.01, 0.96), vec3(1.0, 0.86, 0.82), smoothstep(0.3, 0.72, flush));
+#endif
+  // The film over tissue (a muscle's epimysium, an organ's serous coat): clear face on, a pale sheen at a slant.
+  float slant = 1.0 - abs(dot(normalize(vEyePosition.xyz - vPositionW), normalW));
+  surfaceAlbedo = mix(surfaceAlbedo, bodyDetailF.rgb, bodyDetailF.a * slant * slant);
+#if defined(VERTEXCOLOR) || defined(INSTANCESCOLOR) && defined(INSTANCES)
+  // The creases between one part and the next: darker, and warmer, as the light in them has come off flesh.
+  bodyOpen = mix(1.0, 0.3 + 0.7 * vColor.a, bodyDetailL.x);
+  surfaceAlbedo *= pow(vec3(bodyOpen), bodyDetailL.yzw);
+#endif
 #ifdef NORMAL
   // The relief's slope along the surface, from its slope in the body's space (Mikkelsen's derivative bump).
   vec3 dWx = dFdx(vPositionW), dWy = dFdy(vPositionW);
@@ -149,13 +165,38 @@ const FRAGMENT_MAIN = `
 }
 #endif`;
 
+// Nothing shines in a crease that no light gets into.
+const FRAGMENT_END = `
+#ifdef BODY_DETAIL
+#ifdef REFLECTION
+finalRadianceScaled *= bodyOpen;
+#endif
+#ifdef SPECULARTERM
+finalSpecularScaled *= bodyOpen;
+#endif
+#endif`;
+
+/** How much of the light worked out for the whole body is used: all of it, or none when a part is shown alone. */
+let wholeLight = 1;
+export function setWholeLight(scene, k) {
+  if (k === wholeLight) return;
+  wholeLight = k;
+  for (const m of scene.materials) {
+    if (!detailOf(m)) continue;
+    m.unfreeze();
+    m.freeze();
+  }
+}
+
 class DetailPlugin extends MaterialPluginBase {
-  constructor(material, kind, tendonTint) {
-    super(material, 'BodyDetail', 220, { BODY_DETAIL: false, BODY_DETAIL_BATCH: false, BODY_FIBRE: false }, true, true);
+  constructor(material, kind, { tendonTint, film = [1, 1, 1, 0], crease = [1, 1, 1] } = {}) {
+    super(material, 'BodyDetail', 220, { BODY_DETAIL: false, BODY_DETAIL_BATCH: false, BODY_FIBRE: false, BODY_SKIN: false }, true, true);
     this.kind = kind;
     this.k = KINDS[kind];
     this.fibre = kind === 'fibre' || kind === 'cord';
     this.tendonTint = tendonTint ?? [1, 1, 1];
+    this.film = film;
+    this.crease = crease;
   }
   getClassName() {
     return 'BodyDetail';
@@ -164,6 +205,7 @@ class DetailPlugin extends MaterialPluginBase {
     defines.BODY_DETAIL = true;
     defines.BODY_DETAIL_BATCH = !!mesh?.metadata?.batch;
     defines.BODY_FIBRE = this.fibre;
+    defines.BODY_SKIN = this.kind === 'skin';
   }
   getAttributes(attributes, scene, mesh) {
     if (!mesh?.metadata?.batch) attributes.push(P_ATTR);
@@ -174,14 +216,16 @@ class DetailPlugin extends MaterialPluginBase {
   }
   getUniforms() {
     return {
-      ubo: [{ name: 'bodyDetailK', size: 4, type: 'vec4' }, { name: 'bodyDetailT', size: 4, type: 'vec4' }],
-      fragment: '#ifdef BODY_DETAIL\nuniform vec4 bodyDetailK;\nuniform vec4 bodyDetailT;\n#endif',
+      ubo: [{ name: 'bodyDetailK', size: 4, type: 'vec4' }, { name: 'bodyDetailT', size: 4, type: 'vec4' }, { name: 'bodyDetailF', size: 4, type: 'vec4' }, { name: 'bodyDetailL', size: 4, type: 'vec4' }],
+      fragment: '#ifdef BODY_DETAIL\nuniform vec4 bodyDetailK;\nuniform vec4 bodyDetailT;\nuniform vec4 bodyDetailF;\nuniform vec4 bodyDetailL;\n#endif',
     };
   }
   bindForSubMesh(uniformBuffer, scene) {
     const k = this.k, t = this.tendonTint;
     uniformBuffer.updateFloat4('bodyDetailK', k.tile, k.amp, k.tone, k.blotch);
     uniformBuffer.updateFloat4('bodyDetailT', t[0], t[1], t[2], k.stretch);
+    uniformBuffer.updateFloat4('bodyDetailF', ...this.film);
+    uniformBuffer.updateFloat4('bodyDetailL', wholeLight, ...this.crease);
     uniformBuffer.setTexture('bodyNoise', noiseTexture(scene));
   }
   getCustomCode(type) {
@@ -211,14 +255,18 @@ vBodyFibre = ${F_ATTR};
 #endif`,
       };
     }
-    return { CUSTOM_FRAGMENT_DEFINITIONS: FRAGMENT_DEFS, CUSTOM_FRAGMENT_BEFORE_LIGHTS: FRAGMENT_MAIN };
+    return { CUSTOM_FRAGMENT_DEFINITIONS: FRAGMENT_DEFS, CUSTOM_FRAGMENT_BEFORE_LIGHTS: FRAGMENT_MAIN, CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: FRAGMENT_END };
   }
 }
 
-/** Gives `material` the surface of `kind`. tendonTint: what a muscle's colour is multiplied by where it is tendon. */
-export function addDetail(material, kind, tendonTint) {
+/**
+ * Gives `material` the surface of `kind`. tendonTint: what a muscle's colour is multiplied by where it is tendon.
+ * film: the colour (linear) and strength of the film over it, seen at a slant. crease: how fast each of red, green and
+ * blue goes in a crease (1 as the light does; less, and that colour is left over).
+ */
+export function addDetail(material, kind, options) {
   noiseTexture(material.getScene());
-  return new DetailPlugin(material, kind, tendonTint);
+  return new DetailPlugin(material, kind, options);
 }
 
 const detailOf = (material) => material?.pluginManager?.getPlugin('BodyDetail') ?? null;

@@ -596,3 +596,11 @@ start().catch((err) => {
 
 // For automated checks in a browser.
 window.__hrt = { get blood() { return blood; }, scene, camera, parts, setCut, setSize, pick: (id) => pickMesh(parts.get(id)?.mesh), content: () => content(), at, get clock() { return clock; }, set clock(v) { clock = v; }, pause: () => { playing = false; } };
+
+// How far up the buttons reach (they wrap onto rows on a phone), so the card stays above them.
+{
+  const bar = document.querySelector('.bar');
+  const measure = () => document.documentElement.style.setProperty('--bar-top', `${Math.ceil(innerHeight - bar.getBoundingClientRect().top)}px`);
+  new ResizeObserver(measure).observe(bar);
+  addEventListener('resize', measure);
+}

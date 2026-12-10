@@ -12,17 +12,13 @@ import {
   ArcRotateCamera,
   Color3,
   Color4,
-  Constants,
   DirectionalLight,
   Engine,
-  HemisphericLight,
   ImageProcessingConfiguration,
   Matrix,
   Plane,
   PointerEventTypes,
   Quaternion,
-  ReflectionProbe,
-  RenderTargetTexture,
   Scene,
   TransformNode,
   Vector3,
@@ -33,10 +29,11 @@ import { canSpeak, loadLearning, speak } from './learn.js';
 import { QUIZ, TOURS } from './tours.js';
 import { setLite } from './tissues.js';
 import { createRoom, PLINTH_TOP } from './room.js';
+import { createStudio } from './studio.js';
 import './style.css';
 
 const BASE = import.meta.env.BASE_URL;
-const MODEL_V = '12';
+const MODEL_V = '13';
 const $ = (sel) => document.querySelector(sel);
 const canvas = $('#scene');
 const ui = {
@@ -74,9 +71,10 @@ const scene = new Scene(engine);
 scene.clearColor = Color4.FromHexString('#121012ff');
 const ip = scene.imageProcessingConfiguration;
 ip.toneMappingEnabled = true;
-ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-ip.exposure = 1.15;
-ip.contrast = 1.1;
+// Khronos's neutral curve: the film-like one turned muscle's red-brown to crimson.
+ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_KHR_PBR_NEUTRAL;
+ip.exposure = 1.0;
+ip.contrast = 1.0;
 scene.skipPointerMovePicking = false;
 
 const camera = new ArcRotateCamera('orbit', Math.PI / 2, 1.35, 3.1, new Vector3(0, 1.05, 0), scene);
@@ -98,30 +96,21 @@ const VIEW_LOW = 0.05;
 const VIEW_HIGH = 1.85;
 
 const room = createRoom(scene);
-const hemi = new HemisphericLight('hemi', new Vector3(0, 1, 0.2), scene);
-hemi.diffuse = Color3.FromHexString('#f1e9e2');
-hemi.groundColor = Color3.FromHexString('#3a3230');
-hemi.specular = Color3.Black();
-hemi.intensity = 0.7;
 // The key light, high and to the front left, as over a dissection table: the forms read, the hollows go dark.
 const TO_KEY = new Vector3(-0.45, 0.8, 0.55).normalize();
 const key = new DirectionalLight('key', TO_KEY.scale(-1), scene);
 key.position = TO_KEY.scale(10);
-key.intensity = 2.2;
+key.intensity = 2.4;
 key.diffuse = Color3.FromHexString('#fff4ea');
 // A cool rim from behind, so the silhouette separates from the dark room.
 const rim = new DirectionalLight('rim', new Vector3(0.3, -0.35, 1).normalize(), scene);
-rim.intensity = 0.9;
+rim.intensity = 0.75;
 rim.diffuse = Color3.FromHexString('#d6e2ff');
 rim.specular = Color3.FromHexString('#d6e2ff');
 
-// Wet tissue shows what surrounds it: the room rendered once into a cube map.
-const probe = new ReflectionProbe('env', 128, scene);
-probe.position = new Vector3(0, 1.2, 0);
-probe.renderList.push(...room.envMeshes);
-probe.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
-scene.environmentTexture = probe.cubeTexture;
-scene.environmentIntensity = 0.9;
+// Wet tissue shows what surrounds it: a studio's soft boxes (studio.js).
+scene.environmentIntensity = 0.95;
+const studio = createStudio(scene).catch((err) => console.warn('[bdy] no studio light', err));
 
 const stand = new TransformNode('body', scene);
 stand.position.y = PLINTH_TOP;
@@ -689,6 +678,10 @@ function render() {
       const to = target.subtract(head);
       to.y = 0;
       if (to.lengthSquared() > 0.0001) forward = rotateY(to.normalize(), -0.6);
+    } else {
+      // Beside the body, not in front of it, for someone who's looking at it.
+      const to = new Vector3(-head.x, 0, -head.z);
+      if (to.length() > 0.5 && Vector3.Dot(to.normalize(), forward) > 0.75) forward = rotateY(to, -0.6);
     }
     card.place(head, forward, target);
     return;
@@ -1013,11 +1006,7 @@ async function start() {
       if (name === 'build') ui.pct.textContent = `Building ${Math.round(p * 100)}%`;
     },
   });
-  for (const mat of Object.values(scene.materials)) {
-    if (mat.realTimeFiltering === undefined) continue;
-    mat.realTimeFiltering = true;
-    mat.realTimeFilteringQuality = Constants.TEXTURE_FILTERING_QUALITY_LOW;
-  }
+  await studio;
   setLayer(layer);
   stage('layer');
   learn = await loadLearning(body, MODEL_V);
@@ -1040,8 +1029,11 @@ async function start() {
     if (await xrSupported()) {
       rig = await createXr(scene, {
         floorMeshes: room.floors,
-        start: { position: new Vector3(0, 0, 1.1), lookAt: new Vector3(0, 1.2, 0) },
+        // Far enough back to see him from head to foot.
+        start: { position: new Vector3(0, 0, 1.5), lookAt: new Vector3(0, 1.2, 0) },
         maxResolution: 1.3,
+        near: false,
+        handColors: { base: Color3.FromHexString('#2b2422'), fresnel: Color3.FromHexString('#ffd9b0'), fingerColor: Color3.FromHexString('#4a3d38'), tipFresnel: Color3.FromHexString('#fff0dc') },
       });
     }
   } catch (err) {
@@ -1060,6 +1052,7 @@ async function start() {
       document.body.classList.toggle('in-xr', entered);
       // Two eyes at 72-90 Hz: the clear coat's second specular lobe is the first thing to go.
       setLite(scene, entered);
+      body.batches.setHeadset(entered);
       framesSinceEnter = entered ? 0 : -1;
       if (!entered) render();
     });

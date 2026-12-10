@@ -53,7 +53,7 @@ function stand(b, frame, t, segments) {
   const sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
   const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
   const neg = (v) => v.map((x) => -x);
-  for (const { s0, s1, solid, ends = true } of segments) {
+  for (const { s0, s1, solid, ends = true, arc } of segments) {
     for (const iv of solid) {
       const [l0, h0, l1, h1] = iv.length === 4 ? iv : [iv[0], iv[1], iv[0], iv[1]];
       const at = (s, h, o) => frame(s, h, o * t / 2);
@@ -62,7 +62,9 @@ function stand(b, frame, t, segments) {
         b.quad(at(s0, l0, o), at(s1, l1, o), at(s1, h1, o), at(s0, h0, o), o > 0 ? side : neg(side), [[s0, l0], [s1, l1], [s1, h1], [s0, h0]]);
       }
       b.quad(at(s0, h0, 1), at(s1, h1, 1), at(s1, h1, -1), at(s0, h0, -1), [0, 1, 0], [[s0, 0], [s1, 0], [s1, t], [s0, t]]);
-      b.quad(at(s0, l0, 1), at(s1, l1, 1), at(s1, l1, -1), at(s0, l0, -1), [0, -1, 0], [[s0, 0], [s1, 0], [s1, t], [s0, t]]);
+      // Underneath: under an arch, the bricks run through the wall and their courses round the curve.
+      const under = unit([along[0] * along[1], along[1] * along[1] - 1, along[2] * along[1]]);
+      b.quad(at(s0, l0, 1), at(s1, l1, 1), at(s1, l1, -1), at(s0, l0, -1), under, arc && iv.length === 4 ? [[0, arc[0]], [0, arc[1]], [t, arc[1]], [t, arc[0]]] : [[s0, 0], [s1, 0], [s1, t], [s0, t]]);
       if (ends) {
         b.quad(at(s0, l0, 1), at(s0, l0, -1), at(s0, h0, -1), at(s0, h0, 1), neg(along), [[0, l0], [t, l0], [t, h0], [0, h0]]);
         b.quad(at(s1, l1, 1), at(s1, l1, -1), at(s1, h1, -1), at(s1, h1, 1), along, [[0, l1], [t, l1], [t, h1], [0, h1]]);
@@ -79,9 +81,9 @@ function pierced(w, lo, h, holes) {
     const a = q.x - q.w / 2, r = q.w / 2, spring = q.hi - r, N = 10;
     out.push({ s0: x, s1: a, solid: [[lo, h]] });
     for (let k = 0; k < N; k++) {
-      const u0 = -1 + 2 * k / N, u1 = -1 + 2 * (k + 1) / N;
-      const y0 = spring + r * Math.sqrt(1 - u0 * u0), y1 = spring + r * Math.sqrt(1 - u1 * u1);
-      out.push({ s0: q.x + u0 * r, s1: q.x + u1 * r, ends: false, solid: [...(q.lo > lo + 0.01 ? [[lo, q.lo]] : []), [y0, h, y1, h]] });
+      const a0 = Math.PI * k / N, a1 = Math.PI * (k + 1) / N, u0 = -Math.cos(a0), u1 = -Math.cos(a1);
+      const y0 = spring + r * Math.sin(a0), y1 = spring + r * Math.sin(a1);
+      out.push({ s0: q.x + u0 * r, s1: q.x + u1 * r, ends: false, arc: [a0 * r, a1 * r], solid: [...(q.lo > lo + 0.01 ? [[lo, q.lo]] : []), [y0, h, y1, h]] });
     }
     x = q.x + r;
   }
@@ -146,7 +148,6 @@ export function createPath(points, ground, { step = 0.5, towers = [], rise = SIZ
 export function buildWall(scene, path, from, to, { brick, floor }) {
   const S = SIZE, half = S.walk / 2, meshes = [], floors = [];
   const towers = path.towers.filter((t) => /敌台|楼/.test(t.name ?? '') && t.s > from + 8 && t.s < to - 8);
-  const inTower = (s) => towers.some((t) => Math.abs(s - t.s) < S.tower.half);
   const side = (s, off, y) => { const p = path.at(s); return [p.x + p.tz * off, y, p.z - p.tx * off]; };
   const CHUNK = 36;
   for (let c0 = from; c0 < to; c0 += CHUNK) {
@@ -165,7 +166,13 @@ export function buildWall(scene, path, from, to, { brick, floor }) {
         b.quad(side(s, o * so, p.y - 0.22), side(e, o * so, q.y - 0.22), side(e, o * out, q.y - 0.22), side(s, o * out, p.y - 0.22), [0, -1, 0], [[s, 0], [e, 0], [e, 0.07], [s, 0.07]]);
       }
       // What teleport and the thumbstick stand on: the slope, without its steps.
-      ramp.quad(side(s, -half + 0.25, p.y + 0.02), side(s, half - 0.25, p.y + 0.02), side(e, half - 0.25, q.y + 0.02), side(e, -half + 0.25, q.y + 0.02), [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      // It stops at a tower's face: inside, the floor is the tower's own.
+      const t = towers.find((t) => e > t.s - S.tower.half && s < t.s + S.tower.half);
+      for (const [a, z] of t ? [[s, t.s - S.tower.half], [t.s + S.tower.half, e]] : [[s, e]]) {
+        if (z - a < 1e-6) continue;
+        const ya = path.at(a).y + 0.02, yz = path.at(z).y + 0.02, w = half - 0.25;
+        ramp.quad(side(a, -w, ya), side(a, w, ya), side(z, w, yz), side(z, -w, yz), [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      }
     }
     // The walkway: paving on the gentle slopes, steps on the steep ones.
     let s = c0;
@@ -184,8 +191,13 @@ export function buildWall(scene, path, from, to, { brick, floor }) {
     for (const o of [1, -1]) {
       const frame = (d, h, off) => side(d, o * (half + S.thick / 2) + off, path.at(d).y + h);
       for (let d = c0; d < c1 - 1e-6; d += S.bay) {
-        if (inTower(d) || inTower(d + S.bay)) continue;
-        const e = Math.min(c1, d + S.bay), m0 = d + S.notch, mid = (m0 + e) / 2, L = S.loop;
+        const e = Math.min(c1, d + S.bay), t = towers.find((t) => e > t.s - S.tower.half && d < t.s + S.tower.half);
+        if (t) {
+          // Up to the tower's face, plain.
+          for (const [a, z] of [[d, t.s - S.tower.half], [t.s + S.tower.half, e]]) if (z - a > 0.02) stand(b, frame, S.thick, [{ s0: a, s1: z, solid: [[0, S.top]] }]);
+          continue;
+        }
+        const m0 = d + S.notch, mid = (m0 + e) / 2, L = S.loop;
         const segs = [{ s0: d, s1: m0, solid: [[0, S.sill]] }];
         // Most merlons have lost courses, some nearly all of them: their tops end in broken brick steps.
         const luck = hash(d, o), whole = luck > 0.45 && e - m0 > 0.8, course = 0.11, COLS = 5;
@@ -210,14 +222,18 @@ export function buildWall(scene, path, from, to, { brick, floor }) {
     }
     for (const [build, name, mat] of [[b, 'wall', brick], [fl, 'walkway', floor]]) { const m = build.mesh(`${name}-${c0}`, scene, mat); if (m) meshes.push(m); }
     const f = ramp.mesh(`floor-${c0}`, scene, null);
+    if (f) { f.visibility = 0; f.isPickable = true; floors.push(f); }
+  }
+  for (const t of towers) {
+    meshes.push(buildTower(scene, path, t, brick));
+    const f = towerFloor(scene, path, t);
     f.visibility = 0; f.isPickable = true; floors.push(f);
   }
-  for (const t of towers) meshes.push(buildTower(scene, path, t, brick, floor));
   return { meshes, floors };
 }
 
 /** A hollow watchtower across the wall: door to door along the walkway, three windows a side, a crenellated roof. */
-function buildTower(scene, path, t, brick, floor) {
+function buildTower(scene, path, t, brick) {
   const b = new Build(), T = SIZE.tower, p = path.at(t.s), w = T.half * 2, base = p.foot - 4 - t.level;
   // u along the wall, v across it.
   const put = (u, v, h) => [p.x + p.tx * u + p.tz * v, t.level + h, p.z + p.tz * u - p.tx * v];
@@ -238,6 +254,20 @@ function buildTower(scene, path, t, brick, floor) {
   const slab = (h, n, r) => b.quad(put(-r, -r, h), put(r, -r, h), put(r, r, h), put(-r, r, h), n, [[0, 0], [2 * r, 0], [2 * r, 2 * r], [0, 2 * r]]);
   slab(3.4, [0, -1, 0], T.half - 0.2); slab(T.height, [0, 1, 0], T.half - 0.1); slab(0.015, [0, 1, 0], T.half - 0.1);
   return b.mesh(`tower-${t.id}`, scene, brick);
+}
+
+/** Where you can stand in a tower: through the doors, down the three aisles and through the openings between them. */
+function towerFloor(scene, path, t) {
+  const b = new Build(), p = path.at(t.s), h = t.level + 0.02, end = SIZE.tower.half;
+  const put = (u, v) => [p.x + p.tx * u + p.tz * v, h, p.z + p.tz * u - p.tx * v];
+  const area = (u0, u1, v0, v1) => b.quad(put(u0, v0), put(u0, v1), put(u1, v1), put(u1, v0), [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  area(-end - 0.05, end + 0.05, -0.38, 0.38);
+  area(-3.25, 3.25, -0.65, 0.65);
+  for (const o of [1, -1]) {
+    area(-3.25, 3.25, ...[o * 2.05, o * 3.25].sort((m, n) => m - n));
+    for (const u of [-1.9, 1.9]) area(u - 0.35, u + 0.35, ...[o * 0.6, o * 2.1].sort((m, n) => m - n));
+  }
+  return b.mesh(`tower-floor-${t.id}`, scene, null);
 }
 
 /** The rest of the mapped wall, plain: a battered body with a solid parapet line, and tower blocks. */

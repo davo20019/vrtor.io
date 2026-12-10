@@ -1,36 +1,9 @@
-// Type the room slug into the hero address bar, cycling through rooms.
-(() => {
-  const path = document.querySelector('.path[data-type]');
-  if (!path) return;
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const words = ['mpc', 'apo', 'fly', 'orca', 'jump', 'cyb', 'rds', 'bdy', 'hrt', 'mona', 'sacre', 'giza', 'cel', 'aif', 'taj', 'spc', 'com'];
-  if (reduce) { path.textContent = words[0]; return; }
-
-  let w = 0, i = 0, deleting = false;
-  const tick = () => {
-    const word = words[w];
-    i += deleting ? -1 : 1;
-    path.textContent = word.slice(0, i);
-    let delay = deleting ? 55 : 110;
-    if (!deleting && i === word.length) { deleting = true; delay = w === 0 ? 3600 : 1800; }
-    else if (deleting && i === 0) { deleting = false; w = (w + 1) % words.length; delay = 400; }
-    setTimeout(tick, delay);
-  };
-  setTimeout(tick, 500);
-})();
-
-// Copy link button
-document.querySelectorAll('[data-copy]').forEach((btn) => {
-  btn.addEventListener('click', async () => {
-    const label = btn.textContent;
-    try {
-      await navigator.clipboard.writeText(btn.dataset.copy);
-      btn.textContent = 'Copied';
-    } catch {
-      btn.textContent = btn.dataset.copy;
-    }
-    setTimeout(() => { btn.textContent = label; }, 1800);
-  });
+// Which places people open from the home page, for analytics.
+document.addEventListener('click', (e) => {
+  const link = e.target.closest?.('a[data-place], a[data-enter]');
+  if (!link || typeof gtag !== 'function') return;
+  const place = link.dataset.place || new URL(link.href).pathname.split('/')[1];
+  gtag('event', 'open_place', { place, from: link.dataset.place ? 'list' : 'gate', transport_type: 'beacon' });
 });
 
 // Waitlist

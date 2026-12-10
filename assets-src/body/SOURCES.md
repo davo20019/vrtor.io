@@ -155,6 +155,8 @@ hand; listed in `tree.py`:
   Draco-compressed. Each part keeps its own
   mesh and its BodyParts3D file id as its name.
 - `ship.py`: copies the GLBs and the tree (`body.json`) into `apps/bdy/public/models`.
+- `surface.mjs` (with `ao.c`): from the shipped GLBs, two reduced versions of every part for drawing it from further
+  away, and how much light reaches each vertex with the body whole (`surface.bin`).
 
 The colours and surfaces are ours (`apps/bdy/src/tissues.js`): the data has none.
 
@@ -182,3 +184,4 @@ The colours and surfaces are ours (`apps/bdy/src/tissues.js`): the data has none
     python3 learn_names.py && python3 learn_wiki.py
     blender -b -P build.py && blender -b -P vcheck_built.py && python3 vkeep.py   # repeat build if vkeep added any
     python3 ship.py && python3 audit.py
+    node surface.mjs

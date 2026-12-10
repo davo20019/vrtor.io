@@ -1,0 +1,17 @@
+{
+  "name": "@vrtor/gallery",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./style.css": "./src/style.css"
+  },
+  "dependencies": {
+    "@vrtor/xr-shell": "*"
+  },
+  "peerDependencies": {
+    "@babylonjs/core": "^9.0.0",
+    "@babylonjs/gui": "^9.0.0",
+    "@babylonjs/loaders": "^9.0.0"
+  }
+}

@@ -533,13 +533,16 @@ Check (measure/yoke/compare.py, the model rendered straight on through render_ca
 render, both scaled to 318 mm): outline IoU 0.965, mean edge distance 1.6 mm, height 214.7 against 215.9.
 | Screen lean | 7 deg | seat side view (edge-on screen); the dash camera's error falls from 4.9 to 3.4 px with less lean | 15 |
 | Screen depth | 1,510 back | moved 10 mm so it sits in front of the white block, as in every frame | 1,500 |
-| Windshield top edge (header front) | 1,739 back, 1,536 high | dash camera, on the roof plane | none |
+| Windshield top edge | 1,739 back, 1,536 high: the sun visors' front edge (1,745 to 1,757 on the glass), not the header's, as it was first read (2026-12-10) | dash camera, on the roof plane | none |
+| Header | front edge 1,825 back, 27 under the roof skin there, deepening to 84 at the roof beam; out to the A-pillars' trim both sides (2026-12-10) | dash camera (its lower front edge, the dome light on it); int-athens-2, from the driver's eye, shows clear glass where the old beam hung | a beam 84 deep at 1,739 to 1,905, 1,300 wide |
 | Headliner behind the header | dark suede from the header back to the roof beam at the apex, under the windshield's upper part (2026-10-11) | dgRcedIkNOM-31 (suede behind the lowered visor, no glass overhead); c134 (from above, the clear glass shows nothing behind the mirror housing) | bare glass between the header and the beam, which showed the seats from outside |
 | Dash top, lip and face | top profile (s, h): lip 1,435 / 1,207, a short nose up to 1,398 / 1,231, the main top rising to 1,045 / 1,246, a front facet up to its crest at 975 / 1,263, then 8 under the glass (DASH_TOP); the lip edge 12 thick, a dark vent slot under it, then the face in the top's suede starting just behind the lip nearly level and turning down to the ambient line on the white block (2026-10-11) | dgRcedIkNOM-32 through its solved camera (yoke, screen and white block within ~6 px): the shading steps down the dash (front facet rows 66 to 104, main top 108 to 176, nose 180 to the lip at 217, slot 226 to 232, face 238 to 262, light at its top and darkening down, ambient 262 to 271, white block from 274); the model now spans 78 to 216 for the top and puts the lip at 216, the face 238 to 275, the white block from 278; the manual's seat side view (4.58 mm/px) for the crest (1,265 near 1,019). The lip was 1,224 / 1,480 from the manual's dash render, which this real photo puts 17 lower and 45 forward | lip 1,224 / 1,480 with a 40 mm dark shelf front over a recessed dark face, top one plane; before that level, meeting the glass at 900 |
 | Front door panel at the dash's point | one continuous moulded panel: its front section follows DASH_POINT (top corner 783 out, tip 832, bottom corner 750), then its two broad faces carry the diagonal crease to the rear of the door. Its front is clipped 2 mm behind the dash's actual sloping profile. Joint edges round by 0.7 mm; longitudinal dash chamfer edges by 12 mm. The front cap and white panel start at the dash's 1,159 mm top instead of an independently calculated, 4 mm lower belt offset; its cap and ambient strip turn inward to meet the pointed dash end (2026-10-11) | int-athens-3 (shut-door passenger corner), dgRcedIkNOM-376s (6:16 close-up); front point from int-athens-1. Seam width, rounding radii and interpolation are modelling choices, not surveyed dimensions | Separate 80 mm filler wedges: protruding upper and lower triangles in the seated view; 28 mm dash rounding retracted the end away from the joint |
 | Material lightness (2026-10-11) | unchanged: yoke 22 grey, suede 78, white trim 222 | the yoke against the white block's face, both facing the seats, in int-athens-1 and rendered through its camera: 0.078 in the photo, 0.074 to 0.083 rendered (linear). The suede against the white reads 0.046 in that photo and 0.02 rendered, but the door is open there and daylight from the opening falls on the post's face; int-athens-3 (door shut) gives the dash top about 0.10 of the white block, as the model's materials do (0.10). Video frames (dgRcedIkNOM) have a flat tone curve and don't calibrate. render_cams.py takes "sunEnergy": 0 for diffuse showroom light when comparing with indoor photos | none |
+| Black materials (2026-12-10) | plastics, rubber, leather and carpet 40 to 46, cladding 58/59/62, wheel well 27; steel roughness 0.21 | what such materials reflect (2.5 to 3.5%): the 18 to 34 before were exposed photos' pixel values, and left the wheels, cladding and seats without form | 18 to 34; roughness 0.33 |
 | Dome light under the header | 1,826 back | dash camera | (was taken as the header) |
-| Overhead console | lower corners +-136 at 1,490 high, 1,578 back | dash camera | none |
+| Overhead console | lower corners 1,640 back, 240 apart, lying 12 under the windshield (2026-12-10) | dash camera, cast onto the glass's plane | +-136 at 1,490 high, 1,578 back |
+| Sun visors | stowed flat against the windshield ahead of the header: 88 to 598 out at 1,752 to 1,757 back, 150 to 577 at 1,824, 13 thick (2026-12-10) | dash camera, cast onto a plane 14 under the glass, the two sides averaged | under the header, sizes guessed |
 | Rear-view mirror | 187 x 48, lower edge 1,450 high, face 1,664 back, turned 18 deg toward the driver | int-athens-3's glass corners with the dash camera's ray (measure/console/athens3-mirror.md) | 195 x 50, 1,464 to 1,513 high, 1,621 back, square (dash camera alone: depth unconstrained) |
 | Console front | 1,614 back at the rim (918), lid front 1,897 | dash camera on the rim's and lid's own heights (measure/int/glove.md); 1,494 before was the dash's lower edge, read on the near-grazing x = 0 plane. int-athens-3's camera solves to 23 px RMS with it (54 with 1,494) | 1,494 |
 | Pedals across | brake w 460, accelerator w 290 (brake outboard) | dash camera | swapped |
@@ -593,8 +596,8 @@ Shapes taken from pictures, sizes partly guessed:
   dgRcedIkNOM-13 and the manual's seat renders.
 - Overhead console (manual-interior-CC015C4E, zoomed): the light grey mirror-mount housing lying along the
   windshield glass (the plate measured before), a dark strip 78 wide down its face from the header with the
-  hazard light and P R N D, the camera pod at its foot, and two thin grey arms from the header 235 mm either side
-  to the strip (the V). The rear-view mirror's face is reflective (bright in the render). Strip width, arm ends
+  hazard light and P R N D, the camera pod at its foot, and a short light grey bar each side clipping the visor's
+  inner end to the strip (2026-12-10; they were taken for arms from the header, 235 mm either side). The rear-view mirror's face is reflective (bright in the render). Strip width, arm ends
   and key spacing scaled from the 195 mm mirror in the same picture: **guess** to about 10 mm.
 
 - Front seat bolsters turn in toward the occupant: each one's front face slopes from its outer edge back 25 mm
@@ -685,7 +688,7 @@ c003 puts where the model has it (front about 1,580 to 1,600).
 - Rear H-point s (3,150): set so the 21 deg backrest fits against the cab's back wall (cab_rear_s 3,700,
   itself a guess). No picture gives the rear seat's position along the truck.
 - Seat, cushion and bench widths; cushion thicknesses; the seat base and stand.
-- Header depth behind 1,826 (the beam is 1,739 to 1,905), sun visors (stowed under it), the roof rails'
+- Header depth behind 1,825, the roof rails'
   width, the B-pillar trim.
 - Pedals: their lean (brake 35, accelerator 40 deg),
   the brake arm's path inside the dash, floor mat outlines, carpet.

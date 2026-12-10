@@ -11,7 +11,7 @@ const ROLLING_RADIUS = 0.424;          // m
 /** Stopping when asked (a door button, Stop here): firm but comfortable, about 5 s from 55 mph. */
 const STOP_DECEL = 3.0;                // m/s²
 
-export function createDrive(scene, { pose, truckInfo, nodes, screen, road, windows = () => ({}) }) {
+export function createDrive(scene, { pose, truckInfo, nodes, gear, screen, road, windows = () => ({}) }) {
   const p = plan(road);
   const at = laneOf(road, p);
   const car = createVehicle(at, { start: p.start, end: p.end, accel: ACCEL, decel: DECEL });
@@ -19,41 +19,19 @@ export function createDrive(scene, { pose, truckInfo, nodes, screen, road, windo
   const ride = createRide();
   let feel = { heave: 0, pitch: 0, roll: 0 };
 
-  // Wheels and their steering knuckles, from the model's json.
-  const rest = new Map();
-  const restOf = (node) => {
-    if (!rest.has(node)) {
-      node.rotationQuaternion ??= Quaternion.FromEulerVector(node.rotation);
-      rest.set(node, node.rotationQuaternion.clone());
-    }
-    return rest.get(node);
-  };
-  const byKey = (list) => Object.fromEntries(list.filter(Boolean).map((n) => [n.name.slice(-2), n]));
+  // The wheels that roll, from the model's json.
   const spins = byKey(truckInfo.spin.nodes.map((name) => nodes(name)));
-  const knuckles = byKey(truckInfo.steer.nodes.map((name) => nodes(name)));
-  // Which way a positive turn goes, measured in the scene (the model's frame is mirrored into it):
-  // +1 when a positive steer turns the wheel's front right, and when a positive spin rolls it forward.
-  const turnSign = (node, axis, from, to) => {
-    const r = restOf(node);
-    const inv = Matrix.Invert(node.computeWorldMatrix(true));
-    const local = Vector3.TransformNormal(from, inv);
-    node.rotationQuaternion = r.multiply(Quaternion.RotationAxis(axis, 0.1));
-    const after = Vector3.TransformNormal(local, node.computeWorldMatrix(true));
-    node.rotationQuaternion = r.clone();
-    node.computeWorldMatrix(true);
-    return Vector3.Dot(after, to) > 0 ? 1 : -1;
-  };
-  const anyKnuckle = Object.values(knuckles)[0], anySpin = Object.values(spins)[0];
-  const steerSign = anyKnuckle ? turnSign(anyKnuckle, Axis.Y, Vector3.Forward(), Vector3.Right()) : 1;
+  const anySpin = Object.values(spins)[0];
   const spinSign = anySpin ? turnSign(anySpin, Axis.X, Vector3.Up(), Vector3.Forward()) : 1;
   /** How far each tyre has rolled (m): in a turn the outside ones go further. */
   const rolled = { fl: 0, fr: 0, rl: 0, rr: 0 };
 
-  const yoke = yokePivot(scene, nodes, truckInfo?.yoke?.parts);
   const audio = createCabinSound();
   let lastRear = 0;
+  /** Your hands on the yoke (steering.js step), or null while it drives itself. */
+  let hands = null;
 
-  const state = { s: p.start, end: p.end, v: 0, heading: 0, yoke: 0, running: false, paused: false, done: false, heldUntil: 0, engagedAt: 0 };
+  const state = { s: p.start, end: p.end, v: 0, heading: 0, yoke: 0, running: false, manual: false, paused: false, done: false, heldUntil: 0, engagedAt: 0 };
 
   /** The truck where the physics has it: on the road's surface under its axles, leaning on its springs
    *  and riding its bumps. */
@@ -66,25 +44,7 @@ export function createDrive(scene, { pose, truckInfo, nodes, screen, road, windo
     Object.assign(state, { s: c.s, v: c.v, heading: c.yaw, yoke: c.yoke });
   }
 
-  /** The wheels: each front one at its own Ackermann angle (the inside one turns more), the rears a little. */
-  function setWheels(front, rear) {
-    const ack = (angle, side) => {
-      // Turning about a point WHEELBASE/tan(angle) to the side: the wheel on that side is inside.
-      if (Math.abs(angle) < 1e-5) return angle;
-      const radius = WHEELBASE / Math.tan(angle);
-      return Math.atan(WHEELBASE / (radius - side * TRACK / 2));
-    };
-    const set = (key, angle) => {
-      const n = knuckles[key];
-      if (n) n.rotationQuaternion = restOf(n).multiply(Quaternion.RotationAxis(Axis.Y, angle * steerSign));
-    };
-    // side: +1 for the right-hand wheels (right is +x), -1 for the left.
-    set('fl', ack(front, -1));
-    set('fr', ack(front, 1));
-    set('rl', rear);
-    set('rr', rear);
-    yoke?.turn(car.state.yoke);
-  }
+  const setWheels = (front, rear) => gear.set(front, rear, car.state.yoke);
 
   function settle() {
     ride.reset();
@@ -149,9 +109,10 @@ export function createDrive(scene, { pose, truckInfo, nodes, screen, road, windo
     // Physics in small steps, so a slow frame doesn't make the yoke overshoot.
     const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
     for (let i = 0; i < steps; i++) {
-      car.step(dt / steps, driving, state.paused ? STOP_DECEL : undefined);
+      car.step(dt / steps, driving, state.paused ? STOP_DECEL : undefined, driving ? hands : null);
       feel = ride.step(car.state.s, dt / steps);
     }
+    state.manual = driving && !!hands;
     if (state.running && car.done()) {
       state.running = false;
       state.done = true;
@@ -202,9 +163,14 @@ export function createDrive(scene, { pose, truckInfo, nodes, screen, road, windo
       }
       placeTruck();
     },
+    /** You take the yoke ({ yoke, push }, as steering.js takes them), or null: it drives itself again. */
+    set hands(h) {
+      hands = h;
+    },
     /** Stops where it is, in its lane (to open a door, to step out). */
     pause() {
       if (!state.running) return;
+      hands = null;
       state.running = false;
       state.paused = true;
     },
@@ -223,6 +189,7 @@ export function createDrive(scene, { pose, truckInfo, nodes, screen, road, windo
     stop() {
       state.running = false;
       state.paused = false;
+      hands = null;
       car.state.v = 0;
       audio.stop();
     },
@@ -231,6 +198,64 @@ export function createDrive(scene, { pose, truckInfo, nodes, screen, road, windo
     },
   };
 }
+
+const byKey = (list) => Object.fromEntries(list.filter(Boolean).map((n) => [n.name.slice(-2), n]));
+const rests = new Map();
+function restOf(node) {
+  if (!rests.has(node)) {
+    node.rotationQuaternion ??= Quaternion.FromEulerVector(node.rotation);
+    rests.set(node, node.rotationQuaternion.clone());
+  }
+  return rests.get(node);
+}
+/** Which way a positive turn goes, measured in the scene (the model's frame is mirrored into it): +1 when a positive
+ *  steer turns the wheel's front right, and when a positive spin rolls it forward. */
+function turnSign(node, axis, from, to) {
+  const r = restOf(node);
+  const inv = Matrix.Invert(node.computeWorldMatrix(true));
+  const local = Vector3.TransformNormal(from, inv);
+  node.rotationQuaternion = r.multiply(Quaternion.RotationAxis(axis, 0.1));
+  const after = Vector3.TransformNormal(local, node.computeWorldMatrix(true));
+  node.rotationQuaternion = r.clone();
+  node.computeWorldMatrix(true);
+  return Vector3.Dot(after, to) > 0 ? 1 : -1;
+}
+
+/**
+ * What the yoke turns: itself, and all four wheels (steer-by-wire, so it works parked too). Made while the truck stands
+ * unturned in the showroom. Returns { yoke, set(front, rear, yokeAngle) }, in radians, right +.
+ */
+export function createSteeringGear(scene, { truckInfo, nodes }) {
+  const knuckles = byKey(truckInfo.steer.nodes.map((name) => nodes(name)));
+  const anyKnuckle = Object.values(knuckles)[0];
+  const steerSign = anyKnuckle ? turnSign(anyKnuckle, Axis.Y, Vector3.Forward(), Vector3.Right()) : 1;
+  const yoke = yokePivot(scene, nodes, truckInfo?.yoke?.parts);
+  /** Each front wheel at its own Ackermann angle (the inside one turns more), the rears a little. */
+  const ack = (angle, side) => {
+    // Turning about a point WHEELBASE/tan(angle) to the side: the wheel on that side is inside.
+    if (Math.abs(angle) < 1e-5) return angle;
+    const radius = WHEELBASE / Math.tan(angle);
+    return Math.atan(WHEELBASE / (radius - side * TRACK / 2));
+  };
+  const set = (key, angle) => {
+    const n = knuckles[key];
+    if (n) n.rotationQuaternion = restOf(n).multiply(Quaternion.RotationAxis(Axis.Y, angle * steerSign));
+  };
+  return {
+    yoke,
+    set(front, rear, yokeAngle) {
+      // side: +1 for the right-hand wheels (right is +x), -1 for the left.
+      set('fl', ack(front, -1));
+      set('fr', ack(front, 1));
+      set('rl', rear);
+      set('rr', rear);
+      yoke?.turn(yokeAngle);
+    },
+  };
+}
+
+/** Where a hand can take the yoke: this far from the column's axis, and from the yoke's plane along it (m). */
+const HOLD_FROM = 0.06, HOLD_TO = 0.3, HOLD_DEEP = 0.13;
 
 /** The yoke and what's on it turn about the column: the axis is the yoke's own face normal. */
 function yokePivot(scene, nodes, names = ['int_yoke', 'int_yoke_pad', 'int_yoke_chin', 'int_yoke_face', 'int_yoke_pods', 'int_yoke_trim', 'int_yoke_keys']) {
@@ -261,9 +286,31 @@ function yokePivot(scene, nodes, names = ['int_yoke', 'int_yoke_pad', 'int_yoke_
   pivot.rotationQuaternion = Quaternion.Identity();
   pivot.computeWorldMatrix(true);
   const sign = moved.x > above.x ? 1 : -1;
+  /** A point in the world, in the column's frame (which goes with the truck but doesn't turn with the yoke). */
+  const local3 = (world) => Vector3.TransformCoordinates(world, Matrix.Invert(pivot.parent.computeWorldMatrix(true))).subtract(pivot.position);
   return {
+    node: pivot,
     turn(angle) {
       pivot.rotationQuaternion = Quaternion.RotationAxis(localAxis, angle * sign);
+    },
+    local: local3,
+    /** Whether a hand there (in the world) is on the yoke. */
+    near(world) {
+      const r = local3(world), m = pivot.parent.getWorldMatrix();
+      const deep = Vector3.Dot(r, localAxis);
+      const metres = (v) => Vector3.TransformNormal(v, m).length();
+      const out = metres(r.subtract(localAxis.scale(deep)));
+      return out > HOLD_FROM && out < HOLD_TO && metres(localAxis.scale(deep)) < HOLD_DEEP;
+    },
+    /** How far a hand moving from a to b (both from local()) turns it: radians, clockwise as the driver sees it. */
+    turnBetween(a, b) {
+      const pa = a.subtract(localAxis.scale(Vector3.Dot(a, localAxis))), pb = b.subtract(localAxis.scale(Vector3.Dot(b, localAxis)));
+      return sign * Math.atan2(Vector3.Dot(localAxis, Vector3.Cross(pa, pb)), Vector3.Dot(pa, pb));
+    },
+    /** The middle of the yoke, in the world. */
+    get centre() {
+      pivot.computeWorldMatrix(true);
+      return pivot.getAbsolutePosition();
     },
   };
 }

@@ -166,7 +166,9 @@ export async function buildWorld(engine, onProgress) {
   const startS = Math.max(from + 20, origin - 60);
   /** The walkway's point nearest a wish to be at (x, z), kept between the parapets and off the ends. */
   function walk(x, zz, s) {
-    const q = path.locate(x, zz, s), d = Math.max(from + 1, Math.min(to - 1, q.s)), lim = SIZE.walk / 2 - 0.3;
+    const q = path.locate(x, zz, s), d = Math.max(from + 1, Math.min(to - 1, q.s)), half = SIZE.walk / 2 - 0.3;
+    // Towers narrow it to their doors and middle aisle.
+    const lim = path.towers.filter((t) => /敌台|楼/.test(t.name ?? '')).reduce((l, t) => { const far = Math.abs(d - t.s); return Math.min(l, far < 3.3 ? 0.62 : far < 4.8 ? 0.28 : 0.28 + (far - 4.8) * 0.9); }, half);
     const off = Math.max(-lim, Math.min(lim, q.off)), p = path.at(d);
     return { s: d, position: V(p.x + p.tz * off, p.y, p.z - p.tx * off) };
   }

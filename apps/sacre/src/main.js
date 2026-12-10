@@ -540,3 +540,11 @@ start().catch((err) => {
   ui.pct.textContent = 'The painting could not load.';
   ui.retry.hidden = false;
 });
+
+// How far up the buttons reach (they wrap onto rows on a phone), so the card stays above them.
+{
+  const bar = document.querySelector('.bar');
+  const measure = () => document.documentElement.style.setProperty('--bar-top', `${Math.ceil(innerHeight - bar.getBoundingClientRect().top)}px`);
+  new ResizeObserver(measure).observe(bar);
+  addEventListener('resize', measure);
+}

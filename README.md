@@ -31,6 +31,11 @@ visitors can see and talk to each other ([Visitors](docs/visitors.md)).
 | [`snd`](https://vrtor.io/snd) | Sound Lab | English sound contrasts with a mouth cutaway and self-recording ([notes](docs/subjects/snd.md)) |
 | [`mona`](https://vrtor.io/mona) | Mona Lisa | The C2RMF scan on its warped poplar panel, in its Louvre case |
 | [`sacre`](https://vrtor.io/sacre) | The Coronation of Napoleon | David's painting at its real size in the Salle Daru |
+| [`starry`](https://vrtor.io/starry) | The Starry Night | Van Gogh's painting at its real size, in a gallery like MoMA's |
+| [`cena`](https://vrtor.io/cena) | The Last Supper | Leonardo's wall at its real size in the refectory in Milan |
+| [`david`](https://vrtor.io/david) | Michelangelo's David | The statue at its real size in the Accademia, from a scan |
+| [`scream`](https://vrtor.io/scream) | The Scream | Munch's painting at its real size in Oslo's Munch room |
+| [`wave`](https://vrtor.io/wave) | The Great Wave | Hokusai's print as a sheet of paper: framed, in your hands, or seven times bigger |
 | [`jump`](https://vrtor.io/jump) | Parachute | A skydive over Interlaken from swisstopo terrain |
 | [`cyb`](https://vrtor.io/cyb) | Cybertruck | A full-size replica built from measurements, to walk round, sit in and take apart |
 | [`rds`](https://vrtor.io/rds) | Roadster | The second-generation Roadster, built the same way |

@@ -32,6 +32,19 @@ const YOKE_ACCEL = 900 * DEG;                      // rad/s²
 // Body lean on the air suspension, per m/s² of sideways or fore-and-aft push, and how fast it settles.
 const ROLL_PER = 0.45 * DEG, PITCH_PER = 0.35 * DEG, LEAN_TAU = 0.3;
 
+// With your hands on the yoke (estimates, but for the first: it does 0 to 60 in 4.1 s, 6.5 m/s², so this is half of it).
+const HANDS = {
+  accel: 3.2, brake: 6, coast: 1.2,                // m/s²: foot down, brake hard, and off the pedal (it slows itself, as a Tesla does)
+  rate: 720 * DEG,                                 // rad/s: the yoke goes where your hands take it
+  grip: 7,                                         // m/s² sideways before the tyres slide wide
+  curve: 1.5,                                      // times the speed it would take the curve at itself
+};
+// How far off the right lane's centre it may wander before the truck steers itself back, as its lane departure avoidance
+// does, and where it's stopped from going further (m, right +): the pavement ends 2.8 m to the right of it, 6.4 m to the left.
+const EDGE = { right: [0.6, 1.4], left: [-4.0, -4.9] };
+const EDGE_SPEED = 8;                              // m/s it slows to there
+const ASTRAY = [0.6, 1.1];                         // rad off the road's direction, likewise: it never turns round
+
 // ---------------------------------------------------------------- the plan
 
 /** The controller's settings: how far ahead it reads the curve (m, and s at speed) and how firmly it
@@ -191,12 +204,29 @@ export function createVehicle(lane, { start, end, accel, decel }) {
     return clamp(front * ratioAt(v), -YOKE_MAX, YOKE_MAX);
   }
 
-  /** One step: dt seconds; drive: whether it's driving itself (else it slows to a stop, at `brake` m/s²). */
-  function step(dt, drive, brake = decel) {
+  /** How far past where it should be on the road, 0 (well on it) to 1 (its edge, or pointing well off it). */
+  function astray() {
+    const [soft, hard] = st.error > 0 ? EDGE.right : EDGE.left;
+    return Math.max(smooth((st.error - soft) / (hard - soft)), smooth((Math.abs(st.headingError) - ASTRAY[0]) / (ASTRAY[1] - ASTRAY[0])));
+  }
+
+  /**
+   * One step: dt seconds; drive: whether it's driving itself (else it slows to a stop, at `brake` m/s²). hands: you're
+   * driving: { yoke: the angle you hold it at (null: it keeps the lane), push: -1 (brake) to 1 (accelerate), 0 off
+   * both (null: it keeps its own speed) }.
+   */
+  function step(dt, drive, brake = decel, hands = null) {
     const a = project();
+    const off = hands ? astray() : 0;
     // Speed: follow the plan within the truck's comfort limits.
     const v0 = st.v;
-    if (drive) {
+    if (drive && hands && hands.push !== null) {
+      const push = hands.push > 0 ? hands.push * HANDS.accel : hands.push < 0 ? hands.push * HANDS.brake : -HANDS.coast;
+      // Never faster than the limit or than the curve can be held at, slower at the road's edges, and stopping where it ends.
+      const curve = Math.max(4, a.v * HANDS.curve);
+      const top = Math.min(LIMIT + (EDGE_SPEED - LIMIT) * off, curve, Math.sqrt(2 * decel * Math.max(0, end - st.s)));
+      st.v = Math.max(0, Math.min(v0 + push * dt, Math.max(top, v0 - HANDS.brake * dt)));
+    } else if (drive) {
       const target = lane(st.s).v;
       st.v = Math.max(0, st.v + clamp(target - st.v, -decel * dt, accel * dt));
     } else {
@@ -205,9 +235,11 @@ export function createVehicle(lane, { start, end, accel, decel }) {
     st.ax = (st.v - v0) / Math.max(dt, 1e-6);
 
     // The yoke: a damped follow of the wanted angle, its speed and acceleration capped.
-    const target = drive || st.v > 0 ? wanted(a) : st.yoke;
+    const own = drive || st.v > 0 ? wanted(a) : st.yoke;
+    const yours = drive && hands && hands.yoke !== null;
+    const target = yours ? hands.yoke + (own - hands.yoke) * off : own;
     const acc = clamp(YOKE_W * YOKE_W * (target - st.yoke) - 2 * YOKE_DAMP * YOKE_W * st.yokeRate, -YOKE_ACCEL, YOKE_ACCEL);
-    st.yokeRate = clamp(st.yokeRate + acc * dt, -YOKE_RATE, YOKE_RATE);
+    st.yokeRate = yours ? clamp((target - st.yoke) / Math.max(dt, 1e-6), -HANDS.rate, HANDS.rate) : clamp(st.yokeRate + acc * dt, -YOKE_RATE, YOKE_RATE);
     st.yoke = clamp(st.yoke + st.yokeRate * dt, -YOKE_MAX, YOKE_MAX);
     if (Math.abs(st.yoke) === YOKE_MAX) st.yokeRate = 0;
 
@@ -219,11 +251,19 @@ export function createVehicle(lane, { start, end, accel, decel }) {
     const net = Math.tan(st.front) - Math.tan(st.rear);
     const slip = Math.atan((Math.tan(st.front) + Math.tan(st.rear)) / 2);
     st.yawRate = (st.v * Math.cos(slip) * net) / (WHEELBASE + (UNDERSTEER * st.v * st.v));
+    if (hands && st.v > 1) st.yawRate = clamp(st.yawRate, -HANDS.grip / st.v, HANDS.grip / st.v);
     st.yaw = wrap(st.yaw + st.yawRate * dt);
     const dir = st.yaw + slip;
     st.x += Math.sin(dir) * st.v * dt;
     st.z += Math.cos(dir) * st.v * dt;
     st.ay = st.v * st.yawRate;
+    // Never off the road, whatever the yoke was doing.
+    const over = Math.max(0, st.error - EDGE.right[1]) + Math.min(0, st.error - EDGE.left[1]);
+    if (over) {
+      const back = over * Math.min(1, 20 * dt);
+      st.x -= Math.cos(a.heading) * back;
+      st.z += Math.sin(a.heading) * back;
+    }
 
     // The body leans out of turns and dips under braking, settling on its springs.
     const k = 1 - Math.exp(-dt / LEAN_TAU);

@@ -10,11 +10,10 @@ import { Color3, DynamicTexture, Mesh, MeshBuilder, StandardMaterial, Texture, T
 /** How high the turntable lifts the truck off the walkway. */
 export const PLINTH_TOP = 0.1;
 const PLINTH_R = 3.8;                 // the truck's corners (mirrors out) reach 3.1 m from its centre
-/**
- * One tone for the walls and ceiling, near the floor's and just under the light over the truck, as in a
- * photo studio: the steel reflects all of them, and any step in brightness between them shows on its faces.
- */
-const HALL_TONE = '#e1e0dc';
+/** The walls and ceiling: washed with light from above, falling off down the wall. (What the steel reflects is its own
+ *  cube map, environment.js, shaped after this hall.) */
+const HALL_TONE = '#d9d8d4';
+const HALL_FOOT = '#a3a29f';
 /** The soft light over the truck: across (x) and along (z), the truck being 2.4 m wide and 5.7 m long. */
 const CANOPY = { w: 6.4, d: 9.6 };
 const HALL = { x0: -10, x1: 16, z0: -11, z1: 11, h: 6 };
@@ -57,8 +56,7 @@ function canvasTexture(scene, name, w, h, draw, { mipmaps = true } = {}) {
   return tex;
 }
 
-/** Pale polished concrete in 2 m bays, one bay per tile. Light, as in a real showroom: the steel's lower
- * faces look down at it, so a dark floor would show as dark doors. */
+/** Polished concrete in 2 m bays, one bay per tile. */
 function floorTexture(scene) {
   return canvasTexture(scene, 'showroom-floor', 512, 512, (ctx, w, h) => {
     ctx.fillStyle = '#cac8c3';
@@ -142,14 +140,12 @@ function plane(scene, name, w, h, mat, parent, pos, rotY = 0) {
  * - `setVisible(on)`: show or hide the whole hall (the test drive hides it while on the track).
  * - `floors`: what people stand on: the walkway, the plinth top and the parts plinth. Pass to the
  *   teleport and to presence, so others see you standing on whichever you're over.
- * - `envMeshes`: what the steel should reflect: render these into the environment probe.
  * - `spawnPoint`: `{ position, lookAt }`, on the walkway off the truck's front left corner, facing it.
  * - `partsArea`: `{ centre, width, depth, top }`, the empty plinth kept for the exploded parts view.
  * - `plinthTop`: the height the truck stands at.
  */
 export function createShowroom(scene) {
   const root = new TransformNode('showroom', scene);
-  const envMeshes = [];
   const floors = [];
   const { x0, x1, z0, z1, h } = HALL;
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, D = z1 - z0;
@@ -161,25 +157,24 @@ export function createShowroom(scene) {
   floorTex.vScale = D / 2;
   floorTex.anisotropicFilteringLevel = 4;
   const floorMat = flat(scene, 'showroom-floor', '#ffffff', { specular: 0.22, power: 90 });
-  // Lifted to the walls' tone, so the line where they meet doesn't show as a step across the steel.
-  floorMat.emissiveColor = new Color3(0.18, 0.18, 0.18);
   floorMat.diffuseTexture = floorTex;
   const floor = MeshBuilder.CreateGround('showroom-floor', { width: W, height: D }, scene);
   floor.position.set(cx, 0, cz);
   floor.material = floorMat;
-  floor.receiveShadows = true;
   floor.parent = root;
   floors.push(floor);
-  envMeshes.push(floor);
 
-  // ---- walls, facing in (one-sided, so from outside the hall you look in through them). Plain and evenly
-  // lit, no panel seams: the steel's sides reflect them, and seams would show as lines down the doors.
-  // Lit by wall washers, not the sun: all four walls the same tone, wherever the sun is set. Under the sun
-  // the wall facing away from it went dark grey, and the truck's rear quarters showed it as a dark patch.
-  const wallMat = glow(scene, 'showroom-wall', HALL_TONE);
+  // ---- walls, facing in (one-sided, so from outside the hall you look in through them).
+  const wallMat = glow(scene, 'showroom-wall', '#ffffff', canvasTexture(scene, 'showroom-wall', 4, 256, (ctx, w, hh) => {
+    const g = ctx.createLinearGradient(0, 0, 0, hh);
+    g.addColorStop(0, HALL_TONE);
+    g.addColorStop(0.35, '#cfcecb');
+    g.addColorStop(1, HALL_FOOT);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, hh);
+  }));
   const wall = (name, len, pos, rotY) => {
     const m = plane(scene, name, len, h, wallMat, root, pos, rotY);
-    envMeshes.push(m);
     return m;
   };
   wall('showroom-wall-back', W, new Vector3(cx, h / 2, z0), Math.PI);
@@ -190,10 +185,13 @@ export function createShowroom(scene) {
   wall('showroom-wall-front-r', x1 - DOOR.w / 2, new Vector3((x1 + DOOR.w / 2) / 2, h / 2, z1), 0);
   const lintel = wall('showroom-wall-front-top', DOOR.w, new Vector3(0, (h + DOOR.h) / 2, z1), 0);
   lintel.scaling.y = (h - DOOR.h) / h;
+  // It shows the top of the wall's light, as the pieces beside it do.
+  const uv = lintel.getVerticesData('uv');
+  for (let i = 1; i < uv.length; i += 2) uv[i] = (DOOR.h + uv[i] * (h - DOOR.h)) / h;
+  lintel.setVerticesData('uv', uv);
 
-  // A skirting strip along every wall, where the walls meet the floor: mid grey, not black, so it doesn't
-  // draw a dark line along the reflection.
-  const skirtMat = flat(scene, 'showroom-skirt', '#8f918f');
+  // A skirting strip along every wall, where the walls meet the floor.
+  const skirtMat = glow(scene, 'showroom-skirt', '#8a8987');
   for (const [name, len, pos, rotY] of [
     ['back', W, new Vector3(cx, 0.06, z0 + 0.01), Math.PI],
     ['left', D, new Vector3(x0 + 0.01, 0.06, cz), -Math.PI / 2],
@@ -210,7 +208,6 @@ export function createShowroom(scene) {
   ceiling.material = ceilMat;
   ceiling.parent = root;
   ceiling.isPickable = false;
-  envMeshes.push(ceiling);
 
   // Over the truck: one big soft light, a little larger than the turntable, as car studios and showrooms
   // hang it. It's what the hood, roof and upper sides reflect, so they show the steel's own tone.
@@ -220,7 +217,6 @@ export function createShowroom(scene) {
   canopy.material = glow(scene, 'showroom-canopy', '#ffffff', canopyTexture(scene));
   canopy.parent = root;
   canopy.isPickable = false;
-  envMeshes.push(canopy);
   // Over the rest of the hall: a grid of square panels.
   const lightMat = glow(scene, 'showroom-light', '#fbfaf6');
   for (let x = x0 + 3; x <= x1 - 2; x += 4) {
@@ -231,20 +227,16 @@ export function createShowroom(scene) {
       m.material = lightMat;
       m.parent = root;
       m.isPickable = false;
-      envMeshes.push(m);
     }
   }
 
-  // ---- the turntable plinth: light grey, as showroom turntables are. The lower half of the body looks
-  // down at it, so a dark one turns the doors charcoal.
-  const plinthMat = flat(scene, 'showroom-plinth', '#bcbcb8', { specular: 0.18, power: 120 });
+  // ---- the turntable plinth
+  const plinthMat = flat(scene, 'showroom-plinth', '#9b9a97', { specular: 0.1, power: 120 });
   const plinth = MeshBuilder.CreateCylinder('showroom-plinth', { diameter: 2 * PLINTH_R, height: PLINTH_TOP, tessellation: 96 }, scene);
   plinth.position.y = PLINTH_TOP / 2;
   plinth.material = plinthMat;
-  plinth.receiveShadows = true;
   plinth.parent = root;
   floors.push(plinth);
-  envMeshes.push(plinth);
   // A brushed steel band round its edge, and a glowing line where it meets the floor.
   const band = MeshBuilder.CreateCylinder('showroom-plinth-band', { diameter: 2 * PLINTH_R + 0.02, height: PLINTH_TOP * 0.6, tessellation: 96, cap: Mesh.NO_CAP }, scene);
   band.position.y = PLINTH_TOP * 0.55;
@@ -267,7 +259,6 @@ export function createShowroom(scene) {
   parts.material = partsMat;
   parts.parent = root;
   floors.push(parts);
-  envMeshes.push(parts);
   // A dashed outline on its top, drawn in the plinth's own proportions.
   const outlineTex = canvasTexture(scene, 'showroom-parts-top', 512, Math.round((512 * PARTS.d) / PARTS.w / 4) * 4, (ctx, w, hh) => {
     ctx.fillStyle = '#a9a8a4';
@@ -328,7 +319,6 @@ export function createShowroom(scene) {
     m.rotation.set(rx, ry, 0);
     m.parent = root;
     m.isPickable = false;
-    envMeshes.push(m);
   }
   // The far end: a closed roller door with daylight under and round it.
   const rollerTex = canvasTexture(scene, 'showroom-roller', 256, 256, (ctx, w, hh) => {
@@ -347,7 +337,6 @@ export function createShowroom(scene) {
   rollerMat.diffuseTexture = rollerTex;
   rollerMat.emissiveColor = new Color3(0.3, 0.3, 0.3);
   roller.material = rollerMat;
-  envMeshes.push(roller);
   roller.parent = root;
   roller.isPickable = false;
   // Daylight showing under the door.
@@ -368,7 +357,6 @@ export function createShowroom(scene) {
     m.material = frameMat;
     m.parent = root;
     m.isPickable = false;
-    envMeshes.push(m);
   }
   // The sign, on the closed door itself: that's what the windscreen frames from the driver's seat.
   const trackSign = signTexture(scene, 'showroom-track-sign', 1024, 256, [
@@ -389,7 +377,6 @@ export function createShowroom(scene) {
     const lane = MeshBuilder.CreateGround(`showroom-lane-${x}`, { width: 0.1, height: len }, scene);
     lane.position.set(x, 0.002, z1 - len / 2);
     lane.material = laneMat;
-    lane.receiveShadows = true;
     lane.parent = root;
     lane.isPickable = false;
   }
@@ -403,13 +390,10 @@ export function createShowroom(scene) {
   }
   for (const group of byMaterial.values()) {
     if (group.length < 2) continue;
-    const reflected = group.some((m) => envMeshes.includes(m));
-    for (const m of group) if (envMeshes.includes(m)) envMeshes.splice(envMeshes.indexOf(m), 1);
     const merged = Mesh.MergeMeshes(group, true, true);
     merged.name = group[0].material.name;
     merged.parent = root;
     merged.isPickable = false;
-    if (reflected) envMeshes.push(merged);
   }
   for (const m of root.getChildMeshes()) m.freezeWorldMatrix();
 
@@ -417,7 +401,6 @@ export function createShowroom(scene) {
   return {
     root,
     floors,
-    envMeshes,
     spawnPoint,
     plinthTop: PLINTH_TOP,
     partsArea: { centre: new Vector3(PARTS.x, PARTS.h, PARTS.z), width: PARTS.w, depth: PARTS.d, top: PARTS.h },

@@ -1,7 +1,9 @@
 // vrtor.io edge worker. It runs first for every request:
 //   - www.vrtor.io and http:// -> https://vrtor.io (one canonical address)
 //   - the *.workers.dev preview is kept out of search results
+//   - a subject's address (vrtor.io/spc/): its page for people and search engines (see page.js)
 //   - subjects built in this repo (vrtor.io/spc/*): forwarded to their own Worker
+//   - the sitemap, from the subjects' pages
 //   - short subject links (vrtor.io/com) that are easy to type in a headset browser
 //   - the waitlist API (KV, plus the Brevo list when BREVO_API_KEY is set)
 //   - live presence for the subjects (vrtor.io/api/presence/<code>, a WebSocket; see presence.js)
@@ -9,6 +11,7 @@
 
 import { SUBJECTS } from './subjects.js';
 import { connectPresence } from './presence.js';
+import { pageResponse, sitemapResponse, wantsPage } from './page.js';
 import { welcomeEmail } from './welcome-email.js';
 
 export { PresenceRoom } from './presence.js';
@@ -36,12 +39,16 @@ async function route(request, env, url) {
   const slug = url.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
 
   if (slug === 'api/waitlist') return handleWaitlist(request, env);
+  if (slug === 'sitemap.xml') return sitemapResponse();
 
   // Subjects with their own Worker live under vrtor.io/<code>/; other names for them redirect there.
   const top = slug.split('/')[0];
   const app = SUBJECTS[top];
   if (app?.service && env[app.service]) {
-    if (top === app.code) return env[app.service].fetch(request);
+    if (top === app.code) {
+      if (wantsPage(request, url, app.code)) return pageResponse(url, app.code);
+      return env[app.service].fetch(request);
+    }
     if (top === slug) return Response.redirect(new URL(`/${app.code}/${url.search}`, url).toString(), 302);
   }
 

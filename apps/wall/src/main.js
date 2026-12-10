@@ -71,6 +71,8 @@ async function start() {
     ui.vr.hidden = false; document.body.classList.add('xr-ready');
     for (const p of panel.panels) rig.mirrorPanel(p, { interactive: true });
     let frames = -1;
+    // The headset's camera sees 10 km by default, which cuts off the sky and the far ranges.
+    rig.camera.maxZ = walker.maxZ;
     rig.onChange((entered) => { document.body.classList.toggle('in-xr', entered); frames = entered ? 0 : -1; if (!entered) { standAt(along); render(); } });
     rig.xr.baseExperience.sessionManager.onXRFrameObservable.add(() => { if (frames < 0 || ++frames < 6) return; frames = -1; open = true; render(); });
     presence.attachXr(rig.xr);

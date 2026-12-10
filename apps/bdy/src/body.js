@@ -6,9 +6,11 @@
 // A node that has been moved remembers where it belongs: let go of it close to there and it goes back in.
 // Meshes and nodes that aren't moving have their world matrices frozen (3,273 meshes would otherwise be
 // recomputed every frame); taking hold of a node thaws it and everything under it until it settles.
-import { DracoDecoder, LoadAssetContainerAsync, Matrix, Quaternion, Ray, TransformNode, Vector3 } from '@babylonjs/core';
+import { DracoDecoder, LoadAssetContainerAsync, Matrix, PickingInfo, Quaternion, Ray, TransformNode, Vector3 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { createBatches } from './batch.js';
+import { loadSurface } from './surface.js';
+import { setWholeLight } from './detail.js';
 import { createTissues } from './tissues.js';
 
 const BASE = import.meta.env.BASE_URL;
@@ -113,7 +115,7 @@ export async function loadBody(scene, parent, { version = '1', lite = false, onP
     report();
     onStage('build', ++built / files.length, { file, ms: ms() });
   }
-  await Promise.all(files.map(loadFile));
+  const [surface] = await Promise.all([loadSurface(version), ...files.map(loadFile)]);
   onStage('built', 1, { ms: ms() });
 
   // ---- the tree's helpers
@@ -153,6 +155,7 @@ export async function loadBody(scene, parent, { version = '1', lite = false, onP
       const o = objOf(i);
       if (o.unfreezeWorldMatrix) o.unfreezeWorldMatrix();
     }
+    unsorted();
     batching.sync();
   }
   function settle(id) {
@@ -165,6 +168,7 @@ export async function loadBody(scene, parent, { version = '1', lite = false, onP
       o.computeWorldMatrix(true);
       if (!heldAbove(i)) o.freezeWorldMatrix?.();
     }
+    unsorted();
     batching.sync();
   }
   const heldAbove = (id) => {
@@ -185,7 +189,26 @@ export async function loadBody(scene, parent, { version = '1', lite = false, onP
   frame.computeWorldMatrix(true);
   freezeAll();
   onStage('frozen', 1, { ms: ms() });
-  const batching = createBatches(scene, frame, meshOf.filter(Boolean));
+  const batches = createBatches(scene, frame, meshOf.filter(Boolean), surface);
+  // Babylon looks at every mesh in the scene every frame to see if it's in view; over 3,000 of them here draw nothing
+  // (their batch draws them), and looking took half the headset's time for a frame. It's given the others only.
+  let drawn = null;
+  const stale = () => (drawn = null);
+  scene.onNewMeshAddedObservable.add(stale);
+  scene.onMeshRemovedObservable.add(stale);
+  scene.getActiveMeshCandidates = () => {
+    if (!drawn) {
+      const data = scene.meshes.filter((m) => !nodeOfMesh.has(m) || (m.layerMask !== 0 && m.isEnabled()));
+      drawn = { data, length: data.length };
+    }
+    return drawn;
+  };
+  const batching = {
+    sync() {
+      batches.sync();
+      stale();
+    },
+  };
   onStage('batched', 1, { ms: ms() });
 
   // ---- moving a node about with a hand (or a mouse): it keeps the offset it had from the hand when taken
@@ -306,8 +329,10 @@ export async function loadBody(scene, parent, { version = '1', lite = false, onP
   /** The smallest visible part whose box holds `point` (padded by `reach`): what a hand there would take. */
   function partAt(point, reach) {
     let best = null, size = Infinity;
-    for (const m of meshOf) {
-      if (!m || !m.isEnabled() || !m.isVisible) continue;
+    if (!cells) sortCells();
+    const within = (c) => point.x > c.lo.x - reach && point.x < c.hi.x + reach && point.y > c.lo.y - reach && point.y < c.hi.y + reach && point.z > c.lo.z - reach && point.z < c.hi.z + reach;
+    for (const m of [...others, ...cells.filter(within).flatMap((c) => c.list)]) {
+      if (!nodeOfMesh.has(m) || !m.isEnabled() || !m.isVisible) continue;
       const b = m.getBoundingInfo().boundingBox;
       const lo = b.minimumWorld, hi = b.maximumWorld;
       if (point.x < lo.x - reach || point.x > hi.x + reach || point.y < lo.y - reach || point.y > hi.y + reach || point.z < lo.z - reach || point.z > hi.z + reach) continue;
@@ -323,21 +348,59 @@ export async function loadBody(scene, parent, { version = '1', lite = false, onP
   // ---- picking along a ray (the headset's controllers do it every frame, each): Babylon tests the triangles of
   // every part whose box the ray crosses, which through a whole body is hundreds of thousands of triangles, about
   // 25 ms a ray on a Quest. Parts are tried nearest box first instead, and the search stops once the next box
-  // starts beyond the nearest hit: usually one or two parts.
-  const pickAll = scene.pickWithRay.bind(scene);
+  // starts beyond the nearest hit: usually one or two parts. Their boxes are kept in cells of space, so a ray that
+  // misses a cell misses all its parts at once.
+  const CELL = 0.3;
+  let cells = null;              // [{ lo, hi, list }], the still parts; null when they need sorting again
+  let others = [];               // everything else: the parts being moved, and what isn't the body
+  const sortCells = () => {
+    const by = new Map();
+    others = scene.meshes.filter((m) => !nodeOfMesh.has(m));
+    for (const m of meshOf) {
+      if (!m || !m.isEnabled()) continue;
+      if (!m.isWorldMatrixFrozen) {
+        others.push(m);
+        continue;
+      }
+      const { centerWorld: c, minimumWorld: lo, maximumWorld: hi } = m.getBoundingInfo().boundingBox;
+      const key = `${Math.floor(c.x / CELL)},${Math.floor(c.y / CELL)},${Math.floor(c.z / CELL)}`;
+      let cell = by.get(key);
+      if (!cell) by.set(key, (cell = { lo: lo.clone(), hi: hi.clone(), list: [] }));
+      cell.lo.minimizeInPlace(lo);
+      cell.hi.maximizeInPlace(hi);
+      cell.list.push(m);
+    }
+    cells = [...by.values()];
+  };
+  const unsorted = () => (cells = null);
+  scene.onNewMeshAddedObservable.add(unsorted);
+  scene.onMeshRemovedObservable.add(unsorted);
   const candidates = [];
   const pickTmp = { inv: new Matrix(), ray: new Ray(Vector3.Zero(), Vector3.Forward()) };
+  // A controller's ray (the one with the scene's own predicate) is worked out every other frame, its last answer
+  // standing in between: 14 ms late can't be seen, and it's the dearest thing the headset's processor does.
+  const lastPick = new WeakMap();
   scene.pickWithRay = (ray, predicate, fastCheck, trianglePredicate) => {
+    if (!predicate || predicate !== scene.pointerMovePredicate || fastCheck) return pick(ray, predicate, fastCheck, trianglePredicate);
+    const frameId = scene.getFrameId(), last = lastPick.get(ray);
+    if (last && last.frame === frameId - 1) return last.hit;
+    const hit = pick(ray, predicate, fastCheck, trianglePredicate);
+    lastPick.set(ray, { frame: frameId, hit });
+    return hit;
+  };
+  function pick(ray, predicate, fastCheck, trianglePredicate) {
+    if (!cells) sortCells();
     const eligible = (m) => (predicate ? predicate(m, -1) : m.isEnabled() && m.isVisible && m.isPickable);
-    let best = pickAll(ray, (m, i) => !nodeOfMesh.has(m) && (predicate ? predicate(m, i) : m.isEnabled() && m.isVisible && m.isPickable), fastCheck, trianglePredicate);
-    if (fastCheck && best?.hit) return best;
+    let best = null;
     candidates.length = 0;
-    for (const m of meshOf) {
-      if (!m || !eligible(m)) continue;
+    const consider = (m) => {
       const b = m.getBoundingInfo().boundingBox;
       const d = boxEntry(ray, b.minimumWorld, b.maximumWorld);
-      if (d !== null) candidates.push({ d, m });
-    }
+      if (d !== null && eligible(m)) candidates.push({ d, m });
+    };
+    // What isn't a still part is always tried: its box may be a frame behind it.
+    for (const m of others) if (m.subMeshes && eligible(m)) candidates.push({ d: 0, m });
+    for (const cell of cells) if (boxEntry(ray, cell.lo, cell.hi) !== null) cell.list.forEach(consider);
     candidates.sort((a, b) => a.d - b.d);
     for (const { d, m } of candidates) {
       if (best?.hit && d > best.distance) break;
@@ -352,8 +415,8 @@ export async function loadBody(scene, parent, { version = '1', lite = false, onP
         if (fastCheck) break;
       }
     }
-    return best;
-  };
+    return best ?? new PickingInfo();
+  }
 
   // ---- showing and hiding: by system, or by node
   const hidden = new Set();     // node ids hidden by the visitor
@@ -376,11 +439,14 @@ export async function loadBody(scene, parent, { version = '1', lite = false, onP
       }
       m.setEnabled(on);
     }
+    unsorted();
     batching.sync();
   }
   function isolate(id) {
     only = id;
     onlySet = id === null ? null : new Set(Array.isArray(id) ? id : [id]);
+    // The light worked out with the body whole isn't the light on a part shown alone.
+    setWholeLight(scene, id === null ? 1 : 0);
     refreshVisibility();
   }
   /** The node with this exact name (tours and the quiz name their parts), or null. */
@@ -452,5 +518,6 @@ export async function loadBody(scene, parent, { version = '1', lite = false, onP
     idOf,
     highlight,
     count: nodes.filter((n) => n.el).length,
+    batches,
   };
 }
