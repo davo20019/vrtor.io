@@ -17,7 +17,7 @@
 //     on a Quest 3 the composited card sat a few centimetres off the card the controllers
 //     click (worse as you move your head), so buttons missed. Cards draw in the scene until
 //     that is fixed.
-import { Color3, MeshBuilder, Ray, StandardMaterial, Vector3, WebXRState } from '@babylonjs/core';
+import { Color3, MeshBuilder, Ray, StandardMaterial, Vector3, WebXRFeatureName, WebXRState } from '@babylonjs/core';
 import { WebXRWebGLLayerWrapper } from '@babylonjs/core/XR/webXRWebGLLayer.js';
 import { FrameRateGovernor } from './frameRate.js';
 import { createPanelLayers, quadLayersSupported } from './layers.js';
@@ -79,9 +79,12 @@ function viewportScalingSupported() {
  * `floorMeshes` are where teleport can land; `start` is where the viewer
  * stands on entering ({ position: Vector3 on the floor, lookAt: Vector3 }).
  * `maxResolution` caps the eye buffer for heavy scenes; `foveation` sets the default
- * edge softening. `walk: false` leaves the left stick to teleport as well (no thumbstick walking). For comparing on the headset: `?fov=0..1`, `?res=1..1.5` pins the resolution.
+ * edge softening. `walk: false` leaves the left stick to teleport as well (no thumbstick walking).
+ * `near: false` turns off touching things with a fingertip, for a subject with thousands of meshes and none that can be
+ * touched: Babylon tests them all, every frame, for each hand. `handColors` recolours the tracked hands
+ * ({ base, fresnel, fingerColor, tipFresnel }, Babylon's customColors). For comparing on the headset: `?fov=0..1`, `?res=1..1.5` pins the resolution.
  */
-export async function createXr(scene, { floorMeshes = [], start = null, maxResolution = MAX_RESOLUTION_SCALE, foveation = FOVEATION, walk = true } = {}) {
+export async function createXr(scene, { floorMeshes = [], start = null, maxResolution = MAX_RESOLUTION_SCALE, foveation = FOVEATION, walk = true, near = true, handColors = null } = {}) {
   if (!(await xrSupported())) return null;
 
   const fovParam = numberParam('fov');
@@ -97,6 +100,8 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
     disableDefaultUI: true,
     floorMeshes,
     optionalFeatures: true,
+    disableNearInteraction: !near,
+    ...(handColors ? { handSupportOptions: { handMeshes: { customColors: handColors } } } : {}),
     outputCanvasOptions: { canvasOptions },
     // Both hands point and click. Otherwise a press with the other controller only switches to it.
     pointerSelectionOptions: { enablePointerSelectionOnAllControllers: true },
@@ -151,6 +156,21 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
       scene.pointerMovePredicate = (mesh) => mesh.isPickable && mesh.isVisible && mesh.isEnabled();
     } else if (state === WebXRState.NOT_IN_XR) {
       scene.pointerMovePredicate = pagePredicate;
+    }
+  });
+
+  // With no hands in view a Quest can still report them, every joint at one point, and Babylon draws the hand stretched
+  // over it: great shards across the view. A hand that isn't hand-shaped isn't drawn.
+  // (Before the render, as Babylon shows them again on every frame of the headset's.)
+  scene.onBeforeRenderObservable.add(() => {
+    if (base.state !== WebXRState.IN_XR) return;
+    const hands = base.featuresManager.getEnabledFeature(WebXRFeatureName.HAND_TRACKING);
+    if (!hands) return;
+    for (const source of xr.input.controllers) {
+      const hand = source.inputSource.hand && hands.getHandByControllerId(source.uniqueId);
+      if (!hand?.handMesh) continue;
+      const wrist = hand.getJointMesh('wrist').position, tip = hand.getJointMesh('middle-finger-tip').position;
+      if (Vector3.DistanceSquared(wrist, tip) < 0.04 * 0.04) hand.handMesh.isVisible = false;
     }
   });
 
