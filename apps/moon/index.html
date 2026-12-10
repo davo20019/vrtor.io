@@ -51,7 +51,21 @@
     <span class="vr-cta-text"><strong>Enter VR</strong><small>Fly round the Moon</small></span>
   </button>
 
+  <dl class="flight" hidden>
+    <div><dt data-clock></dt></div>
+    <div><dt>Above the Moon</dt><dd data-moon></dd></div>
+    <div><dt>From Earth</dt><dd data-earth></dd></div>
+    <div class="flight-speed"><dt>Speed past the Moon</dt><dd data-speed></dd></div>
+    <div class="flight-size"><dt>Size in the sky</dt><dd data-size></dd></div>
+  </dl>
+
+  <div class="black" aria-hidden="true"></div>
+
   <nav class="bar" aria-label="Controls">
+    <div class="time" hidden>
+      <input type="range" min="0" max="1" step="any" aria-label="Time" />
+      <div class="ticks"></div>
+    </div>
     <div class="bar-buttons"></div>
     <p class="hint" hidden></p>
   </nav>

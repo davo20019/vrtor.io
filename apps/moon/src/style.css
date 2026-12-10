@@ -1,1 +1,39 @@
 @import '@vrtor/stage/style.css';
+
+:root { --bg: #000; --bar-top: 104px; }
+.loading { background: radial-gradient(circle at 50% 120%, #2c2a27, #000 60%); }
+
+.flight { position: fixed; top: 16px; right: 16px; margin: 0; padding: 12px 18px; display: grid; gap: 3px; min-width: 250px; background: var(--panel); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; font-size: 14px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.flight[hidden] { display: none; }
+.flight > div { display: flex; justify-content: space-between; gap: 18px; }
+.flight dt { color: var(--muted); }
+.flight dd { margin: 0; }
+.flight [data-clock] { color: var(--accent); font-weight: 700; font-size: 16px; }
+
+.time { flex: 0 0 100%; position: relative; padding: 14px 0 2px; }
+.time[hidden] { display: none; }
+.time input { display: block; width: 100%; height: 20px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; position: relative; z-index: 1; }
+.time input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgba(255,255,255,0.28); }
+.time input::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255,255,255,0.28); }
+.time input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; background: var(--accent); border: 0; }
+.time input::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 0; }
+.time input:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 10px; }
+.ticks { position: absolute; left: 9px; right: 9px; top: 24px; height: 0; }
+.ticks button { position: absolute; transform: translate(-50%, -50%); width: 4px; height: 14px; padding: 0; border: 0; border-radius: 2px; background: #fff; opacity: 0.75; cursor: pointer; z-index: 2; }
+.ticks button::after { content: attr(data-name); position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 12px/1.2 system-ui, sans-serif; color: var(--text); background: var(--panel); padding: 3px 8px; border-radius: 8px; opacity: 0; pointer-events: none; }
+.ticks button:hover::after, .ticks button:focus-visible::after { opacity: 1; }
+
+/* A blink between moments. */
+.black { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.22s linear; }
+.black.on { opacity: 1; }
+.top, .flight, .card, .bar, .vr-cta { z-index: 1; }
+.in-xr .flight { display: none; }
+
+@media (max-width: 640px) {
+  .flight { top: 62px; left: 16px; right: 16px; min-width: 0; padding: 8px 14px; font-size: 13px; grid-template-columns: auto auto; gap: 1px 14px; }
+  .flight > div:first-child { grid-column: 1 / -1; }
+  .flight [data-clock] { font-size: 14px; }
+  .flight > div { gap: 8px; }
+  .flight-size, .flight-speed { display: none !important; }
+  .xr-ready .card { top: auto; bottom: calc(var(--bar-top) + 18px); }
+}
