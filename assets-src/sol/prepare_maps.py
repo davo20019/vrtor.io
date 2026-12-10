@@ -1,5 +1,5 @@
 """The Solar System's maps (apps/sol/public): every world, equirectangular, north up, east to the right.
-Run: python3 -I assets-src/sol/prepare_maps.py <folder fetch.sh filled>   (numpy, Pillow, opencv)
+Run: python3 -I assets-src/sol/prepare_maps.py <folder fetch.sh filled>   (numpy, Pillow, opencv; fetch_dem.py first)
 
 maps/<world>.jpg  1024x512, the first download      hi/<world>.jpg  the sharp one, fetched when a world is picked
 hi/<world>-slope.jpg  east and north slopes in R and G (0.5 = flat)      maps/rings.png  Saturn's rings, one row
@@ -24,11 +24,11 @@ def load(name, w=4096):
     im = im.resize((w, w // 2), Image.LANCZOS if im.size[0] < w else Image.BOX if im.size[0] % w == 0 else Image.LANCZOS)
   return np.asarray(im.convert('RGB'), np.float32) / 255
 
-def save(a, name, hi=4096, q=84):
+def save(a, name, hi=4096, q=84, **kw):
   im = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
-  im.resize((1024, 512), Image.LANCZOS).save(pub / f'maps/{name}.jpg', quality=82, optimize=True)
+  im.resize((1024, 512), Image.LANCZOS).save(pub / f'maps/{name}.jpg', quality=82, optimize=True, **kw)
   if hi:
-    (im if im.size[0] == hi else im.resize((hi, hi // 2), Image.LANCZOS)).save(pub / f'hi/{name}.jpg', quality=q, optimize=True, progressive=True)
+    (im if im.size[0] == hi else im.resize((hi, hi // 2), Image.LANCZOS)).save(pub / f'hi/{name}.jpg', quality=q, optimize=True, progressive=True, **kw)
   print(name, (pub / f'maps/{name}.jpg').stat().st_size // 1000, 'kB', (pub / f'hi/{name}.jpg').stat().st_size // 1000 if hi else 0, 'kB hi')
 
 def lum(a):
@@ -80,7 +80,7 @@ def flatten(l, sigma=300, amount=0.8):
   b = cv2.resize(b, (l.shape[1], l.shape[0]), interpolation=cv2.INTER_CUBIC)
   return l * (1 - amount) + (l / np.maximum(b, 0.02) * l.mean()) * amount
 
-def slopes(height, radius, name, gain, w=2048):
+def slopes(height, radius, name, gain, w=2048, keep=1):
   """Height (same unit as radius) to slopes; gain: how much slope fills the 0..1 range."""
   h = cv2.resize(height.astype(np.float32), (w, w // 2), interpolation=cv2.INTER_AREA)
   lat = np.radians(90 - (np.arange(w // 2) + 0.5) * 360 / w)[:, None]
@@ -88,9 +88,28 @@ def slopes(height, radius, name, gain, w=2048):
   east = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * d * np.maximum(np.cos(lat), 0.08))
   north = np.zeros_like(h)
   north[1:-1] = (h[:-2] - h[2:]) / (2 * d)
+  east, north = east * keep, north * keep
   rgb = np.stack([0.5 + east / gain / 2, 0.5 + north / gain / 2, np.full_like(h, 0.5)], -1)
-  Image.fromarray((np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8)).save(pub / f'hi/{name}-slope.jpg', quality=88, subsampling=0, optimize=True)
+  Image.fromarray((np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8)).save(pub / f'hi/{name}-slope.jpg', quality=84, subsampling=0, optimize=True)
   print(name, 'slopes', (pub / f'hi/{name}-slope.jpg').stat().st_size // 1000, 'kB', np.percentile(np.abs(east), 99))
+
+def dem_slopes(name, radius_km, gain, w=2048):
+  """Slopes from fetch_dem.py's heights (metres); flat where there are none."""
+  h = np.load(src / f'{name}-dem.npy')
+  hole = h < -30000
+  h = np.where(hole, 0, h) / 1000
+  h = cv2.resize(h, (w, w // 2), interpolation=cv2.INTER_AREA)
+  hole = cv2.dilate(cv2.resize(hole.astype(np.float32), (w, w // 2), interpolation=cv2.INTER_AREA), np.ones((9, 9)))
+  flat = np.where(hole > 0, np.nan, h)
+  fillin = np.nanmedian(flat)
+  slopes(np.where(hole > 0, fillin, h), radius_km, name, gain, w, 1 - np.clip(cv2.GaussianBlur(hole, (0, 0), 4) * 4, 0, 1))
+
+def guess_slopes(name, l, strength, w=2048):
+  """No heights are published for these moons: bright patches are taken as a little higher. Only a hint of relief."""
+  l = cv2.resize(l.astype(np.float32), (w, w // 2), interpolation=cv2.INTER_AREA)
+  h = cv2.GaussianBlur(l, (0, 0), 1.0) - cv2.GaussianBlur(l, (0, 0), 14)
+  lat = np.radians(90 - (np.arange(w // 2) + 0.5) * 360 / w)[:, None]
+  slopes(h * strength, w / (2 * math.pi), name, 0.5, w, np.clip((np.cos(lat) - 0.1) * 5, 0, 1))
 
 def want(n):
   return not only or n in only
@@ -105,6 +124,7 @@ if want('mercury'):
   chroma = np.clip(chroma / np.maximum(lum(chroma), 0.05), 0.6, 1.4)
   tone = np.clip((l - 0.1) * 1.75, 0, 1)[..., None] * np.array([1.0, 0.965, 0.92]) * (1 + (chroma - 1) * 0.35)
   save(tone.astype(np.float32), 'mercury')
+  dem_slopes('mercury', 2439.4, 0.4)
 if want('venus'):
   a = load('sss_venus_atm.jpg', 2048)
   # To the eye Venus is an almost blank cream; the streaks (Mariner 10's, in ultraviolet) are kept faint.
@@ -121,11 +141,11 @@ if want('earth'):
   c = load('sss_clouds.jpg')[..., 0]
   # Lights and clouds share one picture: lights in red, clouds in green.
   big = cv2.resize(lights, (4096, 2048), interpolation=cv2.INTER_CUBIC)
-  save(np.stack([big, c, np.zeros_like(c)], -1), 'earth-extra', q=82)
+  save(np.stack([np.clip(big * 1.2, 0, 1), c, np.zeros_like(c)], -1), 'earth-extra', q=84, subsampling=0)
 if want('moon'):
   save(np.clip(load('moon.tif') * 1.12, 0, 1), 'moon', q=80)
   d = np.asarray(Image.open(src / 'moondem.tif'), np.float32)
-  slopes(d, 1737.4, 'moon', 0.6)
+  slopes(d, 1737.4, 'moon', 0.6, 4096)
 if want('mars'):
   a = load('mars.png')
   l = lum(a)[..., 0]
@@ -135,9 +155,12 @@ if want('mars'):
   mix = a * 0.3 * np.array([1.05, 0.97, 0.85]) + dust * 0.7
   save((mix * (1 - ice[..., None]) + np.array([0.95, 0.93, 0.9]) * ice[..., None] * (0.75 + 0.25 * l[..., None])).astype(np.float32), 'mars', q=80)
   h = np.fromfile(src / 'marsdem.img', '>i2').reshape(2880, 5760).astype(np.float32) / 1000
-  slopes(np.roll(h, 2880, 1), 3389.5, 'mars', 0.3)
+  slopes(np.roll(h, 2880, 1), 3389.5, 'mars', 0.3, 4096)
 if want('jupiter'):
-  save(sat(load('pia07782.jpg'), 1.12) ** 0.95, 'jupiter', 4096, 86)
+  a = load('pia07782.jpg')
+  # The published map leans blue: Jupiter's zones are cream to the eye. Sharpened a little after enlarging.
+  a = a + (a - cv2.GaussianBlur(a, (0, 0), 2.2)) * 0.6
+  save(sat(a * np.array([1.07, 1.0, 0.89], np.float32), 1.1), 'jupiter', 4096, 88)
 if want('saturn'):
   a = load('sss_saturn.jpg', 2048)
   save(sat(a, 0.95) * np.array([0.98, 0.95, 0.9]), 'saturn', 2048, 88)
@@ -165,29 +188,38 @@ if want('pluto'):
   hole = cv2.dilate((g.min(-1) > 0.99).astype(np.uint8), np.ones((7, 7))) > 0
   g = fill(g, hole)
   red = np.clip((np.linspace(90, -90, 2048)[:, None, None] - 55) / 25, 0, 1)
-  save(np.clip(g * 1.25 + 0.06, 0, 1) * (np.array([0.95, 0.94, 0.93]) * (1 - red) + np.array([0.98, 0.78, 0.66]) * red), 'charon', 2048)
+  save(np.clip(0.5 + (g - 0.42) * 0.72, 0, 1) * (np.array([0.95, 0.94, 0.93]) * (1 - red) + np.array([0.98, 0.78, 0.66]) * red), 'charon', 2048)
+  dem_slopes('pluto', 1188.3, 0.6)
+  dem_slopes('charon', 606, 0.8)
 if want('ceres'):
   l = load('ceres.png')[..., 0]
   hole = l < 0.005
   l = fill(l[..., None].repeat(3, -1), hole & (np.abs(np.linspace(90, -90, 2048))[:, None] > 70))[..., 0]
   save((np.clip(l, 0, 1) ** 0.9 * 0.85)[..., None] * np.array([1.0, 0.98, 0.95]), 'ceres', 2048)
+  dem_slopes('ceres', 469.7, 0.8)
 if want('io'):
-  save(sat(load('io.png'), 0.82) * np.array([1.12, 1.1, 1.02]), 'io', q=82)
+  a = load('io.png')
+  # Less green than the mosaic's infrared-tinged colours: pale yellow, as Galileo saw it in true colour.
+  save(sat(a, 0.75) * np.array([1.2, 1.1, 0.96]), 'io', q=82)
+  guess_slopes('io', lum(a)[..., 0], 3)
 if want('europa'):
   l = load('europa.png')[..., 0]
   f = fill(l[..., None].repeat(3, -1), cv2.dilate((l < 0.02).astype(np.uint8), np.ones((9, 9))) > 0)[..., 0]
   f = flatten(f, 260, 0.35)
   save(ramp(f, [(0, '#3b2416'), (0.3, '#7c5338'), (0.45, '#b29473'), (0.6, '#d8c9ae'), (0.75, '#efe8da'), (1, '#ffffff')]), 'europa', q=80)
+  guess_slopes('europa', f, 5)
 if want('ganymede'):
   l = load('ganymede.png')[..., 0]
   f = fill(l[..., None].repeat(3, -1), cv2.dilate((l < 0.015).astype(np.uint8), np.ones((9, 9))) > 0)[..., 0]
   f = flatten(f, 300, 0.45)
   save(ramp(np.clip(f * 1.7, 0, 1), [(0, '#17130f'), (0.3, '#54493d'), (0.5, '#86786a'), (0.7, '#b5aa9d'), (1, '#f2efec')]), 'ganymede', q=80)
+  guess_slopes('ganymede', f, 5)
 if want('callisto'):
   l = load('callisto.png')[..., 0]
   f = fill(l[..., None].repeat(3, -1), cv2.dilate((l < 0.015).astype(np.uint8), np.ones((9, 9))) > 0)[..., 0]
   f = flatten(f, 260, 0.7)
   save(ramp(np.clip(f * 1.55, 0, 1), [(0, '#120e0b'), (0.3, '#453a2e'), (0.5, '#6e5f4e'), (0.75, '#a89c8c'), (1, '#f0ece6')]), 'callisto', q=80)
+  guess_slopes('callisto', f, 6)
 if want('titan'):
   l = load('pia22770.jpg')[..., 0]
   save(ramp(l, [(0, '#2c1c10'), (0.4, '#7d5a32'), (0.7, '#c59a5c'), (1, '#f0d9a8')]), 'titan-ground', 2048)
@@ -221,7 +253,7 @@ if want('rings'):
 
 if want('sky'):
   mw = cv2.imread(str(src / 'mw.exr'), cv2.IMREAD_UNCHANGED)[..., ::-1]
-  W, H = 2048, 1024
+  W, H = 4096, 2048
   lon = ((np.arange(W) + 0.5) / W - 0.5) * 2 * np.pi
   lat = (0.5 - (np.arange(H) + 0.5) / H) * np.pi
   lon, lat = np.meshgrid(lon, lat)
@@ -231,7 +263,7 @@ if want('sky'):
   ra, dec = np.arctan2(ye, x), np.arcsin(np.clip(ze, -1, 1))
   px = ((0.5 - ra / (2 * np.pi)) % 1) * mw.shape[1]
   py = (0.5 - dec / np.pi) * mw.shape[0]
-  a = cv2.remap(cv2.GaussianBlur(mw, (0, 0), 1.2), px.astype(np.float32), py.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
+  a = cv2.remap(cv2.GaussianBlur(mw, (0, 0), 0.8), px.astype(np.float32), py.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
   a = np.clip(a * 3.2, 0, 1) ** 0.75
-  Image.fromarray((a * 255).astype(np.uint8)).save(pub / 'sky/milkyway.jpg', quality=90, optimize=True)
+  Image.fromarray((a * 255).astype(np.uint8)).save(pub / 'sky/milkyway.jpg', quality=84, optimize=True)
   print('milkyway', (pub / 'sky/milkyway.jpg').stat().st_size // 1000, 'kB')

@@ -68,7 +68,7 @@ export function createTrueSize(scene, worlds) {
         w.sun.set(-0.75, 0.25, -0.75).normalize();
         labels[id].show(true);
         if (id === 'sun') {
-          w.mat.setFloat('fine', 18);
+          w.mat.setFloat('fine', 34);
           w.glow.setEnabled(false);
         } else w.mat.setFloat('ambient', 0.02);
       }

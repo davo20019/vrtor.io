@@ -1,8 +1,8 @@
 // Each world: a ball of any size, lit from any side, spinning on its own axis, with its rings, air and glow.
-import { Color3, Matrix, Mesh, MeshBuilder, Quaternion, Texture, TransformNode, Vector3, VertexData } from '@babylonjs/core';
+import { Color3, Matrix, Mesh, MeshBuilder, Quaternion, Texture, TransformNode, Vector3, Vector4, VertexData } from '@babylonjs/core';
 import { faceViewer } from '@vrtor/xr-shell';
 import { BODIES } from './bodies.js';
-import { airMaterial, bodyMaterial, glowMaterial, ringMaterial, sunMaterial } from './shaders.js';
+import { airMaterial, bodyMaterial, glowMaterial, grain, ringMaterial, sunMaterial } from './shaders.js';
 
 const BASE = import.meta.env.BASE_URL;
 const RAD = Math.PI / 180;
@@ -83,7 +83,12 @@ export function createWorlds(scene) {
       alt: false,
     };
     // Some maps are printed darker than the world looks.
-    const tint = () => (b.color ? Color3.FromHexString(b.color).toLinearSpace() : Color3.White().scale(b.gain ?? 1));
+    const tint = () => (b.color ? Color3.FromHexString(b.color).toLinearSpace() : new Color3(1, 1 - (1 - (b.warm ?? 1)) * 0.35, b.warm ?? 1).scale(b.gain ?? 1));
+    const setAir = (m) => {
+      m.setVector3('tau', Vector3.FromArray(b.air?.tau ?? [0, 0, 0]));
+      m.setVector3('airColor', Vector3.FromArray(b.air?.color ?? [1, 1, 1]));
+      m.setFloat('hug', b.air?.hug ?? 0);
+    };
     // Every material of this world gets the light and the eye in the world's own frame.
     const bind = (mat) => {
       mat.setFloat('f', b.f);
@@ -121,7 +126,7 @@ export function createWorlds(scene) {
     if (id === 'sun') {
       w.mat = bind(sunMaterial(scene));
       w.mat.setFloat('fine', 1.6);
-      const glow = MeshBuilder.CreatePlane('sun-glow', { size: 6 }, scene);
+      const glow = MeshBuilder.CreatePlane('sun-glow', { size: 8 }, scene);
       faceViewer(glow);
       glow.parent = root;
       glow.isPickable = false;
@@ -131,10 +136,11 @@ export function createWorlds(scene) {
     } else {
       const defines = [];
       if (b.shade === 'rock') defines.push('#define ROCK');
-      if (b.shade === 'gas') defines.push('#define GAS');
+      if (b.shade === 'gas') defines.push('#define GAS', `#define WISPS ${id === 'jupiter' ? '0.5' : id === 'saturn' ? '0.12' : '0.05'}`);
       if (b.shade === 'cloud') defines.push('#define CLOUD');
       if (b.shade === 'ice') defines.push('#define ICE');
       if (b.shade === 'earth') defines.push('#define EARTH');
+      if (b.air && b.air.veil !== 0 && b.shade !== 'earth') defines.push('#define HAZY');
       if (b.slope) defines.push('#define SLOPE');
       if (b.rings) defines.push('#define RINGED');
       const build = (d) => {
@@ -144,18 +150,18 @@ export function createWorlds(scene) {
         m.setFloat('ambient', 0.004);
         m.setFloat('spin', 0);
         m.setFloat('drift', 0);
-        m.setFloat('slopeGain', (b.slope?.[1] ?? 0) * (id === 'mars' ? 1.1 : 1.5));
-        m.setColor3('air', Color3.FromHexString(b.air?.[0] ?? '#000000').toLinearSpace());
-        m.setFloat('airAmount', b.air?.[1] ?? 0);
+        m.setFloat('slopeGain', b.slope?.[1] ?? 0);
+        setAir(m);
         m.setTexture('map', lowMap(b.map ?? b.switchTo?.map));
-        m.setTexture('extraMap', lowMap(b.extra ?? b.map ?? b.switchTo?.map));
+        if (b.shade === 'gas') m.setTexture('extraMap', grain(scene));
+        else m.setTexture('extraMap', lowMap(b.extra ?? b.map ?? b.switchTo?.map));
         m.setTexture('slopeMap', lowMap(b.map ?? b.switchTo?.map));
         m.setTexture('ringMap', ringMap());
         return m;
       };
       // The relief waits for its map: until then the ball is smooth.
-      w.mat = build(defines.filter((d) => !d.includes('SLOPE')));
-      w.build = () => build(defines);
+      w.build = (smooth) => build(smooth ? defines.filter((d) => !d.includes('SLOPE')) : defines);
+      w.mat = w.build(true);
     }
     ball.material = w.mat;
 
@@ -177,17 +183,19 @@ export function createWorlds(scene) {
       ring.material.setTexture('ringMap', ringMap());
       meshes.push(ring);
     }
-    if (b.air && b.air[1] > 0.4) {
-      const top = 1.07;
+    if (b.air) {
+      const top = b.air.top ?? 1.06;
       const air = new Mesh(`air-${id}`, scene);
       balls.mid.applyToMesh(air);
       air.parent = frame;
       air.scaling.setAll(top);
       air.isPickable = false;
       air.material = bind(airMaterial(scene, id));
-      air.material.setColor3('air', Color3.FromHexString(b.air[0]).toLinearSpace());
-      air.material.setFloat('airAmount', b.air[1]);
+      setAir(air.material);
       air.material.setFloat('top', top);
+      air.material.setFloat('scaleHeight', b.air.height);
+      air.material.setFloat('lift', b.air.lift ?? 60);
+      air.material.setVector4('layer', Vector4.FromArray(b.air.layer ?? [0, 0, 0, 0]));
       w.airMesh = air;
       meshes.push(air);
     }
@@ -266,7 +274,7 @@ export function createWorlds(scene) {
       const hi = w.hi;
       w.hi = null;
       if (!hi) return;
-      if (b.slope && w.mat.options.defines.includes('#define SLOPE')) useMaterial(w.build0());
+      if (b.slope && w.mat.options.defines.includes('#define SLOPE')) useMaterial(w.build(true));
       else {
         w.mat.setTexture('map', lowMap((w.alt ? b.switchTo.map : b.map) ?? b.switchTo?.map));
         if (b.extra) w.mat.setTexture('extraMap', lowMap(b.extra));
@@ -281,18 +289,9 @@ export function createWorlds(scene) {
       const name = on ? b.switchTo.map : b.map;
       w.mat.setFloat('hasMap', name ? 1 : 0);
       w.mat.setColor3('tint', on ? Color3.White() : tint());
-      w.mat.setFloat('airAmount', on ? 0 : b.air[1]);
+      w.mat.setVector3('tau', on ? Vector3.Zero() : Vector3.FromArray(b.air.tau));
       w.airMesh?.setEnabled(!on);
       if (name) w.mat.setTexture('map', lowMap(name));
-    };
-    w.build0 = () => {
-      const m = bind(bodyMaterial(scene, `m-${id}`, [`#define ${b.shade.toUpperCase()}`]));
-      m.setColor3('tint', tint());
-      for (const [k, v] of Object.entries({ hasMap: 1, ambient: 0.004, spin: 0, drift: 0, slopeGain: 0, airAmount: b.air?.[1] ?? 0 })) m.setFloat(k, v);
-      m.setColor3('air', Color3.FromHexString(b.air?.[0] ?? '#000000').toLinearSpace());
-      for (const s of ['map', 'extraMap', 'slopeMap']) m.setTexture(s, lowMap(b.map));
-      m.setTexture('ringMap', ringMap());
-      return m;
     };
     return w;
   }

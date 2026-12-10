@@ -357,6 +357,7 @@ scene.onBeforeRenderObservable.add(() => {
   if (mode === 'size') size.update(dt, eye);
   if (mode === 'distance') distance.update(dt, eye, !inXr() && innerHeight > innerWidth);
   worlds.all.sun?.mat.setFloat('time', time);
+  worlds.all.sun?.glow.material.setFloat('time', time);
   walk(dt);
   if ((tick = (tick + 1) % 12) === 0) {
     const lines = mode === 'orrery' ? [fromJulian(orrery.jd).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }), orrery.speed()] : mode === 'distance' ? distance.readout() : null;

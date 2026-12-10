@@ -6,7 +6,7 @@
 - Jupiter (Cassini, PIA07782), Pluto (New Horizons, PIA11707), Enceladus (Cassini, PIA18435), Titan's ground (Cassini infrared, PIA22770): NASA/JPL Photojournal. NASA, JPL-Caltech, Space Science Institute, JHUAPL, SwRI, LPI, University of Arizona, University of Nantes.
 - The Moon's colour (LRO camera) and heights (LOLA): NASA Scientific Visualization Studio, CGI Moon Kit (4720).
 - Earth by day (Blue Marble Next Generation, July 2004) and its lights by night (Black Marble 2016): NASA Earth Observatory.
-- Mars heights: MOLA, NASA Planetary Data System.
+- Heights: Mars, MOLA, NASA Planetary Data System; Mercury (MESSENGER), Ceres (Dawn, DLR), Pluto and Charon (New Horizons, Schenk et al. 2018): USGS Astrogeology Science Center.
 - Saturn's rings: how much starlight they block, Cassini UVIS occultation, NASA PDS Ring-Moon Systems Node.
 - The Milky Way: NASA/Goddard Space Flight Center Scientific Visualization Studio, Deep Star Maps 2020 (4851). Gaia DR2: ESA/Gaia/DPAC.
 - Stars: Yale Bright Star Catalogue, 5th edition.

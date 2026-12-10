@@ -1,6 +1,6 @@
 # Solar System (/sol): where it comes from, and what is approximate
 
-`fetch.sh` downloads the sources, `prepare_maps.py` makes apps/sol/public/maps (1024 px, first download), hi (2048 to 4096 px, fetched when a world is held) and sky; `fetch_elements.py` asks JPL Horizons for the elements and the test's positions. Sources and licences: apps/sol/public/CREDITS.md.
+`fetch.sh` downloads the sources, `prepare_maps.py` makes apps/sol/public/maps (1024 px, first download), hi (2048 to 4096 px, and slopes, fetched when a world is held) and sky; `fetch_elements.py` asks JPL Horizons for the elements and the test's positions. Sources and licences: apps/sol/public/CREDITS.md.
 
 ## Positions
 
@@ -13,13 +13,15 @@
 
 - Spin axes: IAU. In the hand each axis leans by its true tilt; Venus and Uranus are north up by the IAU rule and turn backwards. Pluto is shown north up (really about 120 degrees over), the moons upright. All turn at a made-up pace.
 - Moons of a held world: true relative sizes (Enceladus a little too big to be seen), nearer than they are.
-- Mercury's and the Earth's maps carry their own shading, so their craters and mountains are lit from one side. Relief: the Moon (LOLA) and Mars (MOLA), strengthened.
+- Relief from measured heights: the Moon (LOLA), Mars (MOLA), Mercury, Ceres, Pluto and Charon (`fetch_dem.py`, USGS; flat where New Horizons saw nothing), a little strengthened. Io, Europa, Ganymede and Callisto have no published heights: bright patches are taken as slightly higher, only a hint of it. Mercury's, the Earth's, Enceladus's and Triton's pictures also carry shading of their own.
+- Air: single scattering worked out per pixel, the thickness of the visible edge exaggerated about three times so it can be seen at arm's length. Titan's floating haze layer is placed by eye.
+- Jupiter and Saturn, closer than their pictures are sharp (0.1 degrees): wisps made up, following the clouds there.
 - Colour added to black and white mosaics: Europa, Ganymede, Callisto, Triton, Charon (its red pole placed by hand), Venus's radar.
 - Filled in, never seen: Pluto's and Charon's south, Triton's north, parts of Ganymede and Callisto.
 - Some maps are brightened to be seen (`gain` in bodies.js). Titan is a plain ball of haze; the colour is ours.
 - Uranus and Neptune: Irwin et al. 2024. Uranus's rings are left out.
 - Saturn's rings: opacity measured by Cassini; the lit side uses single scattering, the dark side what comes through. The rings throw no light on the globe.
-- The Sun is worked out, not photographed: grain, spots in two belts, a darker edge. Far dimmer than real, so it is comfortable to look at.
+- The Sun is worked out, not photographed: grain, spots in two belts, a darker edge, a corona and flames drawn after eclipse pictures. Far dimmer than real, so it is comfortable to look at.
 
 ## Scales
 

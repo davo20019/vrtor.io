@@ -38,7 +38,7 @@ export function createHold(scene, worlds) {
       w.setDetail('fine');
       w.setAxis('shown');
       w.glow?.setEnabled(true);
-      if (id === 'sun') w.mat.setFloat('fine', 3);
+      if (id === 'sun') w.mat.setFloat('fine', 8);
       else w.mat.setFloat('ambient', 0.004);
       this.reset();
       // Start on a face worth seeing: the map's middle, or the one given, towards you.
