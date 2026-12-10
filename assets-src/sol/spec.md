@@ -1,6 +1,6 @@
 # Solar System (/sol): where it comes from, and what is approximate
 
-`fetch.sh` downloads the sources, `prepare_maps.py` makes apps/sol/public/maps (1024 px, first download), hi (2048 to 4096 px, and slopes, fetched when a world is held) and sky; `fetch_elements.py` asks JPL Horizons for the elements and the test's positions. Sources and licences: apps/sol/public/CREDITS.md.
+`fetch.sh` downloads the sources, `fetch_dem.py` the heights, `prepare_maps.py` makes apps/sol/public/maps (1024 px, first download), hi (2048 to 4096 px, and slopes, fetched when a world is held) and sky; `fetch_elements.py` asks JPL Horizons for the elements and the test's positions. Sources and licences: apps/sol/public/CREDITS.md.
 
 ## Positions
 
@@ -19,8 +19,8 @@
 - Colour added to black and white mosaics: Europa, Ganymede, Callisto, Triton, Charon (its red pole placed by hand), Venus's radar.
 - Filled in, never seen: Pluto's and Charon's south, Triton's north, parts of Ganymede and Callisto.
 - Some maps are brightened to be seen (`gain` in bodies.js). Titan is a plain ball of haze; the colour is ours.
-- Uranus and Neptune: Irwin et al. 2024. Uranus's rings are left out.
-- Saturn's rings: opacity measured by Cassini; the lit side uses single scattering, the dark side what comes through. The rings throw no light on the globe.
+- Uranus and Neptune: Irwin et al. 2024. Uranus's rings are left out. Neptune's bands are a little stronger than real; its spot and clouds come from an artist's map after Voyager.
+- Saturn's rings: opacity measured by Cassini; the lit side uses single scattering, the dark side what comes through. By night the lit face of the rings faintly lights the globe (by eye).
 - The Sun is worked out, not photographed: grain, spots in two belts, a darker edge, a corona and flames drawn after eclipse pictures. Far dimmer than real, so it is comfortable to look at.
 
 ## Scales

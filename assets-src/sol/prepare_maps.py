@@ -149,11 +149,13 @@ if want('moon'):
 if want('mars'):
   a = load('mars.png')
   l = lum(a)[..., 0]
+  l0 = l
+  l = np.clip(l + np.minimum(l - cv2.GaussianBlur(l, (0, 0), 220), 0.02) * 0.7, 0, 0.8)
   ice = np.clip((lum(a)[..., 0] - 0.66) * 5, 0, 1) * np.clip((np.abs(np.linspace(90, -90, 2048))[:, None] - 60) / 12, 0, 1)
   # The mosaic's colours pushed toward what rovers and Mars Express see: butterscotch dust, dark brown-grey basalt.
   dust = ramp(l, [(0.0, '#1c120c'), (0.2, '#4c3222'), (0.36, '#86583a'), (0.5, '#b87f55'), (0.65, '#d6a67a'), (0.85, '#ecd2b0'), (1, '#f6ead8')])
   mix = a * 0.3 * np.array([1.05, 0.97, 0.85]) + dust * 0.7
-  save((mix * (1 - ice[..., None]) + np.array([0.95, 0.93, 0.9]) * ice[..., None] * (0.75 + 0.25 * l[..., None])).astype(np.float32), 'mars', q=80)
+  save((mix * (1 - ice[..., None]) + np.array([0.95, 0.93, 0.9]) * ice[..., None] * (0.75 + 0.25 * l0[..., None])).astype(np.float32), 'mars', q=80)
   h = np.fromfile(src / 'marsdem.img', '>i2').reshape(2880, 5760).astype(np.float32) / 1000
   slopes(np.roll(h, 2880, 1), 3389.5, 'mars', 0.3, 4096)
 if want('jupiter'):
@@ -163,7 +165,11 @@ if want('jupiter'):
   save(sat(a * np.array([1.07, 1.0, 0.89], np.float32), 1.1), 'jupiter', 4096, 88)
 if want('saturn'):
   a = load('sss_saturn.jpg', 2048)
-  save(sat(a, 0.95) * np.array([0.98, 0.95, 0.9]), 'saturn', 2048, 88)
+  # Its dashes of white are the artist's: Saturn's bands are smooth from here. Drawn out along the winds.
+  k = np.concatenate([a[:, -200:], a, a[:, :200]], 1)
+  soft = cv2.GaussianBlur(k, (0, 0), sigmaX=22, sigmaY=0.8)[:, 200:-200]
+  a = soft * 0.8 + a * 0.2
+  save(sat(a, 0.95) * np.array([1.02, 0.95, 0.86]), 'saturn', 2048, 90)
 if want('uranus') or want('neptune'):
   # Irwin et al. 2024 (MNRAS 527, 11521): both planets are pale greenish blue, Neptune a little bluer.
   lat = np.linspace(90, -90, 1024)[:, None]
@@ -172,9 +178,19 @@ if want('uranus') or want('neptune'):
   band = (0.006 * np.sin(np.radians(lat * 5 + 20)))[..., None]
   u = np.repeat((base * (1 - k) + pole * k) * (1 + band), 2048, 1)
   save(u.astype(np.float32), 'uranus', 2048, 92)
-  l = lum(load('sss_neptune.jpg', 2048))
-  l = l / cv2.GaussianBlur(l[..., 0], (0, 0), 160)[..., None]
-  save((np.array([0.655, 0.835, 0.885]) * (1 + (l - 1) * 0.24)).astype(np.float32), 'neptune', 2048, 90)
+  # Neptune's faint bands: a dark wave at 60 south and a paler belt beyond it (Irwin et al. 2023), paler toward the
+  # equator; spots and bright clouds from the Voyager map, which is an artist's clean-up.
+  l = lum(load('sss_neptune.jpg', 2048))[..., 0]
+  wide = cv2.GaussianBlur(np.tile(l, (1, 3)), (0, 0), 70)[:, 2048:4096]
+  d = l / wide - 1
+  d = np.where(d > 0, d * 0.9, d * 0.5)
+  g = lambda at, w: np.exp(-(((lat - at) / w) ** 2))
+  b = -0.10 * g(-58, 7) + 0.05 * g(-70, 6) + 0.05 * g(-8, 14) - 0.04 * g(22, 9) + 0.04 * g(38, 8) - 0.06 * g(75, 16) - 0.03 * g(-32, 6)
+  b = b + 0.012 * np.sin(np.radians(lat * 14)) + 0.008 * np.sin(np.radians(lat * 31 + 40))
+  n = np.array([0.655, 0.835, 0.885]) * (1 + b)[..., None]
+  white = np.clip(d * 1.5, 0, 0.8)[..., None]
+  n = n * (1 + np.minimum(d, 0))[..., None] * (1 - white) + white * np.array([0.90, 0.96, 0.99])
+  save(n.astype(np.float32), 'neptune', 2048, 92)
 if want('pluto'):
   a = load('pia11707.jpg')
   hole = cv2.morphologyEx(cv2.morphologyEx((a.max(-1) < 0.05).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((25, 25))), cv2.MORPH_OPEN, np.ones((9, 9))) > 0
@@ -232,7 +248,7 @@ if want('triton'):
   hole = cv2.dilate((cv2.GaussianBlur(a.min(-1), (0, 0), 2) > 0.985).astype(np.uint8), np.ones((11, 11))) > 0
   hole[:140] = True
   f = fill(a, hole)
-  f = sat(f, 0.28) * np.array([1.07, 1.0, 0.96])
+  f = sat(f, 0.12) * np.array([1.06, 0.985, 0.96])
   f = np.clip(f, 0, 1) ** 0.8
   k = cv2.GaussianBlur(hole.astype(np.float32), (0, 0), 20)[..., None]
   save((f * (1 - k) + (f * 0.5 + 0.28) * k).astype(np.float32), 'triton')
@@ -240,13 +256,16 @@ if want('triton'):
 if want('rings'):
   t = np.genfromtxt(src / 'rings.tab', delimiter=',')
   r, tau, top = t[:, 0], np.clip(t[:, 4], 0, None), t[:, 5]
-  R0, R1, N = 74000.0, 141000.0, 2048
+  R0, R1, N = 74000.0, 141000.0, 4096
   xs = np.linspace(R0, R1, N)
   o = np.interp(xs, r, np.minimum(tau, np.maximum(top, 0.1)))
   o = np.where((xs < 74600) | (xs > 140600), 0, o)
   # Opacity from Cassini UVIS's measured optical depth; colour by ring (Cassini's natural-colour views).
   cols = [(74000, '#8d8378'), (84000, '#8f857a'), (91900, '#9a8f82'), (92200, '#c8b493'), (100000, '#d4bf9c'), (112000, '#dcc9a8'), (117500, '#d8c5a5'), (117800, '#9c9184'), (122000, '#a39889'), (122400, '#c9bba3'), (136700, '#c4b7a1'), (141000, '#b5ab9a')]
   c = ramp(xs, cols)
+  # Denser ringlets are brighter and paler too, which the opacity alone can't show once nothing comes through.
+  dense = np.clip(np.interp(xs, r, np.clip(tau, 0, 3.2)) / 3.2, 0, 1)
+  c = c * (0.8 + 0.24 * dense)[:, None] ** np.array([1.0, 1.15, 1.4])
   a = 1 - np.exp(-o)
   Image.fromarray((np.clip(np.concatenate([c, a[:, None]], -1), 0, 1) * 255 + 0.5).astype(np.uint8)[None].repeat(4, 0), 'RGBA').save(pub / 'maps/rings.png', optimize=True)
   print('rings', (pub / 'maps/rings.png').stat().st_size, o.max())

@@ -35,7 +35,7 @@ export const BODIES = {
     text: 'It always shows us the same face. Turn it round: the far side, which nobody saw until 1959, has almost none of the dark seas of old lava.',
   },
   mars: {
-    name: 'Mars', kind: 'Planet', R: 3396.2, f: 0.99411, spin: 24.6, tilt: 25.2, pole: [317.68, 52.89], g: 3.7, map: 'mars', gain: 1.45, face: -85, slope: ['mars', 0.45], shade: 'rock', air: { tau: [0.05, 0.055, 0.06], color: [0.95, 0.86, 0.76], hug: 0.35, height: 0.007, lift: 4.5 },
+    name: 'Mars', kind: 'Planet', R: 3396.2, f: 0.99411, spin: 24.6, tilt: 25.2, pole: [317.68, 52.89], g: 3.7, map: 'mars', gain: 1.45, face: -78, lean: 55, slope: ['mars', 0.3], shade: 'rock', air: { tau: [0.05, 0.055, 0.06], color: [0.95, 0.86, 0.76], hug: 0.35, height: 0.007, lift: 2.2 },
     day: '24 hours 40 minutes', year: '687 Earth days', temp: '−65 °C on average',
     text: 'A cold desert coloured by rust. Find Olympus Mons, a volcano two and a half times as high as Everest, and Valles Marineris, a canyon as long as the United States is wide.',
   },
@@ -50,7 +50,7 @@ export const BODIES = {
     text: 'Heavier than all the other planets together, with no ground to stand on. It spins so fast that it bulges. The Great Red Spot is a storm wider than the Earth that has blown for well over 150 years.',
   },
   io: {
-    name: 'Io', kind: 'Moon of Jupiter', R: 1821.6, f: 1, spin: 42.46, tilt: 0, g: 1.8, map: 'io', slope: ['io', 0.15], gain: 1.3, warm: 0.9, shade: 'rock', of: 'jupiter',
+    name: 'Io', kind: 'Moon of Jupiter', R: 1821.6, f: 1, spin: 42.46, tilt: 0, g: 1.8, map: 'io', slope: ['io', 0.05], gain: 1.5, warm: 0.97, shade: 'rock', of: 'jupiter',
     day: '42 hours', year: '1.8 days round Jupiter', temp: '−130 °C, lava at 1,600 °C',
     text: 'The most volcanic place known. Jupiter squeezes it like a rubber ball, and the heat drives hundreds of volcanoes that paint it with sulphur. The red ring is fresh fallout round the volcano Pele.',
   },
@@ -89,16 +89,16 @@ export const BODIES = {
     text: 'The only other world with rain, rivers and seas, but they are liquid natural gas. Its air is thicker than ours and the pull is so weak that you could strap on wings and fly.',
   },
   uranus: {
-    name: 'Uranus', kind: 'Planet', R: 25559, f: 0.97707, spin: -17.24, tilt: 82.2, pole: [257.31, -15.18], g: 8.7, map: 'uranus', shade: 'gas',
+    name: 'Uranus', kind: 'Planet', R: 25559, f: 0.97707, spin: -17.24, tilt: 82.2, pole: [257.31, -15.18], g: 8.7, map: 'uranus', shade: 'gas', air: { tau: [0.03, 0.035, 0.04], color: [0.9, 1, 1], hug: 0.2, height: 0.005, lift: 2.5 },
     day: '17 hours', year: '84 Earth years', temp: '−195 °C at the cloud tops',
     text: 'It lies on its side, so each pole gets 42 years of sunlight and then 42 of night. A collision long ago may have knocked it over.',
     note: 'Its true colour, worked out in 2024 from Hubble and the Very Large Telescope. Its thin dark rings are left out.',
   },
   neptune: {
-    name: 'Neptune', kind: 'Planet', R: 24764, f: 0.98292, spin: 16.11, tilt: 28.3, pole: [299.36, 43.46], g: 11, map: 'neptune', shade: 'gas', moons: ['triton'],
+    name: 'Neptune', kind: 'Planet', R: 24764, f: 0.98292, spin: 16.11, tilt: 28.3, pole: [299.36, 43.46], g: 11, map: 'neptune', shade: 'gas', air: { tau: [0.035, 0.05, 0.07], color: [0.85, 0.96, 1], hug: 0.2, height: 0.005, lift: 2.5 }, moons: ['triton'],
     day: '16 hours', year: '164 Earth years', temp: '−200 °C at the cloud tops',
     text: 'The deep blue you know was never real. Voyager\'s pictures were darkened in 1989 to bring out the clouds, and the warning got lost. In 2024 astronomers put it right: nearly the same pale blue as Uranus. Winds here pass 2,000 km/h.',
-    note: 'Faint clouds as Voyager 2 found them in 1989.',
+    note: 'Its bands are drawn a little stronger than they are; the wisps of cloud are as Voyager 2 saw them in 1989.',
   },
   triton: {
     name: 'Triton', kind: 'Moon of Neptune', R: 1353.4, f: 1, spin: 141, tilt: 0, g: 0.78, map: 'triton', shade: 'ice', of: 'neptune',

@@ -136,7 +136,7 @@ export function createWorlds(scene) {
     } else {
       const defines = [];
       if (b.shade === 'rock') defines.push('#define ROCK');
-      if (b.shade === 'gas') defines.push('#define GAS', `#define WISPS ${id === 'jupiter' ? '0.5' : id === 'saturn' ? '0.12' : '0.05'}`);
+      if (b.shade === 'gas') defines.push('#define GAS', `#define EDGE ${id === 'neptune' || id === 'uranus' ? '0.42' : '0.22'}`, `#define WISPS ${id === 'jupiter' ? '0.5' : id === 'saturn' ? '0.12' : '0.05'}`);
       if (b.shade === 'cloud') defines.push('#define CLOUD');
       if (b.shade === 'ice') defines.push('#define ICE');
       if (b.shade === 'earth') defines.push('#define EARTH');
@@ -147,7 +147,7 @@ export function createWorlds(scene) {
         const m = bind(bodyMaterial(scene, `m-${id}`, d));
         m.setColor3('tint', tint());
         m.setFloat('hasMap', b.map ? 1 : 0);
-        m.setFloat('ambient', 0.004);
+        m.setFloat('ambient', 0.0015);
         m.setFloat('spin', 0);
         m.setFloat('drift', 0);
         m.setFloat('slopeGain', b.slope?.[1] ?? 0);

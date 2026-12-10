@@ -39,7 +39,7 @@ export function createHold(scene, worlds) {
       w.setAxis('shown');
       w.glow?.setEnabled(true);
       if (id === 'sun') w.mat.setFloat('fine', 8);
-      else w.mat.setFloat('ambient', 0.004);
+      else w.mat.setFloat('ambient', 0.0015);
       this.reset();
       // Start on a face worth seeing: the map's middle, or the one given, towards you.
       w.spin = -Math.PI / 2 - ((BODIES[id].face ?? 0) * Math.PI) / 180;
@@ -91,6 +91,11 @@ export function createHold(scene, worlds) {
         const a = 0.7 + i * 1.9 + way * time * 0.22 * (PERIODS[moonsOf()[0]] / PERIODS[m]) ** 0.6;
         const d = (id === 'saturn' ? 2.75 : id === 'jupiter' ? 1.75 : 2.6) + i * (id === 'saturn' ? 0.7 : 0.5);
         const p = new Vector3(Math.cos(a) * d * r, 0, Math.sin(a) * d * r).applyRotationQuaternion(turn);
+        if (p.z < 0) {
+          // On your side it keeps clear of your face; a big moon dips below the globe so it doesn't hide it.
+          if (BODIES[m].R > BODIES[id].R * 0.1) p.y += 0.5 * p.z;
+          p.z *= 0.3;
+        }
         mw.place(p.addInPlace(w.root.position), Math.max(0.006, (BODIES[m].R / BODIES[id].R) * r), 0.03);
         mw.sun.copyFrom(w.sun);
         mw.spin = a + Math.PI / 2;

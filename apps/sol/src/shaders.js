@@ -119,7 +119,7 @@ void main() {
   #elif defined(GAS)
     // Cloud deep enough to have no surface darkens to its edge (Minnaert, k about 0.95).
     lit = pow(max(g0, 0.0) * max(ce, 0.02), 0.95) / max(ce, 0.02);
-    lit = mix(lit * pow(ce, 0.22), g0, 0.12) * smoothstep(-0.02, 0.12, g0);
+    lit = mix(lit * pow(ce, EDGE), g0, 0.12) * smoothstep(-0.02, 0.12, g0);
   #elif defined(CLOUD)
     // Bright through and through: an even disc, soft at the terminator.
     float wrap = max((g0 + 0.1) / 1.1, 0.0);
@@ -264,11 +264,12 @@ void main() {
     vec2 v = vec2(dot(d, e), dot(d, no));
     float ang = atan(v.y, v.x);
     float rag = textureLod(grain, v / SPOTS[i].z * 0.09 + float(i) * 0.17, 0.0).g - 0.5;
-    float rr = r * (1.0 + rag * 1.5);
+    float rr = r * (1.0 + rag * 0.55);
     // Threads run out from the dark middle through the paler fringe.
-    float thread = textureLod(grain, vec2(ang * 1.4 + float(i), r * 0.05), 1.0).r;
-    pen = max(pen, smoothstep(1.0, 0.82, rr + (thread - 0.5) * 0.3));
-    umb = max(umb, smoothstep(0.52, 0.36, rr + (thread - 0.5) * 0.18));
+    float thread = textureLod(grain, vec2(ang * 1.4 + float(i), r * 0.06), 0.0).r - 0.5;
+    float inFringe = smoothstep(1.08, 0.86, rr + thread * 0.09);
+    pen = max(pen, inFringe * (0.85 + 0.45 * thread));
+    umb = max(umb, smoothstep(0.54, 0.38, rr + thread * 0.1));
     // Pores trailing behind.
     vec2 m = v - vec2(SPOTS[i].z * 1.9, -SPOTS[i].z * 0.35);
     float pore = length(m) / SPOTS[i].z * (1.0 + rag * 2.2);
@@ -281,12 +282,12 @@ void main() {
   vec3 limb = vec3(1.0) - vec3(0.50, 0.66, 0.84) * inv - vec3(0.10, 0.12, 0.10) * inv * inv;
   vec3 col = vec3(1.0, 0.74, 0.39) * max(limb, 0.0);
   float soft = 1.0 - smoothstep(0.1, 0.9, fwidth(p.x * fine * 22.0) + fwidth(p.y * fine * 22.0));
-  col *= 0.84 + 0.2 * (cells - 0.5) * soft + 0.16 * (net - 0.5) + 0.2 * (wide - 0.5);
+  col *= 0.8 + 0.3 * (cells - 0.5) * soft + 0.24 * (net - 0.5) + 0.2 * (wide - 0.5);
   // Bright veins show round the spots, best near the edge.
   col *= 1.0 + plage * (0.1 + 0.55 * inv) * smoothstep(0.42, 0.62, net);
-  col *= mix(vec3(1.0), vec3(0.72, 0.62, 0.5), pen);
-  col *= mix(vec3(1.0), vec3(0.26, 0.18, 0.12), umb);
-  gl_FragColor = vec4(pow(clamp(film(col * 1.15), 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+  col *= mix(vec3(1.0), vec3(0.6, 0.48, 0.36), pen);
+  col *= mix(vec3(1.0), vec3(0.12, 0.07, 0.04), umb);
+  gl_FragColor = vec4(pow(clamp(film(col * 1.06), 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
 }`;
 
 Effect.ShadersStore.solUvVertexShader = `
@@ -320,7 +321,7 @@ void main() {
   float threads = n1(swirl, 6.0, 0.77);
   float reach = 0.16 + 0.75 * pow(smoothstep(0.3, 0.75, big), 1.6);
   float streamers = exp(-x / reach) * (0.5 + 0.5 * mix(1.0, threads * 2.0, smoothstep(0.02, 0.5, x)));
-  float corona = streamers * 0.22 + exp(-x / 0.09) * 0.32;
+  float corona = streamers * 0.34 + exp(-x / 0.09) * 0.3;
   corona *= smoothstep(4.0, 2.0, r);
   vec3 col = mix(vec3(1.0, 0.82, 0.58), vec3(0.95, 0.93, 0.9), smoothstep(0.0, 0.5, x)) * corona;
   // Flames of hot gas standing at the edge, rose red.
