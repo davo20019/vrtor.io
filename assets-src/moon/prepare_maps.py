@@ -92,10 +92,11 @@ print('horizon degrees', np.percentile(horizon, [1, 50, 99, 100]))
 slope = np.dstack([enc(e)] * 3 + [enc(n)])
 rgb = np.dstack([sample(color[..., k], LON, LAT, 1) for k in range(3)])
 shade = np.dstack([byte(rgb), byte((horizon + 4) / 32 * 255)])
-for name, img, q in (('slope', slope, 255), ('shade', shade, 230)):
+for name, img, q in (('slope', slope, 190), ('shade', shade, 190)):
   Image.fromarray(img).save(TMP / f'{name}.png')
   subprocess.run(['basisu', '-etc1s', '-mipmap', '-linear', '-q', str(q), '-comp_level', '2', '-file', str(TMP / f'{name}.png'),
                   '-output_file', str(OUT / f'moon-{name}.ktx2')], check=True, stdout=subprocess.DEVNULL)
+  (TMP / f'{name}.png').unlink()
 
 # ---- Earth and the sky
 Image.open(DL / 'earth-clouds.jpg').resize((2048, 1024), Image.LANCZOS).save(OUT / 'earth.jpg', quality=84)

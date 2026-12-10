@@ -28,10 +28,11 @@ camera.inputs.clear();
 
 // ---- what's near: the sky's frame of reference, and what keeps still in a headset
 const sky = createSky(scene);
-const orion = createOrion(scene);
-orion.root.position.set(-25, EYE - 9.5, 17);
-orion.root.rotation.set(-0.06, 0.62, 0.35);
 const sunLight = new DirectionalLight('sun', new Vector3(-1, 0, 0), scene);
+sunLight.autoUpdateExtends = true;
+const orion = createOrion(scene, sunLight);
+orion.root.position.set(-18.5, EYE - 6.2, 13.5);
+orion.root.rotation.set(-0.10, 0.78, 0.35);
 const moonLight = new HemisphericLight('moonlight', new Vector3(0, 0, 1), scene);
 moonLight.groundColor = Color3.Black();
 moonLight.specular = Color3.Black();
@@ -55,6 +56,7 @@ const deck = new TransformNode('deck', scene);
 }
 
 // ---- time
+let sharpened = false;
 const state = { t: TOUR[0].t, rate: 60, playing: true, zoom: 1, look: 'moon', names: false, step: 0, card: 'tour', lensAim: null };
 let f = flight(state.t);
 let jumped = true;
@@ -86,7 +88,7 @@ function direction(what) {
 // ---- the flat screen's view: drag to look, scroll or pinch to zoom
 const view = { yaw: 0, pitch: 0, fov: 0.8, toYaw: 0, toPitch: 0, toFov: 0.8, follow: true };
 const portrait = () => engine.getRenderHeight() > engine.getRenderWidth();
-const baseFov = () => (portrait() ? (stage.isOpen ? 1.3 : 1.05) : 0.78);
+const baseFov = () => (portrait() ? (stage.isOpen ? 1.45 : 1.05) : 0.78);
 /** Faces what state.look names, beside or above the card. */
 function aim() {
   const d = direction(state.look);
@@ -367,13 +369,16 @@ scene.onBeforeRenderObservable.add(() => {
     view.yaw += (view.toYaw - view.yaw) * k;
     view.pitch += (view.toPitch - view.pitch) * k;
     view.fov += (view.toFov - view.fov) * k;
-    camera.rotation.set(view.pitch, view.yaw, 0);
+    camera.rotation.set(view.pitch, view.yaw, view.roll ?? 0);
     camera.fov = view.fov;
   }
   const eye = scene.activeCamera ?? camera;
   sky.names.setEnabled(state.names);
+  if (sharpened && (view.fov < 0.4 || state.zoom > 1)) sky.loadCloser();
   sky.update(f, {
     dt, head: eye.globalPosition, jump: jumped,
+    // With sunlit Earth filling a lens, a camera stops down.
+    exposure: state.look === 'earth' && state.zoom > 1 && f.earthShows > 0 ? 0.74 : 1,
     zoom: inXr() ? state.zoom : 1,
     aim: inXr() ? state.lensAim : null,
     label: inXr() ? 0.036 : ((portrait() ? 30 : 34) / canvas.clientHeight) * 2 * Math.tan(camera.fov / 2),
@@ -383,10 +388,11 @@ scene.onBeforeRenderObservable.add(() => {
 
   // Sunlight on the ship, and moonlight while the Moon's lit side shows; by Earth and Moon alone in the eclipse.
   sunLight.direction.set(-f.sDir[0], -f.sDir[1], -f.sDir[2]);
-  sunLight.intensity = 4.2 * f.sunShows;
+  orion.face(new Vector3(...f.sDir));
+  sunLight.intensity = 3.3 * f.sunShows;
   const lit = Math.max(0, (1 + f.sunFromMoon[2] * -1) / 2);
-  moonLight.intensity = 0.04 + 1.6 * lit * smooth(0, 0.22, f.limb) * f.sunShows;
-  orion.glass.emissiveColor.set(0.5, 0.36, 0.2).scaleInPlace(0.25 + 0.75 * sky.dark);
+  moonLight.intensity = 0.03 + 0.04 * sky.dark + 0.5 * lit * smooth(0, 0.22, f.limb) * f.sunShows;
+  orion.glass.emissiveColor.set(0.5, 0.36, 0.2).scaleInPlace(0.008 + 0.6 * sky.dark);
   readout();
 });
 
@@ -398,7 +404,7 @@ stage.start(ready).then(() => {
   Object.assign(view, { yaw: view.toYaw, pitch: view.toPitch, fov: view.toFov });
   $('.flight').hidden = false;
   $('.time').hidden = false;
-  sky.loadSharp().catch((err) => console.warn('[moon] no sharp maps', err));
+  sky.loadSharp().then(() => { sharpened = true; }).catch((err) => console.warn('[moon] no sharp maps', err));
 });
 
 if (import.meta.env.DEV) {
@@ -414,6 +420,16 @@ if (import.meta.env.DEV) {
     look(az, el, fov = 45) {
       view.follow = false;
       Object.assign(view, { yaw: az * DEG, toYaw: az * DEG, pitch: -el * DEG, toPitch: -el * DEG, fov: fov * DEG, toFov: fov * DEG });
+    },
+    /** Aims at a place on the Moon (degrees east, north), the picture turned by `roll` degrees: to set beside a photograph. */
+    face(lon, lat, fov = 5, roll = 0) {
+      const lo = lon * DEG, la = lat * DEG;
+      const b = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
+      const p = [0, 1, 2].map((i) => b[0] * f.moonToBody[0][i] + b[1] * f.moonToBody[1][i] + b[2] * f.moonToBody[2][i]);
+      const k = 1737.4 / f.d;
+      const x = p[0] * k, y = p[1] * k, z = 1 + p[2] * k;
+      this.look(Math.atan2(x, z) / DEG, Math.asin(y / Math.hypot(x, y, z)) / DEG, fov);
+      view.roll = roll * DEG;
     },
     bare() { for (const s of ['.card', '.bar', '.flight', '.top']) $(s).style.display = 'none'; },
   };
