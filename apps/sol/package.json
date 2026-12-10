@@ -5,6 +5,7 @@
   "scripts": {
     "build": "vite build",
     "watch": "vite build --watch --mode development",
+    "test": "node --test test/orbits.test.mjs",
     "deploy": "vite build && wrangler deploy"
   },
   "dependencies": {
