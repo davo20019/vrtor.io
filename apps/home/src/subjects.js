@@ -37,6 +37,10 @@ const SACRE = { name: 'The Coronation of Napoleon', code: 'sacre', service: 'SAC
 const GIZA = { name: 'The Great Pyramid', code: 'giza', service: 'GIZA' };
 // The Great Wall at Huanghuacheng: walk the wall on its real ridge (apps/wall).
 const WALL = { name: 'The Great Wall', code: 'wall', service: 'WALL' };
+const RMS = { name: 'Titanic', code: 'rms', service: 'RMS' };
+const HOLE = { name: 'Black hole', code: 'hole', service: 'HOLE' };
+const MOON = { name: 'Around the Moon', code: 'moon', service: 'MOON' };
+const SOL = { name: 'Solar System', code: 'sol', service: 'SOL' };
 const SOUND_LAB = { name: 'Sound Lab', code: 'snd', service: 'SND' };
 const MECHANICS = { name: 'Mechanics' };
 const MATH = { name: 'Math' };
@@ -50,6 +54,25 @@ export const SUBJECTS = {
   accent: COMMUNICATION,
   acento: COMMUNICATION,
   speak: COMMUNICATION,
+
+  rms: RMS,
+  titanic: RMS,
+  'rms-titanic': RMS,
+
+  hole: HOLE,
+  'black-hole': HOLE,
+  blackhole: HOLE,
+
+  moon: MOON,
+  artemis: MOON,
+  'artemis-2': MOON,
+  'artemis-ii': MOON,
+  luna: MOON,
+
+  sol: SOL,
+  'solar-system': SOL,
+  solarsystem: SOL,
+  planets: SOL,
 
   snd: SOUND_LAB,
   sounds: SOUND_LAB,

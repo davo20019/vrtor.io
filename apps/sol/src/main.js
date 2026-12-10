@@ -1,0 +1,11 @@
+import { ArcRotateCamera, Engine, HemisphericLight, MeshBuilder, Scene, Vector3 } from '@babylonjs/core';
+import { act, createStage } from '@vrtor/stage';
+import './style.css';
+const engine = new Engine(document.querySelector('#scene'), true, { xrCompatible: true, stencil: true }, true);
+const scene = new Scene(engine);
+new ArcRotateCamera('c', 1, 1, 5, Vector3.Zero(), scene).attachControl(true);
+new HemisphericLight('l', Vector3.Up(), scene);
+MeshBuilder.CreateSphere('s', {}, scene);
+const stage = createStage({ code: 'x', scene, engine, content: () => ({ kicker: 'k', title: 't', body: 'b', actions: [act('Go', () => {}, { primary: true })] }), bar: () => [act('Tour', () => {})], hint: () => 'Drag to look' });
+engine.runRenderLoop(() => scene.render());
+stage.start(Promise.resolve());

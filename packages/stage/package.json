@@ -1,0 +1,15 @@
+{
+  "name": "@vrtor/stage",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./style.css": "./src/style.css"
+  },
+  "peerDependencies": {
+    "@babylonjs/core": "^9.29.0",
+    "@babylonjs/gui": "^9.29.0",
+    "@vrtor/xr-shell": "*"
+  }
+}
