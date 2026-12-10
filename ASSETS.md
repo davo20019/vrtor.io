@@ -19,6 +19,7 @@ overview.
 | Orca | [apps/orca/public/models/CREDITS.md](apps/orca/public/models/CREDITS.md) |
 | Human body | [apps/bdy/public/models/CREDITS.md](apps/bdy/public/models/CREDITS.md) |
 | The heart, Mona Lisa, Coronation, Great Pyramid | the About text in `apps/<code>/src/content.js` |
+| Great Wall | [apps/wall/public/CREDITS.md](apps/wall/public/CREDITS.md) |
 | Parachute | `apps/jump/index.html`, `apps/jump/public/models/ec135.json` |
 | Cybertruck | `apps/cyb/public/models/cybertruck.json`, `apps/cyb/public/bigsur/bigsur.json` |
 
@@ -45,7 +46,7 @@ The University of Pisa orca and dolphin scans and the orca card image; Z-Anatomy
 in the human body.
 
 **ODbL**: OpenStreetMap-derived data (`apps/mpc/public/models/citadel-*.json`,
-`apps/cyb/public/bigsur/map.json`); share-alike for derived databases.
+`apps/cyb/public/bigsur/map.json`, `apps/wall/public/site/site.json`); share-alike for derived databases.
 
 **swisstopo free geodata (OGD)**: Parachute terrain, imagery and buildings; attribution required.
 

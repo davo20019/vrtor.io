@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-XH9FQG8X8F"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+
+    gtag('config', 'G-XH9FQG8X8F');
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>The Great Wall of China · VRtor</title>
+  <meta name="description" content="Walk the Great Wall of China on its real ridge at Huanghuacheng, north of Beijing. Free in your VR headset's browser." />
+  <link rel="canonical" href="https://vrtor.io/wall/" />
+  <meta name="theme-color" content="#101b22" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta property="og:title" content="The Great Wall of China · VRtor" />
+  <meta property="og:description" content="Walk the Great Wall on its real ridge, north of Beijing. Free educational VR." />
+  <meta property="og:url" content="https://vrtor.io/wall/" />
+</head>
+<body>
+  <canvas id="scene" tabindex="0" aria-label="The Great Wall of China in 3D"></canvas>
+  <header class="top"><a class="brand" href="/">VRtor<span>The Great Wall</span></a><span class="place">HUANGHUACHENG, BEIJING</span></header>
+  <div class="loading" role="status"><p>Climbing to the Great Wall…</p><p class="loading-pct">0%</p><button class="btn" data-retry hidden>Try again</button></div>
+  <section class="card" aria-live="polite" hidden><button class="card-close" type="button" aria-label="Close card">×</button><p class="card-kicker"></p><h1 class="card-title"></h1><p class="card-body"></p><p class="card-fact"></p><div class="card-actions"></div></section>
+  <button class="vr-cta" type="button" data-enter-vr hidden><span class="vr-cta-text"><strong>Enter VR</strong><small>Stand on the Great Wall</small></span></button>
+  <nav class="bar" aria-label="Experience controls"><button class="btn" type="button" data-learn disabled>Learn</button><div class="presence-controls"></div><p class="hint" hidden>Drag to look · WASD to walk</p></nav>
+  <nav class="walk-pad" aria-label="Walking controls"><button class="btn" data-move="w" aria-label="Walk forward">↑</button><button class="btn" data-move="a" aria-label="Walk left">←</button><button class="btn" data-move="s" aria-label="Walk backward">↓</button><button class="btn" data-move="d" aria-label="Walk right">→</button></nav>
+  <details class="credits"><summary>About this experience</summary>
+    <p>The wall follows the line <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> (ODbL) map for it near Shihuyu village, with its towers where they stand. It is a reconstruction, not a scan: its notches, loopholes and brickwork follow photographs of this section, and its sizes are estimates. The towers' insides are typical of Ming towers, not a survey of these.</p>
+    <p>Terrain: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. Colour: <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless 2016</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, brightened. Walkway surface: <a href="https://polyhaven.com/a/dirt_floor" target="_blank" rel="noopener">Dirt Floor</a>, Poly Haven, CC0.</p>
+    <p>This educational experience is free, without ads, subscriptions or paid-product promotion.</p>
+  </details>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

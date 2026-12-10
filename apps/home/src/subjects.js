@@ -35,6 +35,8 @@ const MONA = { name: 'Mona Lisa', code: 'mona', service: 'MONA' };
 const SACRE = { name: 'The Coronation of Napoleon', code: 'sacre', service: 'SACRE' };
 // Khufu's pyramid at its real size, course by course from Petrie's survey, inside and out (apps/giza).
 const GIZA = { name: 'The Great Pyramid', code: 'giza', service: 'GIZA' };
+// The Great Wall at Huanghuacheng: walk the wall on its real ridge (apps/wall).
+const WALL = { name: 'The Great Wall', code: 'wall', service: 'WALL' };
 const SOUND_LAB = { name: 'Sound Lab', code: 'snd', service: 'SND' };
 const MECHANICS = { name: 'Mechanics' };
 const MATH = { name: 'Math' };
@@ -150,6 +152,12 @@ export const SUBJECTS = {
   'great-pyramid-of-giza': GIZA,
   khufu: GIZA,
   cheops: GIZA,
+
+  wall: WALL,
+  'great-wall': WALL,
+  greatwall: WALL,
+  muralla: WALL,
+  'muralla-china': WALL,
 
   mec: MECHANICS,
   mechanics: MECHANICS,

@@ -22,6 +22,7 @@ export const SUBJECTS = [
   { code: 'mona', port: 8806 },
   { code: 'sacre', port: 8807 },
   { code: 'giza', port: 8808 },
+  { code: 'wall', port: 8814 },
 ];
 
 export const HOME = { code: 'home', port: 8790 };
