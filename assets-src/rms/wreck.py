@@ -1,0 +1,484 @@
+"""The bow of the wreck as it lies about 3,800 m down: our own reconstruction, since no scan of it is open to use.
+
+  blender -b --factory-startup --python wreck.py -- <out.glb> [samples]
+
+The ship is ship.py's, kept to her bow, then rusted, sagged and broken to follow published descriptions and photographs
+(spec.md). Same frame as the ship: x to starboard, y up from where her waterline was, z to the bow.
+Vertex colours: the rust's and the mud's own colour, times the submersibles' lamps and how open a place is.
+"""
+import math
+import os
+import sys
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import ship as R  # noqa: E402
+from kit import A, UP, bake_vertices, covered, export, fill_buried, gridfaces, resample, set_colors, smooth_colors, to_blender, unit  # noqa: E402
+from ship import AD, BD, BLACK, BOAT, BP, CD, FOC, HFRONT, S, deck_y, half, sheer, shell_top, skin, wside  # noqa: E402
+
+K = R.K
+rng = np.random.default_rng(3800)
+HOLE = (-3.5, 3.5, 29.2, 37.8)                # the staircase's opening: x0, x1, z0, z1
+ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
+
+_w = [(rng.normal(size=3), rng.uniform(0, 6.28)) for _ in range(40)]
+
+
+def noise(P, scale):
+    """Smooth noise about 0, near +-1: some lumps `scale` metres across, some half, some a quarter that."""
+    P = np.asarray(P, float)
+    out = np.zeros(P.shape[:-1])
+    for i, (d, ph) in enumerate(_w):
+        o = i % 4
+        out = out + np.sin((P @ unit(d)) * 2 * math.pi / scale * 1.9 ** o * (.8 + .02 * i) + ph) * .62 ** o
+    return out / 5.2
+
+
+def mud(x, z):
+    """The sea bed: banked up where the bow ploughed into it, 18 m deep at the stem, falling away aft."""
+    x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float))
+    y = np.interp(z, [-60, -10, 20, 60, 100, 134, 160, 240], [-8.5, -7.5, -5, -.5, 4.2, 6.6, 6.0, 5.2])
+    hw = half(np.minimum(z, 133.5), 6.)
+    d = np.hypot(np.maximum(np.abs(x) - hw, 0), np.maximum(z - 133.6, 0))
+    bank = 1.1 * np.exp(-((d - 4.5) / 4.5) ** 2) - .5 * np.exp(-(d / 2.2) ** 2)
+    y = y + bank * ss(60, 112, z) * (1 + .25 * noise(np.stack([x, 0 * x, z], -1), 16))
+    P = np.stack([x, 0 * x, z], -1)
+    return y + .35 * noise(P, 23) + .10 * noise(P, 5)
+
+
+def warp(V):
+    """What the fall and a century did: sag aft toward the break, a crease under the bridge, everything a little off."""
+    V = np.array(V, float)
+    x, y, z = V.T
+    f = ss(26, -6, z)
+    n1 = noise(V * A(1, .4, 1), 9)
+    n2 = noise(V[:, [2, 0, 1]], 6)
+    y2 = y - f * np.maximum(y - 1, 0) * (.62 + .2 * n1) - f ** 2 * 3
+    y2 = y2 + n1 * (.05 + .9 * f) * ss(-2, 8, y)
+    x2 = x + n2 * (.05 + .9 * f)
+    # the crease: below the well deck her plates bulge where she bent
+    c = np.exp(-((z - 73) / 3.2) ** 2) * ss(13, 9, y)
+    x2 = x2 + np.sign(x) * c * .55 * np.sin((z - 73) * 1.4 + y * .5) * ss(2, 8, np.abs(x))
+    return np.stack([x2, y2, z + noise(V[:, [1, 2, 0]], 7) * (.04 + .6 * f)], 1)
+
+
+# ---------------------------------------------------------------- rusticles
+
+def rusticle(p, L, r, lean=None, n=5):
+    """One icicle of rust hanging from p: lumpy, thinning, splitting a little at its foot."""
+    k = max(3, min(7, int(L / .22) + 3))
+    t = np.linspace(0, 1, k)
+    P = np.stack([rng.normal(0, .02 + .02 * L, k).cumsum() * .4, -t * L, rng.normal(0, .02 + .02 * L, k).cumsum() * .4], 1)
+    if lean is not None:
+        P += np.asarray(lean) * (t ** 2)[:, None] * L * .12
+    rr = r * (1 - t ** 1.4 * .93) * rng.uniform(.7, 1.35, k)
+    rr[0] *= 1.25
+    K.tube('rusticle', np.asarray(p) + P, rr, n)
+
+
+def fringe(path, per_m, mean, out=None, rmax=.075, p_long=.06):
+    """Rusticles along a line, thick in places and bare in others."""
+    Q = resample(path, .25)
+    l = .25 * len(Q)
+    for _ in range(int(per_m * l)):
+        i = rng.uniform(0, len(Q) - 1.001)
+        j = int(i)
+        p = Q[j] + (Q[j + 1] - Q[j]) * (i - j)
+        if noise(p[None], 3.5)[0] < -.25:
+            continue
+        L = min(3.2, rng.gamma(2.2, mean / 2.2) * (3.2 if rng.random() < p_long else 1))
+        rusticle(p + rng.normal(0, .03, 3), L, min(rmax, .016 + .035 * L ** .7), out)
+
+
+# ---------------------------------------------------------------- what is kept of the ship
+
+def keep_bow():
+    """ship.py's hull fittings, superstructure sides and forecastle, less what has gone."""
+    found = []
+    port0, win0 = R.port, R.wall_window
+
+    def port(c, n, r=.16, lit=False, rim=True):
+        found.append((A(*c), unit(A(*n))))
+        port0(c, n, r, False, rim)
+
+    def window(c, n, w, h, lit, frame='white', bars=0, round_top=False):
+        found.append((A(*c), unit(A(*n))))
+        win0(c, n, w, h, False, frame, 0, round_top)
+    R.port, R.wall_window = port, window
+    R.hull(); R.ports(); R.sides(); R.ends()
+    gone = {'teak', 'rope', 'wire', 'gold', 'lampglow', 'greenlight', 'redlight', 'promglass', 'domeglass', 'canvas', 'mast', 'buoy', 'dial', 'black_', 'red'}
+    as_ = {'white': 'rust', 'black': 'rust', 'roof': 'rust', 'cowlred': 'rust', 'glass': 'dark', 'lit': 'dark', 'deck': 'silt', 'brass': 'rust', 'buff': 'rust', 'boat': 'rust', 'dark': 'dark', 'bronze': 'bronze'}
+    parts = {}
+    for (g, m), ps in K.parts.items():
+        if m in gone:
+            continue
+        for V, F, U in ps:
+            c = V[F].mean(1)
+            ok = c[:, 2] > 6
+            big = V[F].max(1) - V[F].min(1)
+            if m == 'black':          # the black plating is made again, finer; chains, anchors and bollards stay
+                ok &= (big.max(1) < 1.35) | (c[:, 1] > float(CD))
+            # the rail that fell in 2024: 4.5 m on the port side
+            ok &= ~((c[:, 0] < -1.2) & (c[:, 2] > 124.0) & (c[:, 2] < 128.6) & (c[:, 1] > BD + sheer(c[:, 2]) + .12) & (np.abs(c[:, 0]) > half(c[:, 2], 15) - .5))
+            if ok.any():
+                parts.setdefault(('bow', as_.get(m, 'rust')), []).append((V, F[ok], np.zeros((len(V), 2))))
+    K.parts.clear()
+    K.parts.update(parts)
+    return [(c, n) for c, n in found if c[2] > 8 and c[1] > mud(c[0], c[2])]
+
+
+def plating():
+    """The black side, fine enough to rust in streaks."""
+    Z = np.concatenate([np.linspace(4, 70, 74), np.linspace(70.7, 125, 78), np.linspace(125.6, 134.5, 18)])
+    for side in (1, -1):
+        rows = []
+        for z in Z:
+            lo = float(mud(side * half(min(z, 133), 5), z)) - 1.6
+            y = np.linspace(min(lo, 9), float(BLACK(z)) + .14, 22)
+            zz = np.clip(z, -200, R.stem(y))
+            rows.append(np.stack([half(zz, y) * side, y, zz], 1))
+        K.sheet('rust', np.array(rows), flip=side > 0)
+    # the wale of plating that stands proud at each strake, seen edge-on in a lamp
+    for side in (1, -1):
+        for dy in (1.3, 3.1, 4.9, 6.7):
+            zz = [z for z in np.linspace(30, 131, 70) if BLACK(z) - dy > mud(side * half(z, 8), z) + .3]
+            if len(zz) > 2:
+                K.sweep('rust', [(side * (float(half(z, BLACK(z) - dy)) + .01), float(BLACK(z) - dy), z) for z in zz], [(-.02, -.05), (.03, -.04), (.03, .04), (-.02, .05)], caps=False)
+
+
+def deck_with_holes(y, x1, z0, z1, hole, step=.6, rot=.78, wid=None):
+    """A deck's plating, rusted through in places."""
+    xs = np.arange(-x1, x1 + .01, step)
+    zs = np.arange(z0, z1 + .01, step)
+    X, Z = np.meshgrid(xs, zs)
+    if wid is not None:
+        X = X / x1 * np.array([wid(z) for z in zs])[:, None]
+    Y = y(Z) + .10 * noise(np.stack([X, 0 * X, Z], -1), 3)
+    J = np.stack([X, 0 * X, Z], -1)
+    X = X + step * .55 * noise(J + 40, 1.3) * (np.abs(X) < x1 * .97)
+    Z = Z + step * .55 * noise(J - 40, 1.3)
+    V = np.stack([X, Y, Z], -1).reshape(-1, 3)
+    F = gridfaces(*X.shape)
+    F = np.vstack([F[:, [0, 1, 2]], F[:, [0, 2, 3]]])
+    c = V[F].mean(1)
+    n = noise(c * A(1, 0, 1), 4.2)
+    ok = n + .22 * noise(c, 1.2) < rot - ss(30, 8, c[:, 2]) * .8
+    for (a, b, u, v) in hole:
+        ok &= ~((c[:, 0] > a) & (c[:, 0] < b) & (c[:, 2] > u) & (c[:, 2] < v))
+    K.add('silt', V, F[ok], None)
+    # ragged thickness under it
+    W = V - A(0, .22, 0)
+    K.add('rust', W, F[ok], None, flip=True)
+    return V, F[ok]
+
+
+def slab(c, w, l, yaw, tilt, roll, t=.06, mat='rust'):
+    """A fallen plate, buckled."""
+    n = 7
+    u, v = np.meshgrid(np.linspace(-w / 2, w / 2, n), np.linspace(-l / 2, l / 2, n))
+    h = noise(np.stack([u + c[0], 0 * u, v + c[2]], -1), 1.7) * .16
+    P = np.stack([u, h, v], -1).reshape(-1, 3)
+    cy, sy, ct, st, cr, sr = math.cos(yaw), math.sin(yaw), math.cos(tilt), math.sin(tilt), math.cos(roll), math.sin(roll)
+    M = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]]) @ np.array([[1, 0, 0], [0, ct, -st], [0, st, ct]]) @ np.array([[cr, -sr, 0], [sr, cr, 0], [0, 0, 1]])
+    P = P @ M.T + A(*c)
+    K.add(mat, P, gridfaces(n, n), None)
+    K.add(mat, P - A(0, t, 0), gridfaces(n, n), None, flip=True)
+
+
+def decks():
+    y = lambda d: deck_y(d)
+    casing = (-2.6, 2.6, S(75.8) - 4.0, S(75.8) + 4.0)           # where the first funnel stood
+    h = (HOLE[0], HOLE[1], HOLE[2], HOLE[3])
+    deck_with_holes(y(BOAT), 13.7, 8, 75.6, [h, casing, (-2.2, 2.2, 18, 24)], wid=wside)
+    h2 = (HOLE[0] + .3, HOLE[1] - .3, HOLE[2] + .3, HOLE[3] - .2)
+    for d, st in ((AD, 1.0), (BD, 1.2), (CD, 1.4)):
+        deck_with_holes(y(d), 12.5, 12, 70, [h2, casing], st, .85)
+    deck_with_holes(y(7.4), 9, 24, 44, [(-2.2, 2.2, 31, 36)], 1.4, .9)
+    # the shaft: beams under each deck's edge, stanchions, what is left of the lamps
+    x0, x1, z0, z1 = HOLE
+    for d in (BOAT, AD, BD, CD):
+        yy = d + float(sheer(33)) - .16
+        for a, b in (((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)), ((x0, z1), (x0, z0))):
+            p, q = A(a[0], yy, a[1]), A(b[0], yy, b[1])
+            K.sweep('rust', resample([p, q], .8), [(-.07, -.22), (.07, -.22), (.07, -.19), (.02, -.17), (.02, .10), (-.02, .10), (-.02, -.17), (-.07, -.19)])
+            fringe([p - UP * .2, q - UP * .2], 7.0, .42, p_long=.14)
+    for x in (x0 + .05, x1 - .05):
+        for z in (z0 + .1, (z0 + z1) / 2, z1 - .1):
+            for d0, d1 in ((AD, BOAT), (BD, AD), (CD, BD)):
+                if rng.random() < .85:
+                    K.rod('rust', (x, d0 + float(sheer(z)), z), (x + rng.normal(0, .05), d1 + float(sheer(z)) - .1, z), .08, 7)
+    K.rod('rust', (x0 - .4, BOAT - .6, z0 + 2.2), (x1 - .6, AD + .7, z0 + 5.2), .10, 7)
+    K.rod('rust', (x1 + .2, AD - .1, z1 - 2.0), (x0 + 1.4, BD + .2, z1 - 3.8), .09, 7)
+    for x, z, d in ((-2.2, 30.5, AD), (2.5, 35.6, AD), (-2.6, 36.2, BD)):     # light fittings, still hanging by their wires
+        yy = d + 2.5
+        K.rod('rust', (x, yy, z), (x + .06, yy - .7, z), .012, 4)
+        K.lathe('bronze', [(.02, -.22), (.10, -.18), (.16, -.06), (.15, -.02), (.04, .02)], (x + .06, yy - .7, z), 12)
+    # the forward end: bridge. The house is gone to its sill; the telemotor stands
+    yb = BOAT + float(sheer(BP(2797)))
+    za, zb = BP(2745), BP(2850)
+    for p, q in (((-4.4, za), (4.4, za)), ((4.4, za), (4.4, zb)), ((4.4, zb), (-4.4, zb)), ((-4.4, zb), (-4.4, za))):
+        K.sweep('rust', resample([(p[0], yb + .04, p[1]), (q[0], yb + .04, q[1])], .5), [(-.06, 0), (.06, 0), (.05, .17), (-.05, .16)])
+    R.wheel(0, yb, za + 1.7)
+    for m in ('teak',):
+        K.parts.pop((K.group, m), None)
+    ps = K.parts.pop((K.group, 'brass'), [])
+    K.parts.setdefault((K.group, 'telemotor'), []).extend(ps)
+    # the stub of the bridge's breast, bent
+    xs = np.linspace(-6.4, 6.4, 22)
+    F = lambda x: R.BRK - .25 - 1.1 * (x / 6.4) ** 2
+    P = np.array([[(x + .1 * math.sin(x * 3), yb + h * (.42 + .30 * math.sin(x * 1.7 + 1)), F(x) - h * (.15 + .2 * math.sin(x * 1.1))) for h in (0, .5, 1)] for x in xs])
+    K.sheet('rust', P)
+    # the officers' house: its walls folded outward and down
+    for i in range(22):
+        z = rng.uniform(42, 62)
+        s = rng.choice([-1, 1])
+        slab((s * rng.uniform(5.5, 10.5), BOAT + float(sheer(z)) + rng.uniform(.1, .5), z), rng.uniform(1.2, 2.6), rng.uniform(1.5, 4.2), rng.uniform(-.5, .5), rng.normal(0, .12), rng.normal(0, .22) - s * .1)
+    for s in (-1, 1):
+        zs = np.linspace(43, 62, 24)
+        for side_h in (1.0,):
+            P = np.array([[(s * (6.95 + t * (.5 + .7 * math.sin(z * .9 + s))), BOAT + float(sheer(z)) + t * max(.15, 1.1 + .9 * math.sin(z * .55 + 2 * s)), z) for t in (0, .35, .7, 1)] for z in zs])
+            K.sheet('rust', P)
+    # one davit of the forward ones still stands, cranked out; stubs of others
+    z = BP(2681)
+    for e, up in ((-1, 1), (1, .0)):
+        zz = z + e * 3.1
+        yb2 = BOAT + float(sheer(zz))
+        K.box('rust', (-14.0, yb2, zz - .45), (-13.1, yb2 + .55, zz + .45))
+        if up:
+            pts = [(-13.5, yb2 + .5, zz), (-13.75, yb2 + 1.4, zz), (-14.1, yb2 + 2.4, zz), (-14.7, yb2 + 3.2, zz), (-15.5, yb2 + 3.65, zz), (-16.2, yb2 + 3.7, zz)]
+            K.tube('rust', resample(pts, .3), np.linspace(.17, .08, len(resample(pts, .3))), 8)
+            fringe(pts[2:], 5, .35)
+    # edges: rust hanging from every deck's lip
+    for d, z1_ in ((BOAT, 75), (AD, 75.5), (BD, 79)):
+        for s in (1, -1):
+            fringe([(s * (wside(z) + .05), d + float(sheer(z)) - .1, z) for z in np.linspace(10, min(z1_, 77), 60)], 2.6, .55, (s, 0, 0))
+    for d, z in ((AD, HFRONT - .0), (BOAT, HFRONT - 1.0)):
+        fringe([(x * 13.8, d + float(sheer(z)) - .05, z - .9 * x * x + .14) for x in np.linspace(-1, 1, 30)], 4.5, .45, (0, 0, 1))
+
+
+def foremast():
+    """The foremast, fallen back across the well deck onto the bridge."""
+    a = A(0, BD + float(sheer(S(35.6))) + .5, S(36.0))
+    pts = [a, A(-.4, 16.6, 88), A(-1.0, 18.4, 78), A(-1.5, 19.8, 70.5), A(-1.9, 20.3, 64)]
+    Q = resample(pts, .7)
+    K.tube('rust', Q, np.linspace(.48, .36, len(Q)), 12, cap=True)
+    fringe(Q - A(0, .36, 0), 5, .40, p_long=.10)
+    # the doorway the lookouts climbed from
+    K.box('dark', (-.14, 17.3, 85.2), (.20, 17.34, 86.4))
+
+
+def rusts(openings):
+    B, C = deck_y(BD), deck_y(CD)
+    for s in (1, -1):
+        edge = [(s * (float(half(z, B(z))) + .05), float(B(z)) + .02, z) for z in np.linspace(FOC, 133.6, 80)]
+        fringe(edge, 5.0, .60, (s * .5, 0, 0), p_long=.10)
+        fringe(edge[44:], 5.0, 1.0, (s * .5, 0, 0), p_long=.16)
+        well = [(s * (float(half(z, C(z))) + .05), float(C(z)) + 1.1, z) for z in np.linspace(HFRONT, FOC, 30)]
+        fringe(well, 4, .6, (s * .5, 0, 0))
+        # from the rails
+        for h in (1.07, .75, .45):
+            fringe([(s * max(.05, float(half(z, B(z))) - .13), float(B(z)) + h, z) for z in np.linspace(FOC, 133.4, 60)], 2.2, .20, rmax=.03)
+        # in streaks down her side
+        for _ in range(760):
+            z = 64 + 69 * rng.random() ** .7
+            y = rng.uniform(mud(s * half(z, 9), z) + 1.2, float(BLACK(z)))
+            c, n = skin(z, y, s, .02)
+            if noise(c[None], 6)[0] > -.15:
+                rusticle(c, min(4, rng.gamma(2, .6)), rng.uniform(.035, .10), n * .5, 4)
+        # round the hawse pipe and the anchor
+        c, n = skin(S(11.2), 10.9, s, .25)
+        fringe([c + A(0, .1, -.9), c + A(0, .9, 0), c + A(0, .1, .9)], 10, .8, n, p_long=.2)
+        fringe([c + A(0, -.8, -.8), c + A(0, -.8, .8)], 12, .5, n, p_long=.2)
+    for c, n in openings:
+        if n[1] > .5:
+            continue
+        for _ in range(rng.integers(1, 4)):
+            rusticle(c + n * .05 - UP * (.14 + rng.uniform(0, .1)) + np.cross(UP, n) * rng.normal(0, .14), rng.gamma(1.8, .28), rng.uniform(.018, .04), n * .5)
+    # the stem
+    ys = np.linspace(9.5, 15.6, 30)
+    fringe([(0, y, float(R.stem(y)) + .04) for y in ys], 9, .5, (0, 0, .4))
+    # the anchor crane's jib
+    zc = S(9.5); yb = float(B(zc))
+    fringe([(0, yb + .9 + t * 3.3, zc + t * 6.8) for t in np.linspace(.05, 1, 12)], 9, .35)
+
+
+def floor():
+    """The mud, the clutter on it."""
+    g = lambda a, b, fine, far, lo, hi: np.unique(np.concatenate([np.arange(lo, hi + .01, fine), np.arange(hi, b, far), np.arange(lo, a, -far)]))
+    xs = g(-95, 95, 1.1, 5, -26, 26)
+    zs = g(-50, 215, 1.1, 5, 88, 162)
+    X, Z = np.meshgrid(xs, zs)
+    P = np.stack([X, mud(X, Z), Z], -1)
+    K.add('mud', P, gridfaces(*X.shape), np.stack([X / 2.6, Z / 2.6], -1), flip=False)
+    for i in range(420):       # clinker, coal and lumps of clay
+        a = rng.uniform(0, 2 * math.pi)
+        r = rng.gamma(2, 9)
+        x, z = math.cos(a) * r * 1.2, 134 + math.sin(a) * r
+        if abs(x) < float(half(min(z, 133), 7)) + .5 and z < 134.5:
+            continue
+        k = rng.gamma(1.5, .05) + .03
+        K.blob('clay' if rng.random() < .7 else 'rust', (x, float(mud(x, z)) + k * .2, z), (k * rng.uniform(.8, 1.8), k * .7, k * rng.uniform(.8, 1.8)), 6, 4)
+    # the fallen length of rail, on the mud under the port bow
+    xr, zr = -9.5, 127
+    for t in np.linspace(0, 4.5, 4):
+        p = A(xr, float(mud(xr, zr + t)) + .10, zr + t)
+        K.rod('rust', p, p + A(-1.0, .10, .06), .03, 5)
+    for h in (.28, .55, .80, 1.0):
+        K.rod('rust', (xr - h, float(mud(xr, zr)) + .14, zr), (xr - h, float(mud(xr, zr + 4.5)) + .16, zr + 4.5), .022, 5)
+    for i in range(30):
+        s = rng.choice([-1, 1])
+        z = rng.uniform(60, 125)
+        x = s * (float(half(z, 4)) + rng.gamma(2, 2.0) + .5)
+        slab((x, float(mud(x, z)) + .10, z), rng.uniform(.4, 1.8), rng.uniform(.4, 2.2), rng.uniform(0, 3), rng.normal(0, .2), rng.normal(0, .2))
+
+
+def life():
+    """What lives there: anemones, a few sea whips."""
+    B = deck_y(BD)
+    for i in range(60):
+        s = rng.choice([-1, 1])
+        z = rng.uniform(98, 133)
+        w = float(half(z, B(z)))
+        if i < 34:       # anemones on the hull's lip and the deck gear
+            p = A(s * (w - rng.uniform(0, .25)), float(B(z)) + .03, z)
+            k = rng.uniform(.035, .075)
+            K.lathe('life', [(k * .7, 0), (k * .55, k * .8), (k * .9, k * 1.1)], p, 8)
+            for a in np.linspace(0, 2 * math.pi, 10)[:-1]:
+                K.tube('life', [p + A(0, k * 1.05, 0), p + A(math.cos(a) * k * 1.1, k * 1.6, math.sin(a) * k * 1.1), p + A(math.cos(a) * k * 1.9, k * 1.35, math.sin(a) * k * 1.9)], [k * .14, k * .12, k * .03], 3)
+        else:           # sea whips on the rail's foot
+            p = A(s * (w - .1), float(B(z)) + 1.05, z)
+            L = rng.uniform(.3, .8)
+            t = np.linspace(0, 1, 7)
+            q = p + np.stack([s * .25 * L * t ** 2, L * t, .15 * L * np.sin(t * 5)], 1)
+            K.tube('life', q, .012 * (1.2 - t), 4)
+
+
+def walks():
+    """Where you can hover along: the mud before the bow, the forecastle, the bridge, the staircase's edge."""
+    K.group = 'walk'
+
+    def patch(x0, x1, z0, z1, ok, y, res=.5):
+        for x in np.arange(x0, x1, res):
+            for z in np.arange(z0, z1, res):
+                if all(ok(x + a, z + b) for a in (0, res) for b in (0, res)):
+                    K.add('walk', [(x + a, float(y(x + a, z + b)), z + b) for a, b in ((0, 0), (0, res), (res, res), (res, 0))], [[0, 1, 2, 3]])
+    patch(-22, 22, 108, 154, lambda x, z: abs(x) > float(half(min(z, 133.9), 8)) + 1.0 or z > 135.2, lambda x, z: mud(x, z) + .05, 1.0)
+    B, D = deck_y(BD), deck_y(BOAT)
+    patch(-11, 11, FOC + .5, 131, lambda x, z: abs(x) < float(half(z, 15)) - .9 and not (abs(x) < 1.0 and S(9.5) - 1 < z < S(9.5) + 8) and not (abs(x) < 2.2 and S(30.3) < z < S(24)), lambda x, z: B(z) + .05)
+    patch(-12, 12, 60, 75, lambda x, z: not (abs(x) < .6 and BP(2745) + 1.0 < z < BP(2745) + 2.4) and z < R.BRK - 1.6 - 1.1 * (x / 6.4) ** 2, lambda x, z: D(z) + .06)
+    x0, x1, z0, z1 = HOLE
+    patch(-9, 9, 24, 60, lambda x, z: not (x0 - .5 < x < x1 + .5 and z0 - .5 < z < z1 + .5), lambda x, z: D(z) + .06)
+    K.group = 'bow'
+
+
+COL = {k: A(*v) for k, v in dict(rust=(.190, .092, .050), orange=(.36, .150, .052), ochre=(.36, .215, .095), dark=(.070, .046, .034), pale=(.36, .325, .265), mud=(.33, .30, .245), clay=(.27, .245, .20), life=(.70, .62, .54), bronze=(.17, .115, .05), verd=(.10, .13, .085)).items()}
+
+
+def paint(mat, V, N):
+    """Each point's own colour."""
+    n = len(V)
+    mix = lambda a, b, t: a + (b - a) * np.clip(np.broadcast_to(t, (n,)), 0, 1)[:, None]
+    if mat in ('mud', 'clay'):
+        c = mix(np.tile(COL['mud'] if mat == 'mud' else COL['clay'], (n, 1)), COL['rust'], .22 * ss(.1, .9, noise(V, 7)) * ss(14, 2, np.abs(np.abs(V[:, 0]) - half(np.minimum(V[:, 2], 133), 6))))
+        return c * (1 + .18 * noise(V, 3))[:, None]
+    if mat == 'life':
+        return np.tile(COL['life'], (n, 1)) * (1 + .3 * noise(V, 1))[:, None]
+    if mat in ('bronze', 'telemotor'):
+        return mix(np.tile(COL['bronze'], (n, 1)), COL['verd'], .4 + .6 * noise(V, .8))
+    if mat == 'dark':
+        return np.full((n, 3), .004)
+    # rust: blotches, and streaks that run down
+    st = noise(V * A(1, .10, 1), 1.5)
+    c = mix(np.tile(COL['rust'], (n, 1)), COL['orange'], .5 + .9 * noise(V, 4) + .4 * st)
+    c = mix(c, COL['ochre'], .6 * ss(.35, 1.0, noise(V[:, [1, 2, 0]], 2.6) + .4 * st))
+    c = mix(c, COL['dark'], 1.0 * ss(.15, .9, noise(V[:, [2, 0, 1]] * A(1, 1, .3), 5) - .3 * st))
+    if mat == 'rusticle':
+        c = mix(c, COL['ochre'], .35) * 1.15
+    else:     # marine snow lies on whatever faces up
+        c = mix(c, COL['pale'], ss(.35, .95, N[:, 1]) * (.72 + .45 * noise(V, 2.2) + .2 * noise(V, .9)))
+    return c
+
+
+def main():
+    args = sys.argv[sys.argv.index('--') + 1:]
+    out = args[0]
+    samples = int(args[1]) if len(args) > 1 else 64
+    op = keep_bow()
+    K.group = 'bow'
+    plating(); decks(); foremast(); rusts(op); life()
+    # bend it all, then lay the sea bed under it
+    walks()
+    for k, ps in K.parts.items():
+        K.parts[k] = [(warp(V) if not (k[0] == 'walk') else V, F, U) for V, F, U in ps]
+    K.group = 'bow'
+    floor()
+    # texture by where a point is and which way it faces, 1 = a metre
+    for (g, m), ps in list(K.parts.items()):
+        if g == 'walk' or m in ('mud', 'dark'):
+            continue
+        new = []
+        for V, F, U in ps:
+            T = np.vstack([F[:, :3], F[:, [0, 2, 3]]]) if F.shape[1] == 4 else F
+            fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+            N = np.zeros_like(V)
+            for i in range(3):
+                np.add.at(N, T[:, i], np.abs(fn))
+            ax = N.argmax(1)
+            uv = np.where((ax == 0)[:, None], V[:, [2, 1]], np.where((ax == 1)[:, None], V[:, [0, 2]], V[:, [0, 1]]))
+            new.append((V, F, uv))
+        K.parts[(g, m)] = new
+    walk = {k: K.parts.pop(k) for k in list(K.parts) if k[0] == 'walk'}
+    R.split(K, [52, 98])
+    tot = {}
+    for (g, m), ps in K.parts.items():
+        tot[m] = tot.get(m, 0) + sum(len(p[1]) * (p[1].shape[1] - 2) for p in ps)
+    print('triangles', K.tris(), sorted(tot.items(), key=lambda t: -t[1]))
+    import bpy
+    objs = to_blender(K, {m: dict(color=(.2, .15, .1)) for m in tot})
+    # the lamps of the submersibles that lit it: pools of light with the dark between
+    lamps = [((-13, 19, 150), (-1, 12, 130), 46000, .9), ((14, 12, 146), (3, 11, 131), 30000, .7), ((-17, 11, 138), (-4, 11, 124), 26000, .8), ((-14, 24, 116), (-8, 14, 118), 14000, .9), ((5, 25, 122), (0, 14.5, 112), 16000, .7), ((-8, 27, 100), (-1, 14, 92), 16000, .8),
+             ((7, 28, 82), (0, 19, 70), 16000, .8), ((-9, 27, 60), (0, 19, 56), 9000, .9), ((1.5, 29, 34), (0, 12, 33.5), 22000, .8), ((-30, 14, 118), (-9, 10, 108), 26000, .8), ((30, 12, 100), (11, 9, 94), 20000, .8)]
+    from mathutils import Vector
+    for p, t, e, ang in lamps:
+        li = bpy.data.lights.new('l', 'SPOT'); li.energy = e; li.spot_size = ang * 1.6; li.spot_blend = .9; li.shadow_soft_size = .35
+        ob = bpy.data.objects.new('l', li); bpy.context.scene.collection.objects.link(ob)
+        b = lambda q: Vector((-q[0], -q[2], q[1]))
+        ob.location = b(p)
+        ob.rotation_euler = (b(t) - b(p)).to_track_quat('-Z', 'Y').to_euler()
+    col = bake_vertices(objs, 'DIFFUSE', samples)
+    sc = bpy.context.scene
+    if sc.world is None:
+        sc.world = bpy.data.worlds.new('w')
+    sc.world.light_settings.distance = 3
+    ao = bake_vertices(objs, 'AO', 32, 'AO')
+    for ob in objs:
+        ob.data.color_attributes.remove(ob.data.color_attributes['AO'])
+    hid = covered(objs)
+    allc = np.concatenate([v.mean(1) for v in col.values()])
+    k = np.percentile(allc, 95)
+    print('lamps: median %.3f, 95%% %.3f' % (np.median(allc), k))
+    for ob in objs:
+        m = ob.name.split('.')[1]
+        me = ob.data
+        co = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+        no = np.array([v.normal[:] for v in me.vertices])
+        V = np.stack([-co[:, 0], co[:, 2], -co[:, 1]], 1); N = np.stack([-no[:, 0], no[:, 2], -no[:, 1]], 1)
+        l = smooth_colors(ob, fill_buried(ob, col[ob.name], 0, hid[ob.name]), 1).mean(1) / k
+        a = smooth_colors(ob, fill_buried(ob, ao[ob.name], .1, hid[ob.name]), 1).mean(1)
+        l = l / (1 + .3 * l)
+        c = paint(m, V, N) * (.16 * a + l)[:, None] * 1.25
+        set_colors(ob, np.sqrt(np.clip(c, 0, 1)))
+    for (g, m), ps in walk.items():
+        o = 0; Vs = []; Fs = []
+        for V, F, U in ps:
+            Vs.append(V); Fs.append(F + o); o += len(V)
+        V = np.vstack(Vs); F = np.vstack(Fs)
+        me = bpy.data.meshes.new('walk'); me.from_pydata(np.stack([-V[:, 0], -V[:, 2], V[:, 1]], 1).tolist(), [], F[:, ::-1].tolist())
+        ob = bpy.data.objects.new('walk', me); bpy.context.scene.collection.objects.link(ob)
+        me.materials.append(bpy.data.materials.new('walk'))
+    export(out)
+
+
+if __name__ == '__main__':
+    main()

@@ -379,25 +379,48 @@ def set_colors(ob, rgba, name='Col'):
     me.color_attributes.render_color_index = list(me.color_attributes).index(a)
 
 
-def fill_buried(ob, col, low):
+def covered(objs, reach=.03):
+    """Which vertices have something lying right on top of them: {name: mask}."""
+    from mathutils.bvhtree import BVHTree
+    Vs, Fs, o = [], [], 0
+    for ob in objs:
+        me = ob.data
+        v = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get('co', v); Vs.append(v.reshape(-1, 3))
+        Fs += [tuple(i + o for i in p.vertices) for p in me.polygons]
+        o += len(me.vertices)
+    V = np.vstack(Vs)
+    tree = BVHTree.FromPolygons(V.tolist(), Fs)
+    out = {}
+    for ob in objs:
+        out[ob.name] = np.array([tree.ray_cast(v.co + v.normal * .0012, v.normal, reach)[0] is not None for v in ob.data.vertices])
+    return out
+
+
+def fill_buried(ob, col, low, also=None):
     """Points buried in something else bake black and would darken the faces round them: they take their
     neighbours' light instead."""
     me = ob.data
     n = len(me.vertices)
-    e = np.zeros(len(me.edges) * 2, int); me.edges.foreach_get('vertices', e); e = e.reshape(-1, 2)
     col = col.copy()
     bad = col.mean(1) < low
-    for _ in range(6):
-        s = np.zeros_like(col); w = np.zeros(n)
-        for a, b in ((0, 1), (1, 0)):
-            ok = ~bad[e[:, b]]
-            np.add.at(s, e[ok, a], col[e[ok, b]]); np.add.at(w, e[ok, a], 1)
-        fix = bad & (w > 0)
-        if not fix.any():
-            break
-        col[fix] = s[fix] / w[fix, None] * .7
-        bad &= ~fix
-    return col
+    if also is not None:
+        bad |= also
+    if not bad.any() or bad.all():
+        return col
+    from mathutils.kdtree import KDTree
+    co = np.zeros(n * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    good = np.flatnonzero(~bad)
+    tree = KDTree(len(good))
+    for i in good:
+        tree.insert(co[i], int(i))
+    tree.balance()
+    out = col.copy()
+    for i in np.flatnonzero(bad):
+        near = tree.find_n(co[i], 5)
+        if near and near[0][2] < 1.2:
+            w = np.array([1 / (.02 + d) for _, _, d in near])
+            out[i] = (col[[j for _, j, _ in near]] * w[:, None]).sum(0) / w.sum() * .85
+    return out
 
 
 def smooth_colors(ob, col, rounds=1):

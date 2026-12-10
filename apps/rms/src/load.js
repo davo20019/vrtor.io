@@ -1,5 +1,5 @@
 // Loads a place's model (Draco GLB from assets-src/rms) and gives its meshes materials by name.
-import { DracoDecoder, LoadAssetContainerAsync, PBRMaterial, Color3, SphericalPolynomial, Texture, VertexBuffer, Vector3 } from '@babylonjs/core';
+import { DracoDecoder, LoadAssetContainerAsync, MaterialPluginBase, PBRMaterial, Color3, SphericalPolynomial, Texture, VertexBuffer, Vector3 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 
 const BASE = import.meta.env.BASE_URL;
@@ -58,6 +58,26 @@ export function tex(scene, name, size = 1) {
   return t;
 }
 
+/** Where the baked light is low, the polish is low too: without this, dark corners shine with the room's reflection. */
+class BakedGloss extends MaterialPluginBase {
+  constructor(m) {
+    super(m, 'BakedGloss', 200, { BAKEDGLOSS: false });
+    this._enable(true);
+  }
+  prepareDefines(defines) { defines.BAKEDGLOSS = true; }
+  getClassName() { return 'BakedGloss'; }
+  getCustomCode(type) {
+    if (type !== 'fragment') return null;
+    return {
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+#if defined(BAKEDGLOSS) && defined(VERTEXCOLOR) && defined(REFLECTION)
+  finalRadianceScaled *= min(1.0, 1.3 * dot(vColor.rgb, vec3(0.333)));
+#endif
+`,
+    };
+  }
+}
+
 const col = (h) => (typeof h === 'string' ? Color3.FromHexString(h).toLinearSpace() : new Color3(...h));
 /** A PBR material from a few words: { color, tex, size, bump, level, rough, metal, emit, emitTex, alpha, two }. */
 export function material(scene, name, o) {
@@ -79,6 +99,7 @@ export function material(scene, name, o) {
   m.environmentIntensity = o.env ?? 1;
   m.maxSimultaneousLights = o.lights ?? 2;
   if (o.spec !== undefined) m.specularIntensity = o.spec;
+  new BakedGloss(m);
   return m;
 }
 

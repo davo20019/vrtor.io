@@ -1,24 +1,27 @@
 // The ship at sea: by night as she was on 14 April 1912 (no moon, no wind, every star out), or by day to see her well.
 // The lamps' light and the sky's are baked on the vertices (assets-src/rms/ship.py); the sun's shadow is drawn once.
 import {
-  Color3, Color4, CubeTexture, DirectionalLight, Effect, HemisphericLight, Mesh, MeshBuilder, ReflectionProbe, ShaderMaterial, ShadowGenerator, SphericalPolynomial, Vector3, VertexBuffer, VertexData,
+  Color3, Color4, DirectionalLight, Effect, HemisphericLight, Mesh, MeshBuilder, MirrorTexture, Plane, ReflectionProbe, ShaderMaterial, ShadowGenerator, Texture, Vector2, Vector3, VertexBuffer, VertexData,
 } from '@babylonjs/core';
 import { evenLight, loadModel, material } from './load.js';
 
+/** A phone, or a headset: the sea there does without the mirror. */
+const MIRROR = Math.min(innerWidth, innerHeight) >= 600 && !/OculusBrowser|Quest|Mobile/i.test(navigator.userAgent);
 const BASE = import.meta.env.BASE_URL;
-const PLATE = { bump: 'plate_n', size: 1, rough: 0.5 };
+const PLATE = { tex: 'plate', bump: 'plate_n', size: 1, rough: 0.5 };
+const PAINT = { tex: 'paint', size: 2.2, bump: 'paint_n', level: 0.6 };
 const MATS = {
-  white: { color: '#f0ece2', rough: 0.55 },
+  white: { color: '#f4f1e9', ...PAINT, rough: 0.42 },
   deck: { tex: 'deck', size: 1, bump: 'deck_n', level: 0.6, rough: 0.8 },
-  roof: { color: '#b9b3a4', rough: 0.85 },
-  black: { color: '#1b1c20', ...PLATE, rough: 0.42 },
+  roof: { color: '#b9b3a4', ...PAINT, rough: 0.85 },
+  black: { color: '#1d1e22', ...PLATE, level: 1.4, rough: 0.36 },
   red: { color: '#6d2c22', ...PLATE, rough: 0.75 },
   gold: { color: '#d8ab4a', rough: 0.45 },
   buff: { color: '#cf9a56', ...PLATE, rough: 0.55 },
   funnelblack: { color: '#191919', ...PLATE, rough: 0.6 },
-  mast: { color: '#b98a50', rough: 0.6 },
-  teak: { color: '#6d4226', rough: 0.55 },
-  boat: { color: '#efeae0', rough: 0.5 },
+  mast: { color: '#b98a50', ...PAINT, rough: 0.6 },
+  teak: { tex: 'oak', size: 0.8, color: '#a98d72', bump: 'oak_n', level: 0.4, rough: 0.5 },
+  boat: { color: '#efeae0', ...PAINT, rough: 0.5 },
   canvas: { color: '#cfc8b6', rough: 0.95 },
   rope: { color: '#a08a62', rough: 1 },
   wire: { color: '#2a2a2a', rough: 0.7 },
@@ -28,11 +31,11 @@ const MATS = {
   cowlred: { color: '#8e2f22', rough: 0.6, two: true },
   buoy: { color: '#efeae0', rough: 0.6 },
   dial: { color: '#f2eee2', rough: 0.4 },
-  glass: { color: '#10161c', rough: 0.12 },
-  lit: { color: '#15181b', rough: 0.12, glow: ['#ffc67a', 1.5] },
-  promglass: { color: '#151a1e', rough: 0.12, glow: ['#ffb765', 0.38] },
-  domeglass: { color: '#9fa7a8', rough: 0.2, glow: ['#ffd69a', 0.7] },
-  lampglow: { color: '#f4efe0', rough: 0.4, glow: ['#ffd9a0', 4] },
+  glass: { color: '#3a4046', tex: 'cabin', rough: 0.08 },
+  lit: { color: '#3a4046', tex: 'cabin', emitTex: 'cabin', rough: 0.08, glow: ['#ffd79a', 2.0] },
+  promglass: { color: '#1a2026', rough: 0.10, glow: ['#ff9d4a', 0.22] },
+  domeglass: { color: '#9fa7a8', rough: 0.2, glow: ['#ffd69a', 1.0] },
+  lampglow: { color: '#f4efe0', rough: 0.4, glow: ['#ffd9a0', 6] },
   greenlight: { color: '#0c3a22', rough: 0.2, glow: ['#26ff86', 3] },
   redlight: { color: '#3a0c0c', rough: 0.2, glow: ['#ff2a1c', 3] },
 };
@@ -45,28 +48,24 @@ attribute vec3 position;
 uniform mat4 worldViewProjection;
 varying vec3 vDir;
 void main() { vDir = position; gl_Position = worldViewProjection * vec4(position, 1.0); }`;
+// What the sky is in a direction, already as the screen shows it: by day a photographed sky (Poly Haven), by night
+// the dark of a moonless sea with a little airglow low down.
 const SKY = `
-vec3 rmsSky(vec3 d, float day, vec3 sun) {
+uniform sampler2D skyTex;
+vec3 rmsSky(vec3 d, float day) {
   float h = max(d.y, 0.0);
-  float s = max(dot(d, sun), 0.0);
-  vec3 dayc = mix(vec3(0.62, 0.73, 0.82), vec3(0.10, 0.25, 0.55), pow(h, 0.5));
-  dayc += vec3(1.0, 0.85, 0.6) * (0.20 * pow(s, 8.0) + 0.5 * pow(s, 90.0));
-  dayc += vec3(60.0, 54.0, 44.0) * smoothstep(0.99994, 0.99998, dot(d, sun)) * step(0.0, d.y);
-  // a moonless night at sea: a little airglow low down
-  vec3 night = mix(vec3(0.0105, 0.0145, 0.023), vec3(0.0024, 0.0042, 0.0095), pow(h, 0.4));
-  return mix(night, dayc, day);
+  vec3 night = mix(vec3(0.075, 0.098, 0.140), vec3(0.022, 0.031, 0.056), pow(h, 0.35));
+  if (day < 0.5) return night;
+  float el = asin(clamp(d.y, 0.0, 1.0)) / 1.5707963;
+  float az = atan(d.x, d.z) / 6.2831853;
+  return textureLod(skyTex, vec2(az + 0.4165, 1.0 - el * 0.994), 0.0).rgb;
 }`;
 Effect.ShadersStore.rmsSkyFragmentShader = `
 precision highp float;
 varying vec3 vDir;
 uniform float day;
-uniform vec3 sun;
 ${SKY}
-vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
-void main() {
-  vec3 c = aces(rmsSky(normalize(vDir), day, sun));
-  gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
-}`;
+void main() { gl_FragColor = vec4(rmsSky(normalize(vDir), day), 1.0); }`;
 
 Effect.ShadersStore.rmsStarsVertexShader = `
 precision highp float;
@@ -78,6 +77,31 @@ void main() {
   vColor = color;
   gl_Position = worldViewProjection * vec4(position, 1.0);
   gl_PointSize = 8.0 * color.a;
+}`;
+
+// ---------- the glow round each lit port and lamp: soft points, added on
+
+Effect.ShadersStore.rmsGlowVertexShader = `
+precision highp float;
+attribute vec3 position;
+attribute vec4 color;
+uniform mat4 worldViewProjection;
+uniform float height;
+varying float vA;
+void main() {
+  gl_Position = worldViewProjection * vec4(position, 1.0);
+  float px = color.r * height / max(gl_Position.w, 0.1);
+  gl_PointSize = clamp(px, 2.5, 64.0);
+  // what is too small to draw at its size is drawn fainter; close to, the haze goes
+  vA = min(1.0, px / 2.5) * smoothstep(2.0, 14.0, gl_Position.w) * 0.55;
+}`;
+Effect.ShadersStore.rmsGlowFragmentShader = `
+precision highp float;
+varying float vA;
+void main() {
+  float r = length(gl_PointCoord - 0.5) * 2.0;
+  float a = exp(-r * r * 4.5) * smoothstep(1.0, 0.7, r);
+  gl_FragColor = vec4(vec3(1.0, 0.70, 0.36) * a * vA, 1.0);
 }`;
 Effect.ShadersStore.rmsStarsFragmentShader = `
 precision highp float;
@@ -103,67 +127,106 @@ uniform vec3 eye;
 uniform vec3 sun;
 uniform float day;
 uniform float time;
+uniform vec2 size;
+uniform float mirrored;
+uniform sampler2D waves;
+uniform sampler2D mirror;
 ${SKY}
-vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
-float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-// how near a horizontal ray passes a lit row of her side: x across, z along; a box 14 m by 120 m
+// Without a mirror (in a headset): her lit rows of ports and decks, where the mirrored ray meets the plane of her side.
 vec3 hullLights(vec3 p, vec3 r) {
-  // where the mirrored view ray crosses the plane of her side
   float s = sign(p.x);
   float t = (s * 13.6 - p.x) / (abs(r.x) < 1e-4 ? -s * 1e-4 : r.x);
   if (t < 0.0 || abs(p.x) < 13.0) return vec3(0.0);
   vec3 h = p + r * t;
-  float lz = smoothstep(128.0, 100.0, abs(h.z));
   if (h.y < 0.0 || h.y > 42.0 || abs(h.z) > 134.0) return vec3(0.0);
   float sh = h.z > 0.0 ? 2.6 * h.z * h.z / 18098.0 : 1.2 * abs(h.z * h.z * h.z) / 2434700.0;
   float y = h.y - sh;
-  float row = 0.0;
-  row += 0.55 * exp(-pow((y - 6.3) / 0.8, 2.0)) + 0.8 * exp(-pow((y - 9.2) / 0.8, 2.0)) + 0.9 * exp(-pow((y - 12.3) / 0.8, 2.0));
+  float row = 0.55 * exp(-pow((y - 6.3) / 0.8, 2.0)) + 0.8 * exp(-pow((y - 9.2) / 0.8, 2.0)) + 0.9 * exp(-pow((y - 12.3) / 0.8, 2.0));
   float mid = smoothstep(-84.0, -78.0, h.z) * smoothstep(78.0, 72.0, h.z);
-  row += mid * (1.5 * exp(-pow((y - 14.9) / 0.9, 2.0)) + 2.4 * exp(-pow((y - 17.9) / 0.8, 2.0)) + 1.2 * exp(-pow((y - 20.6) / 0.9, 2.0)));
-  float dots = 0.45 + 0.55 * noise(vec2(h.z * 0.8, floor(y / 3.0) * 7.0));
-  return vec3(1.0, 0.66, 0.32) * row * lz * dots * 0.22;
+  row += mid * (1.5 * exp(-pow((y - 14.9) / 0.9, 2.0)) + 2.4 * exp(-pow((y - 17.9) / 0.8, 2.0)) + 1.0 * exp(-pow((y - 20.6) / 0.9, 2.0)));
+  return vec3(1.0, 0.72, 0.42) * row * smoothstep(128.0, 100.0, abs(h.z)) * 0.30;
 }
 void main() {
   vec3 v = vW - eye;
   float dist = length(v);
   v /= dist;
   vec2 p = vW.xz;
-  float f = 1.0 / (1.0 + dist * dist * 0.00004);
-  vec3 n = vec3(0.0, 1.0, 0.0);
-  float a = time * 0.35;
-  n.x += 0.010 * cos(p.x * 0.07 + p.y * 0.04 + a) * f;
-  n.z += 0.012 * cos(p.y * 0.06 - p.x * 0.03 + a * 1.1) * f;
-  vec2 q = p * 0.35 + vec2(a * 0.35, -a * 0.28);
-  vec2 q2 = p * 1.3 - vec2(a * 0.5, a * 0.3);
-  n.x += ((noise(q) - noise(q + vec2(0.5, 0.0))) * 0.050 + (noise(q2) - noise(q2 + vec2(0.5, 0.0))) * 0.028) * f;
-  n.z += ((noise(q + 17.0) - noise(q + vec2(17.0, 17.5))) * 0.050 + (noise(q2 + 9.0) - noise(q2 + vec2(9.0, 9.5))) * 0.028) * f;
-  n = normalize(n);
+  // wind ripples from their spectrum, at two sizes; and a long slow swell. Nearly nothing on the night she sank.
+  vec2 w = (texture2D(waves, p / 24.0 + vec2(time * 0.020, time * 0.011)).xy - 0.5) * 2.0;
+  w += (texture2D(waves, p.yx / 9.7 - vec2(time * 0.032, time * 0.017)).xy - 0.5) * 1.3;
+  w += (texture2D(waves, p / 131.0 + vec2(-time * 0.004, time * 0.003)).xy - 0.5) * 2.0;
+  float far = 1.0 / (1.0 + dist * 0.0032);
+  vec2 sl = w * mix(0.055, 0.34, day) * far;
+  sl.x += 0.010 * cos(p.x * 0.07 + p.y * 0.04 + time * 0.3) * far;
+  sl.y += 0.012 * cos(p.y * 0.06 - p.x * 0.03 + time * 0.33) * far;
+  vec3 n = normalize(vec3(sl.x, 1.0, sl.y));
   vec3 r = reflect(v, n);
-  r.y = abs(r.y);
+  r.y = abs(r.y) + 0.004;
+  r = normalize(r);
   float c = max(dot(-v, n), 0.0);
   float fr = 0.02 + 0.98 * pow(1.0 - c, 5.0);
-  vec3 sky = rmsSky(r, day, sun);
-  float gl = pow(max(dot(r, sun), 0.0), 900.0);
-  vec3 deep = mix(vec3(0.0012, 0.002, 0.0035), vec3(0.010, 0.048, 0.075), day);
-  // her own dark shape, mirrored
-  float s = sign(p.x);
-  float t = (s * 13.6 - vW.x) / (abs(r.x) < 1e-4 ? -s * 1e-4 : r.x);
-  vec3 h = vW + r * t;
-  float ship = t > 0.0 && abs(vW.x) > 12.0 ? smoothstep(136.0, 128.0, abs(h.z)) * smoothstep(mix(17.0, 24.0, smoothstep(90.0, 70.0, abs(h.z))), mix(16.0, 22.0, smoothstep(90.0, 70.0, abs(h.z))), h.y) : 0.0;
-  vec3 hull = mix(vec3(0.004, 0.005, 0.007), h.y > 11.0 ? vec3(0.42, 0.43, 0.42) : vec3(0.02, 0.022, 0.026), day);
-  vec3 col = mix(deep, mix(sky, hull, ship), fr);
-  col += vec3(1.0, 0.9, 0.7) * gl * 4.0 * day;
-  col += (1.0 - day) * hullLights(vW, r) * (0.10 + fr * 1.2);
+  fr = min(fr, mix(0.9, 0.62, day));
+  vec3 sky = rmsSky(r, day);
+  vec3 deep = mix(vec3(0.012, 0.018, 0.027), vec3(0.055, 0.155, 0.225), day);
+  // light coming back up through the wave faces
+  deep += day * vec3(0.02, 0.07, 0.075) * clamp(0.5 + 2.0 * dot(sl, normalize(v.xz)), 0.0, 1.5);
+  vec3 col = mix(deep, sky, fr);
+  if (mirrored > 0.5) {
+    vec2 uv = gl_FragCoord.xy / size;
+    float k = clamp(26.0 / dist, 0.04, 0.6);
+    vec4 m = vec4(0.0);
+    for (int i = 0; i < 5; i++) {
+      float q = float(i) - 1.0;
+      m += texture2D(mirror, clamp(uv + vec2(sl.x * 0.35, -abs(sl.y) * 0.5 * q - sl.y * 0.7) * k * (1.0 + 0.5 * q), 0.001, 0.999));
+    }
+    m *= 0.2;
+    float b = mix(0.16 + 0.75 * fr, fr * 1.15 + 0.04, day);
+    col = mix(col, mix(deep, m.rgb / max(m.a, 0.02), clamp(b, 0.0, 1.0)), m.a);
+  } else {
+    float s = sign(p.x);
+    float t = (s * 13.6 - vW.x) / (abs(r.x) < 1e-4 ? -s * 1e-4 : r.x);
+    vec3 h = vW + r * t;
+    float hi = mix(17.0, 23.0, smoothstep(90.0, 70.0, abs(h.z)));
+    float ship = t > 0.0 && abs(vW.x) > 12.0 ? smoothstep(136.0, 128.0, abs(h.z)) * smoothstep(hi, hi - 1.5, h.y) : 0.0;
+    vec3 hull = mix(vec3(0.02), h.y > 11.0 ? vec3(0.66) : vec3(0.10), day);
+    col = mix(col, mix(deep, hull, fr), ship);
+    col += (1.0 - day) * hullLights(vW, r) * (0.25 + fr * 0.8);
+  }
+  float g = max(dot(r, sun), 0.0);
+  col += vec3(1.0, 0.95, 0.85) * day * (pow(g, 1600.0) * 1.6 + pow(g, 90.0) * 0.10);
   // light spilling on the water close alongside
-  col += (1.0 - day) * vec3(1.0, 0.66, 0.34) * 0.0035 * exp(-max(abs(p.x) - 14.0, 0.0) / 9.0) * smoothstep(110.0, 70.0, abs(p.y));
+  col += (1.0 - day) * vec3(0.055, 0.036, 0.018) * exp(-max(abs(p.x) - 14.0, 0.0) / 8.0) * smoothstep(110.0, 70.0, abs(p.y));
   // out to the horizon it becomes the sky
-  vec3 hor = rmsSky(normalize(vec3(v.x, 0.004, v.z)), day, sun);
-  col = mix(col, hor, 1.0 - exp(-dist * mix(0.00022, 0.00042, day)));
-  gl_FragColor = vec4(pow(aces(col), vec3(1.0 / 2.2)), 1.0);
+  vec3 hor = rmsSky(normalize(vec3(v.x, 0.012, v.z)), day);
+  col = mix(col, hor, 1.0 - exp(-dist * mix(0.00022, 0.00030, day)));
+  gl_FragColor = vec4(col, 1.0);
 }`;
+
+function buildGlow(scene) {
+  const mesh = new Mesh('glow', scene);
+  mesh.isPickable = false;
+  mesh.alphaIndex = 10;
+  const mat = new ShaderMaterial('glow', scene, { vertex: 'rmsGlow', fragment: 'rmsGlow' }, { attributes: ['position', 'color'], uniforms: ['worldViewProjection', 'height'], needAlphaBlending: true });
+  mat.alphaMode = 1;
+  mat.pointsCloud = true;
+  mat.disableDepthWrite = true;
+  mesh.material = mat;
+  mesh.setEnabled(false);
+  const ready = fetch(`${BASE}models/ship-lights.json`).then((r) => r.json()).then((a) => {
+    const n = a.length / 4, pos = new Float32Array(n * 3), col = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 3; k++) pos[i * 3 + k] = a[i * 4 + k] / 100;
+      col[i * 4] = a[i * 4 + 3] / 100;
+    }
+    const data = new VertexData();
+    data.positions = pos;
+    data.colors = col;
+    data.applyToMesh(mesh);
+    mesh.refreshBoundingInfo();
+  }).catch((err) => console.warn('[rms] no glow', err));
+  return { mesh, ready, mat };
+}
 
 function starTint(bv) {
   const t = (4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62))) / 100;
@@ -223,9 +286,9 @@ function buildStars(scene) {
       const mag = v.getInt16(o + 6, true) / 100;
       const t = starTint(v.getInt16(o + 8, true) / 1000);
       // the air dims them low down
-      const b = Math.min(1, Math.max(0.16, Math.pow(10, -0.17 * (mag - 1.2)))) * Math.min(1, 0.25 + d.y * 5);
+      const b = Math.min(1, Math.max(0.24, Math.pow(10, -0.15 * (mag - 1.6)))) * Math.min(1, 0.25 + d.y * 5);
       pos.push(d.x * 4000, d.y * 4000, d.z * 4000);
-      col.push(t[0] * b, t[1] * b, t[2] * b, Math.min(8, Math.max(1.3, 1.4 + (3.2 - mag) * 0.9)) / 8);
+      col.push(t[0] * b, t[1] * b, t[2] * b, Math.min(8, Math.max(1.6, 1.8 + (3.4 - mag) * 0.95)) / 8);
     }
     const data = new VertexData();
     data.positions = pos;
@@ -235,13 +298,20 @@ function buildStars(scene) {
   return { mesh, ready };
 }
 
-export function createShip(scene) {
-  const sunDir = new Vector3(0.62, 0.62, 0.30).normalize();
+/** Which way the photographed sky's sun lies: its place across the picture, and its height in degrees. */
+function sunFrom(u, deg) {
+  const az = (u - 0.4165) * 2 * Math.PI, el = (deg * Math.PI) / 180;
+  return new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+}
+
+export function createShip(scene, { inXr = () => false } = {}) {
+  const sunDir = sunFrom(0.595, 47.9);
   const place = {
     id: 'ship', root: null, floors: [], loaded: null, day: false, dry: false,
     load(onProgress) {
       place.loaded ??= (async () => {
-        const stars = buildStars(scene);
+        const stars = buildStars(scene), glow = buildGlow(scene);
+        place.glow = glow;
         const { root, meshes, walk } = await loadModel(scene, 'ship', onProgress);
         const mats = {};
         place.meshes = meshes;
@@ -259,7 +329,7 @@ export function createShip(scene) {
               for (let q = 0; q < 3; q++) night[j + q] = c[i + q] * c[i + q];
               // a little starlight on what the lamps don't reach
               const ao = k > 3 ? c[i + 3] : 1;
-              night[j] += 0.010 * ao; night[j + 1] += 0.013 * ao; night[j + 2] += 0.020 * ao;
+              night[j] += 0.020 * ao; night[j + 1] += 0.026 * ao; night[j + 2] += 0.038 * ao;
               day[j] = day[j + 1] = day[j + 2] = 0.25 + 0.75 * ao;
             }
             m.metadata.night = night;
@@ -277,8 +347,10 @@ export function createShip(scene) {
         sky.infiniteDistance = true;
         sky.isPickable = false;
         sky.alwaysSelectAsActiveMesh = true;
-        const skyMat = new ShaderMaterial('sky', scene, { vertex: 'rmsSky', fragment: 'rmsSky' }, { attributes: ['position'], uniforms: ['worldViewProjection', 'day', 'sun'] });
-        skyMat.setVector3('sun', sunDir);
+        const skyMat = new ShaderMaterial('sky', scene, { vertex: 'rmsSky', fragment: 'rmsSky' }, { attributes: ['position'], uniforms: ['worldViewProjection', 'day'], samplers: ['skyTex'] });
+        const skyTex = new Texture(`${BASE}tex/sky.webp`, scene, true, false);
+        skyTex.wrapV = Texture.CLAMP_ADDRESSMODE;
+        skyMat.setTexture('skyTex', skyTex);
         skyMat.disableDepthWrite = true;
         sky.material = skyMat;
         // drawn first, under everything
@@ -286,7 +358,21 @@ export function createShip(scene) {
         const sea = MeshBuilder.CreateDisc('sea', { radius: 8000, tessellation: 64 }, scene);
         sea.rotation.x = Math.PI / 2;
         sea.isPickable = false;
-        const seaMat = new ShaderMaterial('sea', scene, { vertex: 'rmsSea', fragment: 'rmsSea' }, { attributes: ['position'], uniforms: ['world', 'viewProjection', 'eye', 'sun', 'day', 'time'] });
+        const seaMat = new ShaderMaterial('sea', scene, { vertex: 'rmsSea', fragment: 'rmsSea' }, { attributes: ['position'], uniforms: ['world', 'viewProjection', 'eye', 'sun', 'day', 'time', 'size', 'mirrored'], samplers: ['skyTex', 'waves', 'mirror'] });
+        seaMat.setTexture('skyTex', skyTex);
+        const waves = new Texture(`${BASE}tex/waves_n.webp`, scene, false, false);
+        waves.anisotropicFilteringLevel = 8;
+        seaMat.setTexture('waves', waves);
+        // A true mirror for the ship in the water, on a desk's screen only.
+        const mirror = new MirrorTexture('sea-mirror', MIRROR ? { ratio: 0.6 } : 4, scene, false);
+        mirror.mirrorPlane = new Plane(0, -1, 0, 0);
+        mirror.renderList = MIRROR ? meshes.filter((m) => !['wire', 'rope', 'dial', 'bronze'].includes(m.metadata.mat)) : [];
+        mirror.clearColor = new Color4(0, 0, 0, 0);
+        mirror.ignoreCameraViewport = true;
+        seaMat.setTexture('mirror', mirror);
+        place.mirror = mirror;
+        mirror.refreshRate = 1;
+        sky.renderingGroupId = 0;
         seaMat.setVector3('sun', sunDir);
         sea.material = seaMat;
         Object.assign(place, { sky, sea, skyMat, seaMat, stars: stars.mesh });
@@ -295,13 +381,13 @@ export function createShip(scene) {
         const sun = new DirectionalLight('sun', sunDir.scale(-1), scene);
         sun.position = sunDir.scale(200);
         sun.diffuse = Color3.FromHexString('#fff2dd');
-        sun.intensity = 3.4;
+        sun.intensity = 4.6;
         sun.autoCalcShadowZBounds = true;
         const fill = new HemisphericLight('fill', new Vector3(0, 1, 0), scene);
         fill.diffuse = Color3.FromHexString('#a9c4e6');
         fill.groundColor = Color3.FromHexString('#4a5f70');
         fill.specular = Color3.Black();
-        fill.intensity = 0.9;
+        fill.intensity = 0.75;
         Object.assign(place, { sun, fill });
 
         // by night nothing lights her but her lamps: an even light for the baked colours to shape
@@ -311,7 +397,8 @@ export function createShip(scene) {
         probe.cubeTexture._shouldRender = () => false;
         place.probe = probe;
         for (const m of Object.values(mats)) m.reflectionTexture = probe.cubeTexture;
-        await stars.ready;
+        await Promise.all([stars.ready, glow.ready]);
+        if (MIRROR) mirror.renderList.push(glow.mesh);
         show(false);
       })();
       return place.loaded;
@@ -323,6 +410,8 @@ export function createShip(scene) {
     },
     leave() {
       show(false);
+      const at = scene.customRenderTargets.indexOf(place.mirror);
+      if (at >= 0) scene.customRenderTargets.splice(at, 1);
     },
     setDay(on) {
       place.day = on;
@@ -336,6 +425,14 @@ export function createShip(scene) {
       place.time = (place.time ?? 0) + dt;
       place.seaMat.setFloat('time', place.time);
       place.seaMat.setVector3('eye', eye);
+      const e = scene.getEngine();
+      place.seaMat.setVector2('size', new Vector2(e.getRenderWidth(), e.getRenderHeight()));
+      place.glow.mat.setFloat('height', e.getRenderHeight() * 0.9);
+      const use = MIRROR && !inXr() && eye.y < 400;
+      place.seaMat.setFloat('mirrored', use ? 1 : 0);
+      const at = scene.customRenderTargets.indexOf(place.mirror);
+      if (use && at < 0) scene.customRenderTargets.push(place.mirror);
+      else if (!use && at >= 0) scene.customRenderTargets.splice(at, 1);
     },
   };
 
@@ -344,6 +441,7 @@ export function createShip(scene) {
     place.sky.setEnabled(on);
     place.sea.setEnabled(on && !place.dry);
     place.stars.setEnabled(on && !place.day);
+    place.glow.mesh.setEnabled(on && !place.day);
     place.sun.setEnabled(on && place.day);
     place.fill.setEnabled(on && place.day);
   }
@@ -353,10 +451,11 @@ export function createShip(scene) {
     place.skyMat.setFloat('day', day ? 1 : 0);
     place.seaMat.setFloat('day', day ? 1 : 0);
     place.stars.setEnabled(!day);
+    place.glow.mesh.setEnabled(!day);
     place.sun.setEnabled(day);
     place.fill.setEnabled(day);
     scene.clearColor = day ? new Color4(0.6, 0.7, 0.8, 1) : new Color4(0.005, 0.007, 0.012, 1);
-    scene.imageProcessingConfiguration.exposure = day ? 0.85 : 1.15;
+    scene.imageProcessingConfiguration.exposure = day ? 1.15 : 1.5;
     for (const m of place.meshes) {
       const c = day ? m.metadata.daylight : m.metadata.night;
       if (c) m.updateVerticesData(VertexBuffer.ColorKind, c);
@@ -365,7 +464,7 @@ export function createShip(scene) {
       const g = MATS[n]?.glow;
       m.unfreeze();
       if (g) m.emissiveColor = day ? Color3.Black() : Color3.FromHexString(g[0]).toLinearSpace().scale(g[1]);
-      m.environmentIntensity = day ? 0.55 : 1;
+      m.environmentIntensity = 1;
       m.specularIntensity = day ? 1 : 0.35;
     }
     if (day && !place.shadows) {
@@ -384,7 +483,7 @@ export function createShip(scene) {
     await new Promise((r) => scene.onAfterRenderObservable.addOnce(() => setTimeout(r)));
     if (!place.root.isEnabled()) return;
     place.probe.cubeTexture.render();
-    evenLight(place.probe.cubeTexture, day ? 0.5 : 1);
+    evenLight(place.probe.cubeTexture, day ? 0.42 : 1);
   }
   return place;
 }

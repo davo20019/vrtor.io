@@ -4,7 +4,7 @@
 //
 // Flat screens: look round the ship, then go aboard: drag to look; WASD, the arrow keys, the wheel or a tap on the deck
 // to walk. Headset: walk with the left stick, teleport with the right.
-import { ArcRotateCamera, Color4, DefaultRenderingPipeline, Engine, ImageProcessingConfiguration, Ray, Scene, UniversalCamera, Vector3 } from '@babylonjs/core';
+import { ArcRotateCamera, Color4, Engine, ImageProcessingConfiguration, Ray, Scene, UniversalCamera, Vector3 } from '@babylonjs/core';
 import { act, createStage } from '@vrtor/stage';
 import { createStair } from './stair.js';
 import { createShip } from './ship.js';
@@ -48,19 +48,9 @@ function use(cam) {
   scene.activeCamera = cam;
 }
 
-// Lamps bloom a little on flat screens; a headset draws without it.
-const small = Math.min(innerWidth, innerHeight) < 600;
-const pipeline = new DefaultRenderingPipeline('flat', true, scene, [orbit, walker]);
-pipeline.samples = 4;
-pipeline.bloomEnabled = !small;
-pipeline.bloomThreshold = 0.85;
-pipeline.bloomWeight = 0.28;
-pipeline.bloomKernel = 48;
-pipeline.bloomScale = 0.5;
-
 // ---------------------------------------------------------------- places
 
-const places = { ship: createShip(scene, { refresh: () => stage.render() }), stair: createStair(scene), wreck: createWreck(scene) };
+const places = { ship: createShip(scene, { inXr: () => stage.inXr() }), stair: createStair(scene), wreck: createWreck(scene) };
 let place = null;
 
 const veil = document.createElement('div');
@@ -105,7 +95,7 @@ async function go(id, spot) {
       await stage.rig.moveTo(stand, at, async () => {
         await load(id);
         await switchTo(id);
-        spot.before?.(places);
+        onFloor(stand);
       });
       return;
     }
@@ -113,10 +103,10 @@ async function go(id, spot) {
     await wait(260);
     await load(id);
     await switchTo(id);
-    spot.before?.(places);
     if (spot.stand) {
       use(walker);
-      walker.position.set(spot.stand[0], spot.stand[1] + EYE, spot.stand[2]);
+      const p = onFloor(V(...spot.stand));
+      walker.position.set(p.x, p.y + EYE, p.z);
       walker.setTarget(V(...spot.at));
     } else {
       use(orbit);
@@ -143,6 +133,13 @@ function groundAt(x, z, fromY) {
   ray.length = 6;
   const hit = scene.pickWithRay(ray, (m) => place.floors.includes(m) && m.isEnabled());
   return hit?.hit ? hit.pickedPoint.y : null;
+}
+
+/** Sets a spot's height to the floor's there, if there is one. */
+function onFloor(p) {
+  const y = groundAt(p.x, p.z, p.y + 1.6);
+  if (y !== null) p.y = y;
+  return p;
 }
 
 const keys = new Set();
@@ -301,8 +298,7 @@ const stage = createStage({
     for (const p of Object.values(places)) for (const f of p.floors) rig.xr.teleportation.removeFloorMesh(f);
     for (const f of place.floors) rig.xr.teleportation.addFloorMesh(f);
     // You arrive where you were standing; from the view of the whole ship, on the boat deck.
-    const spot = active === walker ? null : ABOUT.deck.spot;
-    if (spot) rig.moveTo(V(...spot.stand), V(...spot.at));
+    if (active !== walker) rig.moveTo(onFloor(V(...ABOUT.deck.spot.stand)), V(...ABOUT.deck.spot.at));
     else {
       const p = walker.position.clone();
       p.y -= EYE;
@@ -320,7 +316,8 @@ const stage = createStage({
 scene.onBeforeRenderObservable.add(() => {
   const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
   walk(dt);
-  place?.update(dt, inXr() ? stage.rig.headPosition() : active.globalPosition);
+  const cam = inXr() ? stage.rig.camera : active;
+  place?.update(dt, cam.globalPosition, cam);
 });
 
 stage.start((async () => {

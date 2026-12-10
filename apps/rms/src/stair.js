@@ -3,27 +3,27 @@
 import { Color4, ReflectionProbe, Vector3, VertexBuffer } from '@babylonjs/core';
 import { decodeColors, evenLight, loadModel, material } from './load.js';
 
-const OAK = { tex: 'oak', size: 1.3, bump: 'oak_n', level: 0.5, rough: 0.42 };
+const OAK = { tex: 'oak', size: 1.3, bump: 'oak_n', level: 0.5, rough: 0.5 };
 const MATS = {
   oak: OAK,
-  carverail: { tex: 'carverail', rough: 0.5 },
-  carve: { tex: 'carve', rough: 0.5 },
-  clock: { tex: 'clock', rough: 0.5 },
+  carverail: { tex: 'carverail', bump: 'carverail_n', rough: 0.45 },
+  carve: { tex: 'carve', bump: 'carve_n', rough: 0.45 },
+  clock: { tex: 'clock', rough: 0.6 },
   tread: { color: '#cbbd98', rough: 0.75, tex: 'lino', size: 0.6 },
   brass: { color: '#c99c50', metal: 0.25, rough: 0.35 },
-  lino: { tex: 'lino', size: 1.6, rough: 0.55, env: 1, spec: 0.5 },
+  lino: { tex: 'lino', size: 1.1, bump: 'lino_n', rough: 0.5, spec: 0.5 },
   linodark: { color: '#2c2723', rough: 0.4 },
-  cream: { color: '#efe8d6', rough: 0.6 },
+  cream: { color: '#f3ecda', rough: 0.6 },
   iron: { color: '#2a241d', rough: 0.4 },
-  gilt: { color: '#e0a83c', metal: 0.2, rough: 0.32, spec: 1 },
+  gilt: { color: '#f0bb55', metal: 0.3, rough: 0.36, two: true },
   medal: { tex: 'medal', metal: 0.1, rough: 0.4 },
-  dome: { color: '#000000', emit: '#ffffff', emitTex: 'dome', power: 1.15, rough: 1, spec: 0 },
+  dome: { color: '#000000', emit: '#ffffff', emitTex: 'dome', power: 1.25, rough: 1, spec: 0 },
   window: { tex: 'window', rough: 0.2, emit: '#ffffff', emitTex: 'window', power: 0.12 },
   window2: { tex: 'window2', rough: 0.2, emit: '#ffffff', emitTex: 'window2', power: 0.12 },
-  beads: { color: '#d8c49a', emit: '#ffd9a0', power: 1.4, rough: 0.2 },
-  flame: { color: '#000000', emit: '#ffe2b0', power: 2.2, rough: 1, spec: 0 },
+  beads: { tex: 'beads', size: [1, 0.02], color: '#8a7a5c', emit: '#ffdca8', emitTex: 'beads', power: 2.6, rough: 0.2 },
+  flame: { color: '#000000', emit: '#ffe6c0', emitTex: 'flame', size: 1, power: 1.5, rough: 1, spec: 0 },
   bronze: { color: '#6e4a2c', metal: 0.3, rough: 0.34 },
-  cloth: { color: '#ffffff', tex: 'cloth', size: 0.3, rough: 0.95 },
+  cloth: { tex: 'cloth', size: 0.45, bump: 'cloth_n', rough: 0.95 },
   pot: { color: '#d8dde6', rough: 0.25 },
   leaf: { color: '#3c6b2a', rough: 0.6, two: true },
 };
@@ -66,13 +66,16 @@ export function createStair(scene) {
       probe.cubeTexture.render();
       probe.cubeTexture._shouldRender = () => false;
       evenLight(probe.cubeTexture, 1);
+      // the polish shows the hall where it is, not at infinity
+      probe.cubeTexture.boundingBoxSize = new Vector3(17.2, 9.6, 10.2);
+      probe.cubeTexture.boundingBoxPosition = new Vector3(0, 2.0, -5.1);
       for (const m of Object.values(place.mats)) m.reflectionTexture = probe.cubeTexture;
     },
     enter() {
       place.root.setEnabled(true);
       scene.clearColor = Color4.FromHexString('#060504ff');
       scene.fogMode = 0;
-      scene.imageProcessingConfiguration.exposure = 1.0;
+      scene.imageProcessingConfiguration.exposure = 1.25;
       return place.shine();
     },
     leave() {

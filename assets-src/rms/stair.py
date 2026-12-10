@@ -12,7 +12,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from kit import fill_buried, A, Kit, UP, arc, bake_vertices, export, gridfaces, resample, set_colors, smooth_colors, spiral, to_blender, unit  # noqa: E402
+from kit import covered, fill_buried, A, Kit, UP, arc, bake_vertices, export, gridfaces, resample, set_colors, smooth_colors, spiral, to_blender, unit  # noqa: E402
 
 HB = 2.90            # A Deck to the Boat Deck
 HA = 2.75            # B Deck to A Deck
@@ -51,7 +51,7 @@ def grille(L, h):
         q = .042
         bar((x - q, y - q), (x + q, y - q), (x + q, y + q), (x - q, y + q), (x - q, y - q), rr=.005)
 
-    def ring(x, y, rx, ry, rr=.007, n=26):
+    def ring(x, y, rx, ry, rr=.007, n=20):
         t = np.linspace(0, 2 * math.pi, n, endpoint=False)
         g.tube('iron', z(list(zip(x + rx * np.cos(t), y + ry * np.sin(t)))), rr, 4, closed=True)
 
@@ -82,11 +82,11 @@ def grille(L, h):
         """The scrolls between the side oval and the middle: two spirals back to back on an S, leaning on the garland."""
         p = lambda q: z([(x0 + s * a, b) for a, b in q])
         big = spiral(.085, h * .36, .012, .085, -420, 60, 34)
-        g.tube('iron', p(big + [(.135, h * .52), (.11, h * .70)] + spiral(.085, h * .74, .055, .010, 30, 420, 20)), .0068, 5)
+        g.tube('iron', p(big + [(.135, h * .52), (.11, h * .70)] + spiral(.085, h * .74, .055, .010, 30, 420, 20)), .0070, 4)
         low = spiral(.225, h * .40, .010, .100, 560, 130, 36)
-        g.tube('iron', p(low[:26] + [(.10, h * .16), (.22, h * .09), (.33, h * .16), (.385, h * .45), (.40, h * .74)]), .0068, 5)
+        g.tube('iron', p(low[:26] + [(.10, h * .16), (.22, h * .09), (.33, h * .16), (.385, h * .45), (.40, h * .74)]), .0070, 4)
         up = spiral(.31, h * .72, .050, .010, -20, 400, 22)
-        g.tube('iron', p([(.385, h * .30), (.375, h * .55)] + up), .006, 5)
+        g.tube('iron', p([(.385, h * .30), (.375, h * .55)] + up), .0062, 4)
         for a, b in ((.085, h * .36), (.085, h * .74), (.225, h * .40), (.31, h * .72)):
             g.blob('gilt', (x0 + s * a, b, 0), (.015, .015, .013), 6, 4)
 
@@ -97,8 +97,17 @@ def grille(L, h):
             t = np.linspace(0, 1, 30)
             px = x + s * (.045 + .215 * t ** 1.25)
             py = h - .075 - (h - .15) * t ** .9 * (1 - .10 * np.sin(t * 3.1))
-            rr = .010 + .013 * np.abs(np.sin(t * math.pi * 4.5)) * (1 - .35 * t)
-            g.tube('gilt', np.stack([px, py, 0 * px], 1), rr, 6)
+            g.tube('gilt', np.stack([px, py, 0 * px], 1)[::3], .007, 4)
+            for q in range(2, 29, 2):      # husks and leaves, bound one over another
+                d = A(px[q] - px[q - 2], py[q] - py[q - 2], 0); d /= np.linalg.norm(d)
+                e = A(-d[1], d[0], 0)
+                f = 1.15 - .45 * t[q]
+                for lr in (1, -1):
+                    b_ = A(px[q], py[q], .004 * lr)
+                    tip = b_ + (d * .75 + e * lr) * .030 * f
+                    for zz in (1, -1):
+                        g.add('gilt', [b_ - d * .012 * f, b_ + d * .006 + A(0, 0, zz * .013 * f), tip, b_ + d * .022 * f], [[0, 1, 2], [1, 3, 2]], [(0, 0), (1, 0), (1, 1), (0, 1)], flip=(zz * lr) > 0)
+                g.blob('gilt', (px[q], py[q], 0), (.012 * f, .012 * f, .012 * f), 5, 3)
             for i, a in enumerate((.02, .06, .10)):
                 g.blob('gilt', (x + s * a, h - .05 - i * .014, 0), (.036, .020, .020), 6, 4)
             g.blob('gilt', (x + s * .272, .075, 0), (.030, .018, .018), 6, 4)
@@ -491,12 +500,14 @@ def window(c, u, n, w, h, arched=True, mat='window'):
 
 def lamp(x, y, z, s=1.0):
     """A bead-glass bowl light close to the ceiling."""
-    K.lathe('brass', [(.0, y - .02 * s), (.09 * s, y - .02 * s), (.09 * s, y)], (x, 0, z), 14)
-    K.lathe('brass', [(.165 * s, y - .115 * s), (.185 * s, y - .10 * s), (.165 * s, y - .085 * s)], (x, 0, z), 18)
-    K.lathe('brass', [(.05 * s, y - .085 * s), (.05 * s, y - .02 * s)], (x, 0, z), 10)
+    K.lathe('brass', [(.0, y - .02 * s), (.09 * s, y - .02 * s), (.09 * s, y)], (x, 0, z), 10)
+    K.lathe('brass', [(.165 * s, y - .115 * s), (.185 * s, y - .10 * s), (.165 * s, y - .085 * s)], (x, 0, z), 12)
+    K.lathe('brass', [(.05 * s, y - .085 * s), (.05 * s, y - .02 * s)], (x, 0, z), 8)
     prof = [(.015 * s, y - .30 * s), (.06 * s, y - .285 * s), (.11 * s, y - .245 * s), (.15 * s, y - .18 * s), (.168 * s, y - .11 * s)]
-    K.lathe('beads', prof, (x, 0, z), 18, ucount=18)
-    K.blob('brass', (x, y - .31 * s, z), .02 * s, 8, 5)
+    K.lathe('beads', prof, (x, 0, z), 18, ucount=24)
+    for a_ in np.linspace(0, 2 * math.pi, 4)[:-1]:
+        K.rod('brass', (x + .05 * s * math.cos(a_), y - .02 * s, z + .05 * s * math.sin(a_)), (x + .165 * s * math.cos(a_), y - .10 * s, z + .165 * s * math.sin(a_)), .006 * s, 4)
+    K.blob('brass', (x, y - .31 * s, z), .02 * s, 6, 3)
 
 
 def settee(x, y, z, ang, w=1.5):
@@ -511,7 +522,7 @@ def settee(x, y, z, ang, w=1.5):
     n = 10
     xs = np.linspace(-w / 2 + .04, w / 2 - .04, n)
     top = .95 + .05 * np.sin(np.linspace(0, math.pi, n))
-    for zz, fl in ((-.22, False), (-.32, True)):
+    for zz, fl in ((-.22, True), (-.32, False)):
         k.sheet('cloth', np.stack([np.stack([xs, 0 * xs + .42, 0 * xs + zz], 1), np.stack([xs, top, 0 * xs + zz - .06], 1)]), flip=not fl)
     k.sweep('oak', np.stack([xs, top, 0 * xs - .33], 1), [(-.06, -.02), (.06, -.02), (.06, .03), (-.06, .03)], caps=True)
     for a in (-w / 2, w / 2):
@@ -563,48 +574,55 @@ def figure(c, s):
     import bpy
     # (from, to, radius at each end), metres, the boy about 0.95 m tall, facing -z, right arm up with the torch
     caps = [
-        ((.00, .60, .0), (.0, .46, .01), .105, .10), ((.0, .60, .0), (.0, .70, -.005), .105, .085),   # chest
-        ((.0, .46, .01), (.01, .36, .02), .105, .112),                                               # belly and hips
-        ((.0, .60, -.04), (.0, .48, -.05), .075, .085),
-        ((-.055, .33, .02), (-.075, .20, -.02), .078, .058), ((-.075, .20, -.02), (-.07, .03, .01), .054, .036), ((-.07, .025, .0), (-.072, .015, -.075), .034, .026),
-        ((.06, .33, .02), (.10, .21, .06), .078, .058), ((.10, .21, .06), (.10, .08, .16), .052, .034), ((.10, .07, .165), (.10, .02, .12), .032, .026),
-        ((.10, .68, .0), (.20, .78, -.03), .052, .045), ((.20, .78, -.03), (.14, .93, -.07), .042, .032), ((.14, .93, -.07), (.10, .99, -.09), .034, .030),   # raised arm
-        ((-.10, .67, .0), (-.17, .56, -.05), .050, .042), ((-.17, .56, -.05), (-.05, .52, -.14), .040, .030), ((-.05, .52, -.14), (-.01, .53, -.16), .032, .026),
-        ((.0, .70, -.01), (-.01, .77, -.02), .045, .045),
-        ((-.015, .85, -.03), (-.018, .87, -.035), .098, .10), ((-.02, .815, -.07), (-.02, .82, -.075), .066, .06),                                            # head
-        ((-.02, .83, -.135), (-.02, .825, -.14), .016, .014), ((-.055, .805, -.10), (-.055, .80, -.1), .032, .03), ((.02, .805, -.10), (.02, .80, -.1), .032, .03),
+        ((.005, .62, .0), (.0, .52, .0), .098, .096), ((-.045, .64, -.015), (.05, .65, -.01), .070, .070),                   # chest, shoulders
+        ((.0, .52, .0), (.0, .45, -.012), .098, .112), ((.0, .45, -.012), (.005, .38, .0), .112, .108),                       # the round belly, the hips
+        ((-.045, .375, .045), (.05, .375, .045), .080, .080),                                                                 # behind
+        ((-.055, .35, .0), (-.080, .22, -.025), .084, .064), ((-.080, .22, -.025), (-.075, .13, -.005), .060, .056), ((-.075, .13, -.005), (-.070, .035, .02), .056, .034), ((-.070, .028, .015), (-.075, .016, -.075), .036, .026),
+        ((.055, .35, .01), (.095, .23, .035), .084, .062), ((.095, .23, .035), (.10, .15, .10), .058, .054), ((.10, .15, .10), (.10, .06, .165), .052, .032), ((.10, .05, .165), (.115, .018, .10), .033, .026),
+        ((.09, .67, .0), (.17, .755, -.02), .058, .050), ((.17, .755, -.02), (.165, .80, -.035), .050, .046), ((.165, .80, -.035), (.12, .94, -.08), .046, .031), ((.12, .94, -.08), (.10, .985, -.088), .032, .032),   # raised arm
+        ((-.085, .655, -.005), (-.15, .56, -.045), .056, .047), ((-.15, .56, -.045), (-.05, .525, -.135), .046, .031), ((-.05, .525, -.135), (-.015, .53, -.160), .034, .030),
+        ((.0, .68, -.005), (-.008, .76, -.018), .052, .046),
+        ((-.015, .86, -.015), (-.018, .87, -.02), .098, .098), ((-.02, .81, -.06), (-.02, .835, -.065), .066, .070),           # head
+        ((-.052, .805, -.095), (-.052, .802, -.098), .032, .03), ((.014, .805, -.095), (.014, .802, -.098), .032, .03),         # cheeks
     ]
+    face = [((-.02, .832, -.134), (-.02, .820, -.146), .010, .014), ((-.02, .775, -.108), (-.02, .772, -.112), .022, .020),
+            ((-.040, .797, -.132), (.0, .797, -.132), .009, .009), ((-.055, .862, -.118), (.015, .862, -.118), .013, .013)]
+    nbody = len(caps)
+    caps += face
     rng = np.random.default_rng(4)
-    for i in range(46):   # curls
+    for i in range(80):   # curls
         th, ph = rng.uniform(0, 2 * math.pi), rng.uniform(-.25, 1.5)
         d = A(math.cos(ph) * math.cos(th), math.sin(ph), math.cos(ph) * math.sin(th))
-        if d[2] < -.45 and d[1] < .5:
+        if d[2] < -.40 and d[1] < .42:
             continue
-        p = A(-.018, .868, -.03) + d * .104
-        caps.append((p, p + A(.001, 0, 0), .030, .030))
+        p = A(-.018, .868, -.018) + d * rng.uniform(.098, .112)
+        r_ = rng.uniform(.018, .030)
+        q_ = p + unit(np.cross(d, A(*rng.normal(size=3)))) * .022
+        caps.append((p, q_, r_, r_ * .7))
     drape = []
-    for i in range(26):   # cloth about the hips, blowing back
-        t = i / 25
-        a = t * 5.6 - .5
-        p = A(.125 * math.cos(a), .37 + .05 * math.sin(a * 1.0 + .8), .02 + .115 * math.sin(a))
-        drape.append((p, p + A(.02 * math.cos(a * 3), -.085 - .03 * math.sin(a * 5), .012), .026, .016))
-    for i in range(10):
-        t = i / 9
-        p = A(.09 + .05 * t, .40 - .05 * t, .12 + .14 * t)
-        drape.append((p, p + A(.015, -.10 - .04 * math.sin(t * 9), .02), .030 - .012 * t, .016))
+    for i in range(44):   # the cloth about the hips, in folds, its end blown back
+        t = i / 43
+        a = t * 5.9 - .6
+        f_ = 1 + .10 * math.sin(a * 9)
+        p = A((.118 * f_) * math.cos(a), .385 + .045 * math.sin(a + .8), .015 + .118 * f_ * math.sin(a))
+        drape.append((p, p + A(.012 * math.cos(a), -.10 - .035 * math.sin(a * 3), .012 * math.sin(a)), .020, .011))
+    for i in range(14):
+        t = i / 13
+        p = A(.085 + .07 * t, .41 - .06 * t + .02 * math.sin(t * 8), .11 + .15 * t)
+        drape.append((p, p + A(.012, -.12 - .05 * math.sin(t * 7), .03), .024 - .010 * t, .010))
     caps += drape
-    g = np.mgrid[-.32:.34:.014, -.03:1.12:.014, -.28:.36:.014]
+    g = np.mgrid[-.32:.34:.0115, -.03:1.12:.0115, -.28:.36:.0115]
     Q = np.stack(g, -1)
     D = np.full(Q.shape[:3], 9.)
-    kk = .022
-    for a, b, r0, r1 in caps:
+    for i_, (a, b, r0, r1) in enumerate(caps):
+        kk = .050 if i_ < nbody else .014 if i_ < nbody + 4 else .012
         a, b = np.asarray(a, float), np.asarray(b, float)
         ab = b - a
         t = np.clip(((Q - a) @ ab) / max(ab @ ab, 1e-9), 0, 1)
         d = np.linalg.norm(Q - a - t[..., None] * ab, axis=-1) - (r0 + (r1 - r0) * t)
         h = np.clip(kk - np.abs(D - d), 0, None) / kk
         D = np.minimum(D, d) - h * h * kk / 4
-    V, F = surface(D, g[:, 0, 0, 0], .014)
+    V, F = surface(D, g[:, 0, 0, 0], .0115)
     c = A(*c)
     K.add('bronze', V * s + c, F, flip=True)
     # wings
@@ -621,11 +639,12 @@ def figure(c, s):
     K.tube('bronze', np.array(resample(horn, .03)) * s + c, np.linspace(.014, .030, len(resample(horn, .03))) * s, 8)
     top = A(.105, 1.10, -.085) * s + c
     K.lathe('bronze', [(.02 * s, 0), (.05 * s, .02 * s), (.085 * s, .05 * s), (.098 * s, .085 * s), (.09 * s, .10 * s), (.06 * s, .105 * s)], top, 14)
-    n, m = 14, 12
+    n, m = 36, 12
     th = np.linspace(0, 2 * math.pi, n + 1)
-    pr = [(.055, .10), (.085, .14), (.098, .19), (.092, .25), (.072, .31), (.05, .36), (.028, .41), (.002, .46)]
-    V = np.array([[((r + .009 * math.sin(3 * a + y * 34) * (r > .01)) * math.cos(a + y * 2.4), y, (r + .009 * math.sin(3 * a + y * 34) * (r > .01)) * math.sin(a + y * 2.4)) for a in th] for r, y in pr])
-    K.add('flame', V * s + top, gridfaces(len(pr), n + 1))
+    pr = [(.060, .10), (.088, .12), (.108, .155), (.116, .195), (.112, .24), (.098, .285), (.078, .325), (.056, .36), (.034, .39), (.016, .415), (.002, .43)]
+    rib = lambda r, y, a: r * (1 + .10 * math.cos(6 * a) * min(1, r / .06))
+    V = np.array([[(rib(r, y, a) * math.cos(a + y * 3.2), y, rib(r, y, a) * math.sin(a + y * 3.2)) for a in th] for r, y in pr])
+    K.add('flame', V * s + top, gridfaces(len(pr), n + 1), np.stack(np.meshgrid(th / (2 * math.pi) * 6, np.linspace(0, 1, len(pr))), -1))
     K.lathe('bronze', [(.0, 0), (.19 * s, 0), (.19 * s, .015 * s), (.16 * s, .03 * s), (.12 * s, .05 * s), (.0, .055 * s)], c - UP * .02, 16)
     for i in range(16):
         a = i * .9
@@ -683,6 +702,12 @@ def well_path(y, n=24):
         p.append((WELL * math.cos(t), y, WELL_AFT - WELL_R * math.sin(t)))
     p += [tuple(q) for q in resample([(-WELL, y, WELL_AFT), (-WELL, y, -LAND)], .4)]
     return np.array(p)
+
+
+def beam(p0, p1, w, h):
+    """A plaster ceiling beam along its foot's middle line, with a small moulding either side where it meets the ceiling."""
+    pr = [(-w - .05, h), (-w - .05, h - .02), (-w - .02, h - .045), (-w, h - .05), (-w, .025), (-w + .015, .012), (-w + .03, 0), (w - .03, 0), (w - .015, .012), (w, .025), (w, h - .05), (w + .02, h - .045), (w + .05, h - .02), (w + .05, h)]
+    K.sweep('cream', resample([p0, p1], .6), pr, sharp=50)
 
 
 def build():
@@ -819,11 +844,11 @@ def build():
     ii, oo = rays(hit_shape(inD, cd), cd)
     fan(ii, oo, CEIL, 'cream', up=False, steps=13)
     for x in (-7.4, -6.0, -4.6, 4.6, 6.0, 7.4):
-        K.box('cream', (x - .09, CEIL - .16, -RZ), (x + .09, CEIL, 0), skip='y+', du=.6)
+        beam((x, CEIL - .16, -RZ), (x, CEIL - .16, 0), .09, .16)
     for s in (1, -1):
         K.box('oak', (s * WELL - .14, CEIL - .18, -RZ), (s * WELL + .14, CEIL, 0), skip='y+', du=.5)
         for z in (-1.6, -3.9, -6.4, -8.8):
-            K.box('cream', (s * WELL + s * .14, CEIL - .16, z - .09), (s * RX, CEIL, z + .09), skip='y+', du=.6)
+            beam((min(s * (WELL + .14), s * RX), CEIL - .16, z), (max(s * (WELL + .14), s * RX), CEIL - .16, z), .09, .16)
             # a thin moulded panel in each coffer
     K.box('oak', (-WELL, CEIL - .18, -8.75), (WELL, CEIL, -8.47), skip='y+', du=.5)
 
@@ -862,7 +887,7 @@ def build():
     for j in range(16):
         t = 2 * math.pi * j / 16
         q = [(a0 * .995 * math.cos(p) * math.cos(t), CEIL + .36 + rise * .99 * math.sin(p), DZ + b0 * .995 * math.cos(p) * math.sin(t)) for p in ph[:-1]]
-        K.tube('iron', q, .016, 4)
+        K.tube('iron', q, .011, 4)
     # the chandelier in its middle
     yc = CEIL + .36 + rise
     K.rod('gilt', (0, yc, DZ), (0, yc - .95, DZ), .014, 6)
@@ -994,7 +1019,7 @@ MATS = {
     'tread': dict(color=(.55, .47, .33)), 'brass': dict(color=(.5, .36, .14)), 'lino': dict(color=(.66, .60, .47)), 'linodark': dict(color=(.05, .045, .04)),
     'cream': dict(color=(.78, .74, .65)), 'iron': dict(color=(.015, .015, .015)), 'gilt': dict(color=(.6, .42, .13)), 'medal': dict(color=(.5, .35, .12)),
     'dome': dict(color=(.8, .78, .7), emit=(1, .90, .74, 1.5)), 'window': dict(color=(.02, .03, .05)), 'window2': dict(color=(.02, .03, .05)),
-    'beads': dict(color=(.8, .7, .5), emit=(1, .82, .55, 7)), 'flame': dict(color=(1, .9, .7), emit=(1, .78, .5, 18)), 'bronze': dict(color=(.06, .035, .02)),
+    'beads': dict(color=(.8, .7, .5), emit=(1, .82, .55, 11)), 'flame': dict(color=(1, .9, .7), emit=(1, .78, .5, 18)), 'bronze': dict(color=(.06, .035, .02)),
     'cloth': dict(color=(.03, .06, .13)), 'pot': dict(color=(.5, .5, .5)), 'leaf': dict(color=(.03, .08, .02)), 'walk': dict(color=(0, 0, 0)),
 }
 
@@ -1010,13 +1035,19 @@ def main():
     walk = {k: K.parts.pop(k) for k in list(K.parts) if k[0] == 'walk'}
     objs = to_blender(K, MATS)
     col = bake_vertices(objs, 'DIFFUSE', samples)
+    hid = covered(objs)
     lit = [v.mean(1) for n, v in col.items() if n.split('.')[1] in ('oak', 'lino', 'cream', 'tread', 'clock')]
     allc = np.concatenate(lit)
     k = np.percentile(allc, 88)
     print('irradiance: 20%% %.3f, median %.3f, 88%% %.3f, max %.3f' % (np.percentile(allc, 20), np.median(allc), k, allc.max()))
     for ob in objs:
         m = ob.name.split('.')[1]
-        c = smooth_colors(ob, fill_buried(ob, col[ob.name], k * .012), 2) / k
+        fine = m in ('iron', 'gilt', 'medal', 'bronze', 'leaf', 'beads')
+        c = smooth_colors(ob, fill_buried(ob, col[ob.name], k * (.004 if fine else .012), None if fine else hid[ob.name]), 1 if fine else 2) / k
+        # below A Deck's floor, and off under the galleries, the photographs' eye would have opened: so does this
+        co = np.zeros(len(ob.data.vertices) * 3); ob.data.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+        x_, y_ = np.abs(co[:, 0]), co[:, 2]
+        c = c * (1 + 1.1 * np.clip((-.1 - y_) / .3, 0, 1) + .6 * np.clip((x_ - 3.9) / 1.2, 0, 1) * ((y_ > -.1) & (y_ < HB - .25)))[:, None]
         # a soft shoulder, then the square root the app undoes: dark corners keep their steps in 8 bits
         c = 1.25 * c / (1 + .25 * c)
         set_colors(ob, np.sqrt(np.clip(c, 0, 1)))
