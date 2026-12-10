@@ -65,7 +65,10 @@ people see and talk to each other in your subject.
 When it is ready to be listed:
 
 - a card in `apps/home/public/index.html` with an image in `apps/home/public/assets/cards/`
-- `apps/home/public/sitemap.xml`
+- its page: `apps/home/src/pages/<code>.js`, added to `apps/home/src/pages/index.js`. It is what people and search
+  engines get at `vrtor.io/<code>/` before the 3D; copy `giza.js` for the shape. Its pictures go in
+  `apps/home/public/assets/pages/<code>/` (`scripts/page-images.sh` makes them from screenshots). The sitemap
+  is made from these pages, and `npm test -w @vrtor/home` fails if a listed subject has none
 - `ROOMS` in `packages/xr-shell/src/rooms.js`, so it appears in the headset room switcher
 
 Unlisted subjects (like `geo`) skip this step and are reachable only by their address.

@@ -37,6 +37,10 @@ sequenceDiagram
   through its **service binding** (declared in `apps/home/wrangler.jsonc`). Service bindings are calls
   inside Cloudflare, not HTTP redirects, so every subject is on the same origin: one WebXR permission
   prompt, shared `localStorage`, and later one sign-in.
+- `/<code>/` itself, for a subject with a page in `src/pages/`, answers with that page (`src/page.js`): words
+  and pictures that people, search engines and link previews can read, and a button to `/<code>/?enter`, which is
+  the 3D. A headset's browser (by its User-Agent) and any address with a query of the app's own (`?vr=1`,
+  `?lesson=...`) skip the page and get the 3D at once. `/sitemap.xml` is made from the same pages.
 - Aliases (`/machu-picchu`, `/apollo11`, ...) redirect to the short code. Codes are three or four letters
   because typing with a VR controller is slow.
 - A subject with a `url` is hosted elsewhere and is reached by redirect; one with neither is "coming soon"

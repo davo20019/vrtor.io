@@ -17,3 +17,5 @@
   Cache-Control: public, max-age=86400
 /assets/space/*
   Cache-Control: public, max-age=86400
+/assets/pages/*
+  Cache-Control: public, max-age=86400
