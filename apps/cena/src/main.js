@@ -11,7 +11,7 @@ let h, deck;
 createExhibit({
   code: 'cena', base: import.meta.env.BASE_URL, hanging: 'Opening the refectory…', clear: '#17120dff', aspect: 1.35,
   about: ABOUT, tour: TOUR, sources: SOURCES, aboutFor: () => 'painting', wholeLabel: 'Whole wall',
-  view: { target: new Vector3(0, 4.1, 0), radius: 10.5, beta: 1.8, min: 0.6, max: 33, yaw: 1.2, pitch: [0.9, 2.1], pan: 250, inside: [[-4.2, 4.2], [0.25, 9.2], [-35.2, 0]] },
+  view: { target: new Vector3(0, 4.1, 0), radius: 10.5, beta: 1.8, drop: 0.1, min: 0.6, max: 33, yaw: 1.2, pitch: [0.9, 2.1], pan: 250, inside: [[-4.2, 4.2], [0.25, 9.2], [-35.2, 0]] },
   vr: { position: new Vector3(0, 0, -7.5), lookAt: new Vector3(0, 4.2, 0) },
   stopView: (s) => ({ target: h.painting.at(...s.at), radius: s.radius, beta: s.id === 'war' ? 1.85 : Math.PI / 2 }),
   // In the headset each stop is seen from a step of scaffolding at its height, since the painting starts over your head.

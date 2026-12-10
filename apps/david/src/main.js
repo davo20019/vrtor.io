@@ -13,7 +13,7 @@ let deck;
 createExhibit({
   code: 'david', base: import.meta.env.BASE_URL, hanging: 'Opening the Tribune…', clear: '#1c1a17ff', aspect: 1.1,
   about: ABOUT, tour: TOUR, sources: SOURCES, aboutFor: () => 'statue', wholeLabel: 'Whole statue', tourLabel: 'Tour',
-  view: { target: new Vector3(0, 4.3, 0), radius: 8.6, beta: 1.78, min: 0.5, max: 11, pitch: [0.8, 2.15], pan: 400 },
+  view: { target: new Vector3(0, 4.3, 0), radius: 8.6, beta: 1.78, drop: 0.1, min: 0.5, max: 11, pitch: [0.8, 2.15], pan: 400 },
   vr: { position: new Vector3(0, 0, -6), lookAt: new Vector3(0, 4.4, 0) },
   stopView: (s) => ({ target: new Vector3(...s.at), radius: s.radius, alpha: -Math.PI / 2 + rad(s.from), beta: s.low ? 1.78 : Math.PI / 2 - 0.02 }),
   stopVr(s) {

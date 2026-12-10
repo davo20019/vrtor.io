@@ -62,7 +62,8 @@ export function createExhibit(cfg) {
   ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_KHR_PBR_NEUTRAL;
   ip.exposure = cfg.exposure ?? 1;
 
-  const startBeta = view.beta ?? Math.PI / 2;
+  const narrow = () => innerWidth <= 640;
+  const startBeta = narrow() ? Math.PI / 2 : view.beta ?? Math.PI / 2;
   const camera = new ArcRotateCamera('orbit', -Math.PI / 2, startBeta, view.radius, view.target.clone(), scene);
   camera.minZ = 0.02;
   camera.maxZ = cfg.maxZ ?? 80;
@@ -141,8 +142,12 @@ export function createExhibit(cfg) {
     animate(camera, 'alpha', a, ms);
     animate(camera, 'beta', beta, ms);
   }
-  // On a wide screen the card covers the lower left: aim a little to that side, so what matters sits in the clear part.
-  const aside = (target, alpha, radius, k = 0.2) => (innerWidth > 640 ? target.add(new Vector3(Math.sin(alpha), 0, -Math.cos(alpha)).scale(k * radius)) : target.add(new Vector3(0, -0.2 * radius, 0)));
+  // The card covers the lower left of a wide screen, the bottom of a narrow one: aim a little to that side, so what
+  // matters sits in the clear part. (Looking up from below, aiming lower would run into the floor.)
+  const aside = (target, alpha, radius, k = 0.2, beta = Math.PI / 2) => {
+    if (!narrow()) return target.add(new Vector3(Math.sin(alpha), 0, -Math.cos(alpha)).scale(k * radius));
+    return target.add(new Vector3(0, beta > 1.6 ? 0 : -(view.drop ?? 0.2) * Math.min(view.max, radius), 0));
+  };
   const start0 = () => aside(view.target, -Math.PI / 2, fit(view.radius), view.aside);
   camera.target.copyFrom(start0());
   const lookStart = () => look({ target: start0(), radius: fit(view.radius), beta: startBeta });
@@ -163,7 +168,7 @@ export function createExhibit(cfg) {
     }
     render();
     const v = cfg.stopView(s, x);
-    v.target = aside(v.target, v.alpha ?? -Math.PI / 2, fit(v.radius), v.aside);
+    v.target = aside(v.target, v.alpha ?? -Math.PI / 2, fit(v.radius), v.aside, v.beta);
     look({ ...v, radius: fit(v.radius) });
   }
   function leaveTour() {
