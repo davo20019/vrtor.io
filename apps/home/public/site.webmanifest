@@ -1,7 +1,7 @@
 {
   "name": "VRtor",
   "short_name": "VRtor",
-  "description": "Learn by doing in VR, right in your browser.",
+  "description": "The gate to where you can't go, free in VR.",
   "start_url": "/",
   "display": "browser",
   "background_color": "#E9EEF2",

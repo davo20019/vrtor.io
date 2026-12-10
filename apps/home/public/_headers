@@ -13,5 +13,7 @@
 # Unhashed assets (card images, scene models we may re-export): cache a day, revalidate after.
 /assets/cards/*
   Cache-Control: public, max-age=86400
+/assets/gate/*
+  Cache-Control: public, max-age=86400
 /assets/space/*
   Cache-Control: public, max-age=86400
