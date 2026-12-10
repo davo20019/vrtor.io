@@ -29,6 +29,18 @@
     <a class="brand" href="/">VRtor<span>Black hole</span></a>
   </header>
 
+  <aside class="dash" aria-label="Where you are" hidden>
+    <div class="dash-row"><label for="far">Distance</label><output data-far></output></div>
+    <input id="far" type="range" min="0" max="1" step="0.001" data-far-in />
+    <div class="dash-row dash-tilt"><label for="tilt">Over the disk</label><output data-tilt></output></div>
+    <input class="dash-tilt" id="tilt" type="range" min="-85" max="85" step="1" data-tilt-in />
+    <div class="dash-clocks">
+      <p><span data-mine-label>Your clock</span><b data-mine></b></p>
+      <p><span data-theirs-label>Far away</span><b data-theirs></b></p>
+    </div>
+    <p class="dash-note" data-note></p>
+  </aside>
+
   <div class="loading" role="status">
     <p>Bending light…</p>
     <p class="loading-pct"></p>
