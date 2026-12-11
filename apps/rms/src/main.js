@@ -182,7 +182,7 @@ canvas.addEventListener('pointerup', (e) => {
   r.length = 40;
   const floor = scene.pickWithRay(r, (m) => place.floors.includes(m) && m.isEnabled());
   if (!floor?.hit) return;
-  const seen = scene.pickWithRay(r, (m) => m.isEnabled() && m.isVisible && m.isPickable && m.metadata?.mat && m.metadata.mat !== 'walk');
+  const seen = scene.pickWithRay(r, (m) => m.isEnabled() && m.isVisible && m.metadata?.mat && m.metadata.mat !== 'walk');
   if (seen?.hit && seen.distance < floor.distance - 0.6) return;
   glide = floor.pickedPoint.clone();
 });

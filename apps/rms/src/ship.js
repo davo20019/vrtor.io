@@ -342,7 +342,7 @@ export function createShip(scene, { inXr = () => false } = {}) {
             m.metadata.daylight = day;
             m.setVerticesData(VertexBuffer.ColorKind, night, true);
           }
-          m.isPickable = true;
+          m.isPickable = false;   // the headset tests its pointers on every triangle that can be picked, every frame
           m.freezeWorldMatrix();
         }
         place.root = root;

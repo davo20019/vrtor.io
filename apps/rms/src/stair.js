@@ -41,7 +41,7 @@ export function createStair(scene) {
           const c = decodeColors(m);
           if (n === 'dome' || n === 'flame' || n === 'beads') m.useVertexColors = false;
           else if (c) m.setVerticesData(VertexBuffer.ColorKind, c);
-          m.isPickable = true;
+          m.isPickable = false;   // the headset tests its pointers on every triangle that can be picked, every frame
           m.freezeWorldMatrix();
         }
         place.root = root;

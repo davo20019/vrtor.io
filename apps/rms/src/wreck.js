@@ -141,6 +141,7 @@ export function createWreck(scene) {
         const { root, meshes, walk } = await loadModel(scene, 'wreck', onProgress);
         const mats = {};
         for (const m of meshes) {
+          m.isPickable = false;
           const n = m.metadata.mat;
           m.material = mats[n] ??= make(n);
           const c = decodeColors(m);
