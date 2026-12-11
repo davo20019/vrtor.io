@@ -67,8 +67,8 @@ test('the hand\'s speed as it lets go', () => {
 const read = (name) => {
   const f = readFileSync(new URL(`../public/models/${name}.bin`, import.meta.url)), len = f.readUInt32LE(0), head = JSON.parse(f.subarray(4, 4 + len));
   const positions = [];
-  for (let i = 0; i < head.v; i++) for (let k = 0; k < 3; k++) positions.push(head.lo[k] + (f.readUInt16LE(4 + len + i * 14 + k * 2) / 65535) * head.size[k]);
-  let o = 4 + len + head.v * 14;
+  for (let i = 0; i < head.v; i++) for (let k = 0; k < 3; k++) positions.push(head.lo[k] + (f.readUInt16LE(4 + len + i * (head.each ?? 14) + k * 2) / 65535) * head.size[k]);
+  let o = 4 + len + head.v * (head.each ?? 14);
   o += (4 - (o % 4)) % 4;
   return { positions, indices: Array.from({ length: head.i }, (_, i) => (head.big ? f.readUInt32LE(o + i * 4) : f.readUInt16LE(o + i * 2))), world: I };
 };

@@ -52,6 +52,10 @@ The view's exposure opens by up to 85 percent toward the Sun, as a photographer'
   (Tracy's Rock from AS17-140-21496 and 21497 on the side the crew photographed; its other sides, and the smaller pieces, are made up).
 - The shape and spread of the orange soil: about a metre wide band on the rim, from the photographs. The trench is placed by eye.
 - Where the Rover stands by Challenger, the flag's folds (after AS17-134-20384), and the gnomon at Shorty.
+- On the Rover: placed from AS17-134-20421, AS17-140-21409, AS17-143-21933, AS17-137-20979, AS17-147-22526 and AS17-146-22296, scaled on the wheels.
+  What's on the tool pallet, the bags and the straps are laid out by eye, the console's face is drawn after the handbook (not copied), and the
+  television camera is left looking back, as in 20421. At every stop it's the Rover of the second day on, with the fender mended with maps.
+- Challenger's back, deck blanket, gold with white tape, and dark jet chutes are from AS17-147-22527; which foil is on the left side is a guess.
 - On the lunar module: where most of the cabin's panels join, fittings smaller than about 20 cm, the foil's creases, the stowage bay and the
   heap of blankets (simplified). Colours, the black shield with the flag and the cabin's outline on the right side are from AS17-134-20382,
   20481 and 20513; the left side is drawn to match.
@@ -64,6 +68,8 @@ The view's exposure opens by up to 85 percent toward the Sun, as a photographer'
     python fetch.py RAW                        # LROC and SLDEM crops, about 1 GB; nothing is kept in the repository
     python terrain.py RAW ../../apps/taurus/public [lm alsep shorty st6]
     python prints.py ../../apps/taurus/public [lm alsep shorty st6]    # after terrain.py: it needs each place's Sun
+    python foil.py ../../apps/taurus/public/foil.webp    # crumpled foil's slopes; skins.py: what's printed on or woven into things
+    python skins.py ../../apps/taurus/public/skins.webp
     blender -b --factory-startup -P lm.py -- ../../apps/taurus/public/models
     blender -b --factory-startup -P props.py -- ../../apps/taurus/public/models [names]
     python rocks.py WORK ../../apps/taurus/public [names]    # needs numpy, scipy, scikit-image, pillow; also writes rock.webp

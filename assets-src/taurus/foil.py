@@ -35,8 +35,21 @@ def facets(nx, ny, tilt, curve, soft):
     return np.stack([gaussian_filter(s[..., c], soft, mode='wrap') for c in (0, 1)], -1)
 
 
+def creased(fx, fy, steep, seed):
+    """Sheets folded along wandering lines: smooth between the folds, sharp at them."""
+    r = np.random.default_rng(seed)
+    f = np.zeros((N, N), complex)
+    ky, kx = np.meshgrid(np.fft.fftfreq(N, 1 / N), np.fft.fftfreq(N, 1 / N), indexing='ij')
+    band = np.exp(-((np.hypot(kx / fx, ky / fy) - 1) / 0.32) ** 2)
+    f = np.fft.ifft2(np.fft.fft2(r.normal(size=(N, N))) * band).real
+    h = np.abs(f / f.std())
+    g = np.stack([np.roll(h, -1, 1) - np.roll(h, 1, 1), np.roll(h, -1, 0) - np.roll(h, 1, 0)], -1) * N / 2
+    g /= np.sqrt((g ** 2).sum(-1).mean())
+    return np.stack([gaussian_filter(g[..., c] * steep, 0.8, mode='wrap') for c in (0, 1)], -1)
+
+
 # Long creases that mostly run up and down, smaller ones across them, and the finest.
-s = facets(9, 4, 0.34, 0.45, 1.6) + facets(17, 13, 0.20, 0.30, 1.0) + facets(43, 37, 0.10, 0.12, 0.7)
+s = creased(5, 2.2, 0.30, 1) + creased(11, 7, 0.26, 2) + creased(24, 20, 0.20, 3) + facets(31, 23, 0.13, 0.15, 0.8)
 s = s.clip(-WIDE * 0.98, WIDE * 0.98)
 sq = (s ** 2).sum(-1)
 img = np.stack([s[..., 0] / WIDE * 0.5 + 0.5, s[..., 1] / WIDE * 0.5 + 0.5, (sq / (2 * WIDE * WIDE)) ], -1)

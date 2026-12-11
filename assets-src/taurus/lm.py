@@ -32,26 +32,18 @@ def panel(i, u0, u1, h0, h1, out_=0.0, col=GOLD, kind=FOIL):
     q = [p(u0, h0), p(u1, h0), p(u1, h1), p(u0, h1)]
     if (q[1] - q[0]).cross(q[2] - q[0]).dot(n) < 0:
         q.reverse()
-    # Cloth, not plate: each sheet is crumpled, in creases that mostly run up and down.
-    fine = 0.13 if kind == FOIL else 0.40
-    nu, nh = max(1, round((u1 - u0) * (V((bx, 0, bz)) - V((ax, 0, az))).length / fine)), max(1, round((h1 - h0) / fine / 1.35))
+    # Film, not plate: each sheet bags and puckers, mostly up and down (its creases are the app's).
+    fine = 0.07
+    wide = (V((bx, 0, bz)) - V((ax, 0, az))).length * (u1 - u0)
+    nu, nh = max(2, round(wide / fine)), max(2, round((h1 - h0) / fine / 1.6))
     rng = random.Random(i * 31 + round(h0 * 10))
-    off = {}
-    deep = 1.0 if kind == FOIL else 0.35
-    for a in range(nu + 1):
-        pleat = rng.uniform(-0.020, 0.030)
-        for b in range(nh + 1):
-            edge = a in (0, nu) or b in (0, nh)
-            off[a, b] = 0 if edge else deep * (pleat + rng.uniform(-0.026, 0.026))
-    for a in range(nu):
-        for b in range(nh):
-            c = [(a, b), (a + 1, b), (a + 1, b + 1), (a, b + 1)]
-            pts = [p(u0 + (u1 - u0) * s / nu, h0 + (h1 - h0) * t / nh) + n * off[s, t] for s, t in c]
-            for tri in (((0, 1, 2), (0, 2, 3)) if rng.random() < 0.5 else ((0, 1, 3), (1, 2, 3))):
-                t3 = [pts[k] for k in tri]
-                if (t3[1] - t3[0]).cross(t3[2] - t3[0]).dot(n) < 0:
-                    t3.reverse()
-                m.face(t3)
+    waves = [(rng.uniform(3, 11), rng.uniform(-2.5, 2.5), rng.uniform(0, 6.28), rng.uniform(0.004, 0.010)) for _ in range(7)]
+    deep = 1.0 if kind == FOIL else 0.45
+
+    def bag_(s, t):
+        f = sum(w * math.sin(kx * wide * s * 2.2 + ky * (h1 - h0) * t * 2 + o) for kx, ky, o, w in waves)
+        return deep * (0.018 + f) * min(1, 5 * min(s, 1 - s)) ** 0.5 * min(1, 5 * min(t, 1 - t)) ** 0.5
+    m.sheet([[p(u0 + (u1 - u0) * a / nu, h0 + (h1 - h0) * b / nh) + n * bag_(a / nu, b / nh) for b in range(nh + 1)] for a in range(nu + 1)], out=n)
     if out_ > 0.01:
         m.of(DARK if col is BLACK else col, kind)
         for (u, v, h, g) in ((u0, u1, h0, h0), (u0, u1, h1, h1), (u0, u0, h0, h1), (u1, u1, h0, h1)):
@@ -60,66 +52,79 @@ def panel(i, u0, u1, h0, h1, out_=0.0, col=GOLD, kind=FOIL):
             m.face([a, b, b - n * out_, a - n * out_][::-1])
 
 
+INK = (0.022, 0.022, 0.024)
 for i, name in enumerate(side):
     if name in ('frontleft', 'frontright'):
         continue
-    leg = name in ('front', 'left', 'back', 'right')
-    panel(i, 0, 1, B + 0.02, T - 0.02, 0, AMBER if leg else GOLD)
-    if leg:
-        panel(i, 0.12, 0.88, B + 0.9, T - 0.06, 0.03, BLACK, PAINT)
+    if name in ('front', 'left', 'back', 'right'):
+        panel(i, 0, 1, B + 0.02, T - 0.02, 0, AMBER)
+    elif name == 'backright':
+        # Amber toward the back; toward the right, smooth gold (AS17-147-22527).
+        panel(i, 0, 0.48, B + 0.02, T - 0.02, 0, GOLD)
+        panel(i, 0.48, 1, B + 0.02, T - 0.02, 0, AMBER)
     else:
-        panel(i, 0.05, 0.95, T - 0.30, T - 0.03, 0.02, BLACK, PAINT)
+        panel(i, 0, 0.5, B + 0.02, T - 0.02, 0, AMBER)
+        panel(i, 0.5, 1, B + 0.02, T - 0.02, 0, GOLD)
+    # Gold film gathered along the bottom edge.
+    panel(i, 0, 1, B - 0.05, B + 0.07, 0.012, GOLD)
+# White tape, in Ys, holding the gold.
+for i, us in ((5, (0.13, 0.36)), (3, (0.64, 0.87))):
+    (ax, az), (bx, bz) = octo[i], octo[(i + 1) % 8]
+    n = V((ax + bx, 0, az + bz)).normalized()
+    at = lambda u, h: V((ax + (bx - ax) * u, h, az + (bz - az) * u)) + n * 0.060
+    m.of((0.66, 0.65, 0.60), PAINT)
+    for u in us:
+        for a_, b_ in ((at(u, B + 0.16), at(u, T - 0.62)), (at(u, T - 0.62), at(u - 0.075, T - 0.36)), (at(u, T - 0.62), at(u + 0.075, T - 0.36)), (at(u, B + 0.16), at(u - 0.06, B + 0.05)), (at(u, B + 0.16), at(u + 0.06, B + 0.05))):
+            w = (b_ - a_).cross(n).normalized() * 0.011
+            m.face([a_ - w, a_ + w, b_ + w, b_ - w] if (a_ + w - a_ + w).cross(b_ - a_).dot(n) > 0 else [a_ - w, b_ - w, b_ + w, a_ + w])
+# The black blanket on the deck hangs down over the top of every side, in folds.
+for i, name in enumerate(side):
+    if name == 'frontleft':
+        continue
+    (ax, az), (bx, bz) = octo[i], octo[(i + 1) % 8]
+    a0_, b0_ = V((ax, 0, az)), V((bx, 0, bz))
+    n = V((ax + bx, 0, az + bz)).normalized()
+    r = random.Random(80 + i)
+    f = [(r.uniform(4, 13), r.uniform(0, 6.28), r.uniform(0.006, 0.014)) for _ in range(5)]
+    L = (b0_ - a0_).length
+    drop = 0.20 if name in ('front', 'frontright') else 0.40
+    P = []
+    for k in range(25):
+        u = -0.01 + 1.02 * k / 24
+        q = a0_ + (b0_ - a0_) * u
+        wob = sum(w * math.sin(x * u * L + o) for x, o, w in f)
+        low = drop * (1 + 0.16 * math.sin(u * L * 2.1 + i) + 0.09 * math.sin(u * L * 5.3 + 2 * i))
+        P.append([q * 0.90 + V((0, T + 0.085 + 0.5 * wob, 0)), q + n * 0.03 + V((0, T + 0.065, 0)), q + n * 0.075 + V((0, T + 0.01, 0))]
+                 + [q + n * (0.085 + wob * (0.5 + t)) + V((0, T - low * t, 0)) for t in (0.25, 0.5, 0.75, 1.0)])
+    m.of(INK, FOIL)
+    m.sheet(P, out=n + V((0, 0.5, 0)), two=True)
 # Right of the ladder as the crew look out: a black shield, with the flag and the country's name on it.
 panel(7, 0, 1, B + 0.02, T - 0.02, 0, GOLD)
-panel(7, 0.04, 0.96, B + 0.05, T - 0.16, 0.045, BLACK, PAINT)
+panel(7, 0.04, 0.96, B + 0.05, T - 0.16, 0.045, INK, CLOTH)
 
 
 def sign():
     (ax, az), (bx, bz) = octo[7], octo[0]
     a, b = V((ax, 0, az)), V((bx, 0, bz))
     n = V((1, 0, 1)).normalized()
-    mid, along = (a + b) / 2 + n * 0.10, (b - a).normalized()   # to the right, as you face it
-    font = {'U': ['101', '101', '101', '101', '111'], 'N': ['101', '111', '111', '111', '101'], 'I': ['111', '010', '010', '010', '111'], 'T': ['111', '010', '010', '010', '010'],
-            'E': ['111', '100', '110', '100', '111'], 'D': ['110', '101', '101', '101', '110'], 'S': ['111', '100', '111', '001', '111'], 'A': ['111', '101', '111', '101', '101']}
-    W_, RED, BLUE, INK = (0.62, 0.61, 0.58), (0.42, 0.045, 0.05), (0.035, 0.05, 0.16), (0.03, 0.03, 0.03)
-    grid = []                  # rows of colours, top first, and how tall each is
-    for r in range(13):
-        stripe = W_ if r % 2 else RED
-        grid.append(([BLUE if c < 10 and r < 7 else stripe for c in range(25)], 0.0225))
-    grid.append(([W_] * 25, 0.05))
-    for word in ('UNITED', 'STATES'):
-        for r in range(5):
-            row = [W_]
-            for ch in word:
-                row += [INK if x == '1' else W_ for x in font[ch][r]] + [W_]
-            grid.append((row, 0.026))
-        grid.append(([W_] * 25, 0.032))
-    wide = 0.50 / 25
-    y = 2.74
-    m.kind = PAINT
-    back = [mid + along * s * 0.268 + V((0, h, 0)) - n * 0.018 for s, h in ((-1, y + 0.018), (1, y + 0.018), (1, y - sum(g for _, g in grid) - 0.018), (-1, y - sum(g for _, g in grid) - 0.018))]
+    mid, along = (a + b) / 2 + n * 0.105, (b - a).normalized()
+    if along.dot(V((-1, 0, 1))) < 0:
+        along = -along
+    # Seen from outside, left to right.
+    right_ = V((0, 1, 0)).cross(n)
+    if right_.dot(along) * -1 > 0:
+        pass
+    w, h, y = 0.50, 0.92, 2.74
+    e = n.cross(V((0, 1, 0)))          # in left-handed axes, the viewer's right
+    m.of((0.80, 0.80, 0.78), PAINT)
+    m.skinned(SIGN, lambda p, q: ((p - mid).dot(e) / w + 0.5, (y - p.y) / h))
+    P = [[mid + e * (w * (i / 6 - 0.5)) + V((0, y - h * j / 8, 0)) + n * (0.010 * math.sin(i * 1.3 + j) * (i in (1, 2, 3, 4, 5))) for j in range(9)] for i in range(7)]
+    m.sheet(P, out=n)
     m.of((0.35, 0.24, 0.10), PAINT)
-    q = back if (back[1] - back[0]).cross(back[2] - back[0]).dot(n) > 0 else back[::-1]
-    m.face(q)
-    for row, tall in grid:
-        c = 0
-        while c < len(row):
-            e = c
-            while e < len(row) and row[e] == row[c]:
-                e += 1
-            x0, x1 = -0.25 + c * wide, -0.25 + e * wide
-            q = [mid + along * x0 + V((0, y, 0)), mid + along * x1 + V((0, y, 0)), mid + along * x1 + V((0, y - tall, 0)), mid + along * x0 + V((0, y - tall, 0))]
-            if (q[1] - q[0]).cross(q[2] - q[0]).dot(n) < 0:
-                q.reverse()
-            m.of(row[c], PAINT)
-            m.face(q)
-            c = e
-        y -= tall
+    m.sheet([[q - n * 0.006 for q in r] for r in P], out=-n)
 
 
 sign()
-panel(5, 0.10, 0.52, B + 0.12, T - 0.40, 0.04, BLACK, PAINT)
-panel(3, 0.30, 0.95, B + 0.15, T - 0.45, 0.03, GOLD)
 # The bay the Rover came out of (left of the ladder, as the crew look out): empty, a dark hollow lined with silver.
 (ax, az), (bx, bz) = octo[2], octo[1]
 a0, b0 = V((ax, 0, az)), V((bx, 0, bz))
@@ -143,6 +148,9 @@ m.of(BLACK, PAINT)
 m.face([(x, B, z) for x, z in octo])
 m.of(DARK, PAINT)
 m.prism([(x * 0.985, z * 0.985) for x, z in octo][::-1], T, T + 0.05)
+# The deck's blanket, rucked.
+m.of(INK, FOIL)
+m.sheet([[(x, T + 0.07 + 0.02 * math.sin(x * 5.1 + 2 * math.sin(z * 3.7)) + 0.015 * math.sin(z * 7.3 + x * 2), z) for z in [-1.95 + 0.15 * k for k in range(27)]] for x in [-1.95 + 0.15 * k for k in range(27)] if abs(x) < 1.4], out=(0, 1, 0))
 # The engine's bell.
 m.of((0.16, 0.14, 0.12), METAL)
 m.lathe([(0.75, 0.48), (0.73, 0.62), (0.62, 0.95), (0.46, 1.25), (0.32, 1.52)], n=28, two=True)
@@ -162,13 +170,20 @@ def wrap(a, b, r, col, seed):
             t = 2 * math.pi * (j + 0.5 * (i % 2)) / n
             P[i, j] = a.lerp(b, (i + (rng.uniform(-0.25, 0.25) if 0 < i < k else 0)) / k) + (u * math.cos(t) + v * math.sin(t)) * (r + band + rng.uniform(-0.009, 0.008))
     m.of(col, FOIL)
-    for i in range(k):
-        for j in range(n):
-            q = [P[i, j], P[i, (j + 1) % n], P[i + 1, (j + 1) % n], P[i + 1, j]]
-            for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
-                mid = (t[0] + t[1] + t[2]) / 3
-                ax = a + (b - a) * ((mid - a).dot(b - a) / (b - a).length_squared)
-                m.face(list(t) if (t[1] - t[0]).cross(t[2] - t[0]).dot(mid - ax) > 0 else list(t)[::-1])
+    G = [[P[i, j % n] for j in range(n + 1)] for i in range(k + 1)]
+    c0 = (a + b) / 2
+    before = len(m.faces)
+    m.sheet(G)
+    # Which way is out: ask the first face.
+    f = m.faces[before]
+    R_, T_ = m.stack[-1]
+    c = sum(f[0], V()) / len(f[0])
+    ax_ = R_ @ a + T_ + (R_ @ (b - a)) * ((c - (R_ @ a + T_)).dot(R_ @ (b - a)) / (b - a).length_squared)
+    if f[1][0].dot(c - ax_) < 0:
+        new = []
+        for F in m.faces[before:]:
+            new.append((F[0][::-1], [-x for x in F[1][::-1]], F[2][::-1], F[3], F[4][::-1], F[5], F[6]))
+        m.faces[before:] = new
 
 
 for k in range(4):
@@ -243,37 +258,37 @@ def heap(c, r, seed, col, kind=FOIL, n=22, k=9):
     for i in range(n):
         for j in range(k + 1):
             t, q = 2 * math.pi * i / n, j / k * math.pi / 2
-            o = 1 + rng.uniform(-0.09, 0.09) + 0.10 * math.sin(3 * t + seed)
+            o = 1 + rng.uniform(-0.035, 0.035) * math.cos(q) + 0.10 * math.cos(q) * math.sin(3 * t + seed)
             P[i, j] = V(c) + V((math.cos(t) * math.cos(q) * r[0] * o, math.sin(q) * r[1] * o + (0 if j else -0.12), math.sin(t) * math.cos(q) * r[2] * o))
     m.of(col, kind)
-    for i in range(n):
-        for j in range(k):
-            a, b, d, e = P[i, j], P[(i + 1) % n, j], P[(i + 1) % n, j + 1], P[i, j + 1]
-            for t in ((a, b, d), (a, d, e)):
-                g = (t[1] - t[0]).cross(t[2] - t[0])
-                m.face(t if g.dot((t[0] + t[1] + t[2]) / 3 - V(c)) > 0 else t[::-1])
+    G = [[P[i % n, j] for j in range(k + 1)] for i in range(n + 1)]
+    before = len(m.faces)
+    m.sheet(G)
+    f = m.faces[before + k // 2]
+    R_, T_ = m.stack[-1]
+    if f[1][0].dot(sum(f[0], V()) / len(f[0]) - (R_ @ V(c) + T_)) < 0:
+        m.faces[before:] = [(F[0][::-1], [-x for x in F[1][::-1]], F[2][::-1], F[3], F[4][::-1], F[5], F[6]) for F in m.faces[before:]]
 
 
-heap((1.95, 0, 2.15), (0.95, 0.80, 0.62), 3, (0.40, 0.41, 0.42), FOIL, 30, 10)
-heap((2.55, 0, 1.45), (0.60, 0.40, 0.55), 8, (0.50, 0.50, 0.48), FOIL, 26, 8)
+heap((1.95, 0, 2.15), (0.80, 0.62, 0.55), 3, (0.46, 0.46, 0.47), FOIL, 34, 14)
+heap((2.55, 0, 1.45), (0.55, 0.36, 0.50), 8, GOLD, FOIL, 30, 10)
 heap((1.30, 0, 2.55), (0.42, 0.34, 0.40), 5, AMBER, FOIL, 26, 9)
-# Chutes that turn the thrusters' jets aside, on the deck's four corners: tall, thin and bright.
+# Chutes that turn the thrusters' jets aside, on the deck's four corners: tall sheets of dark metal, riveted round the edge, widening
+# downwards, on pale struts (AS17-147-22527).
 for k in range(4):
     with m.at((0, 0, 0), rot(0, 45 + 90 * k, 0)):
-        pt = lambda t, f: V((math.sin(t) * (0.24 + 0.10 * f), 3.10 + 1.06 * f, 2.06 + 0.16 * f + (1 - math.cos(t)) * 0.35 + 0.12 * (1 - f) ** 3))
-        for a in range(6):
-            t0, t1 = math.radians(-66 + a * 22), math.radians(-66 + (a + 1) * 22)
-            for f0, f1 in ((0, 0.12), (0.12, 0.3), (0.3, 0.65), (0.65, 1)):
-                q = [pt(t0, f0), pt(t1, f0), pt(t1, f1), pt(t0, f1)]
-                nn = [V((-math.sin(t), 0.05, math.cos(t))) for t in (t0, t1, t1, t0)]
-                m.of((0.60, 0.59, 0.56), METAL)
-                m.face(q, nn)
-                m.of((0.30, 0.30, 0.29), METAL)
-                m.face([p - V((0, 0, 0.012)) for p in q[::-1]], [-x for x in nn[::-1]])
-        m.of(SILVER, METAL)
+        def pt(u, f, d=0.0):
+            t = math.radians(62) * u
+            w = 0.17 + 0.15 * f
+            return V((math.sin(t) / math.sin(math.radians(62)) * w, 4.18 - 1.06 * f, 2.36 - 0.13 * f - (1 - math.cos(t)) * 0.26 + d))
+        for out__, col_ in ((1, (0.085, 0.085, 0.088)), (-1, (0.16, 0.16, 0.155))):
+            m.of(col_, METAL).skinned(RIVET, lambda p, q: (0.5 + p.x / (2 * (0.17 + 0.15 * (4.18 - p.y) / 1.06)), (4.18 - p.y) / 1.06))
+            m.sheet([[pt(-1 + i / 5, j / 8, 0 if out__ > 0 else -0.010) for j in range(9)] for i in range(11)], out=(0, 0, out__))
+        m.of((0.66, 0.66, 0.63), METAL)
         for s in (-1, 1):
-            m.cyl((s * 0.24, 4.05, 2.22), (s * 0.5, 3.15, 1.95), 0.018, n=6)
-            m.cyl((s * 0.22, 3.45, 2.14), (s * 0.55, 3.12, 2.1), 0.016, n=6)
+            m.cyl((s * 0.16, 4.10, 2.24), (s * 0.62, 3.18, 1.92), 0.020, n=8)
+            m.cyl((s * 0.30, 3.20, 2.06), (s * 0.66, 3.17, 1.84), 0.018, n=8)
+        m.cyl((-0.30, 3.24, 2.10), (0.30, 3.24, 2.10), 0.016, n=8)
 
 # ---------------------------------------------------------------- the ascent stage
 Y = T + 0.10
@@ -395,17 +410,75 @@ m.skin([(x, Y + y, z) for x, y, z in ((1.50, 0.76, -0.50), (1.50, 0.76, 0.02), (
 m.skin([(x, Y + y, z) for x, y, z in ((1.50, 0.42, 0.08), (1.50, 0.42, 0.60), (1.52, 0.98, 0.08), (1.52, 0.98, 0.60), (1.62, 0.70, 0.34))], lambda n, c, r: (TAN2, METAL, TAN), cell=1, seed=10)
 m.of(AMBER, FOIL)
 m.hull([(-x, Y + y, z) for x, y, z in ((1.1, -0.08, -0.5), (1.1, -0.08, 0.5), (1.75, -0.04, -0.4), (1.75, -0.04, 0.4), (1.1, 0.12, -0.6), (1.1, 0.12, 0.6), (1.85, 0.12, -0.4), (1.85, 0.12, 0.4))])
-# The bay of equipment across the back: bright on top, blue steel under that, bronze below, and black boxes with fins behind.
-m.skin([(x, Y + y, z) for x in (-1.30, 1.30) for y, z in ((0.50, -0.98), (0.62, -1.66), (1.55, -1.74), (1.92, -1.66), (2.22, -1.42), (2.22, -0.98))],
-       lambda n, c, r: (STRAW, METAL, TAN2) if n.y > 0.75 else (STEEL, METAL, EDGE) if n.y > 0.2 else (COAL, PAINT, EDGE) if n.y < -0.3 else (TAN2 if r.random() < 0.6 else TAN, METAL, (0.10, 0.09, 0.07)), seed=12)
-m.skin([(x, Y + y, z) for x in (-1.15, 1.15) for y, z in ((0.06, -0.8), (0.10, -1.35), (0.60, -1.60), (0.60, -0.8))], coal, seed=13)
-for i in range(4):
-    x = -0.84 + i * 0.56
-    m.of((0.11, 0.11, 0.115), PAINT)
-    m.box((x, Y + 1.08, -1.75), (0.46, 0.86, 0.10), rot(-3, 0, 0), 0.01)
-    m.of((0.30, 0.31, 0.32), METAL)
-    for k in range(5):
-        m.box((x - 0.16 + k * 0.08, Y + 1.08, -1.815), (0.014, 0.78, 0.05), rot(-3, 0, 0))
+# The bay of equipment across the back, behind one great flat eight-sided shield of pale sheets (AS17-147-22527): the brightest thing on
+# Challenger, with the Sun behind it.
+IVORY, IVORY2, SLATE = (0.64, 0.60, 0.50), (0.58, 0.54, 0.44), (0.17, 0.185, 0.205)
+ZB = -1.76
+oct8 = [(-1.50, 1.08), (-1.50, 1.58), (-0.74, 2.36), (0.74, 2.36), (1.50, 1.58), (1.50, 1.08), (1.02, 0.56), (-1.02, 0.56)]
+
+
+def clip(poly, ax, d, sgn):
+    o = []
+    for i in range(len(poly)):
+        p, q = poly[i], poly[(i + 1) % len(poly)]
+        h, k = sgn * (p[ax] - d), sgn * (q[ax] - d)
+        if h >= 0:
+            o.append(p)
+        if (h > 0) != (k > 0) and abs(h - k) > 1e-9:
+            f = h / (h - k)
+            o.append((p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f))
+    return o
+
+
+rr = random.Random(5)
+cols_ = [-1.6, -1.10, -0.58, -0.02, 0.54, 1.08, 1.6]
+for (ya, yb), cs in (((0.4, 1.76), cols_), ((1.76, 2.5), [-1.6, -0.25, 0.42, 1.6])):
+    for x0, x1 in zip(cs, cs[1:]):
+        q = clip(clip(clip(clip(oct8, 0, x0 + 0.003, 1), 0, x1 - 0.003, -1), 1, ya + 0.003, 1), 1, yb - 0.003, -1)
+        if len(q) < 3:
+            continue
+        k = rr.uniform(0.93, 1.04)
+        tilt = V((rr.uniform(-0.03, 0.03), rr.uniform(-0.03, 0.03), -1)).normalized()
+        m.of(tuple(c * k for c in (IVORY if ya < 1 else IVORY2)), CLOTH)
+        m.skinned(WEAVE, lambda p, q: (p.x * 0.7, p.y * 0.7))
+        m.face([(x, Y + y, ZB) for x, y in q], [tilt] * len(q))
+m.of((0.30, 0.28, 0.24), PAINT)
+m.face([(x, Y + y, ZB + 0.006) for x, y in oct8])
+# Its turned-in edge, then black in behind, then slate grey up to the middle of the ship.
+for i in range(8):
+    (xa, ya), (xb, yb) = oct8[i], oct8[(i + 1) % 8]
+    c = V(((xa + xb) / 2, (ya + yb) / 2 - 1.45, 0)).normalized()
+    up_ = c.y > 0.2
+    m.of(IVORY2 if up_ else COAL, METAL if up_ else PAINT)
+    ring = [[V((x, Y + y, ZB + 0.004)), V((x * 1.0, Y + y, ZB + 0.16))] for x, y in ((xa, ya), (xb, yb))]
+    m.sheet(ring, out=c)
+    m.of(SLATE if up_ else COAL, METAL if up_ else PAINT)
+    m.sheet([[r[1], V((r[1].x * 0.92, Y + (r[1].y - Y) * (1.06 if up_ else 0.92), -0.92))] for r in ring], out=c)
+m.of(COAL, PAINT)
+m.hull([(x, Y + y, z) for x in (-1.15, 1.15) for y, z in ((0.60, -1.55), (2.1, -1.55), (0.30, -0.8), (2.3, -0.8))])
+m.of(DARK, METAL)
+m.cyl((0.98, Y + 1.50, ZB - 0.006), (0.98, Y + 1.50, ZB + 0.01), 0.10, n=20)
+m.of(SILVER, METAL)
+m.ring((0.98, Y + 1.50, ZB - 0.006), (0, 0, 1), 0.095, 0.010, 20, 6)
+m.cyl((0.96, Y + 1.50, ZB - 0.03), (1.02, Y + 1.53, ZB - 0.03), 0.012, n=8)
+m.of((0.30, 0.22, 0.10), PAINT)
+m.box((-0.72, Y + 0.78, ZB - 0.006), (0.07, 0.16, 0.01), rot(0, 0, 25), 0.004)
+# Under it, amber film sloping in to the engine.
+m.of((0.50, 0.12, 0.035), FOIL)
+m.sheet([[(x, Y + 0.56 - 0.56 * j / 6, ZB + 0.06 + 0.95 * j / 6 + 0.03 * math.sin(x * 6 + j)) for j in range(7)] for x in [-1.0 + 0.1 * i for i in range(21)]], out=(0, -0.5, -1))
+# The middle of the ship seen over it: slate grey at the sides, pale between.
+for x0, x1, yl0, yl1, col_ in ((-1.28, -0.56, 2.28, 2.86, SLATE), (0.56, 1.28, 2.28, 2.86, SLATE), (-0.56, 0.56, 2.45, 2.90, IVORY)):
+    inner = min(abs(x0), abs(x1)) if col_ is SLATE else 0
+    m.of(col_, METAL if col_ is SLATE else CLOTH)
+    if col_ is SLATE:
+        s_ = 1 if x0 > 0 else -1
+        q = [(s_ * 0.56, Y + 2.30, -0.80), (s_ * 0.98, Y + 2.10, -0.80), (s_ * 0.98, Y + 2.22, -0.80), (s_ * 0.79, Y + 2.64, -0.80), (s_ * 0.56, Y + 2.68, -0.80)]
+        m.face(q if s_ < 0 else q[::-1])
+        m.face(q[::-1] if s_ < 0 else q)
+    else:
+        q = [(x0, Y + yl0, -0.83), (x1, Y + yl0, -0.83), (x1, Y + 2.70, -0.83), (x0, Y + 2.70, -0.83)]
+        m.face(q)
+        m.face(q[::-1])
 for s in (-1, 1):
     m.of((0.52, 0.52, 0.50), METAL)
     m.sphere((s * 0.62, Y + 2.34, -1.10), 0.29, 18)
@@ -456,14 +529,14 @@ with m.at((0, Y + 3.18, 1.66), rot(68, 0, 0)):
     m.cyl((0, 0.22, 0), (0, 0.29, 0), 0.045, n=12)
     m.box((0, -0.10, 0), (0.22, 0.14, 0.16), bevel=0.02)
 # The steerable dish for talking to the Earth, out on a boom over the right side.
-m.of(TAN, METAL)
+m.of((0.62, 0.62, 0.61), FOIL)
 m.hull([(0.70, Y + 2.60, 0.15), (0.70, Y + 2.60, 0.50), (0.95, Y + 2.52, 0.15), (0.95, Y + 2.52, 0.50), (1.22, Y + 3.02, 0.28), (1.22, Y + 3.02, 0.38), (1.30, Y + 2.98, 0.28), (1.30, Y + 2.98, 0.38)])
 m.of(DARK, METAL)
 m.cyl((1.26, Y + 2.98, 0.33), (1.30, Y + 3.18, 0.33), 0.045, n=10)
 m.of(SILVER, METAL)
 m.box((1.30, Y + 3.20, 0.33), (0.14, 0.10, 0.14), bevel=0.02)
 with m.at((1.36, Y + 3.24, 0.36), rot(62, -55, 0)):
-    m.of((0.68, 0.70, 0.72), PAINT)
+    m.of((0.075, 0.08, 0.085), METAL)
     m.lathe([(0.0, 0.0), (0.10, 0.011), (0.18, 0.034), (0.26, 0.070), (0.33, 0.115)], n=32, two=True)
     m.of(GREY, METAL)
     m.ring((0, 0.115, 0), (0, 1, 0), 0.333, 0.009, 32, 6)

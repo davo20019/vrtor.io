@@ -1,6 +1,6 @@
 // What stands on the ground: Challenger, the Rover, the flag, the experiments, the boulders and the stones, lit by the
 // Sun alone and by what the ground throws back. Models are made by assets-src/taurus (lm.py, props.py).
-import { Constants, DynamicTexture, Effect, FreeCamera, Camera, Matrix, Mesh, Quaternion, RenderTargetTexture, ShaderMaterial, Texture, Vector3, VertexData, Color4 } from '@babylonjs/core';
+import { Constants, DynamicTexture, Effect, FreeCamera, Camera, Matrix, Mesh, Quaternion, RawTexture2DArray, RenderTargetTexture, ShaderMaterial, Texture, Vector3, VertexData, Color4 } from '@babylonjs/core';
 import './light.js';
 import { createHard, createSwing } from './physics.js';
 
@@ -13,6 +13,11 @@ attribute vec3 position;
 attribute vec3 normal;
 attribute vec4 color;
 attribute vec2 uv;
+#ifdef SKIN
+attribute vec4 tangent;   // place on its skin, which skin, how thin
+uniform vec3 cameraPosition;
+varying vec3 vT;
+#endif
 #include<instancesDeclaration>
 uniform mat4 viewProjection;
 #ifdef CLOTH
@@ -36,6 +41,11 @@ void main() {
   vM = normal;
   vC = color;
   vUv = uv;
+  #ifdef SKIN
+  vT = tangent.xyz;
+  // A rod is never drawn thinner than a pixel, or it would break up and flicker.
+  if (tangent.w > 0.0) p.xyz += vN * max(0.0, 0.00055 * distance(cameraPosition, vP) - tangent.w);
+  #endif
   #ifdef CLOTH
   // (Its shadows are drawn once, for where it hangs at rest: vP stays there.)
   p.xyz += finalWorld[2].xyz * (sway.x * uv.y * (0.35 + 0.65 * uv.x) + sway.y * uv.x);
@@ -71,6 +81,8 @@ uniform sampler2D cloth;
 #ifndef ROCK
 #ifndef CLOTH
 uniform sampler2D foil;
+uniform highp sampler2DArray skins;
+varying vec3 vT;
 // Crumpled foil's slopes (foil.py) at a place on a face, and how much they vary within a pixel.
 vec3 crumple(vec2 p, vec2 dx, vec2 dy, float size) {
   vec3 t = tiled(foil, p / size, dx / size, dy / size).rgb;
@@ -125,6 +137,15 @@ void main() {
   #else
   vec3 col = vC.rgb;
   float ao = vUv.x, kind = vC.a;
+  #ifdef SKIN
+  {
+    vec2 dx = dFdx(vT.xy) * SPREAD, dy = dFdy(vT.xy) * SPREAD;
+    if (vT.z > 0.5) { vec3 s = textureGrad(skins, vec3(vT.xy, vT.z), dx, dy).rgb; col *= s * s; }
+  }
+  #ifdef VEIL
+  if (dot(n, v) < 0.0) n = -n;
+  #endif
+  #endif
   #endif
   vec3 flat_ = n;
   #ifdef ROCK
@@ -173,7 +194,7 @@ void main() {
     if (foil_) {
       // Film over bright metal: hardly any light of its own, all glints and reflections, the deeper for being seen in its own folds.
       vec3 deepen = col * (0.45 + 0.55 * col / max(col.r, 0.01));
-      c = col * s * lit * 1.1 + deepen * (0.20 * d * lit + (around(r, 0.2 + r2) * 1.25 + bounce * 0.75) * ao);
+      c = col * s * lit * 1.1 + deepen * (0.20 * d * lit + (around(r, 0.7 + r2) * 1.1 + bounce * 0.75) * ao);
     } else {
       c = col * ((s * 0.5 + 0.45 * d) * lit + (around(r, 0.5 * r2) * 0.9 + bounce * 0.5) * ao);
     }
@@ -182,6 +203,14 @@ void main() {
     float thru = max(-ndl, 0.0);
     c = col * max(ndl, 0.0) * lit + col * col * thru * 0.30 + col * bounce * 1.2;
     #else
+    #ifdef VEIL
+    // Wire netting: lit from either side.
+    c = col * (0.6 * abs(ndl) * lit + bounce * 1.5);
+    gl_FragColor = vec4(show(c * GAIN), 0.66);
+    return;
+    #endif
+    // Cloth is creased.
+    if (kind > 0.25) { float q; n = normalize(mix(n, foiled(n, q), 0.22)); ndl = dot(n, sunDir); }
     c = col * (max(ndl, 0.0) * lit + bounce);
     #endif
   }
@@ -211,9 +240,11 @@ function read(buffer) {
   const view = new DataView(buffer), len = view.getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, len)));
   const n = head.v, at = 4 + len;
+  const each = head.each ?? 14;
+  const tangents = new Float32Array(n * 4);
   const positions = new Float32Array(n * 3), normals = new Float32Array(n * 3), colors = new Float32Array(n * 4), uvs = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) {
-    const o = at + i * 14;
+    const o = at + i * each;
     for (let k = 0; k < 3; k++) {
       positions[i * 3 + k] = head.lo[k] + (view.getUint16(o + k * 2, true) / 65535) * head.size[k];
       normals[i * 3 + k] = view.getInt8(o + 6 + k) / 127;
@@ -221,13 +252,34 @@ function read(buffer) {
     }
     uvs[i * 2] = view.getUint8(o + 9) / 255;
     colors[i * 4 + 3] = view.getUint8(o + 13) / 255;
+    if (each > 14) {
+      tangents[i * 4] = view.getInt16(o + 14, true) / 512;
+      tangents[i * 4 + 1] = view.getInt16(o + 16, true) / 512;
+      tangents[i * 4 + 2] = view.getUint8(o + 18);
+      tangents[i * 4 + 3] = view.getUint8(o + 19) / 4000;
+    }
   }
-  let o = at + n * 14;
+  let o = at + n * each;
   o += (4 - (o % 4)) % 4;
   const indices = head.big ? new Uint32Array(buffer, o, head.i) : new Uint16Array(buffer, o, head.i);
   const data = new VertexData();
-  Object.assign(data, { positions, normals, colors, uvs, indices });
+  Object.assign(data, { positions, normals, colors, uvs, indices, tangents });
   return data;
+}
+
+/** What things wear (skins.py): pictures one above another. */
+async function loadSkins(scene) {
+  const W = 512, r = await fetch(`${BASE}skins.webp`);
+  if (!r.ok) throw new Error(`skins: ${r.status}`);
+  const image = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' });
+  const n = image.height / W, canvas = Object.assign(document.createElement('canvas'), { width: W, height: image.height });
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  g.drawImage(image, 0, 0);
+  image.close();
+  const t = new RawTexture2DArray(new Uint8Array(g.getImageData(0, 0, W, n * W).data.buffer), W, W, n, Constants.TEXTUREFORMAT_RGBA, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
+  t.anisotropicFilteringLevel = 8;
+  return t;
 }
 
 /** Stars and stripes, 1.52 m by 0.91 m: drawn, and rippled as Apollo 17's hung on its crossbar. */
@@ -299,25 +351,28 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
   rockTex.anisotropicFilteringLevel = 8;
   function material(kind, defines, samplers = {}) {
     const m = new ShaderMaterial(`${name}-${kind}`, scene, { vertex: 'thing', fragment: 'thing' }, {
-      attributes: ['position', 'normal', 'color', 'uv'],
+      attributes: ['position', 'normal', 'color', 'uv', ...(defines.includes('SKIN') ? ['tangent'] : [])],
+      needAlphaBlending: defines.includes('VEIL'),
       uniforms: ['viewProjection', 'world', 'sunDir', 'exposure', 'cameraPosition', 'shadowMatrix', 'shadowSize', 'shadowOn', 'limbA', 'limbB', 'visitorOn', 'stray', 'sway'],
       samplers: ['shadowMap', ...Object.keys(samplers)],
       defines: defines.map((d) => `#define ${d}`),
     });
     for (const [k, t] of Object.entries(samplers)) m.setTexture(k, t);
-    m.backFaceCulling = kind !== 'cloth';
+    m.backFaceCulling = kind !== 'cloth' && kind !== 'veil';
     materials.push(m);
     return m;
   }
   const foilTex = new Texture(`${BASE}foil.webp`, scene, { invertY: false });
   foilTex.anisotropicFilteringLevel = 8;
-  const made = material('made', ['GAIN 0.62'], { foil: foilTex });
+  const skins = await loadSkins(scene);
+  const made = material('made', ['GAIN 0.62', 'SKIN'], { foil: foilTex, skins });
   const rock = material('rock', ['ROCK 1.6', 'GAIN 1.12', 'VISITOR_NEAR 0.2'], { rock: rockTex });
   const pebble = material('pebble', ['ROCK 1.5', 'GAIN 1.2', 'VISITOR_NEAR 0.2'], { rock: rockTex });
   let clothMat = null, clothTex = null, flag = null;
 
   function put(data, id, mat, { x = 0, z = 0, y = null, yaw = 0, pitch = 0, roll = 0, scale = 1, cast = true, turn = null }) {
     const m = new Mesh(`${name}-${id}`, scene);
+    if (mat === made && !data.tangents) data.tangents = new Float32Array((data.positions.length / 3) * 4);
     data.applyToMesh(m, false);
     m.material = mat;
     m.isPickable = false;
@@ -387,6 +442,13 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
       turn = Quaternion.RotationYawPitchRoll(a, Math.atan((w[1] + w[3] - w[0] - w[2]) / 4.572), Math.atan((w[0] + w[1] - w[2] - w[3]) / 3.66));
     }
     put(data, o.model, o.rock ? rock : made, { ...o, turn, y: y + (o.lift ?? 0) });
+    if (o.model === 'rover') {
+      // Its dish, which the crew aimed at the Earth at each stop: ribs, and wire netting you can half see through.
+      const q = turn, at = new Vector3(-0.42, 1.95, 1.28).applyRotationQuaternion(q).addInPlaceFromFloats(o.x, y, o.z);
+      const aim = Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly, new Vector3(...site.earth), new Quaternion());
+      put(await model('dish'), 'dish', made, { x: at.x, y: at.y, z: at.z, turn: aim });
+      put(await model('veil'), 'veil', material('veil', ['GAIN 0.62', 'SKIN', 'VEIL'], { foil: foilTex, skins }), { x: at.x, y: at.y, z: at.z, turn: aim, cast: false });
+    }
     // Kept out of whole, until its own faces can be walked up to (`core`: what's certainly inside it).
     if (o.round) solids.push([o.x, o.z, o.round, o.core ?? (o.rock ? o.round * 0.5 : o.model === 'rover' ? 0.5 : o.round * 0.6)]);
     // Its feet, where they stand out past the rest.
@@ -493,7 +555,7 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
       if (i >= 0) scene.customRenderTargets.splice(i, 1);
       for (const m of meshes) m.dispose();
       for (const m of [...materials, cast]) m.dispose();
-      for (const t of [map, rockTex, foilTex, clothTex]) t?.dispose();
+      for (const t of [map, rockTex, foilTex, skins, clothTex]) t?.dispose();
       cam.dispose();
     },
   };

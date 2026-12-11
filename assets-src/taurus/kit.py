@@ -2,7 +2,9 @@
 (left-handed, as Babylon), each face with a colour and a surface kind. Written out as one compact binary per object, with the
 light each corner is open to worked out by casting rays.
 
-    vertex: position 3 x uint16 in the bounds, normal 3 x int8, openness uint8, colour 3 x uint8 (square root), kind uint8
+    vertex: position 3 x uint16 in the bounds, normal 3 x int8, openness uint8, colour 3 x uint8 (square root), kind uint8,
+            place on its skin 2 x int16 (1/512ths of a tile), which skin uint8 (skins.py; 0: none), how thin uint8 (radius of a rod,
+            quarter millimetres: the app never draws one thinner than a pixel, so it doesn't flicker)
 """
 import json
 import math
@@ -14,7 +16,9 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
 # Surface kinds, read by the app's shader: how shiny, and whether it's crinkled foil.
-PAINT, METAL, FOIL, GLASS = 40, 120, 200, 255
+PAINT, CLOTH, METAL, FOIL, GLASS = 40, 80, 120, 200, 255
+# Skins (skins.py).
+MESH, SIGN, MAPS, WEAVE, DIALS, RIVET, FLOOR = 1, 2, 3, 4, 5, 6, 7
 V = Vector
 
 
@@ -29,6 +33,7 @@ class Mesh:
         self.faces = []      # (points, normals, colour, kind)
         self.stack = [(Matrix.Identity(3), V((0, 0, 0)))]
         self.col, self.kind = (0.5, 0.5, 0.5), PAINT
+        self.layer, self.lay, self.thin = 0, None, 0
         self.jitter = 0
         self.rng = random.Random(7)
 
@@ -47,6 +52,12 @@ class Mesh:
 
     def of(self, col, kind=PAINT):
         self.col, self.kind = col, kind
+        self.layer, self.lay = 0, None
+        return self
+
+    def skinned(self, layer, lay):
+        """What's drawn next wears a skin. lay(point, middle of its face) -> (u, v), in tiles. Until the next `of`."""
+        self.layer, self.lay = layer, lay
         return self
 
     def face(self, pts, normals=None, col=None):
@@ -63,7 +74,12 @@ class Mesh:
                 return
             N = [n.normalized()] * len(P)
         c = col or self.col
-        self.faces.append((P, N, c if isinstance(c, list) else [c] * len(P), self.kind))
+        if self.lay:
+            mid = sum((V(p) for p in pts), V()) / len(pts)
+            uv = [self.lay(V(p), mid) for p in pts]
+        else:
+            uv = [(0, 0)] * len(P)
+        self.faces.append((P, N, c if isinstance(c, list) else [c] * len(P), self.kind, uv, self.layer, self.thin))
 
     # ---- shapes; every one winds its faces counter-clockwise seen from outside
     def hull(self, pts, col=None):
@@ -189,6 +205,7 @@ class Mesh:
         slope = (r0 - r1) / L if L else 0
         w = (b - a).normalized()
         ring = [u * math.cos(t) + v * math.sin(t) for t in (2 * math.pi * k / n for k in range(n + 1))]
+        self.thin = max(r0, r1) if max(r0, r1) < 0.03 else 0
         for k in range(n):
             d, e = ring[k], ring[k + 1]
             p = [a + d * r0, a + e * r0, b + e * r1, b + d * r1]
@@ -200,6 +217,7 @@ class Mesh:
             self.face(p, nn, col)
             if inside:
                 self.face(p[::-1], [-m for m in nn[::-1]], col)
+        self.thin = 0
         if caps:
             if r0 > 1e-5:
                 self.face([a + d * r0 for d in ring[:-1]][::-1], None, col)
@@ -251,6 +269,28 @@ class Mesh:
                 P = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)]
                 self.face([p for p, _ in P], [q for _, q in P], col)
 
+    def sheet(self, P, col=None, two=False, out=None):
+        """A skin over a grid of points P[i][j], smoothly shaded. `out`: which way it faces, if not worked out from the grid."""
+        n, m = len(P), len(P[0])
+        P = [[V(p) for p in r] for r in P]
+        N = [[V() for _ in r] for r in P]
+        for i in range(n):
+            for j in range(m):
+                a = P[min(i + 1, n - 1)][j] - P[max(i - 1, 0)][j]
+                b = P[i][min(j + 1, m - 1)] - P[i][max(j - 1, 0)]
+                N[i][j] = a.cross(b).normalized()
+        flip = out is not None and sum(N[i][j].dot(V(out)) for i in range(n) for j in range(m)) < 0
+        for i in range(n - 1):
+            for j in range(m - 1):
+                c = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+                p, q = [P[a][b] for a, b in c], [N[a][b] * (-1 if flip else 1) for a, b in c]
+                if flip:
+                    p.reverse()
+                    q.reverse()
+                self.face(p, q, col)
+                if two:
+                    self.face(p[::-1], [-x for x in q[::-1]], col)
+
     def prism(self, poly, h0, h1, col=None, caps=True):
         """An outline [(x, z)], counter-clockwise seen from above with z up the page, stood up from h0 to h1."""
         n = len(poly)
@@ -270,29 +310,29 @@ class Mesh:
     # ---- written out
     def tris(self):
         out = []
-        for P, N, c, k in self.faces:
+        for P, N, c, k, uv, lay, thin in self.faces:
             for i in range(1, len(P) - 1):
-                out.append(((P[0], P[i], P[i + 1]), (N[0], N[i], N[i + 1]), (c[0], c[i], c[i + 1]), k))
+                out.append(((P[0], P[i], P[i + 1]), (N[0], N[i], N[i + 1]), (c[0], c[i], c[i + 1]), k, (uv[0], uv[i], uv[i + 1]), lay, thin))
         return out
 
     def save(self, path, rays=40, reach=2.5, ground=True, split=None):
         tris = self.tris()
         # Outward: the winding is trusted to agree with the normals.
         fixed = []
-        for P, N, c, k in tris:
+        for P, N, c, k, uv, lay, thin in tris:
             g = (P[1] - P[0]).cross(P[2] - P[0])
             if g.length < 1e-10:
                 continue
             if g.dot(N[0] + N[1] + N[2]) < 0:
-                P, N, c = (P[0], P[2], P[1]), (N[0], N[2], N[1]), (c[0], c[2], c[1])
-            fixed.append((P, N, c, k))
+                P, N, c, uv = (P[0], P[2], P[1]), (N[0], N[2], N[1]), (c[0], c[2], c[1]), (uv[0], uv[2], uv[1])
+            fixed.append((P, N, c, k, uv, lay, thin))
         vs, idx, seen = [], [], {}
-        for P, N, c, k in fixed:
-            for p, n, q in zip(P, N, c):
-                key = (round(p.x, 5), round(p.y, 5), round(p.z, 5), round(n.x, 2), round(n.y, 2), round(n.z, 2), q, k)
+        for P, N, c, k, uv, lay, thin in fixed:
+            for p, n, q, w in zip(P, N, c, uv):
+                key = (round(p.x, 5), round(p.y, 5), round(p.z, 5), round(n.x, 2), round(n.y, 2), round(n.z, 2), q, k, round(w[0], 3), round(w[1], 3), lay, thin)
                 if key not in seen:
                     seen[key] = len(vs)
-                    vs.append((p, n, q, k))
+                    vs.append((p, n, q, k, w, lay, thin))
                 idx.append(seen[key])
         pts = [p for t in fixed for p in t[0]]
         bvh = BVHTree.FromPolygons(pts, [(i, i + 1, i + 2) for i in range(0, len(pts), 3)])
@@ -306,7 +346,7 @@ class Mesh:
         hi = V((max(p.x for p, *_ in vs), max(p.y for p, *_ in vs), max(p.z for p, *_ in vs)))
         size = hi - lo
         body = bytearray()
-        for p, n, c, k in vs:
+        for p, n, c, k, w2, lay, thin in vs:
             hit = w = 0
             for d in dirs:
                 q = d.dot(n)
@@ -320,8 +360,9 @@ class Mesh:
             body += struct.pack('<3H', *[round((getattr(p, a) - getattr(lo, a)) / max(1e-6, getattr(size, a)) * 65535) for a in 'xyz'])
             body += struct.pack('<3bB', *[round(max(-1, min(1, getattr(n, a))) * 127) for a in 'xyz'], round(ao * 255))
             body += struct.pack('<4B', *[round(math.sqrt(max(0, min(1, x))) * 255) for x in c], k)
+            body += struct.pack('<2h2B', *[round(max(-63.9, min(63.9, x)) * 512) for x in w2], lay, min(255, math.ceil(thin * 4000)))
         big = len(vs) > 65535
-        head = json.dumps({'v': len(vs), 'i': len(idx), 'lo': [round(x, 5) for x in lo], 'size': [round(x, 5) for x in size], 'big': big}).encode()
+        head = json.dumps({'v': len(vs), 'i': len(idx), 'lo': [round(x, 5) for x in lo], 'size': [round(x, 5) for x in size], 'big': big, 'each': 20}).encode()
         head += b' ' * (-(len(head) + 4) % 4)
         # Babylon's front faces wind clockwise seen from outside, in left-handed axes: the kit's order, reversed.
         order = [j for i in range(0, len(idx), 3) for j in (idx[i], idx[i + 2], idx[i + 1])]
