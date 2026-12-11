@@ -1,0 +1,67 @@
+# Apollo 17 at Taurus-Littrow: sizes, sources, and what is made up
+
+Metres, left-handed: x east, y up, z north. Each place has its own middle: `lm` (Challenger), `alsep` (the central station),
+`shorty` (the Rover at Station 4) and `st6` (the Rover at Station 6). Curvature of the Moon (radius 1737.4 km) is in the heights.
+
+## The ground
+| What | From | Detail |
+|---|---|---|
+| Valley floor and stops | LROC NAC_DTM_APOLLO17_2M | 2 m |
+| Massifs and hills near by | LROC NAC_DTM_APOLLO17 | 5 m, read at 10 m |
+| Everything to 95 km | SLDEM2015 | about 59 m |
+| Brightness near a stop | LROC orthophotos: the 2 m model's 60 cm mosaic; M159746082 for Shorty | 60 cm; its shading also gives slopes between 2 m and 60 cm |
+| Brightness far off | LROC 5 m mosaic and the WAC Hapke 643 nm map | 5 m, 400 m |
+| Places of things | Haase et al. 2019, Coordinates and Maps of the Apollo 17 Landing Site | moved 16 m east, 9 m north to agree with the LROC models |
+
+LROC data terms, read at https://lroc.im-ldi.com/about/terms on 10 December 2026: products from the PDS node are in the public domain. (Its
+website's own features and images are not, and none is used.) Haase's paper is CC BY-NC-ND: only coordinates, which are facts, are taken.
+
+Holes in the 2 m model (shadows on the massifs) are filled from their edges and eased over to the coarser map.
+
+## The Sun and Earth (`sky.py`)
+| Place | UT | Sun's height, direction | Earth's height, direction |
+|---|---|---|---|
+| lm | 1972-12-12 01:25 | 15.9, 96.9 | 45.1, 240.6 |
+| alsep | 1972-12-12 04:45 | 17.5, 97.5 | 44.9, 240.5 |
+| shorty | 1972-12-13 04:25 | 28.5, 102.4 | 44.3, 239.4 |
+| st6 | 1972-12-14 00:05 | 37.7, 107.6 | 43.9, 238.6 |
+
+Earth is 1.88 degrees wide, 68 percent lit on the first evening, turned as it was. Its clouds are from 6 April 2026 (NASA GIBS).
+No stars: in that light no eye or camera showed any.
+
+## The light
+The soil does not follow Lambert's law. Its brightness is the Lommel-Seeliger law times a phase function with a narrow peak at opposition
+(the glow round your own shadow) and a broad one, a fit by eye to the mission's down-sun, cross-sun and up-sun photographs. The colour is a
+brown grey. Shadows get only a little light off the ground round about. Real shadows of hills and craters are baked into each place's textures.
+The view's exposure opens by up to 85 percent toward the Sun, as a photographer's would.
+
+## The machines
+| What | Size | From |
+|---|---|---|
+| Lunar module | 7.0 m tall, 9.4 m across the footpads, descent stage 4.22 m across | Apollo Operations Handbook, LM 10 and subsequent (1971) |
+| Rover | 3.10 m long, wheelbase 2.29 m, track 1.83 m, wheels 81.8 x 23 cm | Boeing LRV Operations Handbook (1971) |
+| Experiments | Array E: central station, RTG, LEAM, LACE, gravimeter, profiling, heat flow, geophones | ALSEP handbook; layout from Haase |
+| Flag | 1.52 x 0.91 m on a rod | NASA |
+| Gnomon | 46 cm staff | Apollo tool catalogue, by eye |
+
+## Made up, or estimated
+- Every detail of the ground under about a metre: craterlets to the steady-state count N(>D) = 0.0794 / D^2 per square metre (Trask 1966),
+  stones to a power law (slope -2.3), soil texture. Blocks and roughness inside Shorty, to the look of the photographs.
+- Boot prints and wheel tracks. The wheel tracks near Challenger follow no map.
+- The exact shapes of the boulders at Station 6, Shorty's rock and Geophone Rock: sized and placed from photographs, shaped by eye
+  (Tracy's Rock from AS17-140-21496 and 21497 on the side the crew photographed; its other sides, and the smaller pieces, are made up).
+- The shape and spread of the orange soil: about a metre wide band on the rim, from the photographs. The trench is placed by eye.
+- Where the Rover stands by Challenger, the flag's folds (after AS17-134-20384), and the gnomon at Shorty.
+- On the lunar module: where most of the cabin's panels join, fittings smaller than about 20 cm, the foil's creases, the stowage bay and the
+  heap of blankets (simplified). Colours, the black shield with the flag and the cabin's outline on the right side are from AS17-134-20382,
+  20481 and 20513; the left side is drawn to match.
+- The hop: leaves the ground at 1.27 m/s, rises half a metre, lasts 1.57 s in 1.62 m/s2. Crew in suits hopped lower.
+
+## Rebuild
+    python sky.py                              # sky.json
+    python fetch.py RAW                        # LROC and SLDEM crops, about 1 GB; nothing is kept in the repository
+    python terrain.py RAW ../../apps/taurus/public [lm alsep shorty st6]
+    blender -b --factory-startup -P lm.py -- ../../apps/taurus/public/models
+    blender -b --factory-startup -P props.py -- ../../apps/taurus/public/models [names]
+    python rocks.py WORK ../../apps/taurus/public [names]    # needs numpy, scipy, scikit-image, pillow; also writes rock.webp
+    blender -b --factory-startup -P rockmesh.py -- WORK ../../apps/taurus/public/models [names]

@@ -1,0 +1,441 @@
+// What stands on the ground: Challenger, the Rover, the flag, the experiments, the boulders and the stones, lit by the
+// Sun alone and by what the ground throws back. Models are made by assets-src/taurus (lm.py, props.py).
+import { Constants, DynamicTexture, Effect, FreeCamera, Camera, Matrix, Mesh, Quaternion, RenderTargetTexture, ShaderMaterial, Texture, Vector3, VertexData, Color4 } from '@babylonjs/core';
+import './light.js';
+
+const BASE = import.meta.env.BASE_URL;
+const DEG = Math.PI / 180;
+
+Effect.ShadersStore.thingVertexShader = `
+precision highp float;
+attribute vec3 position;
+attribute vec3 normal;
+attribute vec4 color;
+attribute vec2 uv;
+#include<instancesDeclaration>
+uniform mat4 viewProjection;
+varying vec3 vP;
+varying vec3 vN;
+varying vec3 vO;
+varying vec3 vM;
+varying vec4 vC;
+varying vec2 vUv;
+varying float vS;
+void main() {
+  #include<instancesVertex>
+  vec4 p = finalWorld * vec4(position, 1.0);
+  vP = p.xyz;
+  vN = normalize(mat3(finalWorld) * normal);
+  vS = length(finalWorld[0].xyz);
+  vO = position * vS + finalWorld[3].xyz * 1.7;
+  vM = normal;
+  vC = color;
+  vUv = uv;
+  gl_Position = viewProjection * p;
+}`;
+
+Effect.ShadersStore.thingFragmentShader = `
+#include<lunarLight>
+#include<lunarShadow>
+#ifdef ROCK
+#include<lunarVisitor>
+#endif
+varying vec3 vP;
+varying vec3 vN;
+varying vec3 vO;
+varying vec3 vM;
+varying vec4 vC;
+varying vec2 vUv;
+varying float vS;
+#ifdef ROCK
+uniform sampler2D rock;
+vec3 rough(vec3 p, vec3 w, out float tone) {
+  vec4 a = tiled(rock, p.zy), b = tiled(rock, p.xz), c = tiled(rock, p.xy);
+  tone = a.b * w.x + b.b * w.y + c.b * w.z;
+  vec2 x = a.rg - 0.5, y = b.rg - 0.5, z = c.rg - 0.5;
+  return vec3(0.0, x.y, x.x) * w.x + vec3(y.x, 0.0, y.y) * w.y + vec3(z.x, z.y, 0.0) * w.z;
+}
+#endif
+#ifdef CLOTH
+uniform sampler2D cloth;
+#endif
+vec3 hash3(vec3 p) {
+  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.xxy + p.yxx) * p.zyx);
+}
+// Crumpled foil: small faces divided by creases, each tipped its own way and a little curved.
+vec3 crumple(vec3 p) {
+  p -= 0.5;
+  vec3 i = floor(p), f = fract(p), tip = vec3(0.0), off = vec3(0.0);
+  float d0 = 9.0;
+  for (int k = 0; k < 8; k++) {
+    vec3 g = vec3(float(k & 1), float((k >> 1) & 1), float(k >> 2));
+    vec3 h = hash3(i + g + 100.0);
+    vec3 r = g + (h - 0.5) * 0.9 - f;
+    float d = dot(r, r);
+    if (d < d0) { d0 = d; tip = h; off = r; }
+  }
+  return (tip - 0.5) * 0.8 - off * 0.9;
+}
+// What a mirror would show: black sky, and the sunlit ground.
+vec3 around(vec3 r, float blur) {
+  float down = smoothstep(0.16 + blur, -0.30 - blur, r.y);
+  float back = 0.5 - 0.5 * dot(normalize(r.xz + 1e-4), normalize(sunDir.xz));
+  return SOIL * down * (0.022 + 0.075 * back * back);
+}
+void main() {
+  vec3 v = normalize(cameraPosition - vP);
+  vec3 n = normalize(vN);
+  #ifdef CLOTH
+  if (dot(n, v) < 0.0) n = -n;
+  vec3 col = texture2D(cloth, vUv).rgb;
+  col *= col;
+  float ao = 1.0, kind = 0.1;
+  #else
+  vec3 col = vC.rgb;
+  float ao = vUv.x, kind = vC.a;
+  #endif
+  vec3 flat_ = n;
+  #ifdef ROCK
+  {
+    vec3 w = pow(abs(normalize(vM)), vec3(4.0));
+    w /= w.x + w.y + w.z;
+    float ta, tb;
+    // Where dust lies (kind), it's smooth.
+    vec3 g = rough(vO / 0.71, w, ta) * 0.9 + rough(vO / 3.1, w, tb) * 1.6;
+    n = normalize(n - g * ROCK * mix(0.1, 1.0, smoothstep(0.31, 0.9, vC.a)));
+    col *= vec3(1.03, 1.0, 0.96) * (0.5 + 1.0 * ta) * (0.6 + 0.8 * tb);
+  }
+  #endif
+  float ndl = dot(n, sunDir);
+  float lit = ndl > 0.0 || dot(flat_, sunDir) > 0.0 ? sunlit(vP + flat_ * 0.02, 0.0004) * smoothstep(-0.05, 0.12, dot(flat_, sunDir)) : 0.0;
+  #ifdef ROCK
+  if (lit > 0.0) lit *= visitor(vP);
+  #endif
+  // Light off the ground: most of it from down-sun, where the ground is brightest.
+  vec2 sh = normalize(sunDir.xz);
+  float back = 0.5 - 0.5 * dot(n.xz, sh);
+  vec3 bounce = SOIL * (0.55 - 0.45 * n.y) * (0.014 + 0.060 * back) * ao;
+  vec3 c;
+  #ifdef ROCK
+    float g_ = acos(clamp(dot(v, sunDir), -1.0, 1.0));
+    c = col * (max(ndl, 0.0) * lit * (0.62 + 0.55 * exp(-g_ * 1.1)) + bounce * 0.8);
+  #else
+  if (kind > 0.95) {
+    float f = 0.06 + 0.94 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+    c = col * 0.05 * (max(ndl, 0.0) * lit + bounce) + around(reflect(-v, n), 0.0) * f * ao;
+  } else if (kind > 0.4) {
+    bool foil = kind > 0.7;
+    vec3 m = n;
+    if (foil) {
+      float fine = length(fwidth(vO));
+      // Long creases, running up and down and leaning, with smaller ones across them.
+      vec3 q = vO + 0.05 * sin(vO.yzx * 9.0 + 2.0 * sin(vO.zxy * 5.0));
+      q = vec3(q.x + q.y * 0.35, q.y * 0.42, q.z + q.y * 0.3);
+      m = n + crumple(q * 9.0) * 0.55;
+      if (fine < 0.03) m += crumple(vec3(q.x - q.y * 0.9, q.y, q.z) * 23.0) * 0.38 * smoothstep(0.03, 0.01, fine);
+      if (fine < 0.012) m += crumple(vO * 60.0) * 0.16 * smoothstep(0.012, 0.004, fine);
+      m = normalize(m);
+    } else {
+      // Thin sheet metal is never quite flat.
+      m = normalize(n + 0.05 * sin(vO.yzx * 5.3 + 1.7 * sin(vO.zxy * 3.1)));
+    }
+    vec3 r = reflect(-v, m);
+    float glint = max(dot(r, sunDir), 0.0), d = max(dot(m, sunDir), 0.0);
+    if (foil) {
+      // Film over bright metal: hardly any light of its own, all glints and reflections, the deeper for being seen in its own folds.
+      vec3 deepen = col * (0.45 + 0.55 * col / max(col.r, 0.01));
+      float s = pow(glint, 60.0) * 6.0 + pow(glint, 7.0) * 0.75;
+      c = col * s * lit + deepen * (0.15 * d * lit + (around(r, 0.38) * 1.25 + bounce * 0.75) * ao);
+    } else {
+      c = col * ((pow(glint, 14.0) * 0.8 + 0.45 * d) * lit + (around(r, 0.0) * 0.9 + bounce * 0.5) * ao);
+    }
+  } else {
+    #ifdef CLOTH
+    float thru = max(-ndl, 0.0);
+    c = col * max(ndl, 0.0) * lit + col * col * thru * 0.30 + col * bounce * 1.2;
+    #else
+    c = col * (max(ndl, 0.0) * lit + bounce);
+    #endif
+  }
+  #endif
+  gl_FragColor = vec4(show(c * GAIN), 1.0);
+}`;
+
+Effect.ShadersStore.castVertexShader = `
+precision highp float;
+attribute vec3 position;
+#include<instancesDeclaration>
+uniform mat4 viewProjection;
+void main() {
+  #include<instancesVertex>
+  gl_Position = viewProjection * (finalWorld * vec4(position, 1.0));
+}`;
+Effect.ShadersStore.castFragmentShader = `
+precision highp float;
+void main() {
+  vec3 e = fract(gl_FragCoord.z * vec3(1.0, 255.0, 65025.0));
+  e -= e.yzz * vec3(1.0 / 255.0, 1.0 / 255.0, 0.0);
+  gl_FragColor = vec4(e, 1.0);
+}`;
+
+const models = new Map();
+/** A model's shape (kit.py's format). */
+export function model(name) {
+  if (!models.has(name)) models.set(name, fetch(`${BASE}models/${name}.bin`).then((r) => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.arrayBuffer(); }).then(read));
+  return models.get(name);
+}
+function read(buffer) {
+  const view = new DataView(buffer), len = view.getUint32(0, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, len)));
+  const n = head.v, at = 4 + len;
+  const positions = new Float32Array(n * 3), normals = new Float32Array(n * 3), colors = new Float32Array(n * 4), uvs = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    const o = at + i * 14;
+    for (let k = 0; k < 3; k++) {
+      positions[i * 3 + k] = head.lo[k] + (view.getUint16(o + k * 2, true) / 65535) * head.size[k];
+      normals[i * 3 + k] = view.getInt8(o + 6 + k) / 127;
+      colors[i * 4 + k] = (view.getUint8(o + 10 + k) / 255) ** 2;
+    }
+    uvs[i * 2] = view.getUint8(o + 9) / 255;
+    colors[i * 4 + 3] = view.getUint8(o + 13) / 255;
+  }
+  let o = at + n * 14;
+  o += (4 - (o % 4)) % 4;
+  const indices = head.big ? new Uint32Array(buffer, o, head.i) : new Uint16Array(buffer, o, head.i);
+  const data = new VertexData();
+  Object.assign(data, { positions, normals, colors, uvs, indices });
+  return data;
+}
+
+/** Stars and stripes, 1.52 m by 0.91 m: drawn, and rippled as Apollo 17's hung on its crossbar. */
+function flagTexture(scene) {
+  const w = 1024, h = 620, t = new DynamicTexture('flag', { width: w, height: h }, scene, true);
+  const g = t.getContext();
+  const red = '#a3222f', white = '#e9e6df', blue = '#22345f';
+  for (let i = 0; i < 13; i++) {
+    g.fillStyle = i % 2 ? white : red;
+    g.fillRect(0, (i * h) / 13, w, h / 13 + 1);
+  }
+  const cw = w * 0.4, ch = (h * 7) / 13;
+  g.fillStyle = blue;
+  g.fillRect(0, 0, cw, ch);
+  g.fillStyle = white;
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < (r % 2 ? 5 : 6); c++) {
+      const x = ((c * 2 + 1 + (r % 2)) * cw) / 12, y = ((r + 1) * ch) / 10;
+      g.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const a = (k * Math.PI) / 5 - Math.PI / 2, q = k % 2 ? 7.2 : 18.5;
+        g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
+      }
+      g.fill();
+    }
+  }
+  t.update(false);
+  t.anisotropicFilteringLevel = 8;
+  return t;
+}
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function flagCloth() {
+  // As it hangs in AS17-134-20384 and 20466: gathered on its rod, falling in deep folds that lean away from the pole, its free corner
+  // swung out and low, and creased all over from being packed.
+  const nx = 110, ny = 64, W = 1.52, H = 0.91;
+  const positions = [], uvs = [], indices = [], normals = [];
+  const tri = (x) => Math.abs(((x % 1) + 1) % 1 - 0.5) * 4 - 1, bend = (x) => Math.sin(x) + 0.28 * Math.sin(2 * x + 0.9);
+  for (let j = 0; j <= ny; j++) {
+    for (let i = 0; i <= nx; i++) {
+      const u = i / nx, v = j / ny;
+      const hang = Math.sqrt(v), hoist = smooth(0, 0.16, u), hem = Math.exp(-v * 9);
+      const fold = 6.2832 * (2.7 * u - 0.55 * v * (0.4 + u) + 0.12) + 0.7 * Math.sin(u * 5);
+      let z = (0.012 + 0.066 * hang * (0.55 + 0.45 * Math.sin(u * 4.4 + 0.6))) * bend(fold) * (0.25 + 0.75 * hoist);
+      z += 0.026 * Math.sin(6.2832 * (1.9 * u + 1.5 * v) + 1.0) * v * hoist;
+      z += 0.011 * hem * Math.sin(6.2832 * 17 * u + 2 * Math.sin(u * 23));
+      z += 0.0050 * tri(u * 6.0 + v * 2.6 + 0.3 * Math.sin(v * 7)) + 0.0045 * tri(u * 3.1 - v * 4.7 + 0.2 * Math.sin(u * 9)) + 0.0024 * tri(u * 13 + v * 8.3) + 0.0022 * tri(v * 13 - u * 7.7);
+      z += 0.11 * u * u * v;
+      const x = 0.015 + u * W * (1 - 0.075 * v * hoist) + 0.012 * v * Math.cos(fold);
+      const y = 2.14 - v * H * (1 - 0.02 * (1 - u)) - 0.045 * u * v * v - 0.022 * v * hoist * Math.cos(fold + 0.6) + 0.004 * hem * Math.sin(6.2832 * 17 * u);
+      positions.push(x, y, z);
+      uvs.push(u, v);
+      if (i < nx && j < ny) {
+        const q = j * (nx + 1) + i;
+        indices.push(q, q + nx + 1, q + 1, q + 1, q + nx + 1, q + nx + 2);
+      }
+    }
+  }
+  VertexData.ComputeNormals(positions, indices, normals);
+  const data = new VertexData();
+  Object.assign(data, { positions, uvs, indices, normals, colors: new Array(((nx + 1) * (ny + 1)) * 4).fill(1) });
+  return data;
+}
+
+/** Everything standing at one stop. `ground`: loadGround's. */
+export async function loadThings(scene, ground, { objects, shadow: extent }) {
+  const { site, height, name } = ground;
+  const materials = [], meshes = [], casters = [], solids = [];
+  const rockTex = new Texture(`${BASE}rock.webp`, scene, { invertY: false });
+  rockTex.anisotropicFilteringLevel = 8;
+  function material(kind, defines, samplers = {}) {
+    const m = new ShaderMaterial(`${name}-${kind}`, scene, { vertex: 'thing', fragment: 'thing' }, {
+      attributes: ['position', 'normal', 'color', 'uv'],
+      uniforms: ['viewProjection', 'world', 'sunDir', 'exposure', 'cameraPosition', 'shadowMatrix', 'shadowSize', 'shadowOn', 'limbA', 'limbB', 'visitorOn'],
+      samplers: ['shadowMap', ...Object.keys(samplers)],
+      defines: defines.map((d) => `#define ${d}`),
+    });
+    for (const [k, t] of Object.entries(samplers)) m.setTexture(k, t);
+    m.backFaceCulling = kind !== 'cloth';
+    materials.push(m);
+    return m;
+  }
+  const made = material('made', ['GAIN 0.62']);
+  const rock = material('rock', ['ROCK 1.6', 'GAIN 1.12', 'VISITOR_NEAR 0.2'], { rock: rockTex });
+  const pebble = material('pebble', ['ROCK 1.5', 'GAIN 1.2', 'VISITOR_NEAR 0.2'], { rock: rockTex });
+  let clothMat = null, clothTex = null;
+
+  function put(data, id, mat, { x = 0, z = 0, y = null, yaw = 0, pitch = 0, roll = 0, scale = 1, cast = true, turn = null }) {
+    const m = new Mesh(`${name}-${id}`, scene);
+    data.applyToMesh(m, false);
+    m.material = mat;
+    m.isPickable = false;
+    m.position.set(x, y ?? height(x, z), z);
+    m.rotationQuaternion = turn ?? Quaternion.RotationYawPitchRoll(yaw * DEG, pitch * DEG, roll * DEG);
+    m.scaling.setAll(scale);
+    m.computeWorldMatrix(true);
+    m.freezeWorldMatrix();
+    meshes.push(m);
+    if (cast) casters.push(m);
+    return m;
+  }
+  await Promise.all(objects.map(async (o) => {
+    if (o.kind === 'flag') {
+      const pole = await model('pole');
+      put(pole, 'pole', made, o);
+      clothTex = flagTexture(scene);
+      clothMat = material('cloth', ['CLOTH', 'GAIN 0.72'], { cloth: clothTex });
+      const c = put(flagCloth(), 'cloth', clothMat, o);
+      c.material.backFaceCulling = false;
+      return;
+    }
+    if (o.kind === 'cables') {
+      const lines = await fetch(`${BASE}models/cables.json`).then((r) => r.json());
+      const data = new VertexData(), P = [], Nn = [], I = [], C = [], U = [];
+      for (const line of lines) {
+        const pts = [];
+        for (let i = 0; i < line.length - 1; i++) for (let k = 0; k < 4; k++) pts.push([line[i][0] + ((line[i + 1][0] - line[i][0]) * k) / 4, line[i][1] + ((line[i + 1][1] - line[i][1]) * k) / 4]);
+        pts.forEach(([x, z], i) => {
+          const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          const ox = ((b[1] - a[1]) / l) * 0.032, oz = (-(b[0] - a[0]) / l) * 0.032;
+          for (const s of [-1, 1]) {
+            P.push(x + ox * s, height(x + ox * s, z + oz * s) + 0.035, z + oz * s);
+            Nn.push(0, 1, 0);
+            C.push(0.40, 0.33, 0.21, 0.15);
+            U.push(1, 0);
+          }
+          if (i) { const n = P.length / 3; I.push(n - 4, n - 2, n - 3, n - 3, n - 2, n - 1); }
+        });
+      }
+      Object.assign(data, { positions: P, normals: Nn, colors: C, uvs: U, indices: I });
+      put(data, 'cables', made, { y: 0, cast: false });
+      return;
+    }
+    const data = await model(o.model);
+    const sits = o.legs ? o.legs.reduce((s, [dx, dz]) => s + height(o.x + dx, o.z + dz), 0) / o.legs.length : height(o.x, o.z);
+    let turn = null, y = sits;
+    if (o.model === 'rover') {
+      // Four wheels on the ground, whatever its slope.
+      const at = (dx, dz) => height(o.x + dx, o.z + dz), a = o.yaw * DEG, f = [Math.sin(a), Math.cos(a)], r = [f[1], -f[0]];
+      const w = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([s, t]) => at(r[0] * s * 0.915 + f[0] * t * 1.143, r[1] * s * 0.915 + f[1] * t * 1.143));
+      y = (w[0] + w[1] + w[2] + w[3]) / 4;
+      turn = Quaternion.RotationYawPitchRoll(a, Math.atan((w[1] + w[3] - w[0] - w[2]) / 4.572), Math.atan((w[0] + w[1] - w[2] - w[3]) / 3.66));
+    }
+    put(data, o.model, o.rock ? rock : made, { ...o, turn, y: y + (o.lift ?? 0) });
+    if (o.round) solids.push([o.x, o.z, o.round]);
+  }));
+
+  // ---- the stones strewn about: their shadows are baked into the ground
+  {
+    const sizes = { a: [], b: [], c: [] };
+    const near = (e, n, d) => { const r = Math.hypot(e, n); return d / Math.max(2, r - 14); };
+    const rng = (i, k) => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
+    site.stones.forEach(([e, n, d], i) => {
+      const look = near(e, n, d);
+      if (look < 0.0075 && d < 0.2) return;
+      const lod = look > 0.2 && d > 0.3 ? 'a' : look > 0.04 ? 'b' : 'c';
+      (sizes[lod][i % 6] ??= []).push([e, n, d, i]);
+      if (d > 0.75) solids.push([e, n, d * 0.5]);
+    });
+    await Promise.all(Object.entries(sizes).flatMap(([lod, kinds]) => kinds.map(async (list, k) => {
+      if (!list?.length) return;
+      const data = await model(`stone${k}${lod}`);
+      const m = new Mesh(`${name}-stones-${k}${lod}`, scene);
+      data.applyToMesh(m, false);
+      m.material = pebble;
+      m.isPickable = false;
+      const mats = new Float32Array(list.length * 16);
+      list.forEach(([e, n, d, i], q) => {
+        const turn = Quaternion.RotationYawPitchRoll(rng(i, 1) * 6.28, (rng(i, 2) - 0.5) * 0.7, (rng(i, 3) - 0.5) * 0.7);
+        const s = d * 1.12;
+        Matrix.Compose(new Vector3(s * (0.9 + 0.3 * rng(i, 4)), s * (0.62 + 0.3 * rng(i, 5)), s), turn, new Vector3(e, height(e, n) + d * 0.12, n)).copyToArray(mats, q * 16);
+      });
+      m.thinInstanceSetBuffer('matrix', mats, 16, true);
+      m.alwaysSelectAsActiveMesh = true;
+      m.freezeWorldMatrix();
+      meshes.push(m);
+    })));
+  }
+
+  // ---- shadows: the Sun stands still, so they are drawn once
+  const sun = new Vector3(...site.sun);
+  const { x, z, half, size = [4096, 2048] } = extent;
+  const cam = new FreeCamera(`${name}-sun`, new Vector3(x, height(x, z) + 1, z).add(sun.scale(60)), scene, false);
+  cam.mode = Camera.ORTHOGRAPHIC_CAMERA;
+  cam.setTarget(new Vector3(x, height(x, z) + 1, z));
+  cam.orthoLeft = -half;
+  cam.orthoRight = half;
+  cam.orthoTop = (half * size[1]) / size[0];
+  cam.orthoBottom = (-half * size[1]) / size[0];
+  cam.minZ = 1;
+  cam.maxZ = 130;
+  cam.inputs.clear();
+  const map = new RenderTargetTexture(`${name}-shadow`, { width: size[0], height: size[1] }, scene, { generateMipMaps: false, samplingMode: Texture.NEAREST_SAMPLINGMODE, type: Constants.TEXTURETYPE_UNSIGNED_BYTE, generateStencilBuffer: false });
+  map.activeCamera = cam;
+  map.clearColor = new Color4(1, 1, 1, 1);
+  map.renderList = casters;
+  map.noPrePassRenderer = true;
+  const cast = new ShaderMaterial(`${name}-cast`, scene, { vertex: 'cast', fragment: 'cast' }, { attributes: ['position'], uniforms: ['viewProjection', 'world'] });
+  cast.backFaceCulling = false;
+  map.setMaterialForRendering(casters, cast);
+  map.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+  // Drawn the first time you are here, once the shader is ready: a place loaded ahead of you is hidden, and so throws none.
+  let drawn = false;
+  const draw = scene.onBeforeRenderObservable.add(() => {
+    if (drawn || !casters[0].isEnabled() || !casters.every((m) => cast.isReady(m))) return;
+    drawn = true;
+    map.resetRefreshCounter();
+    scene.customRenderTargets.push(map);
+  });
+  const matrix = cam.getViewMatrix(true).multiply(cam.getProjectionMatrix(true));
+  for (const m of [...materials, ...ground.materials]) {
+    if (m.name.includes('-far')) continue;
+    m.setTexture('shadowMap', map);
+    m.setMatrix('shadowMatrix', matrix);
+    m.setVector2('shadowSize', { x: size[0], y: size[1] });
+    m.setFloat('shadowOn', 1);
+  }
+
+  return {
+    meshes, materials, solids, rock, pebble, map, cam,
+    add(mesh) { meshes.push(mesh); },
+    setEnabled(on) { for (const m of meshes) m.setEnabled(on); },
+    dispose() {
+      scene.onBeforeRenderObservable.remove(draw);
+      const i = scene.customRenderTargets.indexOf(map);
+      if (i >= 0) scene.customRenderTargets.splice(i, 1);
+      for (const m of meshes) m.dispose();
+      for (const m of [...materials, cast]) m.dispose();
+      for (const t of [map, rockTex, clothTex]) t?.dispose();
+      cam.dispose();
+    },
+  };
+}

@@ -73,6 +73,8 @@ const UNI = { name: 'The universe', code: 'uni', service: 'UNI' };
 const DEEP = { name: 'Deep sea', code: 'deep', service: 'DEEP' };
 // A Triceratops and a woolly mammoth, from the Smithsonian's scans (apps/dino).
 const DINO = { name: 'Dinosaurs', code: 'dino', service: 'DINO' };
+// Apollo 17's landing site on the Moon, at real size (apps/taurus).
+const TAURUS = { name: 'Apollo 17', code: 'taurus', service: 'TAURUS' };
 const SOUND_LAB = { name: 'Sound Lab', code: 'snd', service: 'SND' };
 const MECHANICS = { name: 'Mechanics' };
 const MATH = { name: 'Math' };
@@ -119,6 +121,13 @@ export const SUBJECTS = {
   dinosaurs: DINO,
   triceratops: DINO,
   mammoth: DINO,
+
+  taurus: TAURUS,
+  apollo17: TAURUS,
+  'apollo-17': TAURUS,
+  moonwalk: TAURUS,
+  'moon-walk': TAURUS,
+  'taurus-littrow': TAURUS,
 
   rms: RMS,
   titanic: RMS,

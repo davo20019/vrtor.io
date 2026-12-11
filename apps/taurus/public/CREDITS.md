@@ -1,0 +1,11 @@
+# Credits: Apollo 17
+
+NASA material is in the public domain in the United States. NASA does not endorse this site. No people and no mission photographs are shown. Photographs from the mission were used only to check our models against.
+
+- **The ground** (`lm/`, `alsep/`, `shorty/`, `st6/`): made by us (`assets-src/taurus`) from the Lunar Reconnaissance Orbiter Camera's products in NASA's Planetary Data System, which are in the public domain: the Apollo 17 terrain models (2 m and 5 m) and the pictures laid over them (60 cm and 5 m), and the Wide Angle Camera's Hapke-normalised map at 643 nm. Credit: NASA/GSFC/Arizona State University. Terms: https://lroc.im-ldi.com/about/terms
+- **The far hills**: SLDEM2015, by the LOLA and SELENE Kaguya teams (Barker and others 2016, https://doi.org/10.1016/j.icarus.2015.07.039), NASA Planetary Data System. Public domain.
+- **Where things stand**: I. Haase and others, "Coordinates and Maps of the Apollo 17 Landing Site", Earth and Space Science (2019), https://doi.org/10.1029/2018EA000408. Positions only.
+- **The Sun and Earth's places**: worked out with astropy and the IAU's 2015 model of how the Moon turns (`assets-src/taurus/sky.py`).
+- **Earth** (`textures/earth.jpg`): VIIRS on NOAA-20, corrected reflectance, 6 April 2026, NASA GIBS / Worldview, part of NASA's Earth Science Data and Information System.
+- **The lunar module, Rover, flag, experiments, boulders and stones** (`models/`): our own (`assets-src/taurus/lm.py`, `props.py`, `rocks.py`).
+- **Tone curve**: Krzysztof Narkowicz's fit of ACES.

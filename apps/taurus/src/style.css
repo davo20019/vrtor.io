@@ -1,0 +1,18 @@
+@import '@vrtor/stage/style.css';
+
+:root { --bg: #000; }
+.loading { background: radial-gradient(circle at 50% 135%, #6d665c, #17150f 50%, #000 70%); }
+
+.pad { position: fixed; right: 16px; bottom: calc(var(--bar-top, 58px) + 30px); display: none; grid-template: 'h f x' 'l b r' / 1fr 1fr 1fr; gap: 6px; }
+.pad button { width: 54px; height: 54px; font: 600 16px/1 system-ui, sans-serif; color: var(--text); background: var(--panel); border: 1px solid rgba(255,255,255,0.25); border-radius: 14px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pad button:active { background: rgba(255,176,32,0.4); }
+.pad [data-walk='0,1'] { grid-area: f; } .pad [data-walk='0,-1'] { grid-area: b; }
+.pad [data-walk='-1,0'] { grid-area: l; } .pad [data-walk='1,0'] { grid-area: r; }
+.pad [data-hop] { grid-area: h; }
+@media (pointer: coarse) { body:not(.card-open) .pad:not([hidden]) { display: grid; } }
+
+.black { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.25s linear; }
+.black.on { opacity: 1; }
+.top, .card, .bar, .vr-cta, .pad { z-index: 1; }
+.loading { z-index: 2; }
+.in-xr .pad { display: none !important; }
