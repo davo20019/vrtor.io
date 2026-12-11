@@ -6,7 +6,7 @@
 // to walk. Headset: walk with the left stick, teleport with the right.
 import { ArcRotateCamera, Color4, Engine, ImageProcessingConfiguration, Ray, Scene, UniversalCamera, Vector3 } from '@babylonjs/core';
 import { act, createStage } from '@vrtor/stage';
-import { createSignposts } from '@vrtor/xr-shell';
+import { createSignposts, onPhoneTurn } from '@vrtor/xr-shell';
 import { createStair } from './stair.js';
 import { createShip } from './ship.js';
 import { createWreck } from './wreck.js';
@@ -40,6 +40,7 @@ if (walker.inputs.attached.touch) {
 let active = orbit;
 scene.activeCamera = orbit;
 orbit.attachControl(canvas, true);
+onPhoneTurn((yaw, pitch) => { if (!inXr() && active === walker) { walker.rotation.y += yaw; walker.rotation.x = Math.max(-1.5, Math.min(1.5, walker.rotation.x - pitch)); } });
 
 function use(cam) {
   if (active === cam) return;

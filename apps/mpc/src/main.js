@@ -1,5 +1,5 @@
 import { ArcRotateCamera, DefaultRenderingPipeline, Engine, UniversalCamera, Vector3 } from '@babylonjs/core';
-import { createCard, createMenuControls, createPresence, createXr, mountPresenceControls, presenceCard, continueInVr, xrPose, xrSupported } from '@vrtor/xr-shell';
+import { createCard, createMenuControls, createPresence, createXr, mountPresenceControls, presenceCard, continueInVr, xrPose, xrSupported, onPhoneTurn } from '@vrtor/xr-shell';
 import { buildWorld, V } from './world.js';
 import { AREAS, SITE } from './areas.js';
 import { LESSONS } from './lesson.js';
@@ -143,6 +143,7 @@ async function start(){
   camera.minZ=.04;camera.maxZ=32000;camera.lowerRadiusLimit=.45;camera.upperRadiusLimit=900;camera.lowerBetaLimit=.08;camera.upperBetaLimit=2.8;camera.wheelDeltaPercentage=.012;camera.pinchDeltaPercentage=.004;camera.panningSensibility=0;
   walker=new UniversalCamera('walk',V(0,2,0),scene);walker.minZ=.06;walker.maxZ=32000;walker.angularSensibility=2200;walker.inertia=0;
   walker.keysUp=[];walker.keysDown=[];walker.keysLeft=[];walker.keysRight=[];
+  onPhoneTurn((yaw, pitch) => { if (!inXr()&&scene.activeCamera===walker) { walker.rotation.y += yaw; walker.rotation.x = Math.max(-1.5, Math.min(1.5, walker.rotation.x - pitch)); } });
   // Desktop and phone only: the headset camera keeps its own MSAA layer and per-material tone mapping.
   const pipeline=new DefaultRenderingPipeline('sharp-view',false,scene,[camera,walker]);
   pipeline.imageProcessingEnabled=false;pipeline.samples=engine.webGLVersion>1?4:1;pipeline.fxaaEnabled=pipeline.samples<2;

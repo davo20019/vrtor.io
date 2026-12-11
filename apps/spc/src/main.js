@@ -4,7 +4,7 @@
 // Flat screens: orbit camera and an HTML card. Headset: teleport, a floating
 // card, and the tour moves you to each part.
 import { ArcRotateCamera, Engine, PointerEventTypes, Vector3 } from '@babylonjs/core';
-import { beside, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, continueInVr, xrPose, xrSupported } from '@vrtor/xr-shell';
+import { beside, createCard, createFlatWalk, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, continueInVr, WALK_HINT, xrPose, xrSupported } from '@vrtor/xr-shell';
 import { createMarsScene, buildMars, freezeShadows } from './mars.js';
 import { loadRover } from './rover.js';
 import { PARTS, WELCOME } from './parts.js';
@@ -137,7 +137,7 @@ function peopleAction() {
 
 function poseNow() {
   if (!rover) return null;
-  return inXr() ? xrPose(rig) : orbitPose(camera, [ground]);
+  return inXr() ? xrPose(rig) : walk?.pose() ?? orbitPose(camera, [ground]);
 }
 
 /** Shows stop `i`; with `travel`, moves the viewer (or the orbit camera) to look at it. */
@@ -214,7 +214,9 @@ function rotateY(v, angle) {
 
 // Flat screens: glide the orbit camera to look at a part from where you'd stand.
 let flight = null;
+let walk = null; // on foot, without a headset
 function flyTo(stop) {
+  walk?.leave();
   const eye = stop.stand.add(new Vector3(0, 1.55, 0));
   const off = eye.subtract(stop.at);
   const radius = Math.max(off.length() * 1.35, 2.6);
@@ -332,6 +334,13 @@ async function start() {
     });
   }
 
+  walk = createFlatWalk(scene, {
+    orbit: camera,
+    floors: () => [env.ground],
+    start: { position: new Vector3(2.6, 0, 3.6), lookAt: new Vector3(0, 1, 0) },
+    inXr,
+  });
+  if (walk) ui.hint.textContent += ` · ${WALK_HINT}`;
   continueInVr(rig, ui.vr);
   ui.loading.hidden = true;
   ui.hint.hidden = false;
@@ -343,6 +352,7 @@ async function enterVr() {
   wind.start();
   ui.vr.disabled = true;
   try {
+    walk?.leave();
     await rig.enter();
   } catch (err) {
     console.error('[spc] could not enter VR', err);

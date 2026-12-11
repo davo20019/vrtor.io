@@ -1,0 +1,126 @@
+/* The page layer for phones and computers (flat.js). It comes after the subject's own styles, whose colours it uses. */
+
+/* The tools beside the place's name */
+.flat-tools { display: inline-flex; gap: 8px; pointer-events: auto; flex: none; }
+.flat-tool { width: 42px; height: 42px; padding: 0; display: grid; place-content: center; color: var(--text, #f4f1ea); background: var(--panel, rgba(12,13,18,.9)); border: 1px solid rgba(255,255,255,.14); border-radius: 50%; cursor: pointer; }
+.flat-tool:hover { background: rgba(60,62,70,.95); }
+.flat-tool:focus-visible { outline: 2px solid var(--accent, #ffb020); outline-offset: 2px; }
+.flat-tool[aria-pressed="true"] { background: var(--accent, #ffb020); color: var(--accent-ink, #14100a); border-color: transparent; }
+.flat-tool[hidden] { display: none; }
+.in-xr .flat-tools, .in-xr .flat-stick, .in-xr .flat-tip, .in-xr .flat-sides { display: none !important; }
+
+/* All places */
+.flat-places { width: min(1180px, calc(100vw - 32px)); max-width: none; height: min(860px, calc(100dvh - 32px)); max-height: none; margin: auto; padding: 0; overflow: auto; color: #f4f1ea; background: #14151a; border: 1px solid rgba(255,255,255,.16); border-radius: 24px; font: 16px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; overscroll-behavior: contain; }
+.flat-places::backdrop { background: rgba(0,0,0,.6); }
+.flat-places header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 18px; padding: 16px 18px 14px 24px; background: #14151a; }
+.flat-places h2 { margin: 0; font-size: 24px; line-height: 1.2; }
+.flat-places header a { color: #ffd27a; }
+.flat-close { margin-left: auto; width: 44px; height: 44px; font: 26px/1 system-ui, sans-serif; color: inherit; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25); border-radius: 50%; cursor: pointer; }
+.flat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 22px 18px; padding: 6px 24px 28px; }
+.flat-grid a { display: block; color: inherit; text-decoration: none; }
+.flat-grid img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 14px; background: #24262e; }
+.flat-grid strong { display: block; margin-top: 8px; }
+.flat-grid span { display: block; color: #bdb9b0; font-size: 14px; }
+.flat-grid a:hover strong { color: #ffd27a; }
+.flat-grid a:focus-visible, .flat-close:focus-visible { outline: 2px solid #ffb020; outline-offset: 3px; border-radius: 14px; }
+
+/* How to move, in a line above the buttons */
+.flat-tip { position: fixed; z-index: 2; left: 50%; bottom: calc(var(--flat-bottom, 60px) + 14px); translate: -50% 8px; width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 9px 16px; text-align: center; text-wrap: balance; font-size: 15px; line-height: 1.35; color: var(--text, #f4f1ea); background: var(--panel, rgba(12,13,18,.9)); border: 1px solid rgba(255,255,255,.14); border-radius: 20px; opacity: 0; pointer-events: none; transition: opacity .3s, translate .3s; }
+.flat-tip.on { opacity: 1; translate: -50% 0; }
+.flat-sticks .flat-tip { bottom: calc(var(--flat-bottom, 60px) + 142px); }
+
+/* The stick */
+.flat-stick { position: fixed; z-index: 2; left: max(18px, env(safe-area-inset-left)); bottom: calc(var(--flat-bottom, 60px) + 14px); width: 112px; height: 112px; border-radius: 50%; background: rgba(12,13,18,.38); border: 2px solid rgba(255,255,255,.45); touch-action: none; user-select: none; -webkit-user-select: none; }
+.flat-stick[hidden] { display: none; }
+.flat-knob { position: absolute; inset: 31px; border-radius: 50%; background: rgba(255,255,255,.82); box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+.flat-stick.held .flat-knob { background: var(--accent, #ffb020); }
+
+/* The skydive's hands */
+.flat-sides[hidden] { display: none; }
+.flat-side { position: fixed; z-index: 2; bottom: calc(var(--flat-bottom, 60px) + 20px); width: 104px; height: 104px; font: 600 17px/1 system-ui, sans-serif; color: #fff; background: rgba(12,13,18,.45); border: 2px solid rgba(255,255,255,.5); border-radius: 50%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.flat-side.left { left: 18px; }
+.flat-side.right { right: 18px; }
+.flat-side:active { background: var(--accent, #ffb020); color: var(--accent-ink, #14100a); }
+
+/* ---------------------------------------------------------------- phones */
+
+/* The stick does what these did */
+.flat-sticks .walk-pad, .flat-touch.flat-at-giza [data-walk] { display: none !important; }
+/* Two subjects have buttons of their own to move with: they stand over the sheet, always there. */
+.flat-touch .pad:not([hidden]), .flat-touch .jets:not([hidden]) { display: grid; bottom: calc(var(--flat-bottom, 58px) + 14px); }
+
+.flat-touch .btn { touch-action: manipulation; }
+.flat-phone .top { left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); gap: 8px; }
+.flat-phone .brand { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+.flat-phone .flat-row { left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom)); flex-wrap: nowrap; align-items: center; gap: 8px; padding: 2px max(12px, env(safe-area-inset-left)); overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.flat-phone .flat-row::-webkit-scrollbar { display: none; }
+.flat-phone .flat-row > *, .flat-phone .flat-row .btn { flex: none; white-space: nowrap; }
+.flat-phone .flat-row .bar-buttons { flex-wrap: nowrap; overflow: visible; max-width: none; }
+.flat-phone .flat-row .btn { min-height: 42px; padding: 8px 15px; font-size: 15px; }
+.flat-phone .flat-row .hint, .flat-phone .flat-row .area-status, .flat-phone .flat-row .presence-note { display: none; }
+
+.flat-phone .bar .hint, .flat-phone > .hint { display: none; }
+.flat-phone .bar-buttons { flex-wrap: nowrap; overflow-x: auto; max-width: calc(100vw - 32px); scrollbar-width: none; }
+.flat-phone .bar-buttons > * { flex: none; }
+
+/* The card, low */
+.flat-phone .card.flat-sheet { position: fixed; top: auto; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: calc(var(--flat-bar, 58px) + 10px); width: auto; max-width: none; max-height: calc(100dvh - var(--flat-bar, 58px) - 90px); margin: 0; padding: 14px 16px; overflow: auto; overscroll-behavior: contain; border-radius: 20px; }
+.flat-phone .card.flat-sheet[hidden] { display: none; }
+.flat-phone .flat-sheet .card-title { font-size: 20px; margin: 0 0 4px; }
+.flat-phone .flat-sheet .card-kicker { font-size: 11px; letter-spacing: .08em; }
+.flat-phone .flat-sheet .card-body { font-size: 15px; line-height: 1.42; }
+.flat-phone .flat-sheet .btn { min-height: 42px; }
+
+.flat-more { font: 600 15px/1 system-ui, sans-serif; color: var(--accent, #ffb020); background: none; border: 0; padding: 12px 4px; margin: 0; cursor: pointer; display: none; }
+.flat-phone .flat-more { display: block; }
+.flat-more[hidden] { display: none !important; }
+.flat-more:focus-visible { outline: 2px solid var(--accent, #ffb020); border-radius: 8px; }
+
+/* Low: the name, two lines and the buttons. (.compact is a subject's own low card.) */
+.flat-phone .flat-sheet:not(.flat-open):not(.compact) { display: flex; flex-direction: column; }
+.flat-phone .flat-sheet:not(.flat-open):not(.compact)[hidden] { display: none; }
+.flat-phone .flat-sheet:not(.flat-open):not(.compact) > * { display: none; }
+.flat-phone .flat-sheet:not(.flat-open):not(.compact) > :is(.card-kicker, .card-title):not([hidden]) { display: block; padding-right: 44px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.flat-phone .flat-sheet:not(.flat-open):not(.compact) > .card-kicker:empty { display: none; }
+.flat-phone .flat-sheet:not(.flat-open):not(.compact) > .card-body:not([hidden]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; flex: none; }
+.flat-phone .flat-sheet:not(.flat-open):not(.compact) > .card-close { display: grid; position: absolute; top: 8px; right: 8px; margin: 0; float: none; }
+.flat-phone .flat-sheet:not(.flat-open):not(.compact) > :is(.card-choices, .card-actions):not([hidden]):not(:empty) { display: flex; flex-flow: row nowrap; justify-content: flex-start; gap: 8px; margin: 8px -16px 0; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; flex: none; }
+.flat-phone .flat-sheet:not(.flat-open):not(.compact) > :is(.card-choices, .card-actions)::-webkit-scrollbar { display: none; }
+.flat-phone .flat-sheet:not(.flat-open):not(.compact) > :is(.card-choices, .card-actions) > * { flex: none; width: auto; margin: 0; white-space: nowrap; }
+.flat-phone .flat-sheet:not(.flat-open):not(.compact) > .card-actions > .btn-primary { order: -1; }
+/* More, at the end of the two lines it belongs to */
+.flat-phone .flat-sheet:not(.flat-open):not(.compact) > .flat-more { display: block; order: 0; align-self: flex-start; padding: 6px 12px 4px 0; }
+.flat-phone .flat-sheet:not(.flat-open):not(.compact) > :is(.card-choices, .card-actions) { order: 1; }
+
+/* A phone on its side: the sheet takes the left, the place the rest */
+@media (orientation: landscape) and (max-height: 500px) {
+  .flat-phone .card.flat-sheet { right: auto; width: min(340px, 46vw); }
+  .flat-phone .flat-sheet:not(.flat-open):not(.compact) > .card-kicker { display: none !important; }
+  .flat-touch:has(.card:not([hidden])) .flat-stick { left: auto; right: 24px; }
+  .flat-phone .flat-tip { bottom: calc(var(--flat-bottom, 60px) + 14px); }
+  .flat-phone:has(.flat-sheet:not([hidden])) .flat-tip { left: calc(50% + min(170px, 23vw)); max-width: min(360px, 40vw); }
+  .flat-sticks .flat-tip, .flat-phone:is(.flat-at-iss, .flat-at-taurus) .flat-tip { bottom: auto; top: 62px; }
+}
+
+/* Subject by subject */
+.flat-phone.flat-at-jump .bar { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 30px); }
+.flat-phone.flat-at-jump .credit { font-size: 8px; line-height: 1.2; left: 12px; right: 12px; }
+.flat-phone.flat-at-jump .readout { font-size: 13px; padding: 6px 12px; }
+.flat-phone :is(.credits) { top: calc(max(12px, env(safe-area-inset-top)) + 52px); }
+/* Where a search box shares the top, it gives way first */
+.flat-phone .top:has(.search) .brand { flex: none; }
+.flat-phone .top:has(.search) .brand span { display: none; }
+.flat-phone .top .search { flex: 1 1 60px; min-width: 60px; }
+/* Over the buttons these two fly and walk with */
+.flat-phone:is(.flat-at-iss, .flat-at-taurus) .flat-tip { bottom: calc(var(--flat-bottom, 60px) + 142px); }
+/* What else a subject says along the top goes on a line of its own */
+.flat-phone .top { flex-wrap: wrap; }
+.flat-phone .top > .brand { flex: none; max-width: calc(100% - 150px); }
+.flat-phone .top > p { flex-basis: 100%; margin: 0; width: max-content; max-width: max-content; }
+
+/* The Sound Lab's and the AI foundations' own headers */
+.flat-at-snd .flat-tools { margin: 0 auto 0 16px; }
+.flat-at-aif .flat-tools { margin-left: 12px; vertical-align: middle; }
+/* Its buttons take two rows, which its card doesn't know */
+.flat-at-dino:not(.flat-phone) .card { bottom: calc(var(--flat-bar, 58px) + 14px); }

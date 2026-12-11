@@ -1,4 +1,5 @@
 // Shared pieces for VRtor's WebXR subjects (Babylon.js).
+export { createFlatWalk, onPhoneTurn, WALK_HINT } from './flatWalk.js';
 export { createXr, xrSupported, RESOLUTION_SCALE, MAX_RESOLUTION_SCALE, FOVEATION } from './xr.js';
 export { faceViewer } from './billboard.js';
 export { beside, createCard } from './card.js';

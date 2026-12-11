@@ -10,6 +10,7 @@ import { ALT, LAP, orbit, untilSun } from './orbit.js';
 import { createSky } from './sky.js';
 import { createSound } from './sound.js';
 import { createStation, loadSolid } from './station.js';
+import { onPhoneTurn } from '@vrtor/xr-shell';
 
 const EYE = 1.6, DEG = Math.PI / 180;
 const RATES = [1, 10, 60];
@@ -109,6 +110,11 @@ canvas.addEventListener('pointermove', (e) => {
   const k = camera.fov / canvas.clientHeight;
   view.yaw -= (e.clientX - was.clientX) * k;
   view.pitch = clamp(view.pitch - (e.clientY - was.clientY) * k, -1.55, 1.55);
+});
+onPhoneTurn((yaw, pitch) => {
+  if (inXr()) return;
+  view.yaw += yaw;
+  view.pitch = clamp(view.pitch - pitch, -1.55, 1.55);
 });
 let zoom = 1;
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom = clamp(zoom * Math.exp(clamp(e.deltaY, -80, 80) * 0.002), 0.25, 1.35); }, { passive: false });

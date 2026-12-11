@@ -13,7 +13,9 @@ const EYE = 1.44, START = 1.1;
 let cloth, walking = false, here = START, plate, slider, x_;
 
 createExhibit({
-  code: 'bayeux', base: import.meta.env.BASE_URL, hanging: 'Unrolling the tapestry…', clear: '#060506ff', exposure: 1.1, aspect: 1.7,
+  code: 'bayeux',
+  walk: false, // it has its own way along
+  base: import.meta.env.BASE_URL, hanging: 'Unrolling the tapestry…', clear: '#060506ff', exposure: 1.1, aspect: 1.7,
   about: ABOUT, tour: TOUR, sources: SOURCES, wholeLabel: 'The start', aboutFor: () => 'cloth',
   view: { target: new Vector3(START, EYE, 0), radius: 1.65, min: 0.35, max: 3, pitch: [1.15, 1.75], fov: 0.8, aside: 0.12 },
   vr: { position: out(START, 1.35, 0), lookAt: out(START, 0, EYE) },

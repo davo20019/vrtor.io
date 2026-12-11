@@ -28,6 +28,7 @@ import {
 import {
   continueInVr, createCard, createMenuControls, createPresence, createSignposts, createXr, headsetNote, mountPresenceControls, presenceCard,
   startHeadsetLog, xrPose, xrSupported,
+  onPhoneTurn,
 } from '@vrtor/xr-shell';
 import { createAudio } from './audio.js';
 import { buildMuons, buildPlatform, buildTorch } from './carry.js';
@@ -173,6 +174,7 @@ walker.angularSensibility = 1400;
 walker.inputs.removeByType('FreeCameraKeyboardMoveInput');
 walker.inputs.removeByType('FreeCameraMouseWheelInput');
 let active = orbit;
+onPhoneTurn((yaw, pitch) => { if (!inXr() && active === walker) { walker.rotation.y += yaw; walker.rotation.x = Math.max(-1.5, Math.min(1.5, walker.rotation.x - pitch)); } });
 scene.activeCamera = orbit;
 orbit.attachControl(canvas, true);
 

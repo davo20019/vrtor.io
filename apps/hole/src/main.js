@@ -11,6 +11,7 @@ import { createPlatform } from './platform.js';
 import { SGR_A, fallTime, hoverRate, orbitRate, orbitSpeed, shadowEdge } from './schwarzschild.js';
 import { createSky } from './sky.js';
 import './style.css';
+import { onPhoneTurn } from '@vrtor/xr-shell';
 
 const $ = (sel) => document.querySelector(sel);
 const canvas = $('#scene');
@@ -366,6 +367,12 @@ canvas.addEventListener('pointermove', (e) => {
   }
 });
 for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, (e) => { touches.delete(e.pointerId); pinch = 0; });
+onPhoneTurn((turn, up) => {
+  if (inXr()) return;
+  yaw += turn;
+  pitch = clamp(pitch - up, -1.5, 1.5);
+  lookGoal = null;
+});
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
   toward(Math.exp(clamp(e.deltaY, -60, 60) * 0.0016));

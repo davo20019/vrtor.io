@@ -121,6 +121,8 @@ let card = null;
 let wind = null;
 let jumper = null;
 const inXr = () => !!rig?.inXr();
+/** A phone: it has a button for each hand (the page layer's, apps/home/public/flat), no keys. */
+const touch = matchMedia('(pointer: coarse)').matches;
 const active = () => (inXr() ? rig.camera : camera);
 
 /** Per-jump bookkeeping: what has been said and beeped, times, the flat-screen toggles. */
@@ -461,7 +463,7 @@ function onPhase(from, to) {
   log.note('phase', { from, to, agl: Math.round(jumper.aboveGround()) });
   if (to === 'canopy') {
     jump.canopyFrom = performance.now();
-    instruct('open', inXr() ? 'Good canopy. Hands up by your shoulders and squeeze ' + (rig.comfort.oneHand() ? 'the grip' : 'both grips') + ' to take your toggles.' : 'Good canopy. Press an arrow key to take your toggles.');
+    instruct('open', inXr() ? 'Good canopy. Hands up by your shoulders and squeeze ' + (rig.comfort.oneHand() ? 'the grip' : 'both grips') + ' to take your toggles.' : touch ? 'Good canopy. Hold a side to take your toggles.' : 'Good canopy. Press an arrow key to take your toggles.');
   }
   if (to === 'landed') {
     const l = jumper.state.landing;
@@ -479,7 +481,7 @@ function callouts() {
   const agl = jumper.aboveGround();
   if (s.phase === 'freefall') {
     if (agl < PULL + 300) once('wave', () => audio.beep(3));
-    if (agl < PULL) once('pull', () => { audio.beep(1, true); instruct('pull', inXr() ? 'Pull! Reach to your hip and squeeze a grip.' : 'Pull! Press Space.'); });
+    if (agl < PULL) once('pull', () => { audio.beep(1, true); instruct('pull', inXr() ? 'Pull! Reach to your hip and squeeze a grip.' : touch ? 'Pull! Tap Pull.' : 'Pull! Press Space.'); });
   }
   if (s.phase === 'canopy') {
     if (agl < 300) once('300', () => { audio.beep(2); instruct('pattern', 'Three hundred metres. Fly toward the target and turn into the wind by one hundred.'); });
@@ -517,7 +519,7 @@ function updateReadouts(w) {
   const toTarget = Math.hypot(TARGET.x - s.pos.x, TARGET.z - s.pos.z);
   const bearing = Math.atan2(TARGET.x - s.pos.x, TARGET.z - s.pos.z) - s.heading;
   const phaseText = {
-    exit: inXr() ? 'Trigger on Jump' : 'Space to jump',
+    exit: inXr() ? 'Trigger on Jump' : touch ? 'Ready' : 'Space to jump',
     freefall: 'Freefall',
     opening: 'Opening',
     canopy: s.stall > 0.3 ? 'Stall: hands up!' : s.stowed ? 'Take your toggles' : 'Canopy',
@@ -525,7 +527,7 @@ function updateReadouts(w) {
   }[s.phase];
   const windText = `wind ${Math.round(Math.hypot(w.x, w.z))} m/s`;
   ui.readout.textContent = `${agl} m · ${phaseText} · down ${fall.toFixed(1)} m/s · forward ${ground.toFixed(1)} m/s · target ${Math.round(toTarget)} m · ${windText}${params.has('xrdebug') ? ` · ${Math.round(engine.getFps())} fps` : ''}`;
-  ui.action.textContent = { exit: 'Jump', freefall: 'Pull', opening: 'Opening…', canopy: 'Flare (hold S)', landed: 'Jump again' }[s.phase];
+  ui.action.textContent = { exit: 'Jump', freefall: 'Pull', opening: 'Opening…', canopy: touch ? 'Hold both to flare' : 'Flare (hold S)', landed: 'Jump again' }[s.phase];
   ui.action.disabled = s.phase === 'opening' || s.phase === 'canopy';
   ui.hint.textContent = {
     exit: 'Space jumps · drag to look',
@@ -675,6 +677,7 @@ function cardContent() {
       title: 'Ready in the door',
       body: inXr()
         ? 'Freefall: turn your head and body to turn; both hands down at your hips track forward. By 1,500 m reach to your hip and squeeze a grip to pull. Under the canopy, squeeze both grips to take your toggles: pull one down to turn and turn yourself with the canopy, both to slow down, and flare at about 3 m. Land on the orange X.'
+        : touch ? 'In freefall hold a side to turn, and tap Pull by 1,500 m. Under the canopy hold a side to turn, and both to slow down and to flare, at about 3 m. Land on the orange X.'
         : 'Freefall: A/D or arrows turn, W tracks forward. Space pulls: do it by 1,500 m. Under the canopy, A/D pull the left and right toggles, S both: turn, slow down, and flare at about 3 m. Land on the orange X.',
       fact: `Wind on the ground: ${wind.ground.toFixed(1)} m/s from ${compass(wind.from)}. The windsock by the target shows it.`,
       actions: [{ label: 'Jump', primary: true, onClick: doExit }],

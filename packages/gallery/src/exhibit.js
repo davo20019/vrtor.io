@@ -18,7 +18,7 @@ import {
   Vector3,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
-import { beside, continueInVr, createCard, createMenuControls, createSign, createSoftLines, createXr, headsetNote, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
+import { beside, continueInVr, createCard, createFlatWalk, createMenuControls, createSign, createSoftLines, createXr, headsetNote, startHeadsetLog, WALK_HINT, xrSupported } from '@vrtor/xr-shell';
 
 const $ = (sel) => document.querySelector(sel);
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -30,6 +30,7 @@ const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
  *   view: { target, radius, min, max, beta?, betaNarrow? (on a phone), yaw? (limit either side, rad), pitch? ([min, max] beta),
  *     inside? ([[x0, x1], [y0, y1], [z0, z1]], the room) },
  *   vr: { position, lookAt },
+ *   walk: false (on a flat screen, no walking about: the app has its own way along),
  *   sign: { at: [x, y, z], turn? (rad), width?, stand?, bright? } (in the headset, the words about the work on a label beside it: createSign),
  *   tourLabel, stopView(stop) -> { target, radius, alpha?, beta? }, stopVr(stop) -> { position, lookAt, eyeHeight? },
  *   build(x) -> { floors, pickables, holder?, probeAt, probeMeshes, near?(eye), tools?: [{ id, label(), run(), on?() }] }
@@ -89,6 +90,7 @@ export function createExhibit(cfg) {
   // ---------------------------------------------------------------- state
 
   let rig = null, built = null, sign = null;
+  let walk = null; // on foot, without a headset (flatWalk.js)
   let cardOpen = true, picked = 'intro', stop = -1;
   const card = createCard(scene, { name: `${code}-card`, width: 0.9, height: 0.5 });
   const inXr = () => !!rig?.inXr();
@@ -98,6 +100,7 @@ export function createExhibit(cfg) {
 
   const tweens = new Map();
   function animate(target, prop, to, ms = 900) {
+    if (target === camera) walk?.leave();
     const from = target[prop]?.clone ? target[prop].clone() : target[prop];
     return new Promise((resolve) => {
       const key = `${target.uniqueId ?? target.name}:${prop}`;
@@ -123,7 +126,7 @@ export function createExhibit(cfg) {
   // The camera stays in the room: along the line it looks down, no farther back than the first wall.
   if (view.inside) {
     scene.onBeforeRenderObservable.add(() => {
-      if (inXr()) return;
+      if (inXr() || walk?.on) return;
       const t = camera.target, sb = Math.sin(camera.beta);
       const dir = [Math.cos(camera.alpha) * sb, Math.cos(camera.beta), Math.sin(camera.alpha) * sb];
       let far = camera.radius;
@@ -435,6 +438,10 @@ export function createExhibit(cfg) {
     }
     continueInVr(rig, ui.vr);
     await Promise.race([scene.whenReadyAsync(), new Promise((r) => setTimeout(r, 6000))]);
+    if (built.floors?.length && cfg.walk !== false) {
+      walk = createFlatWalk(scene, { orbit: camera, floors: () => built.floors, blocks: () => built.pickables, start: cfg.vr, inXr });
+      if (walk) ui.hint.textContent = `${ui.hint.textContent.trim()} · ${WALK_HINT}`;
+    }
     ui.loading.hidden = true;
     ui.hint.hidden = false;
     const measure = () => document.documentElement.style.setProperty('--bar-top', `${ui.bar.offsetHeight + 8}px`);
@@ -446,6 +453,7 @@ export function createExhibit(cfg) {
   ui.vr.addEventListener('click', async () => {
     if (!rig || inXr()) return;
     ui.vr.disabled = true;
+    walk?.leave();
     try { await rig.enter(); } catch (err) { console.error(`[${code}] could not enter VR`, err); } finally { ui.vr.disabled = false; }
   });
   $('.card-close').addEventListener('click', close);
@@ -462,7 +470,7 @@ export function createExhibit(cfg) {
     stepTweens(performance.now());
     scene.render();
     if (++frames % 15 || !built?.near) return;
-    const loading = built.near(inXr() ? rig.headPosition() : camera.position);
+    const loading = built.near(inXr() ? rig.headPosition() : walk?.on ? walk.camera.position : camera.position);
     if (!loading) return;
     if (!told) { ui.detail.hidden = false; ui.detail.textContent = 'Loading the full-resolution photograph…'; told = true; }
     loading.catch((err) => console.warn(`[${code}] tile`, err)).finally(() => { told = false; setTimeout(() => { if (!told) ui.detail.hidden = true; }, 800); });

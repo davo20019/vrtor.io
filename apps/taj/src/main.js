@@ -1,6 +1,7 @@
 import { ArcRotateCamera, Engine, Vector3 } from "@babylonjs/core";
 import {
   createCard,
+  createFlatWalk,
   createMenuControls,
   createPresence,
   createSignposts,
@@ -9,6 +10,7 @@ import {
   orbitPose,
   presenceCard,
   continueInVr,
+  WALK_HINT,
   xrPose,
   xrSupported,
 } from "@vrtor/xr-shell";
@@ -37,7 +39,7 @@ const engine = new Engine(
   { xrCompatible: true, stencil: true },
   true,
 );
-let world, scene, camera, panel, rig, flight, presence;
+let world, scene, camera, panel, rig, flight, presence, walk;
 let lesson = -1,
   phase = "observe",
   feedback = "",
@@ -163,7 +165,7 @@ function poseNow() {
   // Terrace and paths first (they're higher), then the garden court, so orbiting anywhere places you.
   return inXr()
     ? xrPose(rig)
-    : orbitPose(camera, [...world.floors, world.ground]);
+    : walk?.pose() ?? orbitPose(camera, [...world.floors, world.ground]);
 }
 function answer(choice) {
   const l = LESSONS[lesson];
@@ -226,6 +228,7 @@ async function travel(i) {
   const stop = VIEWS[i];
   if (inXr()) await rig.moveTo(stop.stand, stop.at);
   else {
+    walk?.leave();
     const eye = stop.stand.add(V(0, 1.65, 0));
     const off = eye.subtract(stop.at);
     flight = {
@@ -378,6 +381,14 @@ async function start() {
     )
       flight = null;
   });
+  walk = createFlatWalk(scene, {
+    orbit: camera,
+    floors: () => world.floors,
+    start: { position: VIEWS[0].stand, lookAt: VIEWS[0].at },
+    inXr,
+    speed: 3,
+  });
+  if (walk) ui.hint.textContent += ` · ${WALK_HINT}`;
   continueInVr(rig, ui.vr);
   ui.loading.hidden = true;
   ui.hint.hidden = false;
@@ -404,6 +415,7 @@ ui.light.addEventListener("click", changeLight);
 ui.vr.addEventListener("click", async () => {
   ui.vr.disabled = true;
   try {
+    walk?.leave();
     await rig.enter();
   } catch (e) {
     console.warn("[taj] Enter VR failed", e);

@@ -4,6 +4,7 @@
 //   - a subject's address (vrtor.io/spc/): its page for people and search engines (see page.js)
 //   - subjects built in this repo (vrtor.io/spc/*): forwarded to their own Worker
 //   - the sitemap, from the subjects' pages
+//   - on phones and computers, one more layer on a subject's 3D page (see flat.js); headsets never get it
 //   - short subject links (vrtor.io/com) that are easy to type in a headset browser
 //   - the waitlist API (KV, plus the Brevo list when BREVO_API_KEY is set)
 //   - live presence for the subjects (vrtor.io/api/presence/<code>, a WebSocket; see presence.js)
@@ -11,6 +12,7 @@
 
 import { SUBJECTS } from './subjects.js';
 import { connectPresence } from './presence.js';
+import { freshRequest, placesResponse, wantsFlat, withFlat } from './flat.js';
 import { pageResponse, sitemapResponse, wantsPage } from './page.js';
 import { welcomeEmail } from './welcome-email.js';
 
@@ -40,6 +42,7 @@ async function route(request, env, url) {
 
   if (slug === 'api/waitlist') return handleWaitlist(request, env);
   if (slug === 'sitemap.xml') return sitemapResponse();
+  if (slug === 'places.json') return placesResponse();
 
   // Subjects with their own Worker live under vrtor.io/<code>/; other names for them redirect there.
   const top = slug.split('/')[0];
@@ -47,6 +50,7 @@ async function route(request, env, url) {
   if (app?.service && env[app.service]) {
     if (top === app.code) {
       if (wantsPage(request, url, app.code)) return pageResponse(url, app.code);
+      if (wantsFlat(request, url, app.code)) return withFlat(await env[app.service].fetch(freshRequest(request)), app.code);
       return env[app.service].fetch(request);
     }
     if (top === slug) return Response.redirect(new URL(`/${app.code}/${url.search}`, url).toString(), 302);

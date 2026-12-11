@@ -6,6 +6,7 @@ import { MOMENTS, TOUR } from './content.js';
 import { END, KM_PER_MILE, START, clamp, clock, flight, smooth } from './flight.js';
 import { createOrion } from './orion.js';
 import { createSky } from './sky.js';
+import { onPhoneTurn } from '@vrtor/xr-shell';
 
 const EYE = 1.6;
 const RATES = [1, 60, 300, 1200, 3600];
@@ -120,6 +121,12 @@ canvas.addEventListener('pointermove', (e) => {
   const k = camera.fov / canvas.clientHeight;
   view.yaw = view.toYaw -= (e.clientX - was.clientX) * k;
   view.pitch = view.toPitch = clamp(view.pitch - (e.clientY - was.clientY) * k, -1.5, 1.5);
+});
+onPhoneTurn((yaw, pitch) => {
+  if (rig?.inXr()) return;
+  view.follow = false;
+  view.yaw = view.toYaw += yaw;
+  view.pitch = view.toPitch = clamp(view.pitch - pitch, -1.5, 1.5);
 });
 function zoomBy(k) {
   view.toFov = clamp(view.toFov * k, 0.015, 1.5);

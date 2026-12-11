@@ -28,7 +28,7 @@ import {
   Vector3,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
-import { beside, continueInVr, createCard, createMenuControls, createSign, createXr, headsetNote, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
+import { beside, continueInVr, createCard, createFlatWalk, createMenuControls, createSign, createXr, headsetNote, startHeadsetLog, WALK_HINT, xrSupported } from '@vrtor/xr-shell';
 import { ABOUT, SOURCES, aboutFor } from './content.js';
 import { HANG, createRoom } from './room.js';
 import './style.css';
@@ -133,6 +133,7 @@ let mounting = 'framed';   // 'framed' | 'chassis' | 'bare'
 let onWall = true;
 let raking = false;
 let rig = null;
+let walk = null; // on foot, without a headset
 let cardOpen = true;
 let picked = 'intro';
 const card = createCard(scene, { name: 'mona-card', width: 0.9, height: 0.74 });
@@ -217,7 +218,7 @@ async function useScan(level) {
 let wantDetail = false;
 function checkDistance() {
   if (!front || detail === '4k' || wantDetail || detail === '512') return;
-  const eye = inXr() ? rig.headPosition() : camera.position;
+  const eye = inXr() ? rig.headPosition() : walk?.on ? walk.camera.position : camera.position;
   if (Vector3.Distance(eye, holder.position) > 0.8) return;
   wantDetail = true;
   ui.detail.hidden = false;
@@ -250,6 +251,7 @@ function dressFrame() {
 const tweens = new Map();
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 function animate(target, prop, to, ms = 900) {
+  if (target === camera) walk?.leave();
   const from = target[prop]?.clone ? target[prop].clone() : target[prop];
   return new Promise((resolve) => {
     const key = `${target.uniqueId ?? target.name}:${prop}`;
@@ -504,6 +506,8 @@ async function start() {
   }
   continueInVr(rig, ui.vr);
   await Promise.race([scene.whenReadyAsync(), new Promise((r) => setTimeout(r, 6000))]);
+  walk = createFlatWalk(scene, { orbit: camera, floors: () => room.floors, blocks: () => meshes, start: { position: new Vector3(0, 0, 3.0), lookAt: HUNG.position.clone() }, inXr });
+  if (walk) ui.hint.textContent += ` · ${WALK_HINT}`;
   ui.loading.hidden = true;
   ui.hint.hidden = false;
   for (const b of [ui.light, ui.close, ui.wall, ui.turn, ui.frame]) b.disabled = false;
@@ -513,6 +517,7 @@ async function start() {
 async function enterVr() {
   if (!rig || inXr()) return;
   ui.vr.disabled = true;
+  walk?.leave();
   try { await rig.enter(); } catch (err) { console.error('[mona] could not enter VR', err); } finally { ui.vr.disabled = false; }
 }
 

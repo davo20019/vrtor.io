@@ -28,7 +28,7 @@ import {
   Vector3,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
-import { beside, continueInVr, createCard, createMenuControls, createSign, createXr, headsetNote, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
+import { beside, continueInVr, createCard, createFlatWalk, createMenuControls, createSign, createXr, headsetNote, startHeadsetLog, WALK_HINT, xrSupported } from '@vrtor/xr-shell';
 import { ABOUT, SOURCES, TOUR, aboutFor } from './content.js';
 import { HANG, ROOM, SIGHT, createRoom } from './room.js';
 import './style.css';
@@ -126,6 +126,7 @@ let framed = true;
 let onWall = true;
 let raking = false;
 let rig = null;
+let walk = null; // on foot, without a headset
 let cardOpen = true;
 let picked = 'intro';
 let stop = -1;             // the tour's current stop, -1 when not touring
@@ -228,7 +229,7 @@ async function useTile(t, level) {
 // Each tile's 4k photograph (0.8 mm a pixel) loads when your eye comes within 3.5 m of it.
 const NEAR = 3.5;
 function checkDistance() {
-  const eye = inXr() ? rig.headPosition() : camera.position;
+  const eye = inXr() ? rig.headPosition() : walk?.on ? walk.camera.position : camera.position;
   for (const t of tiles) {
     if (t.level === '4k' || t.loading || t.level === '512') continue;
     const bb = t.mesh.getBoundingInfo().boundingBox;
@@ -267,6 +268,7 @@ function dressFrame() {
 const tweens = new Map();
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 function animate(target, prop, to, ms = 900) {
+  if (target === camera) walk?.leave();
   const from = target[prop]?.clone ? target[prop].clone() : target[prop];
   return new Promise((resolve) => {
     const key = `${target.uniqueId ?? target.name}:${prop}`;
@@ -507,6 +509,8 @@ async function start() {
   }
   continueInVr(rig, ui.vr);
   await Promise.race([scene.whenReadyAsync(), new Promise((r) => setTimeout(r, 6000))]);
+  walk = createFlatWalk(scene, { orbit: camera, floors: () => room.floors, blocks: () => meshes, start: { position: new Vector3(0, 0, 6), lookAt: new Vector3(0, 3, 0) }, inXr });
+  if (walk) ui.hint.textContent += ` · ${WALK_HINT}`;
   ui.loading.hidden = true;
   ui.hint.hidden = false;
   for (const b of [ui.light, ui.tour, ui.turn, ui.frame]) b.disabled = false;
@@ -516,6 +520,7 @@ async function start() {
 async function enterVr() {
   if (!rig || inXr()) return;
   ui.vr.disabled = true;
+  walk?.leave();
   try { await rig.enter(); } catch (err) { console.error('[sacre] could not enter VR', err); } finally { ui.vr.disabled = false; }
 }
 

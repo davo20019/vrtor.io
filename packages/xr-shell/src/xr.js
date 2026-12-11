@@ -47,6 +47,9 @@ const ACCENT = '#ffb020';
 /** Headset browsers, whose user agents can also say "Mobile" or "Android". */
 const HEADSET_UA = /OculusBrowser|Quest|Pico|Wolvic|Android XR|\bVR\b/i;
 
+/** Whether this is a headset's own browser. */
+export const isHeadset = () => HEADSET_UA.test(navigator.userAgent || '');
+
 /**
  * Phones and tablets: Chrome on Android reports immersive-vr (Cardboard-style
  * split screen), which isn't the experience these pages are built for.

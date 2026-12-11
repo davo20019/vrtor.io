@@ -1,6 +1,6 @@
 import { Engine, UniversalCamera, Vector3, DefaultRenderingPipeline } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF'; // tracked hands are drawn from a .glb
-import { continueInVr, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, presenceCard, xrPose, xrSupported } from '@vrtor/xr-shell';
+import { continueInVr, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, presenceCard, xrPose, xrSupported, onPhoneTurn } from '@vrtor/xr-shell';
 import { buildWorld, V } from './world.js';
 import './style.css';
 
@@ -56,6 +56,7 @@ async function start() {
   walker = new UniversalCamera('walk', V(0, 2, 0), scene);
   Object.assign(walker, { minZ: 0.06, maxZ: 32000, angularSensibility: 2200, inertia: 0, keysUp: [], keysDown: [], keysLeft: [], keysRight: [] });
   scene.activeCamera = walker; walker.attachControl($('#scene'), true); standAt(world.startS);
+  onPhoneTurn((yaw, pitch) => { if (!inXr()) { walker.rotation.y += yaw; walker.rotation.x = Math.max(-1.5, Math.min(1.5, walker.rotation.x - pitch)); } });
   const pipeline = new DefaultRenderingPipeline('view', false, scene, [walker]);
   pipeline.imageProcessingEnabled = false; pipeline.samples = engine.webGLVersion > 1 ? 4 : 1;
   panel = createCard(scene, { name: 'wall-card', height: 0.88 });

@@ -15,6 +15,7 @@ import { createLife } from './wild.js';
 import { daylight, pressure, temperature } from './depth.js';
 import { ABOUT, PLACES, STOPS } from './content.js';
 import './style.css';
+import { onPhoneTurn } from '@vrtor/xr-shell';
 
 const canvas = document.querySelector('#scene');
 const V = (x, y, z) => new Vector3(x, y, z);
@@ -35,6 +36,7 @@ walker.inputs.removeByType('FreeCameraMouseWheelInput');
 if (walker.inputs.attached.touch) walker.inputs.removeByType('FreeCameraTouchInput');
 walker.attachControl(canvas, true);
 
+onPhoneTurn((yaw, pitch) => { if (!inXr()) { walker.rotation.y += yaw; walker.rotation.x = Math.max(-1.5, Math.min(1.5, walker.rotation.x - pitch)); } });
 // ---------------------------------------------------------------- what's down here
 
 const dome = createDome(scene);

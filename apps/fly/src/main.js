@@ -4,7 +4,7 @@
 // Flat screens: an orbit camera (at the pilot's place and the camera spot, it turns in place) and
 // an HTML card. Headset: walk and teleport on the sand, a floating card, the tour moves you.
 import { ArcRotateCamera, Engine, PointerEventTypes, Vector3 } from '@babylonjs/core';
-import { beside, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, continueInVr, xrPose, xrSupported } from '@vrtor/xr-shell';
+import { beside, createCard, createFlatWalk, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, continueInVr, WALK_HINT, xrPose, xrSupported } from '@vrtor/xr-shell';
 import { buildWorld, createScene } from './world.js';
 import { loadFlyer } from './flyer.js';
 import { createOutfit } from './outfit.js';
@@ -139,7 +139,7 @@ function peopleAction() {
 
 function poseNow() {
   if (!flyer) return null;
-  return inXr() ? xrPose(rig) : orbitPose(camera, [world.ground]);
+  return inXr() ? xrPose(rig) : walk?.pose() ?? orbitPose(camera, [world.ground]);
 }
 
 /** Shows stop `i`; with `travel`, moves the viewer (or the flat-screen camera) to it. */
@@ -236,9 +236,11 @@ function rotateY(v, angle) {
 
 // Flat screens: glide the camera to a stop's eye, looking at its subject.
 let flight = null;
+let walk = null; // on foot, without a headset
 /** During the replay, the flat-screen camera keeps the Flyer in view until you take over. */
 let following = false;
 function flyTo(stop) {
+  walk?.leave();
   const eye = stop.eye;
   const inPlace = !!stop.inPlace;
   // In place, the camera turns around a point just ahead of the eye; otherwise around the subject.
@@ -387,6 +389,13 @@ async function start() {
     });
   }
 
+  walk = createFlatWalk(scene, {
+    orbit: camera,
+    floors: () => [world.ground],
+    start: { position: new Vector3(first.eye.x, 0, first.eye.z), lookAt: first.at },
+    inXr,
+  });
+  if (walk) ui.hint.textContent += ` · ${WALK_HINT}`;
   continueInVr(rig, ui.vr);
   ui.loading.hidden = true;
   ui.hint.hidden = false;
@@ -398,6 +407,7 @@ async function enterVr() {
   if (!rig || inXr()) return;
   ui.vr.disabled = true;
   try {
+    walk?.leave();
     await rig.enter();
   } catch (err) {
     console.error('[fly] could not enter VR', err);

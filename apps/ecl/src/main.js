@@ -10,6 +10,7 @@ import { createMaterials } from './materials.js';
 import { createPatches } from './patches.js';
 import { createSite, FACE, SHEET, STAND, free } from './site.js';
 import { createSky } from './sky.js';
+import { onPhoneTurn } from '@vrtor/xr-shell';
 
 const EYE = 1.65, DEG = Math.PI / 180;
 const RATES = [1, 10, 60];
@@ -126,6 +127,11 @@ canvas.addEventListener('pointermove', (ev) => {
   const k = camera.fov / canvas.clientHeight;
   view.yaw = view.toYaw -= ((ev.clientX - was.clientX) * k) / Math.max(0.35, Math.cos(view.pitch));
   view.pitch = view.toPitch = clamp(view.pitch - (ev.clientY - was.clientY) * k, -1.56, 1.4);
+});
+onPhoneTurn((yaw, pitch) => {
+  if (inXr()) return;
+  view.yaw = view.toYaw += yaw;
+  view.pitch = view.toPitch = clamp(view.pitch - pitch, -1.56, 1.4);
 });
 const zoomBy = (k) => { view.toFov = clamp(view.toFov * k, 0.02, 1.4); };
 canvas.addEventListener('wheel', (ev) => { ev.preventDefault(); zoomBy(Math.exp(clamp(ev.deltaY, -80, 80) * 0.0022)); }, { passive: false });

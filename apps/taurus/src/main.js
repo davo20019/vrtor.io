@@ -11,6 +11,7 @@ import { createBareHands } from './hands.js';
 import { G, R, carry, met, release, stop as stopAt } from './physics.js';
 import { createSky } from './sky.js';
 import { createSound } from './sound.js';
+import { onPhoneTurn } from '@vrtor/xr-shell';
 
 const EYE = 1.66, DEG = Math.PI / 180, EDGE = 39;
 /** Off the ground at this speed (m/s), a hop rises half a metre and lasts a second and a half. */
@@ -167,6 +168,11 @@ canvas.addEventListener('pointermove', (e) => {
   const k = camera.fov / canvas.clientHeight;
   view.yaw -= (e.clientX - was.clientX) * k;
   view.pitch = clamp(view.pitch - (e.clientY - was.clientY) * k, -1.5, 1.5);
+});
+onPhoneTurn((yaw, pitch) => {
+  if (inXr()) return;
+  view.yaw += yaw;
+  view.pitch = clamp(view.pitch - pitch, -1.5, 1.5);
 });
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoom = clamp(view.zoom * Math.exp(clamp(e.deltaY, -80, 80) * 0.002), 0.15, 1.3); }, { passive: false });
 const KEYS = { w: [0, 1], s: [0, -1], a: [-1, 0], d: [1, 0], arrowup: [0, 1], arrowdown: [0, -1], arrowleft: [-1, 0], arrowright: [1, 0] };
