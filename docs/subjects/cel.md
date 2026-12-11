@@ -25,6 +25,7 @@ An animal cell and a plant cell side by side, 150,000 times life size and to sca
   animal-or-plant comparison, and a 10-question quiz (find it, name it, which cells have it).
 - **Headset**: grip takes the part under your hand (trigger while holding takes what it belongs to), the
   trigger points at anything to read about it, the tool strip under the card moves you into either cell.
-  Not yet checked on a headset: frame rate (about 1.3M triangles with both cells, ~300 draws) and grab reach.
+  Checked by script on a Quest 3, 2026-12-10: 46 to 60 frames a second of 72 (`setLite` in look.js, `?lite` shows its
+  cheaper light on a screen). Grab reach and tracked hands not yet tried by a person.
 
 The catalog card (`apps/home/public/assets/cards/cell.jpg`) is a render of the page itself.
