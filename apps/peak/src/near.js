@@ -4,6 +4,7 @@ import { Mesh, TransformNode, Vector3, VertexData } from '@babylonjs/core';
 import { AIR } from './air.js';
 import { DEPTH, ORDER } from './depth.js';
 import { LIGHT, outdoor } from './land.js';
+import { SHADE, WAVE } from './shade.js';
 
 const BLUE = [0.035, 0.12, 0.42], WHITE = [0.74, 0.74, 0.72], RED = [0.50, 0.035, 0.04], GREEN = [0.04, 0.26, 0.10], YELLOW = [0.72, 0.46, 0.05];
 const FLAGS = [BLUE, WHITE, RED, GREEN, YELLOW];
@@ -87,7 +88,7 @@ function flagLine(o, a, b, { sag = 0.35, size = 0.17, gap = 0.03, rand, limp = 0
     const t0 = (i * (size + gap)) / L, t1 = t0 + size / L, p0 = at(t0), p1 = at(t1), k = Math.floor(rand() * 5) === 0 ? 0.8 : 1;
     const col = ((k) => FLAGS[i % 5].map((v) => v * k))(0.75 + rand() * 0.35), lift = limp + rand() * 0.5, twist = (rand() - 0.5) * 0.3;
     const down = V(0.93 * lift, -1 + lift * 0.5, -0.36 * lift + twist).normalize().scale(size * 1.12 * k);
-    o.cloth((s, t) => Vector3.Lerp(p0, p1, s).add(down.scale(t)).add(along.scale(twist * t * 0.05)), (s, t) => t * t, col, 3, 3);
+    o.cloth((s, t) => Vector3.Lerp(p0, p1, s).add(down.scale(t)).add(along.scale(twist * t * 0.05)), (s, t) => t * (0.35 + 0.65 * t), col, 4, 6);
   }
   return Array.from({ length: 13 }, (_, i) => at(i / 12));
 }
@@ -107,22 +108,32 @@ attribute vec2 uv;
 uniform mat4 world;
 uniform mat4 viewProjection;
 uniform vec3 landAt;
-uniform float time;
+uniform float blown;
 uniform float wind;
+attribute vec2 uv2;
+varying vec2 vSnow;
+varying vec3 vW;
 varying vec3 vP;
 varying vec3 vQ;
 varying vec3 vN;
 varying vec3 vC;
 varying vec2 vUv;
 ${DEPTH}
+${WAVE}
 void main() {
   vec4 w = world * vec4(position, 1.0);
-  float f = color.a * (0.25 + 0.75 * wind), ph = dot(position, vec3(5.0, 3.0, 7.0));
-  float wave = sin(time * 11.0 + ph + uv.x * 4.0) + 0.6 * sin(time * 17.3 + ph * 1.7 + uv.y * 5.0);
-  w.xyz += (normal * 0.028 * wave + vec3(0.0, 0.018 * sin(time * 8.1 + ph * 0.6), 0.0)) * f;
+  w.xyz += waved(position, normal, uv, color.a);
+  // how the cloth leans as it ripples: from two points close by
+  vec3 tip = vec3(0.0);
+  if (color.a > 0.004) {
+    vec3 a = waved(position, normal, uv, color.a), b = waved(position, normal, uv + vec2(0.0, 0.08), color.a), d = waved(position, normal, uv + vec2(0.08, 0.0), color.a);
+    tip = vec3(0.4, -1.0, -0.16) * -dot(b - a, normal) * 45.0 + cross(normal, vec3(0.0, 1.0, 0.0)) * dot(d - a, normal) * 45.0;
+  }
   vP = w.xyz - landAt;
+  vW = w.xyz;
   vQ = position;
-  vN = normalize(mat3(world) * normal + vec3(0.25, 0.0, 0.25) * f * cos(time * 11.0 + ph + uv.x * 4.0));
+  vSnow = uv2;
+  vN = normalize(mat3(world) * (normal + tip));
   vC = color.rgb;
   vUv = uv;
   gl_Position = nearDepth(viewProjection * w);
@@ -137,8 +148,11 @@ varying vec2 vUv;
 uniform sampler2D rockTex;
 uniform vec2 need;
 uniform float elevation;
+varying vec2 vSnow;
+varying vec3 vW;
 ${AIR}
 ${LIGHT}
+${SHADE}
 void main() {
   vec3 n = normalize(vN);
   vec3 look = normalize(vP - eyeAt);
@@ -160,15 +174,26 @@ void main() {
     mark = max(mark, 0.8 * smoothstep(0.20, 0.16, length(q - vec2(0.5, 0.48))) * inside);
     c *= 1.0 - 0.42 * mark;
   }
+  // snow blown into the folds, and lying on what faces up
+  if (vSnow.y > 0.01) {
+    float g1 = texture2D(rockTex, vQ.xz * 1.7).b, g2 = texture2D(rockTex, vQ.zx * 7.3 + vQ.y * 3.0).b;
+    float white = smoothstep(0.52, 1.02, g1 * 0.5 + g2 * 0.5 + 0.50 * vSnow.y - 0.16 + 0.22 * max(0.0, n.y) * vSnow.y);
+    c = mix(c, vec3(0.83, 0.86, 0.90), white * 0.92);
+    cloth *= 1.0 - white;
+  }
+  // creases too small to model
+  if (cloth > 0.5) { vec3 cr = texture2D(rockTex, vQ.xz * 2.6 + vQ.y * 1.9).rgb - 0.5; n = normalize(n + vec3(cr.r, 0.0, cr.g) * 0.45); }
+  float open = 1.0 - vSnow.x;
   float sunny = mix(need.x, need.y, evening);
   float lit = smoothstep(sunny - 0.3, sunny + 0.5, elevation);
   vec3 sun = sunlightAt(altitude(vP)) * lit;
+  float shaded = length(vP - eyeAt) < 70.0 ? nearShade(vW, normalize(vN) * sign(dot(vN, sunDir))) : 1.0;
   float nl = dot(n, sunDir);
   // cloth glows with the Sun behind it
   float light = max(0.0, nl) + cloth * 0.45 * max(0.0, -nl);
-  vec3 col = c * (sun * light + skylight(n, sun) + sun * 0.10);
+  vec3 col = c * (sun * light * mix(0.04, 1.0, shaded) + (skylight(n, sun) + sun * 0.10) * mix(0.35, 1.0, open));
   gl_FragColor = vec4(developed(withAir(col, vP)), 1.0);
-}`, { attributes: ['position', 'normal', 'color', 'uv'], uniforms: ['need', 'elevation'], samplers: ['rockTex'] });
+}`, { attributes: ['position', 'normal', 'color', 'uv', 'uv2'], uniforms: ['need', 'elevation'], samplers: ['rockTex'] });
   material.backFaceCulling = false;
   material.setTexture('rockTex', rock);
 
@@ -179,52 +204,68 @@ void main() {
     m.alphaIndex = ORDER.near;
     m.alwaysSelectAsActiveMesh = true;
     m.parent = root;
+    look.shade?.add(m, true);
     root.setEnabled(false);
     roots[name] = root;
   }
 
   const make = {
-    top(g) {
-      const o = pile(), r = rng(91), H = [0.25, 2.9];
+    // the mound, its cloth and its pole (assets-src/peak/cloth.py), and what is strung and roped about it
+    top(g0) {
+      const top = look.crest, g = (x, z) => top.height(x, z) ?? g0(x, z), o = pile(), r = rng(91);
       const on = (x, z, up = 0) => V(x, g(x, z) + up, z);
-      // the heap: scarves and flags left by thirty years of visitors, half in the snow
-      const hump = (x, z) => 0.42 * Math.max(0, 1 - Math.hypot((x - H[0]) / 0.85, (z - H[1]) / 1.25) ** 2);
-      const sit = (x, z, up = 0) => V(x, g(x, z) + hump(x, z) + up, z);
-      o.cloth((s, t) => { const a = s * Math.PI * 2, d = t * 1.0; return sit(H[0] + Math.sin(a) * d * 0.85, H[1] + Math.cos(a) * d * 1.25, -0.03 - t * 0.05); }, () => 0, [0.80, 0.83, 0.88], 20, 6, false);
-      for (let i = 0; i < 210; i++) {
-        const a = r() * 7, d = Math.sqrt(r()) * 0.98, x = H[0] + Math.sin(a) * d * 0.95, z = H[1] + Math.cos(a) * d * 1.35, w = 0.10 + r() * 0.10, h = 0.12 + r() * 0.16, tw = r() * 7, curl = 0.02 + r() * 0.07, k = r() * 9;
-        const col = ((c, k) => c.map((v) => v * k))(FLAGS[Math.floor(r() * 5)], 0.6 + r() * 0.5);
-        o.cloth((s, t) => {
-          const p = (s - 0.5) * w * 2, q = (t - 0.5) * h * 2, px = x + Math.cos(tw) * p - Math.sin(tw) * q, pz = z + Math.sin(tw) * p + Math.cos(tw) * q;
-          return sit(px, pz, 0.02 + r() * 0.0 + curl * (Math.sin(s * 5 + k) + Math.sin(t * 4 + k * 2)) * 0.6 + curl * 0.8);
-        }, (s, t) => (i % 4 === 0 ? t * 0.8 : 0.05), col, 4, 4);
+      const n = top.cloth.length / 3, colours = new Float32Array(n * 4), uv = new Float32Array(n * 2), uv2 = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++) {
+        const hid = 1 - top.clothSky[i];
+        for (let k = 0; k < 3; k++) colours[i * 4 + k] = top.clothCol[i * 3 + k];
+        // what lies open to the wind stirs; what's frozen in doesn't
+        colours[i * 4 + 3] = 0.34 * Math.max(0, 1 - hid * 3.2) * Math.max(0, 1 - top.clothFrost[i] * 1.1);
+        const u = top.clothUv[i * 2], v = top.clothUv[i * 2 + 1] / 254;
+        uv[i * 2] = u === 255 ? 2 : u / 254;
+        uv[i * 2 + 1] = v;
+        uv2[i * 2] = hid;
+        uv2[i * 2 + 1] = top.clothFrost[i];
       }
-      for (let i = 0; i < 26; i++) {
-        const a = r() * 7, d = r() * 0.5, x = H[0] + Math.sin(a) * d, z = H[1] + Math.cos(a) * d, tw = r() * 7, k = r() * 9, L = 0.7 + r() * 0.7, col = [[0.80, 0.72, 0.42], [0.82, 0.82, 0.80], [0.78, 0.50, 0.08], [0.60, 0.68, 0.82]][i % 4];
-        o.cloth((s, t) => {
-          const along = t * L, wob = 0.12 * Math.sin(t * 6 + k), px = x + Math.sin(tw) * along + Math.cos(tw) * (wob + (s - 0.5) * 0.14), pz = z + Math.cos(tw) * along - Math.sin(tw) * (wob + (s - 0.5) * 0.14);
-          return sit(px, pz, 0.09 + 0.03 * Math.sin(s * 9 + t * 11 + k));
-        }, (s, t) => t * 0.5, col, 3, 12, false);
+      const heap = new Mesh('near-heap', scene), vd = new VertexData();
+      Object.assign(vd, { positions: top.cloth, normals: top.clothNor, colors: colours, uvs: uv, uvs2: uv2, indices: top.clothIx });
+      vd.applyToMesh(heap);
+      heap.hasVertexAlpha = false;
+      heap.isPickable = false;
+      heap.material = material;
+      heap.alphaIndex = ORDER.near;
+      heap.alwaysSelectAsActiveMesh = true;
+      look.shade?.add(heap, true);
+      // a thin dark pole, leaning
+      const foot = V(...top.pole[0]), tip = V(...top.pole[1]), tie = V(...top.tie);
+      o.tube(foot, tip, 0.013, 0.011, [0.035, 0.035, 0.04], 0.1, 8);
+      // two strings of flags still flying
+      for (const [x, z, up, sag] of [[2.0, 4.3, 0.06, 0.10], [-0.95, 5.3, 0.05, 0.14]]) {
+        const end = on(x, z, up);
+        o.tube(on(x, z, -0.1), on(x, z, up + 0.03), 0.010, 0.008, [0.5, 0.5, 0.52], 0.1, 6);
+        cord(o, flagLine(o, tie.add(V(0, 0.16, 0)), end, { sag, size: 0.2, gap: 0.05, rand: r, limp: 0.55 }), 0.003, [0.3, 0.28, 0.26]);
       }
-      // the pole, and the strings of flags from it
-      const foot = on(H[0] + 0.1, H[1] + 0.15), head = foot.add(V(0.06, 1.65, 0.04));
-      for (let i = 0; i < 8; i++) o.tube(Vector3.Lerp(foot, head, i / 8), Vector3.Lerp(foot, head, (i + 1) / 8), 0.024, 0.024, i % 2 ? [0.60, 0.05, 0.04] : [0.72, 0.72, 0.70], 0.15, 10, false);
-      o.tube(head, head.add(V(0, 0.03, 0)), 0.09, 0.09, [0.55, 0.56, 0.58], 0.1, 16);
-      o.tube(head.add(V(0, 0.03, 0)), head.add(V(0, 0.11, 0)), 0.045, 0.03, [0.7, 0.7, 0.72], 0.1, 12);
-      for (const [x, z, up, from] of [[-1.5, 5.6, 0.15, 0.96], [0.9, 7.2, 0.25, 0.9], [-2.2, 3.6, 0.1, 0.8], [0.2, 8.8, 0.2, 0.97], [-1.9, 0.9, 0.1, 0.72], [1.0, 4.3, 0.05, 0.6]]) {
-        const end = on(x, z, up), start = Vector3.Lerp(foot, head, from);
-        o.tube(on(x, z, -0.2), end.add(V(0, 0.06, 0)), 0.012, 0.012, [0.5, 0.5, 0.52], 0.1, 6);
-        cord(o, flagLine(o, start, end, { sag: 0.16 + r() * 0.16, rand: r }), 0.005, [0.3, 0.28, 0.26]);
-      }
+      // ropes: one up the crest to the mound, one across, lying on the snow
+      const lie = (pts, col, rad = 0.0048) => {
+        const c = [];
+        for (let i = 1; i < pts.length; i++) for (let k = 0; k < 14; k++) { const t = k / 14, x = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t + 0.03 * Math.sin((i + t) * 5), z = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t; c.push(on(x, z, 0.012)); }
+        // a taut rope bridges the hollows
+        for (let pass = 0; pass < 6; pass++) for (let i = 1; i < c.length - 1; i++) c[i].y = Math.max(c[i].y, (c[i - 1].y + c[i + 1].y) / 2);
+        // its ends go down into the snow
+        for (let i = 0; i < 4; i++) c.at(-1 - i).y -= 0.07 * (1 - i / 4) ** 2;
+        cord(o, c, rad, col);
+      };
+      lie([[-0.75, -7.4], [-0.72, -4], [-0.62, -1.2], [-0.5, 1.0], [-0.12, 2.3], [0.1, 2.8]], [0.46, 0.03, 0.035]);
+      lie([[0.55, 2.7], [1.0, 1.6], [0.8, 0.2], [1.05, -1.4], [0.85, -2.8]], [0.50, 0.14, 0.02], 0.004);
       // the fixed rope, down the ridge toward the Hillary Step
       let last = null;
       for (let z = -6.8; z > -19.5; z -= 4.2) {
-        const x = -0.75 + 0.05 * Math.sin(z), p = on(x, z, -0.2), q = on(x - 0.05, z, 0.36);
+        const x = -0.75 + 0.05 * Math.sin(z), p = on(x, z, -0.2), q = on(x - 0.05, z, 0.3);
         o.tube(p, q, 0.014, 0.014, [0.6, 0.6, 0.62], 0.1, 6);
-        if (last) cord(o, Array.from({ length: 19 }, (_, i) => { const t = i / 18, m = Vector3.Lerp(last, q, t); m.y = Math.max(g(m.x, m.z) + 0.09, m.y - 0.35 * t * (1 - t)); return m; }));
+        if (last) cord(o, Array.from({ length: 19 }, (_, i) => { const t = i / 18, m = Vector3.Lerp(last, q, t); m.y = Math.max(g(m.x, m.z) + 0.03, m.y - 0.35 * t * (1 - t)); return m; }), 0.0048, [0.46, 0.03, 0.035]);
         last = q;
       }
       finish('top', o);
+      heap.parent = roots.top;
     },
     south(g) {
       const o = pile(), r = rng(17), on = (x, z, up = 0) => V(x, g(x, z) + up, z);
@@ -278,8 +319,24 @@ void main() {
       finish('rong', o);
     },
   };
+  const lumps = { snow: null, stone: null };
   return {
     material, roots,
+    /** A handful of snow, or a stone, to throw. */
+    lump(snow, r) {
+      const kind = snow ? 'snow' : 'stone';
+      if (!lumps[kind]) {
+        const o = pile(), rand = rng(snow ? 5 : 8);
+        o.lump(V(0, 0, 0), V(r, r, r), snow ? [0.86, 0.885, 0.92] : [0.17, 0.15, 0.13], rand, { squash: snow ? 0.95 : 0.75, bits: 10, flat: !snow, rough: snow ? 0.15 : 1 });
+        lumps[kind] = o.mesh(`lump-${kind}`, scene);
+        lumps[kind].material = material;
+        lumps[kind].setEnabled(false);
+      }
+      const m = lumps[kind].clone(`thrown-${kind}`);
+      m.alphaIndex = ORDER.near;
+      m.alwaysSelectAsActiveMesh = true;
+      return m;
+    },
     show(name, plan) {
       const g = plan.ground[name];
       const at = (x, z) => {

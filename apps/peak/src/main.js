@@ -4,18 +4,23 @@
 //
 // Flat screens: drag to look; WASD, the arrow keys, the wheel or a tap on the snow to walk. Headset: left stick or
 // teleport, only along the safe strip.
-import { Color4, Engine, HemisphericLight, Matrix, Mesh, Ray, Scene, UniversalCamera, Vector3, VertexData } from '@babylonjs/core';
+import { Color3, Color4, Engine, HemisphericLight, Matrix, Mesh, Ray, Scene, UniversalCamera, Vector3, VertexData } from '@babylonjs/core';
 import { act, createStage } from '@vrtor/stage';
 import { createAir } from './air.js';
 import { ABOUT, INTRO, PLACES, SOURCES, START, STOPS } from './content.js';
 import { orderLand } from './depth.js';
-import { createLand, createLook } from './land.js';
+import { createFeel } from './feel.js';
+import { createLand, createLook, LITE } from './land.js';
 import { createNames } from './names.js';
 import { createNear } from './near.js';
+import { createPuffs } from './puffs.js';
+import { createShade } from './shade.js';
 import { createSky } from './sky.js';
 import { createSound } from './sound.js';
 import { clock, sunAt, sunCode } from './sun.js';
 import './style.css';
+import { createThrow } from './throw.js';
+import { createWind } from './wind.js';
 
 const canvas = document.querySelector('#scene');
 const V = (x, y, z) => new Vector3(x, y, z);
@@ -37,13 +42,31 @@ walker.attachControl(canvas, true);
 
 // ---------------------------------------------------------------- the world
 
-const air = createAir(scene), look = createLook(scene, air), land = createLand(scene, look), names = createNames(scene), sound = createSound();
+const air = createAir(scene), look = createLook(scene, air), shade = createShade(scene, look, LITE), wind = createWind(), land = createLand(scene, look), names = createNames(scene), sound = createSound(wind), puffs = createPuffs(scene, look, wind);
 orderLand(scene);
 const sky = createSky(scene, look);
-let near = null;
+let near = null, thrown = null;
 const inXr = () => stage.inXr();
+const feel = createFeel({ sound, wind, puffs, groundAt: (x, z) => groundNear(x, z), place: () => placeNow(), rig: () => rigNow() });
 const floors = {};
+// what the wind makes a noise in, at each place: [east, up, north, 1 for a tent, how loud]
+const CLOTH = {
+  top: [[0.35, 0.4, 2.95, 0, 1], [1.2, 0.35, 3.7, 0, 0.7], [0.4, 0.1, 1.2, 0, 0.35]], south: [],
+  col: [[-7, 0.7, 8, 1, 1], [9, 0.7, 7, 1, 1], [2, 0.7, 14, 1, 0.8]],
+  kala: [[5.2, 1.9, 3.4, 0, 1], [6.5, 1.2, 6.5, 0, 0.8], [4, 1.2, 6.5, 0, 0.8]],
+  rong: [[8.6, 2.9, -2.2, 0, 1], [12, 1.6, -3, 0, 0.8], [6.6, 1.6, 0.8, 0, 0.8]],
+};
+const REACH = { top: 6.5, south: 8, col: 20, kala: 14, rong: 18 };     // how far round you the Sun's shadows are drawn (m)
 let here = null, floor = null;     // which place, and its floor
+const placeNow = () => ({ id: here, ...PLACES[here ?? 'top'] }), rigNow = () => stage.rig;
+/** The ground's height anywhere near: the very top's own snow, then the place's grid, then on down at the grid's slope. */
+function groundNear(x, z) {
+  const own = here === 'top' ? land.crest?.height(x, z) ?? null : null;
+  if (own !== null) return own;
+  const { half } = land.plan.ground[here ?? 'top'], lim = half - 1.5, cx = Math.min(lim, Math.max(-lim, x)), cz = Math.min(lim, Math.max(-lim, z)), y = heightAt(here ?? 'top', cx, cz);
+  if (cx === x && cz === z) return y;
+  return y + ((y - heightAt(here ?? 'top', cx * 0.75, cz * 0.75)) / (0.25 * Math.hypot(cx, cz))) * Math.hypot(x - cx, z - cz);
+}
 let hour = START.t, running = false, clouds = false, cloudNow = 0;
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -99,7 +122,10 @@ function runDay(dt) {
 
 function floorOf(id) {
   if (floors[id]) return floors[id];
-  const q = land.plan.floors[id], m = new Mesh(`floor-${id}`, scene), vd = new VertexData(), ix = [];
+  let q = land.plan.floors[id];
+  // the mound is for walking round
+  if (id === 'top') { const r = []; for (let i = 0; i < q.length; i += 12) if (Math.hypot((q[i] + q[i + 6]) / 2 - 0.3, ((q[i + 2] + q[i + 8]) / 2 - 2.95) * 0.85) > 0.8) r.push(...q.slice(i, i + 12)); q = r; }
+  const m = new Mesh(`floor-${id}`, scene), vd = new VertexData(), ix = [];
   for (let k = 0; k < q.length / 3; k += 4) ix.push(k, k + 2, k + 1, k, k + 3, k + 2);
   vd.positions = q;
   vd.indices = ix;
@@ -115,7 +141,9 @@ async function setOut(id) {
   const p = PLACES[id];
   await land.show(p.set, land.plan.stops[id].at);
   here = id;
+  if (id === 'top') look.crest = land.crest;
   near.show(id, land.plan);
+  shade.place(0, id === 'top' ? 0.5 : 0, id === 'top' ? 0.8 : 0, REACH[id]);
   names.show(id, land.plan, land.plan.stops[id].at);
   const next = floorOf(id);
   for (const f of Object.values(floors)) f.setEnabled(f === next);
@@ -124,10 +152,10 @@ async function setOut(id) {
     stage.rig.xr.teleportation.addFloorMesh(next);
   }
   floor = next;
-  look.v.wind = p.wind;
+  wind.place(p.ms);
   sky.plume.setEnabled(id !== 'top');
   sky.drift.setEnabled(p.drift);
-  sound.place(p.wind, p.cloth);
+  sound.place(p, CLOTH[id].map(([x, up, z, heavy, loud]) => ({ at: [x, groundNear(x, z) + up, z], heavy, loud })));
 }
 
 // ---------------------------------------------------------------- getting about
@@ -211,12 +239,14 @@ function onFloor(p) {
 }
 
 const keys = new Set();
-addEventListener('keydown', (e) => { if (!e.target.closest?.('button')) keys.add(e.key.toLowerCase()); });
+addEventListener('keydown', (e) => { if (e.target.closest?.('button')) return; keys.add(e.key.toLowerCase()); if (e.key.toLowerCase() === 'f' && !e.repeat && !e.metaKey && !e.ctrlKey) thrown?.toss(); });
 addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
 let wheelPush = 0, glide = null, down = null, mouse = null;
 canvas.addEventListener('wheel', (e) => { wheelPush -= Math.sign(e.deltaY) * 0.4; e.preventDefault(); }, { passive: false });
-canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; sound.start(); });
+canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; });
+// a browser plays nothing until the page has been clicked or a key pressed, anywhere on it
+for (const k of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(k, () => sound.start(), { capture: true, passive: true });
 canvas.addEventListener('pointermove', (e) => { mouse = e; });
 canvas.addEventListener('pointerleave', () => { mouse = null; });
 const rayTo = (e) => {
@@ -253,7 +283,7 @@ function walk(dt) {
   if (k('d', 'arrowright')) mv.addInPlace(right);
   if (k('a', 'arrowleft')) mv.subtractInPlace(right);
   const p = walker.position;
-  if (mv.lengthSquared() > 0) { mv.normalize().scaleInPlace(1.1 * dt); glide = null; }
+  if (mv.lengthSquared() > 0) { mv.normalize().scaleInPlace(feel.pace() * dt); glide = null; }
   if (wheelPush) {
     const s = Math.sign(wheelPush) * Math.min(Math.abs(wheelPush), 2 * dt);
     mv.addInPlace(tmp.copyFrom(fwd).scaleInPlace(s));
@@ -263,13 +293,13 @@ function walk(dt) {
   if (glide) {
     const l = Math.hypot(glide.x - p.x, glide.z - p.z);
     if (l < 0.05) glide = null;
-    else mv.set(glide.x - p.x, 0, glide.z - p.z).scaleInPlace(Math.min(l, 1.2 * dt) / l);
+    else mv.set(glide.x - p.x, 0, glide.z - p.z).scaleInPlace(Math.min(l, feel.pace() * dt) / l);
   }
   if (mv.lengthSquared() > 0) {
     const { x, z } = mv;
     if (!step(p, mv) && !step(p, mv.set(x, 0, 0)) && !step(p, mv.set(0, 0, z))) { wheelPush = 0; glide = null; }
     const feet = groundAt(p.x, p.z, p.y);
-    if (feet !== null) p.y += (feet + EYE - p.y) * Math.min(1, dt * 8);
+    if (feet !== null) p.y += (feet + EYE + feel.bob - p.y) * Math.min(1, dt * 8);
   }
 }
 
@@ -309,7 +339,7 @@ function content() {
   const spot = here && here !== 'top' ? STOPS.find((q) => q.at === here) : null;
   if (topic === 'places') return { kicker: INTRO.kicker, title: 'Where to stand', choices: places, actions: [act('Back', () => { topic = 'intro'; stage.render(); })] };
   return {
-    kicker: spot?.kicker ?? INTRO.kicker, title: spot ? p.name : INTRO.title, body: (spot ?? INTRO).text, fact: (spot ?? INTRO).fact, source: readout(),
+    kicker: spot?.kicker ?? INTRO.kicker, title: spot ? p.name : INTRO.title, body: (spot ?? INTRO).text + (inXr() ? (placeNow().stony ? ' Squeeze the grip to pick up a stone, and throw it.' : ' Squeeze the grip to pick up snow, and throw it.') : ''), fact: (spot ?? INTRO).fact, source: readout(),
     actions: [act('Take the tour', () => travel(0), { primary: true }), ...(small ? [act('Places', () => { topic = 'places'; stage.render(); })] : []), act('About', () => { topic = 'about'; stage.render(); })],
     choices: small ? [] : places,
   };
@@ -325,14 +355,16 @@ const toggles = () => [
   ...(high(here ?? 'top') ? [act('Clouds', () => { clouds = !clouds; stage.render(); }, { pressed: clouds })] : []),
   act(sound.on ? 'Sound off' : 'Sound on', () => { sound.set(!sound.on); sound.start(); stage.render(); }),
 ];
-const bar = () => [...TIMES.map(([n, t]) => act(n, pickHour(t), { pressed: sameHour(t) })), ...toggles()];
+const bar = () => [act(placeNow().stony ? 'Throw a stone' : 'Throw snow', () => thrown?.toss()), ...TIMES.map(([n, t]) => act(n, pickHour(t), { pressed: sameHour(t) })), ...toggles()];
 const tools = () => [...TIMES.filter((t) => t[0] !== 'Morning').map(([n, t]) => act(n, pickHour(t))), ...toggles().slice(0, 3)];
 
+// bare hands would freeze
+const GLOVES = { base: Color3.FromHexString('#15161a'), fresnel: Color3.FromHexString('#4a4d55'), fingerColor: Color3.FromHexString('#1d1e23'), tipFresnel: Color3.FromHexString('#4a4d55') };
 let entered = false;
 const stage = createStage({
   code: 'peak', scene, engine, content, bar, tools,
-  hint: () => 'Drag to look · WASD or tap the snow to walk · point at a mountain for its name',
-  xr: () => ({ floorMeshes: floor ? [floor] : [], start: { position: V(START.stand[0], heightAt('top', ...START.stand), START.stand[1]), lookAt: V(20, 0, -50) } }),
+  hint: () => `Drag to look · WASD or tap to walk · F throws ${placeNow().stony ? 'a stone' : 'snow'} · point at a mountain for its name`,
+  xr: () => ({ walk: { speed: () => feel.pace() * 1.15 }, handColors: GLOVES, floorMeshes: floor ? [floor] : [], start: { position: V(START.stand[0], heightAt('top', ...START.stand), START.stand[1]), lookAt: V(20, 0, -50) } }),
   clip: { minZ: 0.06, maxZ: 900000 },
   onEnter: (rig) => {
     entered = true;
@@ -365,6 +397,12 @@ scene.onBeforeRenderObservable.add(() => {
   if (running && !moving) runDay(dt);
   else if (coming && !moving && air.step(airFor(coming), 8)) { pointSun(coming); coming = null; takeLight(); }
   v.time = (v.time + dt) % 3600;
+  wind.step(dt);
+  v.wind = PLACES[here ?? 'top'].wind * Math.min(1.35, 0.35 + 0.65 * wind.ratio);
+  v.blown = wind.blown;
+  shade.step(true);
+  if (here && !moving) { feel.step(dt, scene.activeCamera ?? walker, inXr()); thrown?.step(dt); }
+  puffs.step(dt);
   cloudNow += (Number(clouds) - cloudNow) * Math.min(1, dt * 1.2);
   if (Math.abs(clouds - cloudNow) < 0.004) cloudNow = Number(clouds);
   v.cloudOn = cloudNow;
@@ -381,6 +419,7 @@ stage.start((async () => {
   await land.open();
   stage.progress('10%');
   near = createNear(scene, look, await land.picture('rock.webp', { wrap: true }));
+  thrown = createThrow({ scene, near, shade, wind, sound, puffs, feel, ground: groundNear, place: placeNow, rig: rigNow, inXr, camera: () => scene.activeCamera });
   stage.progress('30%');
   const first = new URLSearchParams(location.search).get('at');
   const spot = PLACES[first] && first !== 'top' ? STOPS.find((q) => q.at === first) : START;
@@ -396,7 +435,7 @@ engine.runRenderLoop(() => scene.render());
 
 {
   window.__vr = {
-    scene, engine, stage, walker, land, look, air, names, sky, STOPS, PLACES, START,
+    scene, engine, stage, walker, sound, wind, feel, thrown: () => thrown, land, look, air, names, sky, STOPS, PLACES, START,
     stop: travel, go, visit, setHour,
     view: (az, el, fov) => { walker.rotation.set(-el * D, az * D, 0); if (fov) walker.fov = fov; },
     clouds: (on) => { clouds = on; cloudNow = Number(on); },

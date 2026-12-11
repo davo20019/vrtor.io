@@ -82,7 +82,7 @@ function viewportScalingSupported() {
  * `floorMeshes` are where teleport can land; `start` is where the viewer
  * stands on entering ({ position: Vector3 on the floor, lookAt: Vector3 }).
  * `maxResolution` caps the eye buffer for heavy scenes; `foveation` sets the default
- * edge softening. `walk: false` leaves the left stick to teleport as well (no thumbstick walking).
+ * edge softening. `walk: false` leaves the left stick to teleport as well (no thumbstick walking); `walk: { speed }` sets how fast it walks (m/s, or a function).
  * `near: false` turns off touching things with a fingertip, for a subject with thousands of meshes and none that can be
  * touched: Babylon tests them all, every frame, for each hand. `handColors` recolours the tracked hands
  * ({ base, fresnel, fingerColor, tipFresnel }, Babylon's customColors); `ownHands: true` draws none, for a subject that draws its own. For comparing on the headset: `?fov=0..1`, `?res=1..1.5` pins the resolution.
@@ -289,7 +289,7 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
   const inXr = () => base.state === WebXRState.IN_XR;
   // Sitting, lying down, one hand (comfort.js).
   const comfort = createComfort(scene, xr, { fade, walk });
-  if (walk) enableWalking(scene, xr, { floorMeshes, inXr, comfort });
+  if (walk) enableWalking(scene, xr, { floorMeshes, inXr, comfort, speed: walk.speed });
 
   // Analytics (the page's gtag, when it has one): time in the headset, per subject page.
   let enteredAt = 0;

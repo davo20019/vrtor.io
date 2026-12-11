@@ -27,6 +27,8 @@ Python with rasterio, numpy, scipy, pillow, opencv, pyproj; `basisu` for the KTX
 6. `mesh.py`: triangles, as fine as can be seen from each place and no finer, left out where the place cannot see them; where each name
    shows from; the floors; packed by `pack.py`. Then `ground.py`: heights near each place for standing things on.
 7. `pictures.py`: the KTX2 files, and the patches' normals (blue: where boots have gone).
+8. `summit.py`, then `cloth.py` in Blender (`blender -b -P cloth.py`): the snow, flags and scarves on the very top (below).
+
 `check.py` prints the named peaks' heights in the data beside the surveyed ones.
 
 ## Size
@@ -40,9 +42,33 @@ edges in steps.
 - **Estimated**: the top few metres (the 4 m heights blur the crest: its line is the data's, its 2 m width and the drop on each side are from
   photographs; the top is set to the survey); the sky (single scattering, with an even glow for the rest); how thick the haze is.
 - **Made up**: rock and snow detail under 4 m, the footprints, flags, scarves, pole, ropes, tents, bottles, stones, clouds, the snow blowing off
-  the top, the wind, the breath, the flutes on the Kangshung side close by.
+  the top, the wind and every sound, the flutes on the Kangshung side close by.
 - South Summit, South Col and Kala Patthar stand where the maps have them. The Rongbuk stop is on the glacier's moraine, 12 km from the top, not
   at the monastery or the base camp.
+
+## The very top
+The last 8 m by 16 m has its own ground and its own flags, shaped from climbers' photographs: ten on Wikimedia Commons (category "Summit of
+Mount Everest"), by different climbers in different years, looked at and not copied. What they agree on is what's here:
+
+| In the photographs | Here |
+| --- | --- |
+| A low mound of snow and cloth, no cairn | `summit.py`: a mound at the north end of the crest, trailing off along it |
+| A thin dark pole that leans, or none; the 2020 survey's beacon is in 2020's pictures only | a thin dark leaning pole |
+| Mostly white and cream scarves, with strings of flags, half sunk in snow and trailing down the ridge | 206 pieces, dropped and folded by Blender's cloth solver (`cloth.py`), then sunk, faded and frosted |
+| Thin ropes lying on the snow | two |
+| The crest trodden all over, crusted at the sides | 1,700 boot prints and wind ridges, in `crest.webp` (normals, and how hollow) |
+
+Near things cast shadows (`shade.js`: one depth picture from the Sun), and the hollows between folds and prints are darker (worked out in Blender).
+
+## Wind, sound, weight
+- **Wind** (`wind.js`): one wind for everything. Its gusts move the flags, the blown snow, the sound and the hands together. Its usual speed at each
+  place is `ms` in content.js: 9 m/s on top, a day people would climb on.
+- **Sound** (`sound.js`, `dsp.js`): all of it made by the browser, none recorded. Wind past the ears by which way you face it, flags that snap where they
+  are, tents, boots on dry snow or stones, your own breath, and now and then ice coming down far off, late by its distance (318 m/s at -25 °C).
+- **Weight** (`throw.js`): a handful of snow or a stone falls at 9.765 m/s² on top (9.780 at sea level there), through air of 0.475 kg/m³, across the
+  wind that's blowing.
+- **Walking** (`feel.js`): slower the higher you are, slower still as you tire; breath follows. The speeds are judged, not measured.
+- You can't fall. Nothing shakes the view: that makes people sick in a headset.
 
 ## Not used
 NASA's HMA 8 m heights (behind a sign-in), ALOS AW3D30, EOX Sentinel-2 cloudless (fetched: seams, lilac snow).

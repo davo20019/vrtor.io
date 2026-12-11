@@ -12,8 +12,8 @@ const STEP = 0.45;
 /** How far below the eyes to look for the floor (m). */
 const REACH = 4;
 
-/** `floorMeshes`: the floors teleport starts with (later ones come through its addFloorMesh). With the left hand only, its stick teleports and turns instead (comfort.js). */
-export function enableWalking(scene, xr, { floorMeshes = [], inXr, comfort = null }) {
+/** `floorMeshes`: the floors teleport starts with (later ones come through its addFloorMesh). With the left hand only, its stick teleports and turns instead (comfort.js). `speed`: top speed (m/s), or a function returning it. */
+export function enableWalking(scene, xr, { floorMeshes = [], inXr, comfort = null, speed: top = SPEED }) {
   const teleport = xr.teleportation;
   if (!teleport) return;
   // The floors teleport knows, kept in step with it.
@@ -59,7 +59,7 @@ export function enableWalking(scene, xr, { floorMeshes = [], inXr, comfort = nul
     f.normalize();
     const right = new Vector3(f.z, 0, -f.x);
     // Ramp in past the dead zone, so a small push is a slow step.
-    const speed = SPEED * Math.min(1, (tilt - DEADZONE) / (1 - DEADZONE));
+    const speed = (typeof top === 'function' ? top() : top) * Math.min(1, (tilt - DEADZONE) / (1 - DEADZONE));
     const move = f.scale(-y / tilt).add(right.scale(x / tilt)).scale(speed * dt);
     const pos = camera.position;
     const here = groundAt(pos.x, pos.z, pos.y);

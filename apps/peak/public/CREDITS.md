@@ -7,5 +7,5 @@
 | Colours of the land | Sentinel-2 L2A, from AWS open data. Contains modified Copernicus Sentinel data 2023 to 2025 | Copernicus Sentinel data licence (free use with this notice) |
 | Grain of the rock, snow and stones | marble_cliff_05, snow_02, gray_rocks, from Poly Haven | CC0 |
 | Where the Sun stands, the light, the shadows, the colours of the air | Worked out by VRtor | |
-| Snow at your feet, footprints, flags, ropes, pole, tents, bottles, stones, clouds, blowing snow | Made up by VRtor | |
-| Wind, breath and flapping flags | Synthesised by VRtor in the browser | |
+| Snow at your feet, footprints, flags, scarves, ropes, pole, tents, bottles, stones, clouds, blowing snow | Made up by VRtor | |
+| Wind, flags, tents, footsteps, breath, falling ice | Synthesised by VRtor in the browser | |

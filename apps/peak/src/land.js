@@ -1,9 +1,10 @@
 // The mountains: heights from satellites (assets-src/peak), cut into triangles only as fine as you can see from each
 // place; a satellite's colours; and the hour's light and shadow, one picture for the whole day.
-import { Constants, Effect, KhronosTextureContainer2, Mesh, RawTexture, ShaderMaterial, Texture, ToHalfFloat, TransformNode, Vector3, VertexData } from '@babylonjs/core';
+import { Constants, Effect, KhronosTextureContainer2, Mesh, RawTexture, ShaderMaterial, Texture, ToHalfFloat, TransformNode, Vector3, Vector4, VertexData } from '@babylonjs/core';
 import { TEXTURE_SPREAD } from '@vrtor/xr-shell';
 import { AIR } from './air.js';
 import { DEPTH, ORDER } from './depth.js';
+import { SHADE } from './shade.js';
 
 /** A headset of its own (not one on a PC) draws the same picture with fewer looks at each texture. `?lite` tries it anywhere. */
 export const LITE = /OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent) || new URLSearchParams(location.search).has('lite');
@@ -47,10 +48,17 @@ uniform mat4 world;
 uniform mat4 viewProjection;
 uniform vec3 landAt;
 varying vec3 vP;
+#ifdef CREST
+attribute float sky;
+varying float vSky;
+#endif
 ${DEPTH}
 void main() {
   vec4 w = world * vec4(position, 1.0);
   vP = w.xyz - landAt;
+#ifdef CREST
+  vSky = sky;
+#endif
 #ifdef NEARLAND
   gl_Position = nearDepth(viewProjection * w);
 #else
@@ -71,10 +79,16 @@ uniform vec3 sBox;
 #if DETAIL > 0
 uniform sampler2D rockTex;
 #endif
-#if DETAIL > 2
+#if DETAIL > 1 || defined(CREST)
 uniform sampler2D snowTex;
 uniform float time;
 uniform float wind;
+uniform float blown;
+#endif
+#ifdef CREST
+uniform sampler2D crestTex;
+uniform vec4 crestBox;
+varying float vSky;
 #endif
 uniform vec3 cBox;
 uniform vec3 nBox;
@@ -82,6 +96,10 @@ uniform float shine;
 ${AIR}
 ${LIGHT}
 #include<peakCloud>
+#ifdef NEARLAND
+uniform vec3 landAt;
+${SHADE}
+#endif
 #define SPREAD ${TEXTURE_SPREAD.toFixed(3)}
 float hash2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 void main() {
@@ -120,7 +138,7 @@ void main() {
   vec3 macro = vec3(0.5);
   if (fade > 0.01) macro = textureGrad(rockTex, big * S1, bx * S1, by * S1).rgb;
   vec3 own = c / max(lum, 0.02);
-  vec3 rockTint = mix(vec3(0.165, 0.145, 0.130), mix(vec3(1.0), clamp(own, 0.75, 1.35), 0.55) * 0.150, 0.5);
+  vec3 rockTint = mix(vec3(0.200, 0.178, 0.158), mix(vec3(1.0), clamp(own, 0.75, 1.35), 0.55) * 0.185, 0.5);
 #if DETAIL > 1
   const float S2 = 1.0 / 21.0;
   vec3 rx = vec3(0.5), ry = vec3(0.5), rz = vec3(0.5);
@@ -140,7 +158,18 @@ void main() {
   float edge = (macro.b - 0.5) * 0.45 + (n.y - 0.7) * 0.10;
 #endif
   snowy = smoothstep(0.34, 0.50, lum + edge * fade);
-  vec3 rock = rockTint * (0.42 + 1.16 * fine) * (0.72 + 0.56 * macro.b);
+  vec3 rock = rockTint * (0.60 + 0.80 * fine) * (0.80 + 0.40 * macro.b);
+#if DETAIL > 1 && !defined(STONY)
+  // the limestone's beds, tipped gently north; and the Yellow Band through Everest, a little above 8,200 m
+  float bed = h8 + 0.16 * m.y + 11.0 * (macro.r - 0.5);
+  float beds = smoothstep(7900.0, 8350.0, h8) * smoothstep(0.35, 0.65, macro.b);
+  rock *= 1.0 + beds * (0.13 * sin(bed * 0.62 + 5.0 * macro.g) * (1.0 - smoothstep(1.0, 4.0, fwidth(bed))) + 0.13 * sin(bed * 0.17 + 1.3 + 3.0 * macro.b));
+  rock *= mix(vec3(1.0), vec3(1.30, 1.08, 0.74), 0.75 * smoothstep(8185.0, 8235.0, h8 + 22.0 * (macro.g - 0.5)) * (1.0 - smoothstep(8460.0, 8530.0, h8 + 22.0 * (macro.g - 0.5))) * (1.0 - smoothstep(2600.0, 3400.0, length(m))));
+#endif
+#ifdef FOOT
+  // all snow where people stand
+  snowy = max(snowy, (1.0 - smoothstep(22.0, 60.0, dist)) * smoothstep(0.45, 0.70, flatN.y));
+#endif
 #ifdef COLGROUND
   // the South Col is swept by the wind: bare stones, with old snow between
   if (dist < 115.0) {
@@ -163,6 +192,17 @@ void main() {
 #if DETAIL > 1
   vec2 qx = rx.rg * 2.0 - 1.0, qz = rz.rg * 2.0 - 1.0, qy = ry.rg * 2.0 - 1.0;
   n += (vec3(0.0, qx.y, qx.x) * w.x + vec3(qz.x, qz.y, 0.0) * w.z + vec3(qy.x, 0.0, qy.y) * w.y) * bump * 1.1;
+  // the wind's work on snow farther off: ridges and ripples tens of metres long
+  float worn = snowy * (1.0 - smoothstep(900.0, 3000.0, dist)) * smoothstep(6.0, 60.0, dist);
+  if (worn > 0.01) {
+    vec2 su = vec2(vP.x * 0.36 + vP.z * 0.06, vP.z * 0.85 - vP.x * 0.1) / 17.0, sx = vec2(dx.x * 0.36 + dx.z * 0.06, dx.z * 0.85 - dx.x * 0.1) / 17.0, sy = vec2(dy.x * 0.36 + dy.z * 0.06, dy.z * 0.85 - dy.x * 0.1) / 17.0;
+    vec3 sg = textureGrad(snowTex, su, sx, sy).rgb;
+#ifndef LITE
+    sg = mix(sg, textureGrad(snowTex, su.yx * 0.27 + 0.4, sx.yx * 0.27, sy.yx * 0.27).rgb, 0.5);
+#endif
+    n += vec3(sg.r - 0.5, 0.0, sg.g - 0.5) * 1.5 * worn;
+    c *= mix(1.0, 0.84 + 0.30 * sg.b, worn);
+  }
 #endif
 #if DETAIL > 2
 #ifdef STONY
@@ -175,7 +215,7 @@ void main() {
 #else
   float patchy = textureGrad(rockTex, vP.xz / 47.0, dx.xz / 47.0, dy.xz / 47.0).b;
 #endif
-  c = mix(c, rockTint * 1.35 * (0.35 + 0.95 * s1.b) * (0.45 + 0.85 * s2.b) * (0.75 + 0.5 * patchy), stony);
+  c = mix(c, rockTint * 1.12 * (0.35 + 0.95 * s1.b) * (0.45 + 0.85 * s2.b) * (0.75 + 0.5 * patchy), stony);
 #else
   // underfoot: wind-packed snow, ridged across the wind
   float near = (1.0 - smoothstep(30.0, 160.0, dist)) * snowy;
@@ -205,13 +245,29 @@ void main() {
     float e = pow(sq.x + sq.y + 1e-6, 0.3333), w2 = fwidth(e) + 0.12, on = step(r0, step_ * 1.1) * smoothstep(0.0, 0.25, step_);
     float dent = smoothstep(1.0 + w2, 1.0 - w2, e) * on, rim = smoothstep(0.55, 0.95, e) * smoothstep(1.35, 1.0, e) * on;
     float cleat = smoothstep(-0.2, 0.2, sin(q.y * 190.0)) * dent * smoothstep(0.35, 0.1, w2);
-    n.xz -= normalize(sole + 1e-4) * rim * 0.9;
-    c *= 1.0 - 0.24 * dent - 0.10 * cleat;
+    n.xz -= normalize(sole + 1e-4) * rim * 0.6;
+    c *= 1.0 - 0.14 * dent - 0.06 * cleat;
   }
 #endif
 #endif
 #endif
   n = normalize(n);
+#endif
+#ifdef CREST
+  // the very top: its own bumps, trodden and wind-cut (assets-src/peak/summit.py)
+  vec2 cu = (vP.xz - crestBox.xy) * crestBox.zw;
+  vec3 k = texture2D(crestTex, cu, -0.4).rgb;
+  vec2 lean = k.rg * 2.0 - 1.0;
+  lean /= sqrt(max(0.06, 1.0 - dot(lean, lean)));
+  vec2 gx_ = dFdx(vP.xz) * SPREAD, gy_ = dFdy(vP.xz) * SPREAD;
+  vec3 crust = textureGrad(snowTex, vP.xz / 0.62, gx_ / 0.62, gy_ / 0.62).rgb;
+  float close = 1.0 - smoothstep(2.0, 7.0, dist);
+  n = normalize(vec3(flatN.x / flatN.y + lean.x + (crust.r - 0.5) * 0.55 * close, 1.0, flatN.z / flatN.y + lean.y + (crust.g - 0.5) * 0.55 * close));
+  float hollow = k.b * 2.0 - 1.0;
+  snowy = 1.0;
+  c = vec3(0.905, 0.920, 0.940) * (1.0 - 0.22 * max(0.0, hollow) + 0.05 * max(0.0, -hollow)) * mix(1.0, 0.90 + 0.20 * crust.b, close);
+  // hollows are bluer: light goes farther through the snow to leave them
+  c *= mix(vec3(1.0), vec3(0.93, 0.975, 1.03), max(0.0, hollow));
 #endif
   // sunlight: is the Sun over this spot's skyline yet?
 #ifdef SHADOWS
@@ -230,15 +286,27 @@ void main() {
   // snow lets light in and out again: its shaded side is never hard
   float soft = 0.22 * snowy;
   nl = max(0.0, (nl + soft) / (1.0 + soft)) * smoothstep(-0.24, 0.14, dot(flatN, sunDir));
-  vec3 day = sun * nl * lit;
+  float open = 1.0, shaded = 1.0;
+#ifdef CREST
+  open = vSky;
+#endif
+#ifdef NEARLAND
+  if (dist < 70.0) shaded = mix(0.06, 1.0, nearShade(vP + landAt, flatN));
+#endif
+  vec3 day = sun * nl * lit * shaded;
   // with the Sun low, shade is lit by the whole bright sky and the peaks still in the Sun
   vec3 amb = skylight(n, sun * (0.35 + 0.65 * lit)) * (1.0 + 1.7 * (1.0 - lit) * (1.0 - smoothstep(0.0, 0.35, sunDir.y)));
-  vec3 col = c * (day + amb * mix(vec3(1.0), vec3(0.90, 0.98, 1.08), snowy));
+#ifdef CREST
+  // snow all round throws the Sun into its own hollows
+  amb += sun * lit * (0.085 + 0.06 * max(0.0, sunDir.y));
+#endif
+  vec3 col = c * (day + amb * open * mix(vec3(1.0), vec3(0.90, 0.98, 1.08), snowy));
+  lit *= shaded;
   // toward the Sun, snow throws light forward
   vec3 look = toP / dist;
   float ahead = max(0.0, dot(look, sunDir));
   col += sun * lit * snowy * pow(ahead, 5.0) * 0.16 * smoothstep(-0.05, 0.25, dot(n, sunDir));
-#if DETAIL > 2
+#if DETAIL > 2 || defined(CREST)
   // glints: facets big enough to hold still, only near your feet
   float by_ = (1.0 - smoothstep(1.8, 5.0, dist)) * snowy * lit;
   if (by_ > 0.01) {
@@ -252,15 +320,14 @@ void main() {
   // spindrift: snow running low over the ground
 #ifndef STONY
   if (wind > 0.01 && dist < 90.0) {
-    vec2 f = vec2(vP.x * 0.05 - time * 1.1, vP.z * 0.22 + vP.x * 0.01);
-#ifdef LITE
-    float a = textureLod(snowTex, f, 2.0).b;
-    a *= a;
-#else
-    float a = texture2D(snowTex, f).b * texture2D(snowTex, f * vec2(1.7, 2.3) + vec2(time * -0.7, 0.2)).b;
+    // in long soft sheets that twist as they go
+    vec2 f = vec2(vP.x * 0.030 - blown * 0.034, vP.z * 0.13 + vP.x * 0.02 + 0.06 * sin(vP.x * 0.5 - blown * 0.3));
+    float a = texture2D(puffTex, f).r;
+#ifndef LITE
+    a = a * 0.6 + 0.4 * texture2D(puffTex, f * vec2(2.3, 2.9) - vec2(blown * 0.03, 0.2)).r;
 #endif
-    float run = smoothstep(0.22, 0.50, a) * wind * (1.0 - smoothstep(12.0, 90.0, dist)) * smoothstep(0.35, 0.8, flatN.y);
-    col = mix(col, (sun * (0.35 + 0.45 * lit) + amb) * 0.92, run * 0.42);
+    float run = smoothstep(0.50, 0.78, a) * wind * (1.0 - smoothstep(12.0, 90.0, dist)) * smoothstep(0.35, 0.8, flatN.y);
+    col = mix(col, (sun * (0.35 + 0.45 * lit) + amb) * 0.92, run * 0.40 * smoothstep(1.0, 5.0, dist));
   }
 #endif
 #endif
@@ -297,15 +364,16 @@ vec3 cloudOver(vec3 col, vec3 p, vec3 sun) {
 }
 `;
 
-const PLAIN = ['world', 'viewProjection', 'landAt', 'cBox', 'nBox', 'sBox', 'shine', 'time', 'wind', 'sunDir', 'sunSide', 'sunUp', 'shadeOn', 'eyeAt', 'exposure', 'sunHigh', 'sunLow', 'skyUp', 'skySide', 'sunS', 'evening', 'cloudOn', 'cloudDrift'];
-export const SHARED = ['sunDir', 'sunSide', 'sunUp', 'shadeOn', 'eyeAt', 'exposure', 'sunHigh', 'sunLow', 'skyUp', 'skySide', 'sunS', 'evening', 'cloudOn', 'cloudDrift', 'landAt', 'time', 'wind', 'shine'];
+const PLAIN = ['world', 'viewProjection', 'landAt', 'cBox', 'nBox', 'sBox', 'shine', 'time', 'wind', 'blown', 'shadeAt', 'shadeR', 'crestBox', 'sunDir', 'sunSide', 'sunUp', 'shadeOn', 'eyeAt', 'exposure', 'sunHigh', 'sunLow', 'skyUp', 'skySide', 'sunS', 'evening', 'cloudOn', 'cloudDrift'];
+export const SHARED = ['sunDir', 'sunSide', 'sunUp', 'shadeOn', 'eyeAt', 'exposure', 'sunHigh', 'sunLow', 'skyUp', 'skySide', 'sunS', 'evening', 'cloudOn', 'cloudDrift', 'landAt', 'time', 'wind', 'shine', 'blown', 'shadeAt', 'shadeR'];
 
-const SAMPLERS = ['skyTex', 'veilTex', 'shadeTex', 'puffTex'];
+const SAMPLERS = ['skyTex', 'veilTex', 'shadeTex', 'puffTex', 'sunTex'];
+export const SHADE_SIZE = `#define SHADE_SIZE ${LITE ? '1024.0' : '2048.0'}`;
 /** A material for anything outdoors that isn't the land. */
 export function outdoor(scene, look, name, vertex, fragment, { attributes = ['position'], uniforms = [], samplers = [], defines = [] } = {}) {
   Effect.ShadersStore[`${name}VertexShader`] = vertex;
   Effect.ShadersStore[`${name}FragmentShader`] = fragment;
-  return look.look(new ShaderMaterial(name, scene, { vertex: name, fragment: name }, { attributes, uniforms: ['world', 'viewProjection', 'view', 'projection', ...SHARED, ...uniforms], samplers: [...SAMPLERS, ...samplers], defines: [...LITE_ON, ...defines] }));
+  return look.look(new ShaderMaterial(name, scene, { vertex: name, fragment: name }, { attributes, uniforms: ['world', 'viewProjection', 'view', 'projection', ...SHARED, ...uniforms], samplers: [...SAMPLERS, ...samplers], defines: [...LITE_ON, SHADE_SIZE, ...defines] }));
 }
 
 /** What every outdoor shader is told: `look(material)` signs one up. */
@@ -314,7 +382,7 @@ export function createLook(scene, air) {
   const v = {
     sunDir: new Vector3(0, 1, 0), sunSide: new Vector3(1, 0, 0), sunUp: new Vector3(0, 1, 0), landAt: new Vector3(), eyeAt: new Vector3(),
     sunHigh: new Vector3(1, 1, 1), sunLow: new Vector3(1, 1, 1), skyUp: new Vector3(), skySide: new Vector3(),
-    shadeOn: 0, exposure: 1, sunS: 1, evening: 0, cloudOn: 0, time: 0, wind: 0.5, shine: 1,
+    shadeOn: 0, exposure: 1, sunS: 1, evening: 0, cloudOn: 0, time: 0, wind: 0.5, shine: 1, blown: 0, shadeAt: new Vector3(), shadeR: 8,
   };
   const drift = { x: 0, y: 0 };
   // cloud and snow noise, made here: it tiles
@@ -351,6 +419,7 @@ export function createLook(scene, air) {
       m.setTexture('veilTex', air.veil);
       m.setTexture('shadeTex', shadeTex);
       m.setTexture('puffTex', puffTex);
+      if (this.shade) m.setTexture('sunTex', this.shade.rtt);
       mats.push(m);
       return m;
     },
@@ -376,8 +445,8 @@ export function createLook(scene, air) {
     },
     push() {
       for (const m of mats) {
-        for (const k of ['sunDir', 'sunSide', 'sunUp', 'landAt', 'eyeAt', 'sunHigh', 'sunLow', 'skyUp', 'skySide']) m.setVector3(k, v[k]);
-        for (const k of ['shadeOn', 'exposure', 'sunS', 'evening', 'cloudOn', 'time', 'wind', 'shine']) m.setFloat(k, v[k]);
+        for (const k of ['sunDir', 'sunSide', 'sunUp', 'landAt', 'eyeAt', 'sunHigh', 'sunLow', 'skyUp', 'skySide', 'shadeAt']) m.setVector3(k, v[k]);
+        for (const k of ['shadeOn', 'exposure', 'sunS', 'evening', 'cloudOn', 'time', 'wind', 'shine', 'blown', 'shadeR']) m.setFloat(k, v[k]);
         m.setVector2('cloudDrift', drift);
       }
     },
@@ -386,6 +455,58 @@ export function createLook(scene, air) {
 
 Effect.ShadersStore.peakLandVertexShader = VERTEX;
 Effect.ShadersStore.peakLandFragmentShader = FRAGMENT;
+
+/** The very top's own file: numbers relative to where its visitors stand; `box` in the land's. */
+async function loadCrest(at) {
+  const packed = await fetch(`${DATA}summit.bin`);
+  const b = await new Response(packed.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o = 4 + n;
+  const part = (key, T) => new T(b.slice(o + head[key][0], o + head[key][0] + head[key][1] * T.BYTES_PER_ELEMENT));
+  const points = (key) => { const q = part(key, Uint16Array), h = head[`${key}Box`], p = new Float32Array(q.length); for (let i = 0; i < q.length; i++) p[i] = h[i % 3] + (q[i] / 65535) * h[3 + (i % 3)]; return p; };
+  const unit = (key) => Float32Array.from(part(key, Uint8Array), (v) => v / 255);
+  const g = head.ground, hs = part('heights', Int16Array);
+  return {
+    box: [g.box[0] + at[0], g.box[1] + at[0], g.box[2] + at[2], g.box[3] + at[2]],
+    snow: points('snow'), snowIx: part('snowIx', Uint16Array), snowSky: unit('snowSky'),
+    cloth: points('cloth'), clothIx: part('clothIx', Uint16Array), clothNor: Float32Array.from(part('clothNor', Int8Array), (v) => v / 127),
+    clothCol: Float32Array.from(unit('clothCol'), (v) => v * v), clothUv: part('clothUv', Uint8Array), clothSky: unit('clothSky'), clothFrost: unit('clothFrost'),
+    pole: head.pole, tie: head.tie,
+    /** The snow's height at a place (metres east and north of where you stand), or null off the edge of it. */
+    height(x, z) {
+      const u = (x - g.box[0]) / g.c, w = (z - g.box[2]) / g.c, i = Math.floor(u), j = Math.floor(w), rows = hs.length / g.w;
+      if (i < 0 || j < 0 || i >= g.w - 1 || j >= rows - 1) return null;
+      const a = u - i, c = w - j, k = j * g.w + i;
+      return ((hs[k] * (1 - a) + hs[k + 1] * a) * (1 - c) + (hs[k + g.w] * (1 - a) + hs[k + g.w + 1] * a) * c) / 2000;
+    },
+  };
+}
+
+/** Takes a box out of the ground, for the very top's own snow to fill. */
+function cutOut(pos, index, mid, [x0, x1, z0, z1]) {
+  const p = Array.from(pos), ix = [], at = (i) => [p[i * 3] + mid[0], p[i * 3 + 1] + mid[1], p[i * 3 + 2] + mid[2]], lap = 0.02;
+  x0 += lap; x1 -= lap; z0 += lap; z1 -= lap;
+  const keep = (poly, axis, v, s) => {          // the part of it with s * (its coordinate - v) >= 0
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length], da = s * (a[axis] - v), db = s * (b[axis] - v);
+      if (da >= 0) out.push(a);
+      if (da * db < 0) { const t = da / (da - db); out.push(a.map((q, k) => q + (b[k] - q) * t)); }
+    }
+    return out;
+  };
+  for (let t = 0; t < index.length; t += 3) {
+    const tri = [at(index[t]), at(index[t + 1]), at(index[t + 2])], xs = tri.map((q) => q[0]), zs = tri.map((q) => q[2]);
+    if (Math.max(...xs) <= x0 || Math.min(...xs) >= x1 || Math.max(...zs) <= z0 || Math.min(...zs) >= z1) { ix.push(index[t], index[t + 1], index[t + 2]); continue; }
+    const between = keep(keep(tri, 0, x0, 1), 0, x1, -1);
+    for (const poly of [keep(tri, 0, x0, -1), keep(tri, 0, x1, 1), keep(between, 2, z0, -1), keep(between, 2, z1, 1)]) {
+      if (poly.length < 3) continue;
+      const first = p.length / 3;
+      for (const q of poly) p.push(q[0] - mid[0], q[1] - mid[1], q[2] - mid[2]);
+      for (let i = 1; i + 1 < poly.length; i++) ix.push(first, first + i, first + i + 1);
+    }
+  }
+  return [new Float32Array(p), new Uint32Array(ix)];
+}
 
 /** Hangs a curtain from a patch's edges, so no light shows where it meets the coarser land round it. */
 function skirt(pos, index, [x0, z0, side], mid) {
@@ -411,7 +532,7 @@ function skirt(pos, index, [x0, z0, side], mid) {
 export function createLand(scene, look) {
   const root = new TransformNode('land', scene);
   const materials = {}, sets = {}, textures = {};
-  let plan = null, outline = null;
+  let plan = null, outline = null, crest = null;
 
   const picture = (file, { wrap = false, aniso = 8 } = {}) => (textures[file] ??= new Promise((done) => {
     const t = new Texture(`${DATA}${file}`, scene, { invertY: false, samplingMode: Texture.TRILINEAR_SAMPLINGMODE, onLoad: () => done(t), onError: (m) => { console.warn('[peak]', file, m); done(t); } });
@@ -420,19 +541,19 @@ export function createLand(scene, look) {
   }));
 
   async function material(id, near) {
-    const key = near ? `${id}+` : id;
+    const key = near ? `${id}+` : id, crest = id === 'crest';
     if (materials[key]) return materials[key];
-    const patch = PATCH[id], ring = patch ? patch[3] : Number(id), [x, y, side] = RING[ring];
-    const detail = patch ? 3 : ring === 0 ? 2 : ring === 1 ? 1 : 0, stony = id === 'kala' || id === 'rong', shadows = ring < 3;
-    const defines = [...LITE_ON, `#define DETAIL ${detail}`, ...(near ? ['#define NEARLAND'] : []), ...(near && id === 'top' ? ['#define FOOT'] : []), ...(near && id === 'col' ? ['#define COLGROUND'] : []), ...(stony ? ['#define STONY'] : []), ...(shadows ? ['#define SHADOWS'] : []), ...(ring === 0 || patch ? ['#define DETAIL_NEAR 700.0', '#define DETAIL_FAR 6000.0'] : ['#define DETAIL_NEAR 9000.0', '#define DETAIL_FAR 26000.0'])];
+    const patch = PATCH[crest ? 'top' : id], ring = patch ? patch[3] : Number(id), [x, y, side] = RING[ring];
+    const detail = crest ? 0 : patch ? 3 : ring === 0 ? 2 : ring === 1 ? 1 : 0, stony = id === 'kala' || id === 'rong', shadows = ring < 3;
+    const defines = [...LITE_ON, SHADE_SIZE, ...(crest ? ['#define CREST'] : []), `#define DETAIL ${detail}`, ...(near ? ['#define NEARLAND'] : []), ...(near && id === 'top' ? ['#define FOOT'] : []), ...(near && id === 'col' ? ['#define COLGROUND'] : []), ...(stony ? ['#define STONY'] : []), ...(shadows ? ['#define SHADOWS'] : []), ...(ring === 0 || patch ? ['#define DETAIL_NEAR 700.0', '#define DETAIL_FAR 6000.0'] : ['#define DETAIL_NEAR 9000.0', '#define DETAIL_FAR 26000.0'])];
     const m = new ShaderMaterial(`land-${key}`, scene, { vertex: 'peakLand', fragment: 'peakLand' }, {
-      attributes: ['position'], uniforms: PLAIN, samplers: ['cTex', 'nTex', 'sTex', 'rockTex', 'snowTex', 'skyTex', 'veilTex', 'shadeTex', 'puffTex'], defines,
+      attributes: crest ? ['position', 'sky'] : ['position'], uniforms: PLAIN, samplers: ['cTex', 'nTex', 'sTex', 'rockTex', 'snowTex', 'skyTex', 'veilTex', 'shadeTex', 'puffTex', ...(near || crest ? ['sunTex'] : []), ...(crest ? ['crestTex'] : [])], defines,
     });
     m.backFaceCulling = true;
     look.look(m);
-    const [c, n, s, rock, snow] = await Promise.all([
-      picture(`c${ring}.ktx2`), picture(patch ? `p_${id}.webp` : `n${ring}.ktx2`), shadows ? picture(`s${ring}.ktx2`, { aniso: 1 }) : null,
-      detail ? picture('rock.webp', { wrap: true }) : null, detail > 2 ? picture(stony ? 'stones.webp' : 'snow.webp', { wrap: true }) : null,
+    const [c, n, s, rock, snow, bumps] = await Promise.all([
+      picture(`c${ring}.ktx2`), picture(patch ? `p_${crest ? 'top' : id}.webp` : `n${ring}.ktx2`), shadows ? picture(`s${ring}.ktx2`, { aniso: 1 }) : null,
+      detail ? picture('rock.webp', { wrap: true }) : null, detail > 1 || crest ? picture(stony ? 'stones.webp' : 'snow.webp', { wrap: true }) : null, crest ? picture('crest.webp') : null,
     ]);
     m.setTexture('cTex', c);
     m.setTexture('nTex', n);
@@ -441,6 +562,7 @@ export function createLand(scene, look) {
     if (s) { m.setTexture('sTex', s); m.setVector3('sBox', new Vector3(x, y, 1 / side)); }
     if (rock) m.setTexture('rockTex', rock);
     if (snow) m.setTexture('snowTex', snow);
+    if (bumps) m.setTexture('crestTex', bumps);
     return (materials[key] = m);
   }
 
@@ -449,6 +571,7 @@ export function createLand(scene, look) {
     const packed = await fetch(`${DATA}${name === 'top' ? 'terrain.bin' : `terrain-${name}.bin`}`);
     const data = await new Response(packed.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     const ids = [...new Set(chunks.map((c) => c[0]))];
+    if (name === 'top') crest = await loadCrest(plan.stops.top.at);
     await Promise.all(ids.map((id) => material(id, id === name)));
     const at = plan.stops[name].at;
     const group = new TransformNode(`set-${name}`, scene);
@@ -464,6 +587,7 @@ export function createLand(scene, look) {
       if (name === 'top' && (id === '0' || id === 'top')) for (let i = 0; i < verts; i += 3) points.push(pos[i * 3] + mid[0], pos[i * 3 + 1] + mid[1], pos[i * 3 + 2] + mid[2]);
       let index = big ? new Uint32Array(data, iAt, tris * 3) : new Uint16Array(data, iAt, tris * 3);
       for (let i = 0, next = 0; i < index.length; i++) { const v = next - index[i]; index[i] = v; if (v === next) next++; }
+      if (id === 'top') [pos, index] = cutOut(pos, index, mid, crest.box);
       if (id === name) [pos, index] = skirt(pos, index, PATCH[id], mid);
       const mesh = new Mesh(`${name}-${id}`, scene), vd = new VertexData();
       vd.positions = pos;
@@ -476,6 +600,21 @@ export function createLand(scene, look) {
       mesh.alphaIndex = order[id] + Math.min(0.9, Math.hypot(mid[0] - at[0], mid[2] - at[2]) / 600000);
       mesh.freezeWorldMatrix();
     }
+    if (name === 'top') {
+      const at0 = plan.stops.top.at, mesh = new Mesh('crest', scene), vd = new VertexData(), m = await material('crest', true);
+      vd.positions = crest.snow;
+      vd.indices = crest.snowIx;
+      vd.applyToMesh(mesh);
+      mesh.setVerticesData('sky', crest.snowSky, false, 1);
+      mesh.position.set(...at0);
+      mesh.parent = group;
+      m.setVector4('crestBox', new Vector4(crest.box[0], crest.box[2], 1 / (crest.box[1] - crest.box[0]), 1 / (crest.box[3] - crest.box[2])));
+      mesh.material = m;
+      mesh.isPickable = false;
+      mesh.alphaIndex = ORDER.patch - 0.5;
+      look.shade?.add?.(mesh);
+      crest.mesh = mesh;
+    }
     if (points.length) outline = new Float32Array(points);
     group.setEnabled(false);
     return group;
@@ -486,6 +625,8 @@ export function createLand(scene, look) {
     root,
     get plan() { return plan; },
     get outline() { return outline; },
+    /** The very top (assets-src/peak/cloth.py): its snow, its cloth, its heights. */
+    get crest() { return crest; },
     async open() { plan = await (await fetch(`${DATA}terrain.json`)).json(); },
     load,
     picture,

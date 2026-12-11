@@ -195,6 +195,7 @@ uniform vec3 landAt;
 uniform vec3 eyeAt;
 uniform float time;
 uniform float wind;
+uniform float blown;
 varying vec2 vUv;
 varying float vA;
 ${DEPTH}
@@ -202,7 +203,7 @@ void main() {
   vec3 dir = normalize(vec3(0.93, 0.02, -0.36));
   vec3 eye = eyeAt + landAt, box = vec3(12.0, 1.6, 12.0);
   eye.y -= 0.75;
-  vec3 drift = dir * time * (5.0 + 4.0 * normal.x) + vec3(0.0, sin(time * 1.3 + normal.y * 30.0) * 0.25 - time * 0.25, sin(time * 1.9 + normal.z * 40.0) * 0.3);
+  vec3 drift = dir * blown * (0.62 + 0.45 * normal.x) + vec3(0.0, sin(time * 1.3 + normal.y * 30.0) * 0.25 - time * 0.25, sin(time * 1.9 + normal.z * 40.0) * 0.3);
   vec3 rel = mod(position * box * 2.0 + drift - eye, box * 2.0) - box;
   float d = length(rel);
   vec3 side = normalize(cross(rel, dir) + vec3(0.0, 1e-4, 0.0));
