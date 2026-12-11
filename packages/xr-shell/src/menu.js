@@ -205,7 +205,8 @@ function addPages(rig, card, { open, close }) {
   const button = (label, onClick, primary = false) => ({ label, onClick, primary });
   const draw = () => {
     if (!own) return;
-    if (!page) return setContent({ ...own, tools: [...(own.tools ?? []), button('All places', places), button('Sit or lie down', comfort)] });
+    // Every card has a × to put it away, unless the place says not (onClose: null).
+    if (!page) return setContent({ onClose: close, ...own, tools: [...(own.tools ?? []), button('All places', places), button('Sit or lie down', comfort)] });
     setContent({ ...page(), tools: [], onClose: own.onClose ?? close });
   };
   const show = (p) => {

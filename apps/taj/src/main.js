@@ -3,6 +3,7 @@ import {
   createCard,
   createMenuControls,
   createPresence,
+  createSignposts,
   createXr,
   mountPresenceControls,
   orbitPose,
@@ -339,6 +340,13 @@ async function start() {
     });
     presence.attachXr(rig.xr);
     // A, X or the menu button: the card in front of you, or away when it's already there.
+    // The viewpoints, named out where they are.
+    createSignposts(scene, rig, {
+      shown: () => panel.visible,
+      list: () => ["Down the long pool", "The great door", "Under a minaret", "Beside the water"].map((name, i) => ({
+        id: i, name, at: VIEWS[i].stand, go: () => { if (lesson >= 0) lesson = -1; travel(i).then(render); },
+      })),
+    });
     createMenuControls(scene, rig, panel, {
       open: () => {
         cardOpen = true;

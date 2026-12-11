@@ -26,7 +26,7 @@ import {
   Vector3,
 } from '@babylonjs/core';
 import {
-  continueInVr, createCard, createMenuControls, createPresence, createXr, headsetNote, mountPresenceControls, presenceCard,
+  continueInVr, createCard, createMenuControls, createPresence, createSignposts, createXr, headsetNote, mountPresenceControls, presenceCard,
   startHeadsetLog, xrPose, xrSupported,
 } from '@vrtor/xr-shell';
 import { createAudio } from './audio.js';
@@ -871,6 +871,16 @@ function startXr() {
     framesSinceEnter = -1;
     cardOpen = true;
     render();
+  });
+  // Outside, the places you can go are named out where they are.
+  createSignposts(scene, rig, {
+    shown: () => card.visible && mode === 'explore' && !isInside,
+    far: 1300,
+    list: () => PLACES.filter((p) => !p.inside).map((p) => {
+      const [x, y, z] = p.stand;
+      const ground = plateau && Math.abs(y - GROUND) < 0.01 ? plateau.groundY(x, z) : y;
+      return { id: p.id, name: p.title, at: V(x, ground, z), go: () => travel(p.id) };
+    }),
   });
   createMenuControls(scene, rig, card, { open: () => { cardOpen = true; render(); }, close });
 }

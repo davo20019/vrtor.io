@@ -55,9 +55,10 @@ const GLIDE_SECONDS = 0.35;
 /** Nearer than this (m), a card doesn't come, however close the wall behind it. */
 const NEAREST = 0.42;
 
-/** Every card's meshes, by scene. They draw over the world, so the rays must find them before what's in front of them (xr.js). */
+/** The cards' meshes and the signposts, by scene. They draw over the world, so the rays must find them before what's in front of them (xr.js). */
 const parts = new WeakMap();
 export const cardParts = (scene) => parts.get(scene) ?? [];
+export const addCardParts = (scene, ...meshes) => parts.set(scene, [...cardParts(scene), ...meshes]);
 
 /** The direction `forward` (horizontal) turned `by` to the left (rad): where a card goes so it doesn't cover what you're looking at. */
 export function beside(forward, by = 0.5) {
@@ -261,7 +262,7 @@ export function createCard(scene, { width = 0.8, height = 0.56, name = 'card' } 
   grab.parent = plane;
   grab.visibility = 0;
   placeBar();
-  parts.set(scene, [...cardParts(scene), plane, bar, handle, grab]);
+  addCardParts(scene, plane, bar, handle, grab);
   let handleLit = false;
   const litHandle = (on) => {
     if (on === handleLit) return;

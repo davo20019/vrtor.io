@@ -1,8 +1,9 @@
 // Names over the places you can go, out where they are: point at one and pull the trigger to go there. They show while
-// the card is open, as part of the menu, and leave the place as it is when it's closed.
-import { Color3, DynamicTexture, MeshBuilder, StandardMaterial, Vector3 } from '@babylonjs/core';
+// the card is open, as part of the menu, over whatever is in front of them, and leave the place as it is when it's closed.
+import { Color3, Constants, DynamicTexture, MeshBuilder, StandardMaterial, Vector3 } from '@babylonjs/core';
 import { PointerEventTypes } from '@babylonjs/core/Events/pointerEvents.js';
 import { faceViewer } from './billboard.js';
+import { addCardParts } from './card.js';
 
 const ACCENT = '#ffb020';
 /** A name's height as the eye sees it (rad). */
@@ -52,8 +53,12 @@ export function createSignposts(scene, rig, { list, shown, far = 600 }) {
     mat.emissiveColor = Color3.White();
     mat.backFaceCulling = false;
     mat.fogEnabled = false;
+    mat.disableDepthWrite = true;
+    mat.depthFunction = Constants.ALWAYS;
     mesh.material = mat;
     mesh.applyFog = false;
+    mesh.renderingGroupId = 1;
+    addCardParts(scene, mesh);
     mesh.setEnabled(false);
     const s = { mesh, at: new Vector3(), go: null, hot: false, light(on) {
       if (on === s.hot) return;

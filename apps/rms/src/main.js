@@ -6,6 +6,7 @@
 // to walk. Headset: walk with the left stick, teleport with the right.
 import { ArcRotateCamera, Color4, Engine, ImageProcessingConfiguration, Ray, Scene, UniversalCamera, Vector3 } from '@babylonjs/core';
 import { act, createStage } from '@vrtor/stage';
+import { createSignposts } from '@vrtor/xr-shell';
 import { createStair } from './stair.js';
 import { createShip } from './ship.js';
 import { createWreck } from './wreck.js';
@@ -301,6 +302,7 @@ const tools = () => [
   ...(place === ship ? [act(lightLabel(), () => { ship.setDay(!ship.day); stage.render(); })] : []),
 ];
 
+let signposts = null;
 let entered = false;     // into a headset, for real: a session can be refused
 const stage = createStage({
   code: 'rms', scene, engine, content, bar, tools,
@@ -309,6 +311,11 @@ const stage = createStage({
   clip: { minZ: 0.06, maxZ: 9000 },
   onEnter: (rig) => {
     entered = true;
+    // The tour's stops in this part, named out where they are.
+    signposts ??= createSignposts(scene, rig, {
+      shown: () => stage.panel.visible && !moving,
+      list: () => STOPS.flatMap((s, i) => (places[s.place] === place && s.stand ? [{ id: i, name: s.title, at: V(...s.stand), go: () => travel(i) }] : [])),
+    });
     for (const p of Object.values(places)) for (const f of p.floors) rig.xr.teleportation.removeFloorMesh(f);
     for (const f of place.floors) rig.xr.teleportation.addFloorMesh(f);
     // You arrive where you were standing; from the view of the whole ship, on the boat deck.
