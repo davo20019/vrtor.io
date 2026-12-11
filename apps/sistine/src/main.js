@@ -16,6 +16,7 @@ createExhibit({
   aboutFor: (name) => (name.includes('vault') ? 'ceiling' : name.includes('judge') ? 'judgement' : 'walls'),
   view: { target: new Vector3(0, 9.2, -5), radius: 20, min: 0.6, max: 34, beta: 1.93, betaNarrow: 1.7, pitch: [0.25, 3.08], pan: 260, fov: 0.95, aside: 0.06, inside: [[-6.2, 6.2], [0.5, 19.3], [-40.4, -0.4]] },
   vr: START,
+  sign: { at: [0.8, 0, -23.85], turn: 0.6, width: 0.5, stand: true },
   stopView: (s) => ({ target: V(s.at), radius: s.radius, beta: s.beta ?? 1.8, alpha: -Math.PI / 2 + (s.turn ?? 0), aside: s.aside ?? 0.1 }),
   stopVr(s) {
     const p = V(s.stand);

@@ -17,6 +17,7 @@ createExhibit({
   about: ABOUT, tour: TOUR, sources: SOURCES, wholeLabel: 'The start', aboutFor: () => 'cloth',
   view: { target: new Vector3(START, EYE, 0), radius: 1.65, min: 0.35, max: 3, pitch: [1.15, 1.75], fov: 0.8, aside: 0.12 },
   vr: { position: out(START, 1.35, 0), lookAt: out(START, 0, EYE) },
+  sign: { at: [0.6, 0, -0.74], turn: -0.65, width: 0.4, stand: true, bright: 0.75 },
   stopView(s) { return { target: out(s.s, 0, s.y ?? EYE), radius: s.radius ?? 1.15, alpha: -Math.PI / 2 + at(s.s).turn }; },
   stopVr(s) { return { position: out(s.s, 1.2, 0), lookAt: out(s.s, 0, EYE) }; },
   async build(x) {

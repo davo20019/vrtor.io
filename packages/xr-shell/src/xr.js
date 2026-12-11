@@ -116,7 +116,7 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
     inputOptions: { controllerOptions: { renderingGroupId: 0 } },
     // Teleport and snap turn on the right stick; the left one walks (walk.js).
     teleportationOptions: {
-      renderingGroupId: 0,
+      renderingGroupId: undefined,
       forceHandedness: walk ? 'right' : undefined,
       defaultTargetMeshOptions: { teleportationFillColor: ACCENT, teleportationBorderColor: '#ffffff' },
     },

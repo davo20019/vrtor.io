@@ -2,6 +2,7 @@
 // and the way in and out of VR. What is special about a work (its room, its light, its buttons) comes from the app.
 import {
   ArcRotateCamera,
+  Color3,
   Color4,
   Engine,
   ImageProcessingConfiguration,
@@ -17,7 +18,7 @@ import {
   Vector3,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
-import { continueInVr, createCard, createMenuControls, createXr, headsetNote, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
+import { beside, continueInVr, createCard, createMenuControls, createSign, createSoftLines, createXr, headsetNote, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
 
 const $ = (sel) => document.querySelector(sel);
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -29,6 +30,7 @@ const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
  *   view: { target, radius, min, max, beta?, betaNarrow? (on a phone), yaw? (limit either side, rad), pitch? ([min, max] beta),
  *     inside? ([[x0, x1], [y0, y1], [z0, z1]], the room) },
  *   vr: { position, lookAt },
+ *   sign: { at: [x, y, z], turn? (rad), width?, stand?, bright? } (in the headset, the words about the work on a label beside it: createSign),
  *   tourLabel, stopView(stop) -> { target, radius, alpha?, beta? }, stopVr(stop) -> { position, lookAt, eyeHeight? },
  *   build(x) -> { floors, pickables, holder?, probeAt, probeMeshes, near?(eye), tools?: [{ id, label(), run(), on?() }] }
  * }
@@ -86,9 +88,9 @@ export function createExhibit(cfg) {
 
   // ---------------------------------------------------------------- state
 
-  let rig = null, built = null;
+  let rig = null, built = null, sign = null;
   let cardOpen = true, picked = 'intro', stop = -1;
-  const card = createCard(scene, { name: `${code}-card`, width: 0.9, height: 0.74 });
+  const card = createCard(scene, { name: `${code}-card`, width: 0.9, height: 0.5 });
   const inXr = () => !!rig?.inXr();
   const act = (label, onClick, primary = false) => ({ label, onClick, primary });
 
@@ -163,8 +165,9 @@ export function createExhibit(cfg) {
     cardOpen = true;
     if (inXr()) {
       const p = cfg.stopVr?.(s, x);
-      if (p) { rig.moveTo(p.position, p.lookAt, null, { eyeHeight: p.eyeHeight }).then(render); return; }
+      if (p) { rig.moveTo(p.position, p.lookAt, null, { eyeHeight: p.eyeHeight }).then(render).then(() => ring(s)); return; }
       render();
+      ring(s);
       return;
     }
     render();
@@ -176,9 +179,37 @@ export function createExhibit(cfg) {
     built.onTour?.();
     stop = -1;
     picked = 'intro';
+    // Its label says the rest.
+    if (inXr() && sign) cardOpen = false;
     if (inXr()) { rig.moveTo(cfg.vr.position, cfg.vr.lookAt).then(render); return; }
     render();
     lookStart();
+  }
+
+  // In the headset, where to look: a ring round the detail the stop is about, which goes after a few seconds.
+  let mark = null;
+  function ring(s) {
+    const { target, radius } = cfg.stopView(s, x);
+    const eye = rig.headPosition();
+    const to = eye.subtract(target);
+    const r = Math.min(0.2 * radius, 0.16 * to.length());
+    to.normalize();
+    const u = Vector3.Cross(Vector3.Up(), to).normalize(), w = Vector3.Cross(to, u);
+    const at = target.add(to.scale(0.03));
+    const points = Array.from({ length: 65 }, (_, i) => {
+      const a = (i / 64) * 2 * Math.PI;
+      return at.add(u.scale(r * Math.cos(a))).addInPlace(w.scale(r * Math.sin(a)));
+    });
+    mark?.stop();
+    const line = createSoftLines(scene, 'look-here', [points], { width: 1.6 });
+    line.mesh.renderingGroupId = 1; // over the work
+    const t0 = performance.now();
+    const step = scene.onBeforeRenderObservable.add(() => {
+      const t = (performance.now() - t0) / 1000;
+      line.setColor(Color3.FromHexString('#ffb020'), Math.max(0, Math.min(1, t / 0.4, (5 - t) / 1.5)));
+      if (t > 5 || !inXr()) mark.stop();
+    });
+    mark = { stop() { scene.onBeforeRenderObservable.remove(step); line.mesh.dispose(false, true); mark = null; } };
   }
 
   // ---------------------------------------------------------------- the card
@@ -232,10 +263,7 @@ export function createExhibit(cfg) {
       if (!cardOpen) return card.hide();
       card.setContent({ ...data, tools: tools() });
       // To the left of where you're looking, so it doesn't stand in front of the work.
-      const f = rig.headForward();
-      const a = -0.6;
-      const aside = new Vector3(f.x * Math.cos(a) + f.z * Math.sin(a), 0, -f.x * Math.sin(a) + f.z * Math.cos(a));
-      card.place(rig.headPosition(), aside, null);
+      card.place(rig.headPosition(), beside(rig.headForward(), 0.6), null);
       return;
     }
     card.hide();
@@ -380,18 +408,26 @@ export function createExhibit(cfg) {
       ui.vr.hidden = false;
       document.body.classList.add('xr-ready');
       for (const panel of card.panels) rig.mirrorPanel(panel, { interactive: true });
+      if (cfg.sign) {
+        const a = cfg.about.intro, { at, turn = 0, ...opts } = cfg.sign;
+        sign = createSign(scene, { ...opts, name: `${code}-label`, content: { kicker: a.kicker, title: a.title, body: a.text, fact: a.fact, actions: [act('Take the tour', () => goTo(0))] } });
+        sign.root.position.fromArray(at);
+        sign.root.rotation.y = turn;
+      }
       let framesSinceEnter = -1;
       rig.onChange((entered) => {
         document.body.classList.toggle('in-xr', entered);
         framesSinceEnter = entered ? 0 : -1;
         built.onXr?.(entered);
+        sign?.setEnabled(entered);
         if (!entered) render();
       });
       // The head's place isn't known for the first few frames.
       rig.xr.baseExperience.sessionManager.onXRFrameObservable.add(() => {
         if (framesSinceEnter < 0 || ++framesSinceEnter < 6) return;
         framesSinceEnter = -1;
-        cardOpen = true;
+        // With a label by the work there's no need of the card: it's there when it's asked for.
+        cardOpen = !sign || stop >= 0;
         render();
       });
       createMenuControls(scene, rig, card, { open: () => { cardOpen = true; render(); }, close });

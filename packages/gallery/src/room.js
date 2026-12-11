@@ -34,6 +34,7 @@ export async function loadRoom(scene, url, lightUrl, meta, onProgress) {
     const mat = mesh.material;
     if (!mat?.name.startsWith('bk_')) { props.push(mesh); continue; }
     baked.push(mesh);
+    mesh.cardStops = true; // the card hangs before it (card.js), though nothing points at it
     if (mat.name.startsWith('bk_floor')) { floors.push(mesh); mesh.isPickable = true; }
     mesh.freezeWorldMatrix();
     if (done.has(mat)) continue;

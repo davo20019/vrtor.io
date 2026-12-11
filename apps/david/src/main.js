@@ -48,6 +48,7 @@ createExhibit({
   about: ABOUT, tour: TOUR, sources: SOURCES, aboutFor: () => 'statue', wholeLabel: 'Whole statue', tourLabel: 'Tour',
   view: { target: new Vector3(0, 4.3, 0), radius: 8.6, beta: 1.78, drop: 0.1, min: 0.5, max: 11, pitch: [0.8, 2.15], pan: 400 },
   vr: { position: new Vector3(0, 0, -6), lookAt: new Vector3(0, 4.4, 0) },
+  sign: { at: [0.8, 0, -4.85], turn: 0.6, width: 0.5, stand: true },
   stopView: (s) => ({ target: new Vector3(...s.at), radius: s.radius, alpha: -Math.PI / 2 + rad(s.from), beta: s.low ? 1.78 : Math.PI / 2 - 0.02 }),
   stopVr(s) {
     const at = new Vector3(...s.at);

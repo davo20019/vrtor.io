@@ -23,6 +23,7 @@ createExhibit({
   aboutFor: (name) => (name.startsWith('outside') ? 'outside' : 'painting'),
   view: { target: new Vector3(0, Y - 0.05, Z), radius: 4.3, min: 0.2, max: 8, inside: [[-10.4, 7.8], [0.2, 5], [-8.6, -0.3]], yaw: 1.3, pitch: [0.75, 1.95] },
   vr: { position: new Vector3(0, 0, -3.5), lookAt: new Vector3(0, Y, Z) },
+  sign: { at: [0.85, 0, -2.72], turn: 0.8, width: 0.5, stand: true },
   stopView(s) {
     const f = face(s.panel);
     return { target: f.at(...s.at), radius: s.radius, alpha: -Math.PI / 2 + f.turn };

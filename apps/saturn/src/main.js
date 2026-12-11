@@ -24,6 +24,7 @@ createExhibit({
   about: ABOUT, tour: TOUR, sources: SOURCES, wholeLabel: 'Saturn', tourLabel: 'Tour of the room', aboutFor: (name) => (name.startsWith('paint') ? 'painting' : 'intro'),
   view: { target: new Vector3(S.x, 1.72, -0.05), radius: 2.3, min: 0.15, max: 7, inside: [[-2.1, 2.1], [0.2, 2.85], [-8.85, -0.05]], yaw: 1.0, pitch: [0.8, 1.95] },
   vr: { position: new Vector3(0.75, 0, -2.0), lookAt: new Vector3(S.x, 1.75, 0) },
+  sign: { at: [2.03, 1.5, -0.002], width: 0.34, bright: 0.6 },
   stopView(s) {
     const f = spot(s.on, s.at);
     return { target: f.at, radius: s.radius, alpha: -Math.PI / 2 + f.turn };

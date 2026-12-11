@@ -22,6 +22,7 @@ createExhibit({
   about: ABOUT, tour: TOUR, sources: SOURCES, wholeLabel: 'The whole pit', tourLabel: 'Tour of the pit', aboutFor: () => 'intro',
   view: { target: new Vector3(0, 1.2, 16), radius: 19, min: 0.35, max: 60, beta: 1.24, betaNarrow: 1.1, pitch: [0.5, 1.75], pan: 160, aside: 0.12, inside: [[-34, 34], [0.35, 19], [-13, 190]] },
   vr: START,
+  sign: { at: [0.75, 5, -1.45], turn: 0.7, width: 0.46, stand: true },
   stopView: (s) => ({ target: place(s), radius: s.radius, beta: s.beta ?? Math.PI / 2 - 0.03 }),
   stopVr(s) {
     if (s.vr) return { position: V(s.vr.position), lookAt: V(s.vr.lookAt) };

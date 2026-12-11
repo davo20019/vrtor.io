@@ -21,6 +21,7 @@ createExhibit({
   about: ABOUT, tour: TOUR, sources: SOURCES, aboutFor: () => (over ? 'back' : 'print'), wholeLabel: 'Whole print',
   view: { target: REST.clone(), radius: 0.95, min: 0.07, max: 6, inside: [[-3.4, 3.8], [0.2, 3.3], [-8.3, 0]], yaw: 1.2, pitch: [0.75, 1.95], pan: 2500 },
   vr: { position: new Vector3(0, 0, -0.85), lookAt: REST.clone() },
+  sign: { at: [0.5, 1.36, -0.004], width: 0.32 },
   stopView: (s) => ({ target: at(s), radius: s.radius * (big ? 5 : 1), beta: Math.PI / 2 }),
   // The print is in reach: each stop only changes the card, with the print back in its frame.
   stopVr: () => ({ position: new Vector3(0, 0, big ? -1.7 : -0.6), lookAt: big ? BIG : REST }),
