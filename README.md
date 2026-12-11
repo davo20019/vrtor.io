@@ -30,7 +30,7 @@ visitors can see and talk to each other ([Visitors](docs/visitors.md)).
 | [`orca`](https://vrtor.io/orca) | Orca | A killer whale skeleton, inside out |
 | [`bdy`](https://vrtor.io/bdy) | The human body | A life-size body of 3,273 anatomical parts, every one of which comes out in your hands |
 | [`hrt`](https://vrtor.io/hrt) | The heart | One real human heart, scanned whole, to hold and cut anywhere; and a working model, its valves opening and shutting |
-| [`cel`](https://vrtor.io/cel) | The cell | An animal and a plant cell at 150,000x, drawn entirely in code ([notes](docs/subjects/cel.md)) |
+| [`cel`](https://vrtor.io/cel) | The cell | A real human cell from an electron microscope scan, and a plant cell, at 150,000x ([notes](docs/subjects/cel.md)) |
 | [`aif`](https://vrtor.io/aif) | AI foundations | How a machine learns, then a small real transformer to step inside: embeddings, attention, neurons, layers ([notes](docs/subjects/aif.md)) |
 | [`snd`](https://vrtor.io/snd) | Sound Lab | English sound contrasts with a mouth cutaway and self-recording ([notes](docs/subjects/snd.md)) |
 | [`mona`](https://vrtor.io/mona) | Mona Lisa | The C2RMF scan on its warped poplar panel, in its Louvre case |

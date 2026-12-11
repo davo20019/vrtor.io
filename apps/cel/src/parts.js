@@ -84,9 +84,10 @@ export function createParts(scene) {
     for (const [slot, { id, color }] of order) {
       const soft = slot === 'hover' || slot.startsWith('near');
       for (const m of meshesBelow(id)) {
+        if (m.metadata.quiet) continue;      // a haze round other things: lit, it would hide them
         m.renderOverlay = true;
         m.overlayColor = color ?? Color3.White();
-        m.overlayAlpha = soft ? 0.22 : 0.4;
+        m.overlayAlpha = soft ? 0.22 : m.metadata.heavy ? 0.28 : 0.4;
       }
     }
   }

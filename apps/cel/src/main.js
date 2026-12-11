@@ -10,7 +10,6 @@ import {
   ArcRotateCamera,
   Color3,
   Color4,
-  Constants,
   DirectionalLight,
   Engine,
   HemisphericLight,
@@ -20,17 +19,20 @@ import {
   PointerEventTypes,
   Quaternion,
   Ray,
-  ReflectionProbe,
-  RenderTargetTexture,
   Scene,
+  StandardMaterial,
+  Texture,
   Vector3,
 } from '@babylonjs/core';
 import { continueInVr, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, roomsCard, xrPose, xrSupported } from '@vrtor/xr-shell';
 import { VIEW, buildCells } from './cells.js';
-import { DRAWN_NOTE, PARTS, SCALE_NOTE, about } from './content.js';
+import { CELL_NOTES, PARTS, SCALE_NOTE, SCAN_NOTE, about } from './content.js';
 import { createLabels } from './labels.js';
+import { JELLY } from './look.js';
 import { createParts } from './parts.js';
 import { createRoom } from './room.js';
+import { PICTURE, loadScan } from './scan.js';
+import { createStudio } from './studio.js';
 import { QUIZ, TOURS } from './tours.js';
 import { buildZoom } from './zoom.js';
 import './style.css';
@@ -53,6 +55,7 @@ const ui = {
   views: [...document.querySelectorAll('[data-view]')],
   cut: $('[data-cut]'),
   labels: $('[data-labels]'),
+  picture: $('[data-picture]'),
   learn: $('[data-learn]'),
   back: $('[data-back]'),
   hint: $('.hint'),
@@ -72,16 +75,19 @@ const scene = new Scene(engine);
 scene.clearColor = Color4.FromHexString('#0b1219ff');
 const ip = scene.imageProcessingConfiguration;
 ip.toneMappingEnabled = true;
-ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-ip.exposure = 1.2;
-ip.contrast = 1.08;
+ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_KHR_PBR_NEUTRAL;
+ip.exposure = 1.0;
+ip.contrast = 1.1;
 scene.skipPointerMovePicking = true;
 
 /** Where each cell floats (its centre), turned so its cut-away opening faces +z, the way you come in. */
 // Babylon is left-handed: seen from +z, +x is on the left. The animal cell goes on the left, the plant on the right.
-const AT = { animal: new Vector3(3.4, 1.72, 0), plant: new Vector3(-3.6, 2.06, -0.4) };
-const TURN = Quaternion.RotationAxis(Vector3.Up(), -Math.PI / 4);
-const room = createRoom(scene, [{ x: AT.animal.x, z: AT.animal.z, r: 1.75 }, { x: AT.plant.x, z: AT.plant.z, r: 3.7 }]);
+const AT = { animal: new Vector3(3.5, 2.1, 0.3), plant: new Vector3(-3.6, 2.06, -0.4) };
+// The animal cell's cut face already faces +z; the plant's missing quadrant is turned to.
+const TURN = { animal: Quaternion.Identity(), plant: Quaternion.RotationAxis(Vector3.Up(), -Math.PI / 4) };
+JELLY.z = AT.animal.z;
+JELLY.density = 2.2;
+const room = createRoom(scene, [{ x: AT.animal.x, z: AT.animal.z, r: 2.5 }, { x: AT.plant.x, z: AT.plant.z, r: 3.7 }]);
 
 const camera = new ArcRotateCamera('orbit', Math.PI / 2 - 0.2, 1.32, 14.5, new Vector3(-0.2, 1.9, 0), scene);
 camera.minZ = 0.01;
@@ -107,20 +113,17 @@ const hemi = new HemisphericLight('hemi', new Vector3(0, 1, 0.3), scene);
 hemi.diffuse = Color3.FromHexString('#eef3f6');
 hemi.groundColor = Color3.FromHexString('#2a3238');
 hemi.specular = Color3.Black();
-hemi.intensity = 0.85;
+hemi.intensity = 0.25;
 const TO_KEY = new Vector3(-0.35, 0.8, 0.6).normalize();
 const key = new DirectionalLight('key', TO_KEY.scale(-1), scene);
-key.intensity = 1.9;
+key.intensity = 1.5;
 key.diffuse = Color3.FromHexString('#fff6ee');
 const rim = new DirectionalLight('rim', new Vector3(0.3, -0.3, 1).normalize(), scene);
 rim.intensity = 0.6;
 rim.diffuse = Color3.FromHexString('#cfe3ff');
 
-const probe = new ReflectionProbe('env', 128, scene);
-probe.position = new Vector3(0, 1.8, 2);
-probe.renderList.push(...room.envMeshes);
-probe.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
-scene.environmentTexture = probe.cubeTexture;
+// Wet surfaces show what's round them: a studio's soft boxes (studio.js).
+const studio = createStudio(scene).catch((err) => console.warn('[cel] no studio light', err));
 scene.environmentIntensity = 0.8;
 
 // ---------------------------------------------------------------- the cells
@@ -148,24 +151,33 @@ const cellOf = (id) => {
 const CELL_NAME = { animal: 'Animal cell', plant: 'Plant cell' };
 const info = (id) => about(node(id).key, cellOf(id)) ?? { name: node(id).name, text: '' };
 
-function build() {
-  cells = buildCells(scene, parts);
+let picture = null;
+function build(scan) {
+  cells = buildCells(scene, parts, scan);
   for (const [k, c] of Object.entries({ animal: cells.animal, plant: cells.plant })) {
     c.root.position.copyFrom(AT[k]);
-    c.root.rotationQuaternion = TURN.clone();
+    c.root.rotationQuaternion = TURN[k].clone();
   }
+  const m = new StandardMaterial('picture', scene);
+  m.disableLighting = true;
+  m.emissiveTexture = new Texture(PICTURE, scene);
+  m.emissiveTexture.anisotropicFilteringLevel = 8;
+  m.backFaceCulling = false;
+  picture = cells.animal.picture;
+  picture.material = m;
+  picture.setEnabled(false);
   zoom = buildZoom(scene, parts);
   parts.apply();
   for (const m of scene.meshes) m.computeWorldMatrix(true);
 
-  const L = (cell, key, extra = {}) => ({ id: parts.idOf(cell, key), text: PARTS[key].name, cell: { root: cells[cell].root, opening: cells.OPENING }, ...extra });
+  const L = (cell, key, extra = {}) => ({ id: parts.idOf(cell, key), text: PARTS[key].name, cell: { root: cells[cell].root, opening: cells[cell].opening, flat: cell === 'animal' }, ...extra });
   labels = createLabels(scene, parts, [
     L('animal', 'membrane', { up: 0.25 }),
     L('animal', 'cytoplasm', { up: -0.1 }),
     L('animal', 'nucleus', { text: 'Nucleus', up: 0.35 }),
     L('animal', 'nucleolus', { up: 0.05 }),
     L('animal', 'chromatin', { text: 'Chromatin (DNA)', up: -0.18 }),
-    L('animal', 'rough-er', { text: 'Rough ER', up: -0.3 }),
+    L('animal', 'rough-er', { text: 'Rough ER', up: 0.25 }),
     L('animal', 'smooth-er', { text: 'Smooth ER', up: -0.15 }),
     L('animal', 'golgi', { up: 0.3 }),
     L('animal', 'centrosome', { up: 0.45 }),
@@ -173,6 +185,7 @@ function build() {
     L('animal', 'lysosomes', { text: 'Lysosome' }),
     L('animal', 'peroxisomes', { text: 'Peroxisome' }),
     L('animal', 'vesicles', { text: 'Vesicle' }),
+    L('animal', 'lipid-droplets', { text: 'Fat droplet' }),
     L('animal', 'ribosomes', { up: 0.06 }),
     L('animal', 'microtubules', { text: 'Microtubules (cytoskeleton)' }),
     L('plant', 'cell-wall', { up: 0.25 }),
@@ -196,13 +209,13 @@ function build() {
 
 const VIEWS = {
   both: { target: new Vector3(-0.2, 1.9, 0), radius: 14.5, alpha: Math.PI / 2 - 0.2, beta: 1.32 },
-  animal: { target: AT.animal.clone(), radius: 4.6, alpha: Math.PI / 2 - 0.3, beta: 1.25 },
+  animal: { target: AT.animal.add(new Vector3(0, 0, -0.15)), radius: 5.6, alpha: Math.PI / 2 - 0.12, beta: 1.46 },
   plant: { target: AT.plant.clone(), radius: 8.2, alpha: Math.PI / 2 - 0.25, beta: 1.22 },
 };
 /** Where the headset viewer stands for each: in the opening, or between the two. */
 const XR_SPOTS = {
   both: { position: new Vector3(-0.1, 0, 6.5), lookAt: new Vector3(-0.1, 1.7, 0) },
-  animal: { position: AT.animal.add(new Vector3(0, 0, 1.25)).multiplyByFloats(1, 0, 1), lookAt: AT.animal.clone() },
+  animal: { position: AT.animal.add(new Vector3(0, 0, 1.7)).multiplyByFloats(1, 0, 1), lookAt: AT.animal.clone() },
   plant: { position: AT.plant.add(new Vector3(-0.3, 0, 1.9)).multiplyByFloats(1, 0, 1), lookAt: AT.plant.add(new Vector3(-0.6, -0.3, -0.6)) },
 };
 
@@ -242,7 +255,16 @@ function goTo(v) {
 
 function setCut(on) {
   VIEW.cut = on;
+  if (!on) picture.setEnabled(false);
   parts.apply();
+  refreshBar();
+  render();
+}
+/** The microscope's own picture of the cut face, over the animal cell. */
+function setPicture(on) {
+  if (on && !VIEW.cut) setCut(true);
+  picture.setEnabled(on);
+  if (on && view !== 'animal') goTo('animal');
   refreshBar();
   render();
 }
@@ -256,6 +278,7 @@ function refreshBar() {
   for (const b of ui.views) b.setAttribute('aria-pressed', String(b.dataset.view === view));
   ui.cut.textContent = VIEW.cut ? 'Close the cells' : 'Cut them open';
   ui.labels.setAttribute('aria-pressed', String(!!labels?.visible));
+  ui.picture.setAttribute('aria-pressed', String(!!picture?.isEnabled()));
   ui.back.disabled = !parts.movedCount() && !parts.hiddenCount() && parts.isolated() === null && !zoom?.show.size;
 }
 
@@ -270,7 +293,7 @@ function pick(id) {
   note = '';
   cardOpen = true;
   // A close-up keeps its own colours (the bases' code would be lost under the tint).
-  parts.highlight('picked', node(id).cell === 'zoom' ? null : id, PICKED);
+  parts.highlight('picked', node(id).cell === 'zoom' || node(id).parent === null ? null : id, PICKED);
   if (phone() && !inXr()) look(parts.centreOf(id), camera.radius);
   render();
 }
@@ -313,12 +336,13 @@ function takeOut(id) {
   const opens = node(id).openable && !(cellOf(id) === 'animal' && node(id).key === 'nucleus');
   let rot = null;
   if (opens) {
-    const eye = inXr() ? rig.headPosition() : camera.position;
+    // On a screen the view flies in to it along the way it's looking now.
+    const toEye = inXr() ? rig.headPosition().subtract(to) : camera.position.subtract(camera.target);
     const t = node(id).t;
     t.computeWorldMatrix(true);
     const q0 = t.absoluteRotationQuaternion.clone();
     const up = Vector3.Up().applyRotationQuaternion(q0);
-    rot = turnFrom(up, eye.subtract(to).normalize()).multiply(q0);
+    rot = turnFrom(up, toEye.normalize()).multiply(q0);
     node(id).opened = true;
   }
   parts.sendTo(id, to, () => {
@@ -465,14 +489,20 @@ function showStop() {
   for (const n of parts.nodes) n.opened = false;
   zoom.show.clear();
   if (!VIEW.cut) VIEW.cut = true;
+  picture.setEnabled(!!s.picture);
   const id = stopId(s);
   const o = openableOf(id);
   if (s.open && o !== null) node(o).opened = true;
   parts.apply();
   picked = id;
-  parts.highlight('picked', id, PICKED);
   const isCell = node(id).parent === null;
-  if (s.zoom) {
+  parts.highlight('picked', isCell ? null : id, PICKED);
+  if (s.out) {
+    // Lifted out of the crowd, and opened if it opens: the light goes off, to show its own colours.
+    parts.highlight('picked', null);
+    takeOut(id);
+    note = '';
+  } else if (s.zoom) {
     showZoomQuiet(s.zoom, id);
   } else if (inXr()) {
     if (isCell && view !== s.cell) goTo(s.cell);
@@ -481,7 +511,10 @@ function showStop() {
     const v = VIEWS[s.cell];
     look(v.target, v.radius, null, v.beta);
   } else {
-    look(parts.centreOf(id), Math.max(0.6, Math.min(7, parts.sizeOf(id) * 2.2)));
+    // What runs all through the cell is seen with the whole cell, unless the stop asks for a piece of it up close.
+    const size = parts.sizeOf(id), v = VIEWS[s.cell];
+    if (!s.near && size > 2.5) look(v.target, v.radius, null, v.beta);
+    else look(parts.centreOf(id), s.near ?? Math.max(0.6, size * 2.2), s.near ? Math.PI / 2 - 0.15 : null, s.near ? v.beta : null);
   }
   cardOpen = true;
   refreshBar();
@@ -722,7 +755,7 @@ function content() {
     return {
       kicker: 'The cell · 150,000 times life size',
       title: 'Walk into a cell',
-      body: `An animal cell (left) and a plant cell (right), with every part you learn about in school, and more. Each is cut open so you can see in, and every part can come out. ${SCALE_NOTE}`,
+      body: `An animal cell (left) and a plant cell (right), with every part you learn about in school. Each is cut open so you can see in. ${SCAN_NOTE}\n\n${SCALE_NOTE}`,
       fact: inXr() ? XR_HOWTO : FLAT_HOWTO,
       actions: [
         act('Animal cell', () => goTo('animal')),
@@ -746,7 +779,7 @@ function content() {
     return {
       kicker: `${inf.name} · more`,
       title: 'Size and a fact',
-      body: `Real size: ${inf.size ?? ''}\n\n${inf.fact ?? ''}${up === null ? `\n\n${DRAWN_NOTE}` : ''}`,
+      body: `Real size: ${inf.size ?? ''}\n\n${CELL_NOTES[n.key] ?? inf.fact ?? ''}`,
       fact: inf.where ? `Found in: ${inf.where}.` : '',
       actions: [act('Back', () => { page = 'part'; render(); }, true)],
     };
@@ -798,7 +831,7 @@ function content() {
     title: n.name,
     names: inf.es ? `Spanish: ${inf.es}` : '',
     trail,
-    body: [inf.text, like, inf.size ? `Real size: ${inf.size}` : '', up === null && !isZoom ? DRAWN_NOTE : ''].filter(Boolean).join('\n\n'),
+    body: [inf.text, like, inf.size ? `Real size: ${inf.size}` : '', CELL_NOTES[n.key] ?? ''].filter(Boolean).join('\n\n'),
     fact: note || [inf.fact, inf.where && up !== null ? `Found in: ${inf.where}.` : ''].filter(Boolean).join(' '),
     actions,
   };
@@ -812,6 +845,7 @@ function tools() {
     act('Both', () => goTo('both'), view === 'both'),
     act(VIEW.cut ? 'Close cells' : 'Cut open', () => setCut(!VIEW.cut)),
     act(labels.visible ? 'Labels off' : 'Labels on', () => setLabels(!labels.visible)),
+    act(picture.isEnabled() ? 'Hide photo' : 'Real photo', () => setPicture(!picture.isEnabled())),
     act('Learn', openLearn),
     act('Put back', putAllBack),
     act('Rooms', () => { page = 'rooms'; cardOpen = true; render(); }),
@@ -887,7 +921,7 @@ function rotateY(v, angle) {
 
 // ---------------------------------------------------------------- picking
 
-const pickable = (m) => m.isPickable && m.isEnabled() && m.isVisible && m.metadata?.part !== undefined;
+const pickable = (m) => (m.isPickable || m.metadata?.heavy) && m.isEnabled() && m.isVisible && m.metadata?.part !== undefined;
 /**
  * What a ray points at. The cut faces of the cytoplasm, the nucleoplasm and the cell sap are see-through: the
  * ray goes on to what's behind them, unless that's only the cell's far wall, when it's the jelly you chose.
@@ -1188,13 +1222,11 @@ function setUpSearch() {
 
 async function start() {
   ui.pct.textContent = 'Building the cells…';
+  const scan = await loadScan((k) => (ui.pct.textContent = `Downloading the cell… ${Math.round(k * 100)}%`));
+  ui.pct.textContent = 'Building the cells…';
   await new Promise((r) => setTimeout(r, 30));
-  build();
-  for (const mat of scene.materials) {
-    if (mat.realTimeFiltering === undefined) continue;
-    mat.realTimeFiltering = true;
-    mat.realTimeFilteringQuality = Constants.TEXTURE_FILTERING_QUALITY_LOW;
-  }
+  build(scan);
+  await studio;
   setUpSearch();
 
   let refreshPresence = () => {};
@@ -1245,7 +1277,7 @@ async function start() {
   await Promise.race([scene.whenReadyAsync(), new Promise((r) => setTimeout(r, 6000))]);
   ui.loading.hidden = true;
   ui.hint.hidden = false;
-  for (const b of [...ui.views, ui.cut, ui.labels, ui.learn, ui.back]) b.disabled = false;
+  for (const b of [...ui.views, ui.cut, ui.labels, ui.picture, ui.learn, ui.back]) b.disabled = false;
   camera.radius = VIEWS.both.radius * fitWidth();
   refreshBar();
   render();
@@ -1267,6 +1299,7 @@ ui.vr.addEventListener('click', enterVr);
 $('.card-close').addEventListener('click', close);
 for (const b of ui.views) b.addEventListener('click', () => goTo(b.dataset.view));
 ui.cut.addEventListener('click', () => setCut(!VIEW.cut));
+ui.picture.addEventListener('click', () => setPicture(!picture.isEnabled()));
 ui.labels.addEventListener('click', () => setLabels(!labels.visible));
 ui.learn.addEventListener('click', openLearn);
 ui.back.addEventListener('click', putAllBack);
@@ -1294,4 +1327,4 @@ start().catch((err) => {
 });
 
 // For automated checks in a browser.
-window.__cel = { scene, camera, parts, get cells() { return cells; }, pick, takeOut, putAllBack, setCut, goTo, showZoom, setOpen, content: () => content(), startTour: (i) => startTour(TOURS[i]), startQuiz, get state() { return { page, picked, view, tour: tour && { id: tour.t.id, i: tour.i }, quiz: quiz && { n: quiz.n, q: quiz.q && { type: quiz.q.type, key: quiz.q.key } } }; } };
+window.__cel = { scene, camera, parts, get cells() { return cells; }, pick, takeOut, putAllBack, setCut, setPicture, goTo, showZoom, setOpen, content: () => content(), startTour: (i) => startTour(TOURS[i]), startQuiz, get state() { return { page, picked, view, tour: tour && { id: tour.t.id, i: tour.i }, quiz: quiz && { n: quiz.n, q: quiz.q && { type: quiz.q.type, key: quiz.q.key } } }; } };

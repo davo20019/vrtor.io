@@ -3,7 +3,8 @@
 // parts like any other (they can be held), hidden until a card asks for one.
 import { Color3, Matrix, Mesh, MeshBuilder, Quaternion, Vector3 } from '@babylonjs/core';
 import { PARTS } from './content.js';
-import { TAU, mat, placeAt, random, randomDir, scatter, shell, smooth, tubes, wobble } from './geo.js';
+import { mat } from './look.js';
+import { TAU, placeAt, random, randomDir, scatter, shell, smooth, tubes, wobble } from './geo.js';
 
 const BASE_COLORS = { A: '#e5534b', T: '#4c8be8', G: '#f2c84b', C: '#53c26a' };
 const PAIR = { A: 'T', T: 'A', G: 'C', C: 'G' };

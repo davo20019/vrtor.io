@@ -3,7 +3,7 @@
 // ER's and the Golgi's cisternae, cristae) as "pillows"; filaments as tubes; flat caps where a cut goes through.
 //
 // Frame: metres, up +y. A cut-away cell is missing its quadrant x > 0, z > 0 (theta between 0 and 90 degrees).
-import { Color3, Matrix, Mesh, MeshBuilder, PBRMaterial, Quaternion, Vector3, VertexData } from '@babylonjs/core';
+import { Matrix, Mesh, MeshBuilder, Quaternion, Vector3, VertexData } from '@babylonjs/core';
 
 /** Metres per micrometre: the cells are 150,000 times life size. */
 export const UM = 0.15;
@@ -54,6 +54,15 @@ function gridData(rows, closed = false) {
   }
   const normals = [];
   VertexData.ComputeNormals(pos, idx, normals);
+  // A pole, where a whole row is one point: its triangles have no size, so it takes its neighbours' normal.
+  for (const [i, next] of [[0, 1], [rows.length - 1, rows.length - 2]]) {
+    const r = rows[i];
+    if (!r.every((p) => Vector3.DistanceSquared(p, r[0]) < 1e-5)) continue;
+    const sum = new Vector3();
+    for (let j = 0; j < w; j++) sum.addInPlaceFromFloats(...normals.slice((next * w + j) * 3, (next * w + j) * 3 + 3));
+    sum.normalize();
+    for (let j = 0; j < w; j++) [normals[(i * w + j) * 3], normals[(i * w + j) * 3 + 1], normals[(i * w + j) * 3 + 2]] = [sum.x, sum.y, sum.z];
+  }
   if (closed) {
     // The seam: both copies of a point get the average of their two half-normals.
     for (let i = 0; i < rows.length; i++) {
@@ -269,36 +278,4 @@ export function fromCut(p) {
   if (p.x > 0 && p.z > 0) return -Math.min(p.x, p.z);
   if (p.x <= 0 && p.z <= 0) return Math.hypot(p.x, p.z);
   return p.x > 0 ? -p.z : -p.x;
-}
-
-const materials = new Map();
-/**
- * A soft, slightly glossy material: living membranes are wet and a little translucent. Colours sRGB hex.
- * `alpha` < 1 is seen through; `glow` lifts the colour so it reads in the shade.
- */
-export function mat(scene, key, { color, rough = 0.5, alpha = 1, glow = 0.08, sheen = 0 }) {
-  if (materials.has(key)) return materials.get(key);
-  const m = new PBRMaterial(`m-${key}`, scene);
-  const c = Color3.FromHexString(color);
-  m.albedoColor = c.toLinearSpace();
-  m.metallic = 0;
-  m.roughness = rough;
-  m.emissiveColor = c.toLinearSpace().scale(glow);
-  m.backFaceCulling = false;
-  m.twoSidedLighting = true;
-  m.environmentIntensity = 0.7;
-  if (sheen) {
-    m.sheen.isEnabled = true;
-    m.sheen.intensity = sheen;
-  }
-  if (alpha < 1) {
-    m.alpha = alpha;
-    m.transparencyMode = PBRMaterial.MATERIAL_ALPHABLEND;
-    m.needDepthPrePass = false;
-  }
-  materials.set(key, m);
-  return m;
-}
-export function clearMaterials() {
-  materials.clear();
 }

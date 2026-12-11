@@ -1,19 +1,22 @@
-// The two cells, built part by part to scale (geo.js UM: 150,000 times life size):
+// The two cells, at 150,000 times life size (geo.js UM):
 //
-//   Animal cell: a sphere 20 µm across (3 m here), its nucleus 6 µm in the middle with its double envelope, pores,
-//   nucleolus and 46 strands of chromatin; rough ER in stacked sheets round the nucleus, smooth ER tubes off its
-//   edge, a Golgi stack and the centrosome beside it, mitochondria, lysosomes, peroxisomes, vesicles, ribosomes
-//   free and on the ER, and the three fibres of the cytoskeleton.
+//   Animal cell: a real one. A human macrophage imaged whole in an electron microscope and traced organelle by
+//   organelle (scan.js): its membrane, nucleus, dense chromatin, nucleolus, ER, Golgi, mitochondria, lysosomes,
+//   vesicles, fat droplets, pores, centrioles and ribosomes are where they are in that cell, and the shape they
+//   are. It's cut across, and you look in through the cut. What no one has traced in it is drawn to fit round the
+//   rest: the cytoskeleton's fibres, loose chromatin, peroxisomes, and the folds inside the mitochondria.
 //
-//   Plant cell: a rounded box 40 x 25 x 25 µm (6 x 3.75 x 3.75 m) in a cellulose wall with plasmodesmata through
-//   it, a central vacuole filling most of it (dented round what's pressed against it), the nucleus pressed to the
-//   back wall, chloroplasts lying flat against the walls, and the rest in the thin layer of cytoplasm between.
+//   Plant cell: drawn, as no plant cell has been traced this way yet. A leaf cell 40 x 25 x 25 µm (6 x 3.75 x
+//   3.75 m) in a cellulose wall with plasmodesmata through it, a central vacuole filling most of it (dented round
+//   what's pressed against it), the nucleus at the back wall, chloroplasts flat against the walls, and the rest in
+//   the thin layer of cytoplasm between. Cut away: its quadrant x > 0, z > 0 is missing, turned to face the viewer.
 //
-// Both are cut away (their quadrant x > 0, z > 0 is missing, turned to face the viewer) so you can see and walk in.
 // "Whole" closes them. Mitochondria, chloroplasts and the plant's nucleus open when you look inside them.
 import { Matrix, Mesh, MeshBuilder, Quaternion, TransformNode, Vector3 } from '@babylonjs/core';
 import { PARTS } from './content.js';
-import { TAU, UM, cap, cutCurve, fromCut, mat, pillow, placeAt, random, randomDir, scatter, shell, smooth, superPoint, superScale, tubes, turnTo, wobble } from './geo.js';
+import { scanMesh } from './scan.js';
+import { mat } from './look.js';
+import { TAU, UM, cap, cutCurve, fromCut, pillow, placeAt, random, randomDir, scatter, shell, smooth, superPoint, superScale, tubes, turnTo, wobble } from './geo.js';
 
 /** Shared switches the meshes' `shown()` read: the cells cut open or whole. */
 export const VIEW = { cut: true };
@@ -23,40 +26,48 @@ const HALF = Math.PI / 2;
 const OPENING = new Vector3(1, 0, 1).normalize();
 
 function palette(scene) {
+  const M = (key, o) => mat(scene, key, o);
+  const fine = { tile: 0.07, amp: 0.00025, tone: 0.2, blotch: 0.12 };
+  const soft = { tile: 0.2, amp: 0.0004, tone: 0.14, blotch: 0.2 };
   return {
-    membrane: mat(scene, 'membrane', { color: '#f0a27c', rough: 0.42, sheen: 0.3 }),
-    cytoplasm: mat(scene, 'cytoplasm', { color: '#bfe4f2', rough: 0.2, alpha: 0.16, glow: 0.3 }),
-    envelope: mat(scene, 'envelope', { color: '#9465c4', rough: 0.4 }),
-    nucleoplasm: mat(scene, 'nucleoplasm', { color: '#d2b9ec', rough: 0.25, alpha: 0.32, glow: 0.25 }),
-    nucleolus: mat(scene, 'nucleolus', { color: '#4a2673', rough: 0.6 }),
-    chromatin: mat(scene, 'chromatin', { color: '#7457d8', rough: 0.45, glow: 0.15 }),
-    pore: mat(scene, 'pore', { color: '#3b2155', rough: 0.5 }),
-    roughEr: mat(scene, 'rough-er', { color: '#5592dc', rough: 0.38 }),
-    ribosome: mat(scene, 'ribosome', { color: '#1f2a44', rough: 0.6 }),
-    smoothEr: mat(scene, 'smooth-er', { color: '#7fd1bd', rough: 0.38 }),
-    golgi: mat(scene, 'golgi', { color: '#ea6aa8', rough: 0.38 }),
-    vesicle: mat(scene, 'vesicle', { color: '#f5b8d6', rough: 0.35 }),
-    secretory: mat(scene, 'secretory', { color: '#f6c86a', rough: 0.35 }),
-    mitoOuter: mat(scene, 'mito-outer', { color: '#e15b33', rough: 0.4 }),
-    mitoInner: mat(scene, 'mito-inner', { color: '#f6a467', rough: 0.4 }),
-    cristae: mat(scene, 'cristae', { color: '#ec8a4e', rough: 0.4 }),
-    mitoMatrix: mat(scene, 'mito-matrix', { color: '#7d2614', rough: 0.5 }),
-    lysosome: mat(scene, 'lysosome', { color: '#c6d94a', rough: 0.45 }),
-    peroxisome: mat(scene, 'peroxisome', { color: '#86cf7c', rough: 0.3, alpha: 0.62, glow: 0.2 }),
-    peroxCore: mat(scene, 'perox-core', { color: '#2b6534', rough: 0.4 }),
-    centriole: mat(scene, 'centriole', { color: '#f1e39b', rough: 0.4, glow: 0.15 }),
-    pcm: mat(scene, 'pcm', { color: '#f7efcf', rough: 0.3, alpha: 0.2, glow: 0.3 }),
-    microtubule: mat(scene, 'microtubule', { color: '#9cd8ff', rough: 0.4, glow: 0.35 }),
-    actin: mat(scene, 'actin', { color: '#ff8c8c', rough: 0.4, glow: 0.3 }),
-    intermediate: mat(scene, 'intermediate', { color: '#d9b98a', rough: 0.45, glow: 0.2 }),
-    wall: mat(scene, 'wall', { color: '#a5c25e', rough: 0.85 }),
-    plasmo: mat(scene, 'plasmo', { color: '#4d6a1e', rough: 0.6 }),
-    tonoplast: mat(scene, 'tonoplast', { color: '#7db5ea', rough: 0.15, alpha: 0.3, glow: 0.15 }),
-    sap: mat(scene, 'sap', { color: '#a7d3f7', rough: 0.1, alpha: 0.14, glow: 0.3 }),
-    chloroOuter: mat(scene, 'chloro-outer', { color: '#3c9a37', rough: 0.4 }),
-    stroma: mat(scene, 'stroma', { color: '#b3dc8f', rough: 0.45 }),
-    grana: mat(scene, 'grana', { color: '#1f6e24', rough: 0.45, glow: 0.05 }),
-    starch: mat(scene, 'starch', { color: '#f1eedb', rough: 0.6 }),
+    membrane: M('membrane', { color: '#c98b74', rough: 0.4, film: '#f3d3bf', filmK: 0.4, grain: { tile: 1.1, amp: 0.0022, tone: 0.12, blotch: 0.1 } }),
+    cytoplasm: M('cytoplasm', { color: '#9fc6d4', rough: 0.3, alpha: 0.05, glow: 0.1, grain: false }),
+    envelope: M('envelope', { color: '#7a62ab', rough: 0.38, film: '#c9b8ea', grain: soft }),
+    nucleoplasm: M('nucleoplasm', { color: '#b9a3dc', rough: 0.3, alpha: 0.06, glow: 0.1, grain: false }),
+    nucleolus: M('nucleolus', { color: '#4b1f47', rough: 0.7, filmK: 0.12, grain: { tile: 0.05, amp: 0.0016, tone: 0.5, blotch: 0.2 } }),
+    chromatin: M('chromatin', { color: '#5a479e', rough: 0.55, filmK: 0.2, grain: { tile: 0.05, amp: 0.0009, tone: 0.35, blotch: 0.15 } }),
+    strand: M('strand', { color: '#7c6cc0', rough: 0.5, glow: 0.06, grain: false }),
+    pore: M('pore', { color: '#4b3a73', rough: 0.5, grain: false }),
+    roughEr: M('rough-er', { color: '#5f88b4', rough: 0.45, film: '#c3d6e8', grain: fine }),
+    ribosome: M('ribosome', { color: '#2b2f52', rough: 0.6, grain: false }),
+    smoothEr: M('smooth-er', { color: '#5fb39f', rough: 0.4, film: '#c4ebdf', grain: fine }),
+    golgi: M('golgi', { color: '#cf5f93', rough: 0.38, film: '#f6c6da', grain: fine }),
+    vesicle: M('vesicle', { color: '#e3a3bf', rough: 0.35, grain: false }),
+    secretory: M('secretory', { color: '#d9a94f', rough: 0.36, film: '#f7e2ae', grain: fine }),
+    lipid: M('lipid', { color: '#f1df9c', rough: 0.14, glow: 0.12, film: '#fff6d8', filmK: 0.45, grain: { tile: 0.2, amp: 0, tone: 0.04, blotch: 0.06 } }),
+    mitoOuter: M('mito-outer', { color: '#c9562f', rough: 0.36, film: '#f3b48d', filmK: 0.34, grain: fine }),
+    mitoInner: M('mito-inner', { color: '#e59a5c', rough: 0.42, film: '#f9dcb4', grain: fine }),
+    mitoMatrix: M('mito-matrix', { color: '#7d2614', rough: 0.5, grain: false }),
+    lysosome: M('lysosome', { color: '#9db03a', rough: 0.4, film: '#e6efae', grain: { tile: 0.06, amp: 0.0005, tone: 0.35, blotch: 0.3 } }),
+    peroxisome: M('peroxisome', { color: '#7fbf78', rough: 0.25, alpha: 0.55, glow: 0.12, grain: fine }),
+    peroxCore: M('perox-core', { color: '#2b6534', rough: 0.4, grain: false }),
+    centriole: M('centriole', { color: '#e8d68a', rough: 0.4, glow: 0.12, grain: false }),
+    pcm: M('pcm', { color: '#f7efcf', rough: 0.4, alpha: 0.12, glow: 0.2, grain: false }),
+    microtubule: M('microtubule', { color: '#8fb4c6', rough: 0.5, glow: 0.1, grain: false }),
+    actin: M('actin', { color: '#e58a84', rough: 0.4, glow: 0.2, grain: false }),
+    intermediate: M('intermediate', { color: '#cdb287', rough: 0.45, glow: 0.15, grain: false }),
+    wall: M('wall', { color: '#969c72', rough: 0.85, film: '#dfe2bd', filmK: 0.25, grain: { tile: 0.9, amp: 0.003, tone: 0.16, blotch: 0.12 } }),
+    fibril: M('fibril', { color: '#a3a87a', rough: 0.8, grain: false }),
+    plasmalemma: M('plasmalemma', { color: '#8d9a6c', rough: 0.5, film: '#cfdab0', filmK: 0.2, grain: { tile: 1.3, amp: 0.002, tone: 0.1, blotch: 0.12 } }),
+    strandCyto: M('strand-cyto', { color: '#c5d3b0', rough: 0.2, alpha: 0.5, film: '#f0f6e6', filmK: 0.6, grain: soft }),
+    wallCut: M('wall-cut', { color: '#bcc29a', rough: 0.85, filmK: 0, grain: { tile: 0.2, amp: 0.001, tone: 0.3, blotch: 0.2 } }),
+    plasmo: M('plasmo', { color: '#56682c', rough: 0.6, grain: false }),
+    tonoplast: M('tonoplast', { color: '#9cc4d8', rough: 0.08, alpha: 0.13, glow: 0.02, film: '#cfe6f2', filmK: 0.3, grain: { tile: 1.2, amp: 0.0012, tone: 0.05, blotch: 0.1 } }),
+    sap: M('sap', { color: '#a7d3f7', rough: 0.1, alpha: 0.03, glow: 0.1, grain: false }),
+    chloroOuter: M('chloro-outer', { color: '#33822c', rough: 0.32, film: '#a9d67c', filmK: 0.4, grain: { tile: 1.3, amp: 0.004, tone: 0.5, blotch: 0.2 } }),
+    stroma: M('stroma', { color: '#86b562', rough: 0.5, grain: fine }),
+    grana: M('grana', { color: '#1f6e24', rough: 0.42, film: '#7fc06a', grain: fine }),
+    starch: M('starch', { color: '#f1eedb', rough: 0.45, grain: fine }),
   };
 }
 
@@ -69,92 +80,93 @@ function merge(name, list, material) {
   return m;
 }
 
-/** A mitochondrion 0.8 x 2.4 µm, its long axis z: closed, and opened lengthwise (the top half off) to show inside. */
-function mitoTemplate(scene, M) {
-  const r = new Vector3(0.4, 0.4, 1.2).scale(UM);
-  const closed = shell('mito-closed', scene, { r, seg: 22, rings: 14, material: M.mitoOuter });
-  const outer = shell('mito-open', scene, { r, p1: 0, seg: 26, rings: 16, thickness: 0.006, material: M.mitoOuter });
-  const ri = r.subtract(new Vector3(0.015, 0.015, 0.015));
-  const inner = shell('mito-inner', scene, { r: ri, p1: 0, seg: 24, rings: 12, material: M.mitoInner });
-  const parts = [];
-  // Cristae: shelves of inner membrane across the mitochondrion, from alternate sides.
-  for (let i = 0; i < 7; i++) {
-    const z = -0.135 + i * 0.045;
-    const rc = ri.x * Math.sqrt(Math.max(0, 1 - (z / ri.z) ** 2)) * 0.96;
-    const side = i % 2 ? 1 : -1;
-    parts.push(pillow(`crista-${i}`, scene, (u, v) => {
-      const a = Math.PI + v * Math.PI;
-      let x = side * 0.3 * rc + u * rc * Math.cos(a);
-      let y = u * rc * Math.sin(a);
-      const d = Math.hypot(x, y);
-      if (d > 0.93 * rc) { x *= (0.93 * rc) / d; y *= (0.93 * rc) / d; }
-      return new Vector3(x, Math.min(y, -0.002), z);
-    }, { h: 0.004, nu: 8, nv: 12, bulge: (u) => Math.sqrt(Math.max(0, 1 - u * u)) * 0.8 + 0.2 }));
-  }
-  const cristae = merge('mito-cristae', parts, M.cristae);
-  // The matrix's granules: its own ribosomes and two rings of its DNA.
-  const rnd = random(77);
+/** The matrix's own ribosomes and rings of DNA, scattered along a mitochondrion `len` long. */
+function matrixBits(scene, M, len, n) {
+  const rnd = random(77 + n);
   const bits = [];
-  for (let i = 0; i < 12; i++) {
-    const s = MeshBuilder.CreateIcoSphere(`mg-${i}`, { radius: 0.0032, subdivisions: 1 }, scene);
-    s.position.set((rnd() - 0.5) * 0.06, -0.01 - rnd() * 0.025, (rnd() - 0.5) * 0.24);
+  const rib = Math.round(len * 40);
+  for (let i = 0; i < rib; i++) {
+    const s = MeshBuilder.CreateIcoSphere(`mg-${i}`, { radius: 0.0026, subdivisions: 1 }, scene);
+    s.position.set((rnd() - 0.5) * 0.03, -0.004 - rnd() * 0.02, (rnd() - 0.5) * len * 0.75);
     bits.push(s);
   }
   for (let i = 0; i < 2; i++) {
-    const t = MeshBuilder.CreateTorus(`mdna-${i}`, { diameter: 0.018, thickness: 0.0022, tessellation: 14 }, scene);
-    t.position.set((i - 0.5) * 0.02, -0.02, (i - 0.5) * 0.12);
+    const t = MeshBuilder.CreateTorus(`mdna-${i}`, { diameter: 0.02, thickness: 0.0022, tessellation: 14 }, scene);
+    t.position.set(0, -0.002, (i - 0.5) * len * 0.35);
     bits.push(t);
   }
-  const matrix = merge('mito-matrix', bits, M.mitoMatrix);
-  return { r, closed, outer, inner, cristae, matrix };
+  return merge('mito-matrix', bits, M.mitoMatrix);
 }
+
+/** The scan's mitochondria, each with its closed shape, and its near half taken off to show the folds inside. */
+function mitoTemplates(scene, scan, M) {
+  return scan.parts.mito.map((m, i) => {
+    const closed = scanMesh(scene, scan, `mito-${i}`, M.mitoOuter);
+    const outer = scanMesh(scene, scan, `mito-${i}-open`, M.mitoOuter);
+    const inner = scanMesh(scene, scan, `mito-${i}-in`, M.mitoInner);
+    const e = closed.getBoundingInfo().boundingBox.extendSize;
+    const r = e.clone();
+    return { r, len: e.z * 2, closed, outer, inner, matrix: matrixBits(scene, M, e.z * 2, i), at: Vector3.FromArray(m.c), q: axes(m.R) };
+  });
+}
+/** The rotation whose axes are the three given (as the scan's parts have them). */
+const axes = (R) => Quaternion.RotationQuaternionFromAxis(...R.map((v) => Vector3.FromArray(v)));
 
 /** A chloroplast 5 x 3 x 1.5 µm, long along x, flat in y: closed, and opened (the top half off). */
 function chloroTemplate(scene, M) {
   const r = new Vector3(2.5, 0.75, 1.5).scale(UM);
-  const closed = shell('chloro-closed', scene, { r, seg: 28, rings: 16, material: M.chloroOuter });
+  // A plump lens, a little lumpy over the grana inside and never quite even.
+  const lump = wobble(0.07, 4);
+  const lens = (p) => lump(new Vector3(p.x, p.y * (1 - 0.16 * (p.x / r.x) ** 2), p.z));
+  const closed = shell('chloro-closed', scene, { r, seg: 30, rings: 16, deform: lens, material: M.chloroOuter });
   const outer = shell('chloro-open', scene, { r, p1: 0, seg: 30, rings: 16, thickness: 0.01, material: M.chloroOuter });
   const ri = r.subtract(new Vector3(0.014, 0.014, 0.014));
   const stroma = shell('chloro-stroma', scene, { r: ri, p1: 0, seg: 28, rings: 12, material: M.stroma });
-  // A granum: eight thylakoid discs stacked like coins, 0.5 µm across.
-  const profile = [new Vector3(0, 0, 0)];
-  for (let d = 0; d < 8; d++) {
-    const y0 = d * 0.0075;
-    profile.push(new Vector3(0.033, y0 + 0.0008, 0), new Vector3(0.0375, y0 + 0.0024, 0), new Vector3(0.0375, y0 + 0.0052, 0), new Vector3(0.033, y0 + 0.0068, 0));
-  }
-  profile.push(new Vector3(0, 0.06, 0));
-  // As many stacks as fit on the floor of the opened half, 0.08 m (0.5 µm) apart.
+  // Grana: thylakoid discs about 0.5 µm across, stacked like coins, as many to a stack as there's room for, all through
+  // the chloroplast; flat sheets (stroma lamellae) run from stack to stack.
+  const rnd = random(41);
+  const floor = (x, z) => {
+    const k = 1 - (x / ri.x) ** 2 - (z / ri.z) ** 2;
+    return k > 0 ? -ri.y * Math.sqrt(k) : 0;
+  };
   const spots = [];
-  const base = -0.062;
-  for (let x = -0.32; x <= 0.321; x += 0.08) {
-    for (let z = -0.2; z <= 0.201; z += 0.08) {
-      const jx = x + (((Math.round(x * 100) * 7 + Math.round(z * 100) * 3) % 5) - 2) * 0.003;
-      const ok = [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([a, b]) => superScale(ri, 1, 1, new Vector3(jx + a * 0.038, base, z + b * 0.038)) < 0.985);
-      if (ok) spots.push(new Vector3(jx, base, z));
-    }
+  for (let i = 0; i < 4000 && spots.length < 34; i++) {
+    const x = (rnd() * 2 - 1) * ri.x, z = (rnd() * 2 - 1) * ri.z, rad = 0.028 + rnd() * 0.014;
+    const base = Math.max(...[[0, 1], [0, -1], [1, 0], [-1, 0]].map(([u, v]) => floor(x + u * rad, z + v * rad))) + 0.004;
+    const discs = Math.floor((-0.012 - base) / 0.0075);
+    if (discs < 3 || spots.some((s) => Math.hypot(s.x - x, s.z - z) < s.rad + rad + 0.006)) continue;
+    spots.push({ x, z, rad, base, discs });
   }
-  const grana = spots.map((p, i) => {
+  const grana = spots.map(({ x, z, rad, base, discs }, i) => {
+    const profile = [new Vector3(0, 0, 0)];
+    for (let d = 0; d < discs; d++) {
+      const y0 = d * 0.0075, w = rad * (0.92 + 0.08 * Math.sin(d * 2.3 + i));
+      profile.push(new Vector3(w * 0.88, y0 + 0.0008, 0), new Vector3(w, y0 + 0.0024, 0), new Vector3(w, y0 + 0.0052, 0), new Vector3(w * 0.88, y0 + 0.0068, 0));
+    }
+    profile.push(new Vector3(0, discs * 0.0075, 0));
     const g = MeshBuilder.CreateLathe(`granum-${i}`, { shape: profile, tessellation: 12, cap: Mesh.NO_CAP }, scene);
-    g.position.copyFrom(p);
-    g.scaling.y = 0.75 + ((i * 7) % 5) * 0.08;
+    g.position.set(x, base, z);
     return g;
   });
-  // Stroma lamellae: flat sheets joining neighbouring grana.
   const sheets = [];
   for (let i = 0; i < spots.length; i++) {
     for (let j = i + 1; j < spots.length; j++) {
-      const d = Vector3.Distance(spots[i], spots[j]);
-      if (d > 0.085 || (i + j) % 2) continue;
-      const b = MeshBuilder.CreateBox(`lam-${i}-${j}`, { width: d, height: 0.0028, depth: 0.016 }, scene);
-      b.position = spots[i].add(spots[j]).scale(0.5).add(new Vector3(0, 0.024 + (i % 3) * 0.008, 0));
-      b.rotation.y = -Math.atan2(spots[j].z - spots[i].z, spots[j].x - spots[i].x);
-      sheets.push(b);
+      const p = spots[i], q = spots[j];
+      const d = Math.hypot(p.x - q.x, p.z - q.z);
+      if (d > 0.115) continue;
+      const lo = Math.max(p.base, q.base), n = Math.min(p.discs, q.discs, Math.floor((-0.012 - lo) / 0.0075));
+      for (let k = 1; k < n; k += 3) {
+        const b = MeshBuilder.CreateBox(`lam-${i}-${j}-${k}`, { width: d, height: 0.0024, depth: 0.018 + rnd() * 0.014 }, scene);
+        b.position.set((p.x + q.x) / 2, lo + k * 0.0075 + 0.004, (p.z + q.z) / 2);
+        b.rotation.y = -Math.atan2(q.z - p.z, q.x - p.x);
+        sheets.push(b);
+      }
     }
   }
   const thylakoids = merge('chloro-thylakoids', [...grana, ...sheets], M.grana);
   const starch = merge('chloro-starch', [
-    Object.assign(MeshBuilder.CreateSphere('st-0', { diameterX: 0.08, diameterY: 0.035, diameterZ: 0.05, segments: 10 }, scene), { position: new Vector3(-0.12, -0.05, 0.1) }),
-    Object.assign(MeshBuilder.CreateSphere('st-1', { diameterX: 0.065, diameterY: 0.03, diameterZ: 0.045, segments: 10 }, scene), { position: new Vector3(0.17, -0.05, -0.09) }),
+    Object.assign(MeshBuilder.CreateSphere('st-0', { diameterX: 0.08, diameterY: 0.035, diameterZ: 0.05, segments: 10 }, scene), { position: new Vector3(-0.12, -0.028, 0.1) }),
+    Object.assign(MeshBuilder.CreateSphere('st-1', { diameterX: 0.065, diameterY: 0.03, diameterZ: 0.045, segments: 10 }, scene), { position: new Vector3(0.17, -0.028, -0.09) }),
   ], M.starch);
   return { r, closed, outer, stroma, thylakoids, starch };
 }
@@ -195,7 +207,11 @@ function builder(scene, parts, cell) {
       parts.claim(mesh, id);
       Object.assign(mesh.metadata, extra);
       if (shown) mesh.metadata.shown = shown;
-      mesh.isPickable = true;
+      // A headset's pointers test every triangle of every pickable mesh, every frame: the big ones are left out, and
+      // looked at only when you press (main.js, pickRay).
+      const heavy = (mesh.getTotalIndices() / 3) * Math.max(1, mesh.thinInstanceCount) > 1500;
+      mesh.isPickable = !heavy;
+      mesh.metadata.heavy = heavy;
       return mesh;
     },
     at(id, position, rotation = null) {
@@ -243,14 +259,11 @@ function inEllipsoid(p, c, q, r, pad = 0) {
   return (local.x / (r.x + pad)) ** 2 + (local.y / (r.y + pad)) ** 2 + (local.z / (r.z + pad)) ** 2 < 1;
 }
 
-// ---------------------------------------------------------------- the nucleus (both cells)
+// ---------------------------------------------------------------- the plant's nucleus
 
-/**
- * `mode` 'wedge': cut with the cell (the animal's, in the middle of its cell); 'half': whole, opening its top
- * half when you look inside (the plant's, off to one side).
- */
-function buildNucleus(scene, b, M, parent, { r, centre, mode, rnd, strands }) {
-  const id = b.node('nucleus', parent, { grab: true, openable: mode === 'half' });
+/** The plant's: whole, its top half off when you look inside. */
+function buildNucleus(scene, b, M, parent, { r, centre, rnd, strands }) {
+  const id = b.node('nucleus', parent, { grab: true, openable: true });
   b.at(id, centre);
   const n = () => b.nodesRef[id];
   const isOpen = () => n().opened;
@@ -258,16 +271,11 @@ function buildNucleus(scene, b, M, parent, { r, centre, mode, rnd, strands }) {
   const env = b.node('envelope', id);
   const envT = 0.022;
   const nucleolusR = 1 * UM * 0.95;
-  const nucleolusC = mode === 'wedge' ? Vector3.Zero() : new Vector3(0.09, -0.19, 0.05);
+  const nucleolusC = new Vector3(0.09, -0.19, 0.05);
   const lumpy = wobble(0.09, 3);
 
-  if (mode === 'wedge') {
-    b.put(shell('envelope-cut', scene, { r: R, t0: HALF, seg: 64, rings: 40, thickness: envT, material: M.envelope }), env, cutOnly);
-    b.put(shell('envelope-whole', scene, { r: R, seg: 56, rings: 36, material: M.envelope }), env, wholeOnly);
-  } else {
-    b.put(shell('envelope-whole', scene, { r: R, seg: 56, rings: 36, material: M.envelope }), env, () => !isOpen());
-    b.put(shell('envelope-open', scene, { r: R, p1: 0, seg: 60, rings: 22, thickness: envT, material: M.envelope }), env, isOpen);
-  }
+  b.put(shell('envelope-whole', scene, { r: R, seg: 56, rings: 36, material: M.envelope }), env, () => !isOpen());
+  b.put(shell('envelope-open', scene, { r: R, p1: 0, seg: 60, rings: 22, thickness: envT, material: M.envelope }), env, isOpen);
 
   // Nuclear pores: rings through the envelope.
   const pores = b.node('pores', env);
@@ -280,29 +288,18 @@ function buildNucleus(scene, b, M, parent, { r, centre, mode, rnd, strands }) {
     }
     return list;
   };
-  const torus = () => MeshBuilder.CreateTorus('pore', { diameter: 0.018, thickness: 0.0065, tessellation: 6 }, scene);
-  if (mode === 'wedge') {
-    b.put(scatter('pores', torus(), poreAt((p) => fromCut(p) > 0.015), M.pore), pores);
-  } else {
-    b.put(scatter('pores-whole', torus(), poreAt(() => true), M.pore), pores, () => !isOpen());
-    b.put(scatter('pores-open', torus(), poreAt((p) => p.y < -0.012), M.pore), pores, isOpen);
-  }
+  const torus = () => MeshBuilder.CreateTorus('pore', { diameter: 0.018, thickness: 0.0065, tessellation: 5 }, scene);
+  b.put(scatter('pores-whole', torus(), poreAt(() => true), M.pore), pores, () => !isOpen());
+  b.put(scatter('pores-open', torus(), poreAt((p) => p.y < -0.012), M.pore), pores, isOpen);
 
   // The nucleolus: lumpy, dense, no membrane.
   const nuc = b.node('nucleolus', id, { grab: true });
   b.at(nuc, nucleolusC);
   const NR = new Vector3(nucleolusR, nucleolusR, nucleolusR);
-  if (mode === 'wedge') {
-    b.put(shell('nucleolus', scene, { r: NR, t0: HALF, seg: 40, rings: 28, deform: lumpy, material: M.nucleolus }), nuc);
-    for (const th of [0, HALF]) {
-      b.put(cap(`nucleolus-cap-${th}`, scene, th, cutCurve(NR, 1, 1, th, { deform: lumpy })), nuc, cutOnly, { cap: true }).material = M.nucleolus;
-    }
-  } else {
-    b.put(shell('nucleolus', scene, { r: NR, seg: 32, rings: 22, deform: lumpy, material: M.nucleolus }), nuc, isOpen);
-  }
+  b.put(shell('nucleolus', scene, { r: NR, seg: 32, rings: 22, deform: lumpy, material: M.nucleolus }), nuc, isOpen);
 
   // Chromatin: the DNA, as loose strands winding through the nucleus.
-  const keep = mode === 'wedge' ? (p) => fromCut(p) > 0.02 : (p) => p.y < -0.03;
+  const keep = (p) => p.y < -0.03;
   const ok = (p) => p.length() < r - envT - 0.03 && Vector3.Distance(p, nucleolusC) > nucleolusR + 0.03 && keep(p);
   const paths = [];
   for (let s = 0; s < strands; s++) {
@@ -327,16 +324,21 @@ function buildNucleus(scene, b, M, parent, { r, centre, mode, rnd, strands }) {
     if (pts.length > 3) paths.push(smooth(pts, 2));
   }
   const chrom = b.node('chromatin', id, { grab: true });
-  b.put(tubes('chromatin', scene, paths, { radius: 0.0055, tessellation: 4, material: M.chromatin }), chrom, mode === 'wedge' ? null : isOpen);
-
-  if (mode === 'wedge') {
-    const np = b.node('nucleoplasm', id);
-    const RI = new Vector3(r - envT, r - envT, r - envT);
-    for (const th of [0, HALF]) {
-      const m = cap(`nucleoplasm-${th}`, scene, th, cutCurve(RI, 1, 1, th, { n: 48 }), cutCurve(NR, 1, 1, th, { deform: lumpy }), { material: M.nucleoplasm });
-      b.put(m, np, cutOnly, { cap: true });
-    }
+  // Dense chromatin: clumps, most of them against the envelope.
+  const lumps = [];
+  for (let i = 0; i < 900 && lumps.length < 150; i++) {
+    const d = randomDir(rnd), wallSide = rnd() < 0.6;
+    const size = 0.02 + rnd() * 0.035;
+    const p = d.scale(wallSide ? r - envT - size * 0.4 : Math.cbrt(rnd()) * (r - 0.12));
+    if (!keep(p) || Vector3.Distance(p, nucleolusC) < nucleolusR + size) continue;
+    const l = shell(`lump-${i}`, scene, { r: new Vector3(size * 1.3, size * 0.75, size), seg: 9, rings: 6, deform: wobble(0.35, i) });
+    l.position = p;
+    l.rotationQuaternion = turnTo(d).multiply(Quaternion.RotationAxis(Vector3.Up(), rnd() * TAU));
+    lumps.push(l);
   }
+  b.put(merge('chromatin-dense', lumps, M.chromatin), chrom, isOpen);
+  b.put(tubes('chromatin', scene, paths, { radius: 0.004, tessellation: 4, material: M.strand }), chrom, isOpen);
+
   return id;
 }
 
@@ -348,16 +350,18 @@ function buildRoughEr(scene, b, M, parent, { centre, stacks, rnd, ribTemplate })
   const h = 0.011;
   stacks.forEach((s, si) => {
     for (let k = 0; k < s.n; k++) {
-      const rr = s.r + k * 0.048;
+      const rr = s.r + k * 0.034;
       const seed = si * 3.1 + k;
       const f = (u, v) => {
-        const th = s.t0 + (s.t1 - s.t0) * u;
-        const ph = s.p0 + (s.p1 - s.p0) * v;
-        const rad = rr * (1 + 0.03 * Math.sin(7 * u + 3 * v + seed) + 0.015 * Math.sin(13 * v + seed));
+        // Ragged at the edges, and rippled: no two sheets alike.
+        const e = (t, a) => t + (t - 0.5) * (0.16 * Math.sin(9 * a + seed) + 0.1 * Math.sin(21 * a + seed * 2) + 0.06 * Math.sin(43 * a + seed * 5));
+        const th = s.t0 + (s.t1 - s.t0) * e(u, v);
+        const ph = s.p0 + (s.p1 - s.p0) * e(v, u + 0.3);
+        const rad = rr * (1 + 0.018 * Math.sin(7 * u + 3 * v + s.t0 * 5) + 0.012 * Math.sin(13 * v + 5 * u + seed) + 0.006 * Math.sin(29 * u - 17 * v + seed));
         return centre.add(superPoint(new Vector3(rad, rad, rad), 1, 1, th, ph));
       };
-      sheets.push(pillow(`rer-${si}-${k}`, scene, f, { h, nu: 18, nv: 12 }));
-      for (let i = 0; i < 120; i++) {
+      sheets.push(pillow(`rer-${si}-${k}`, scene, f, { h, nu: 24, nv: 18 }));
+      for (let i = 0; i < s.ribs; i++) {
         const u = 0.06 + rnd() * 0.88, v = 0.06 + rnd() * 0.88;
         const p = f(u, v);
         const out = p.subtract(centre).normalize();
@@ -387,7 +391,7 @@ function buildGolgi(scene, b, M, parent, { at, axis, n, rc, rnd, key = 'golgi' }
       const a = v * TAU;
       const rho = u * R * (1 + 0.07 * Math.sin(3 * a + k));
       return new Vector3(rho * Math.cos(a), yk - curve * rho * rho + 0.004 * Math.sin(5 * a + k), rho * Math.sin(a));
-    }, { h: 0.0065, nu: 10, nv: 26, bulge: (u) => Math.sqrt(Math.max(0, 1 - u * u)) * (0.55 + 1.2 * u ** 6) }));
+    }, { h: 0.0065, nu: 8, nv: 20, bulge: (u) => Math.sqrt(Math.max(0, 1 - u * u)) * (0.55 + 1.2 * u ** 6) }));
   }
   b.put(merge(key, sacs, M.golgi), id);
   const ves = [];
@@ -397,7 +401,7 @@ function buildGolgi(scene, b, M, parent, { at, axis, n, rc, rnd, key = 'golgi' }
     const yk = (k - (n - 1) / 2) * gap;
     const R = rc * (0.75 + 0.3 * Math.sin((Math.PI * (k + 0.5)) / n)) + 0.016;
     const a = rnd() * TAU;
-    const s = MeshBuilder.CreateIcoSphere(`gv-${i}`, { radius: 0.0075 + rnd() * 0.004, subdivisions: 2 }, scene);
+    const s = MeshBuilder.CreateIcoSphere(`gv-${i}`, { radius: 0.0075 + rnd() * 0.004, subdivisions: key === 'golgi' && n < 6 ? 1 : 2 }, scene);
     s.position.set(R * Math.cos(a), yk - curve * R * R + (rnd() - 0.5) * 0.01, R * Math.sin(a));
     ves.push(s);
   }
@@ -415,7 +419,6 @@ function addMito(scene, b, tpl, group, p, q, i) {
   b.put(tpl.outer.clone(`mito-${i}-open`), outer, isOpen);
   const inner = b.node('mito-inner', id);
   b.put(tpl.inner.clone(`mito-${i}-inner`), inner, isOpen);
-  b.put(tpl.cristae.clone(`mito-${i}-cristae`), inner, isOpen);
   const matrix = b.node('mito-matrix', id);
   b.put(tpl.matrix.clone(`mito-${i}-matrix`), matrix, isOpen);
   return id;
@@ -436,241 +439,138 @@ const ribosomeTemplate = (scene) => () => MeshBuilder.CreateIcoSphere('ribosome'
 
 // ---------------------------------------------------------------- the animal cell
 
-export const ANIMAL = { r: 10 * UM, nucleus: 3 * UM };
+/** Tiny balls, one draw: `list` [x, y, z, r?] each. */
+function balls(scene, name, list, r, material) {
+  const t = MeshBuilder.CreateIcoSphere(name, { radius: 1, subdivisions: 1 }, scene);
+  return scatter(name, t, list.map((p) => Matrix.Compose(Vector3.One().scale(p[3] ?? r), Quaternion.Identity(), new Vector3(p[0], p[1], p[2]))), material);
+}
+const path = (pts) => pts.map((p) => Vector3.FromArray(p));
 
-function buildAnimal(scene, parts, M, T) {
+/** The point of a mesh nearest to p. */
+function nearest(mesh, p) {
+  const v = mesh.getVerticesData('position');
+  let best = Infinity;
+  const q = new Vector3();
+  for (let i = 0; i < v.length; i += 3) {
+    const d = (v[i] - p.x) ** 2 + (v[i + 1] - p.y) ** 2 + (v[i + 2] - p.z) ** 2;
+    if (d < best) { best = d; q.set(v[i], v[i + 1], v[i + 2]); }
+  }
+  return q;
+}
+
+function buildAnimal(scene, parts, M, T, scan) {
   const cell = 'animal';
   const b = builder(scene, parts, cell);
-  const rnd = random(11);
-  const R = ANIMAL.r;
-  const wob = wobble(0.03, 1);
-  const memT = 0.025;
+  const A = scan.anchors;
+  const anchor = (key) => ({ anchor: Vector3.FromArray(A[key]) });
+  const load = (name, material) => scanMesh(scene, scan, name, material);
   const id = b.node('animal-cell', null);
   const root = parts.nodes[id].t;
 
-  // The membrane, and the cytoplasm's faces on the cut.
-  const mem = b.node('membrane', id, { boundary: true, anchor: superPoint(new Vector3(R, R, R), 1, 1, HALF + 0.35, 0.55).scale(1.0) });
-  const RV = new Vector3(R, R, R);
-  b.put(shell('membrane-cut', scene, { r: RV, t0: HALF, seg: 96, rings: 60, thickness: memT, deform: wob, material: M.membrane }), mem, cutOnly);
-  b.put(shell('membrane-whole', scene, { r: RV, seg: 80, rings: 52, deform: wob, material: M.membrane }), mem, wholeOnly);
+  const mem = b.node('membrane', id, { boundary: true, ...anchor('membrane') });
+  b.put(load('membrane', M.membrane), mem);
+  b.put(load('membrane-lid', M.membrane), mem, wholeOnly);
 
-  const nC = new Vector3(0, 0.04, 0);
-  const NR = new Vector3(ANIMAL.nucleus, ANIMAL.nucleus, ANIMAL.nucleus);
-  const cyto = b.node('cytoplasm', id, { anchor: new Vector3(1.05, -0.55, 0) });
-  const RIN = new Vector3(R - memT, R - memT, R - memT);
-  for (const th of [0, HALF]) {
-    const inner = cutCurve(NR, 1, 1, th, { n: 48 }).map((p) => p.add(nC));
-    b.put(cap(`cytoplasm-${th}`, scene, th, cutCurve(RIN, 1, 1, th, { n: 64, deform: wob }), inner, { n: 64, material: M.cytoplasm }), cyto, cutOnly, { cap: true });
-  }
+  const cyto = b.node('cytoplasm', id, { anchor: new Vector3(-0.35, -0.95, 0) });
+  b.put(load('cap-cytoplasm', M.cytoplasm), cyto, cutOnly, { cap: true });
 
-  const nucleus = buildNucleus(scene, b, M, id, { r: ANIMAL.nucleus, centre: nC, mode: 'wedge', rnd, strands: 46 });
-  const nId = (key) => parts.nodes.find((n) => n.cell === cell && n.key === key).id;
-  parts.nodes[nId('nucleolus')].anchor = new Vector3(0.09, 0, 0);
-  parts.nodes[nucleus].anchor = new Vector3(0.3, 0.3, 0);
-  parts.nodes[nId('chromatin')].anchor = new Vector3(0.12, -0.25, -0.2);
+  // The nucleus.
+  const nucleus = b.node('nucleus', id, { grab: true, ...anchor('envelope') });
+  const env = b.node('envelope', nucleus, anchor('envelope'));
+  b.put(load('envelope', M.envelope), env);
+  const gate = scan.points.pores.slice().sort((a, b) => Math.hypot(a[0] + 0.05, a[1] - 0.55, a[2] + 0.1) - Math.hypot(b[0] + 0.05, b[1] - 0.55, b[2] + 0.1))[0];
+  const pores = b.node('pores', env, { anchor: new Vector3(gate[0], gate[1], gate[2]) });
+  const ring = MeshBuilder.CreateTorus('pore', { diameter: 0.018, thickness: 0.0075, tessellation: 5 }, scene);
+  b.put(scatter('pores', ring, scan.points.pores.map(([x, y, z, nx, ny, nz]) => placeAt(new Vector3(x, y, z), new Vector3(nx, ny, nz))), M.pore), pores);
+  const nuc = b.node('nucleolus', nucleus, { grab: true, ...anchor('nucleolus') });
+  b.put(load('nucleolus', M.nucleolus), nuc);
+  const chrom = b.node('chromatin', nucleus, { grab: true, ...anchor('chromatin') });
+  b.put(load('chromatin', M.chromatin), chrom);
+  b.put(tubes('strands', scene, scan.strands.map(path), { radius: 0.0034, tessellation: 3, material: M.strand }), chrom);
+  const np = b.node('nucleoplasm', nucleus);
+  b.put(load('cap-nucleoplasm', M.nucleoplasm), np, cutOnly, { cap: true });
 
-  buildRoughEr(scene, b, M, id, {
-    centre: nC, rnd, ribTemplate: ribosomeTemplate(scene),
-    stacks: [
-      { t0: 1.75, t1: 3.0, p0: -0.65, p1: 0.45, r: 0.52, n: 4 },
-      { t0: 3.15, t1: 4.35, p0: -0.25, p1: 0.85, r: 0.535, n: 4 },
-      { t0: 4.5, t1: 6.15, p0: -0.95, p1: 0.05, r: 0.52, n: 4 },
-      { t0: 2.2, t1: 3.7, p0: 0.62, p1: 1.15, r: 0.53, n: 3 },
-      { t0: 4.9, t1: 6.1, p0: 0.3, p1: 0.95, r: 0.545, n: 3 },
-    ],
-  });
-  parts.nodes[nId('rough-er')].anchor = superPoint(new Vector3(0.62, 0.62, 0.62), 1, 1, 2.0, -0.1).add(nC);
+  // The endoplasmic reticulum: one net of sheets and tubes; "rough" where the scan finds ribosomes on it.
+  const rer = b.node('rough-er', id, { grab: true, ...anchor('rough-er') });
+  b.put(load('rough-er', M.roughEr), rer);
+  const rid = b.node('er-ribosomes', rer);
+  b.put(balls(scene, 'er-ribosomes', scan.points['er-ribosomes'], 0.0052, M.ribosome), rid);
+  const ser = b.node('smooth-er', id, { grab: true, ...anchor('smooth-er') });
+  b.put(load('smooth-er', M.smoothEr), ser);
 
-  // The Golgi apparatus and the centrosome, side by side next to the nucleus.
-  const G = new Vector3(-0.55, 0.25, -0.8).normalize().scale(0.93);
-  buildGolgi(scene, b, M, id, { at: G, axis: G.scale(-1), n: 6, rc: 0.17, rnd });
-  const C = new Vector3(-0.12, 0.44, -0.66);
+  // The Golgi apparatus, round the centrosome, and the vesicles near it.
+  const gol = b.node('golgi', id, { grab: true, ...anchor('golgi') });
+  const stacks = load('golgi', M.golgi);
+  b.put(stacks, gol);
+  parts.nodes[gol].anchor = nearest(stacks, new Vector3(-0.12, -0.5, 0));
+  const C = Vector3.FromArray(scan.cent[0][0]).add(Vector3.FromArray(scan.cent[3][0])).scale(0.5);
+  const near = (p) => Math.hypot(p[0] - C.x, p[1] - C.y) < 0.55;
+  const gv = b.node('golgi-vesicles', gol);
+  b.put(balls(scene, 'golgi-vesicles', scan.points.vesicles.filter(near), 0.006, M.vesicle), gv);
+  const vg = b.node('vesicles', id, { grab: true, anchor: Vector3.FromArray(scan.points.vesicles.filter((p) => !near(p) && p[2] > -0.06).sort((a, b) => Math.hypot(a[0] + 0.75, a[1] + 0.45) - Math.hypot(b[0] + 0.75, b[1] + 0.45))[0]) });
+  b.put(balls(scene, 'vesicles-small', scan.points.vesicles.filter((p) => !near(p)), 0.006, M.vesicle), vg);
+  b.put(load('endo-rest', M.secretory), vg);
+
+  // The centrosome: two centrioles, where the scan has them and tilted as it has them.
   const cs = b.node('centrosome', id, { grab: true });
   b.at(cs, C);
-  const c1 = b.node('centriole', cs, { grab: true });
-  b.put(centrioleMesh(scene, 'centriole-1', M), c1);
-  const c2 = b.node('centriole', cs, { grab: true });
-  b.at(c2, new Vector3(0, -0.012, 0.045), Quaternion.RotationAxis(Vector3.Right(), HALF));
-  b.put(centrioleMesh(scene, 'centriole-2', M), c2);
+  for (const k of [0, 3]) {
+    const [at, dir] = scan.cent[k];
+    const c = b.node('centriole', cs, { grab: true });
+    b.at(c, Vector3.FromArray(at).subtract(C), turnTo(Vector3.FromArray(dir)));
+    b.put(centrioleMesh(scene, `centriole-${k}`, M), c);
+  }
   const pcm = b.node('pcm', cs);
-  b.put(MeshBuilder.CreateSphere('pcm', { diameter: 0.15, segments: 12 }, scene), pcm).material = M.pcm;
+  b.put(MeshBuilder.CreateSphere('pcm', { diameter: 0.26, segments: 16 }, scene), pcm, null, { quiet: true }).material = M.pcm;
 
-  // Where things already are (centre, radius): nothing else goes there.
-  const taken = [{ p: nC, r: 0.73 }, { p: G, r: 0.27 }, { p: C, r: 0.11 }];
-  const free = (p, r) => taken.every((t) => Vector3.Distance(p, t.p) > t.r + r);
-  const inside = (p, r) => p.length() + r < R * 0.955 && fromCut(p) > r + 0.02;
+  // Mitochondria: those near the cut come out one by one; the rest are one mesh.
+  // First, the one the tours show: near the cut, lying along it.
+  const clear = new Vector3(0.24, -0.17, 0);
+  const mitos = T.mito.slice().sort((p, q) => Vector3.Distance(p.at, clear) - Vector3.Distance(q.at, clear));
+  const mg = b.node('mitochondria', id, { anchor: mitos[0].at });
+  mitos.forEach((t, i) => addMito(scene, b, t, mg, t.at, t.q, `a${i}`));
+  b.put(load('mito-rest', M.mitoOuter), mg);
 
-  // Smooth ER: tubes branching off the edge of the rough ER.
-  const ser = [];
-  const ok = (p) => inside(p, 0.02) && Vector3.Distance(p, nC) > 0.6 && Vector3.Distance(p, G) > 0.3 && Vector3.Distance(p, C) > 0.15;
-  for (let i = 0; i < 34; i++) {
-    let p;
-    if (ser.length && rnd() < 0.45) {
-      const from = ser[Math.floor(rnd() * ser.length)];
-      p = from[Math.floor(rnd() * from.length)];
-    } else {
-      p = superPoint(new Vector3(0.74, 0.74, 0.74), 1, 1, 4.6 + rnd() * 1.45, -1.0 + rnd() * 0.85).add(nC);
-    }
-    const pts = [p];
-    let dir = p.subtract(nC).normalize();
-    for (let k = 0; k < 7; k++) {
-      const d = dir.scale(0.55).add(randomDir(rnd).scale(0.85)).normalize();
-      const q = p.add(d.scale(0.065));
-      if (!ok(q)) continue;
-      pts.push((p = q));
-      dir = d;
-    }
-    if (pts.length > 2) ser.push(smooth(pts, 4));
-  }
-  const serId = b.node('smooth-er', id, { grab: true });
-  b.put(tubes('smooth-er', scene, ser, { radius: 0.0068, tessellation: 5, material: M.smoothEr }), serId);
-  parts.nodes[serId].anchor = ser[0][Math.floor(ser[0].length / 2)];
+  const each = (group, one, code, material) => {
+    const g = b.node(group, id, { anchor: Vector3.FromArray(scan.parts[code][0].c) });
+    scan.parts[code].forEach((p, i) => {
+      const n = b.node(one, g, { grab: true });
+      b.at(n, Vector3.FromArray(p.c), axes(p.R));
+      b.put(load(`${code}-${i}`, material), n);
+    });
+    b.put(load(`${code}-rest`, material), g);
+  };
+  each('lysosomes', 'lysosome', 'lyso', M.lysosome);
+  each('lipid-droplets', 'lipid-droplet', 'ld', M.lipid);
 
-  // Vesicles: from the ER to the Golgi, and from the Golgi out to the membrane (one joining it).
-  const vg = b.node('vesicles', id, { grab: true });
-  const small = [], big = [];
-  const gd = G.normalizeToNew();
-  for (let i = 0; i < 12; i++) {
-    const p = gd.scale(0.74 + rnd() * 0.08).add(randomDir(rnd).scale(0.06)).add(nC);
-    const s = MeshBuilder.CreateIcoSphere(`tv-${i}`, { radius: 0.008, subdivisions: 2 }, scene);
-    s.position = p;
-    small.push(s);
-  }
-  let placedBig = 0;
-  for (let i = 0; i < 80 && placedBig < 8; i++) {
-    const rr = 0.02 + rnd() * 0.016;
-    const p = gd.add(randomDir(rnd).scale(0.5)).normalize().scale(1.05 + rnd() * 0.3);
-    if (!inside(p, rr) || !free(p, rr)) continue;
-    const s = MeshBuilder.CreateIcoSphere(`sv-${i}`, { radius: rr, subdivisions: 2 }, scene);
-    s.position = p;
-    big.push(s);
-    taken.push({ p, r: rr });
-    placedBig++;
-  }
-  const fuse = MeshBuilder.CreateSphere('sv-fusing', { diameter: 0.06, segments: 12, slice: 0.6 }, scene);
-  const fuseAt = new Vector3(-0.45, 0.62, -1.18).normalize();
-  fuse.position = fuseAt.scale(R - memT - 0.004);
-  fuse.rotationQuaternion = turnTo(fuseAt.scale(-1));
-  big.push(fuse);
-  b.put(merge('vesicles-small', small, M.vesicle), vg);
-  b.put(merge('vesicles-secretory', big, M.secretory), vg);
-
-  // Mitochondria.
-  const mg = b.node('mitochondria', id);
-  let first = null;
-  for (let i = 0, placed = 0; i < 4000 && placed < 26; i++) {
-    const p = randomDir(rnd).scale(0.9 + rnd() * 0.36);
-    if (!inside(p, 0.19) || !free(p, 0.19)) continue;
-    const q = Quaternion.RotationYawPitchRoll(rnd() * TAU, rnd() * TAU, rnd() * TAU);
-    const m = addMito(scene, b, T.mito, mg, p, q, `a${placed}`);
-    first ??= p;
-    taken.push({ p, r: 0.19 });
-    placed++;
-  }
-  parts.nodes[mg].anchor = first;
-
-  // Lysosomes and peroxisomes.
-  const lg = b.node('lysosomes', id);
-  first = null;
-  for (let i = 0, placed = 0; i < 3000 && placed < 11; i++) {
-    const r = 0.04 + rnd() * 0.028;
-    const p = randomDir(rnd).scale(0.8 + rnd() * 0.55);
-    if (!inside(p, r) || !free(p, r)) continue;
-    const l = b.node('lysosome', lg, { grab: true });
-    b.at(l, p);
-    b.put(shell(`lysosome-${placed}`, scene, { r: new Vector3(r, r, r), seg: 16, rings: 12, deform: wobble(0.08, placed), material: M.lysosome }), l);
-    first ??= p;
-    taken.push({ p, r });
-    placed++;
-  }
-  parts.nodes[lg].anchor = first;
-  const pg = b.node('peroxisomes', id);
-  first = null;
-  for (let i = 0, placed = 0; i < 3000 && placed < 7; i++) {
-    const p = randomDir(rnd).scale(0.8 + rnd() * 0.5);
-    if (!inside(p, 0.06) || !free(p, 0.06)) continue;
-    addPeroxisome(scene, b, M, pg, p, rnd, `a${placed}`);
-    first ??= p;
-    taken.push({ p, r: 0.06 });
-    placed++;
-  }
-  parts.nodes[pg].anchor = first;
+  const rnd = random(11);
+  const pg = b.node('peroxisomes', id, { anchor: Vector3.FromArray(scan.perox[0]) });
+  scan.perox.forEach((p, i) => addPeroxisome(scene, b, M, pg, Vector3.FromArray(p), rnd, `a${i}`));
 
   // The cytoskeleton.
   const sk = b.node('cytoskeleton', id);
-  const mt = [];
-  for (let i = 0; i < 200 && mt.length < 70; i++) {
-    const d = randomDir(rnd);
-    const bc = Vector3.Dot(C, d), cc = C.lengthSquared() - (R * 0.93) ** 2;
-    const s = -bc + Math.sqrt(bc * bc - cc);
-    const bend = randomDir(rnd).scale(0.07);
-    const pts = [];
-    let good = true;
-    for (let k = 0; k <= 12; k++) {
-      const t = k / 12;
-      const p = C.add(d.scale(0.06 + (s - 0.06) * t)).add(bend.scale(Math.sin(Math.PI * t)));
-      if (fromCut(p) < 0.012 || Vector3.Distance(p, nC) < 0.49) { good = false; break; }
-      pts.push(p);
-    }
-    if (good) mt.push(pts);
-  }
-  const mtId = b.node('microtubules', sk);
-  b.put(tubes('microtubules', scene, mt, { radius: 0.0034, tessellation: 4, material: M.microtubule }), mtId);
-  parts.nodes[mtId].anchor = mt[0][8];
-  const ac = [];
-  for (let i = 0; i < 1500 && ac.length < 560; i++) {
-    const d = randomDir(rnd);
-    const t = Vector3.Cross(d, randomDir(rnd)).normalize();
-    const a = wob(d.scale(R - memT - 0.012));
-    const e = wob(d.add(t.scale(0.07 + rnd() * 0.05)).normalize().scale(R - memT - 0.012));
-    if (fromCut(a) < 0.012 || fromCut(e) < 0.012) continue;
-    ac.push([a, e]);
-  }
-  const acId = b.node('actin', sk);
-  b.put(tubes('actin', scene, ac, { radius: 0.0022, tessellation: 3, material: M.actin }), acId);
-  parts.nodes[acId].anchor = ac[0][0];
-  const inf = [];
-  for (let i = 0; i < 200 && inf.length < 22; i++) {
-    const d = randomDir(rnd);
-    const pts = [];
-    let good = true;
-    for (let k = 0; k <= 8; k++) {
-      const rr = 0.47 + (R * 0.93 - 0.47) * (k / 8);
-      const p = nC.add(d.scale(rr)).add(randomDir(rnd).scale(k && k < 8 ? 0.04 : 0));
-      if (fromCut(p) < 0.015 || Vector3.Distance(p, G) < 0.28) { good = false; break; }
-      pts.push(p);
-    }
-    if (good) inf.push(smooth(pts, 3));
-  }
-  const ifId = b.node('intermediate', sk);
-  b.put(tubes('intermediate', scene, inf, { radius: 0.0032, tessellation: 4, material: M.intermediate }), ifId);
-  parts.nodes[ifId].anchor = inf[0][Math.floor(inf[0].length * 0.7)];
+  const mtId = b.node('microtubules', sk, { anchor: Vector3.FromArray(scan.mt.map((t) => t[Math.floor(t.length * 0.8)]).sort((a, b) => Math.hypot(a[0] + 0.75, a[1] + 0.2) - Math.hypot(b[0] + 0.75, b[1] + 0.2))[0]) });
+  b.put(tubes('microtubules', scene, scan.mt.map((p) => smooth(path(p), 2)), { radius: 0.0026, tessellation: 4, material: M.microtubule }), mtId);
+  const acId = b.node('actin', sk, { anchor: Vector3.FromArray(scan.actin[0][0]) });
+  b.put(tubes('actin', scene, scan.actin.map(path), { radius: 0.0022, tessellation: 3, material: M.actin }), acId);
+  const ifId = b.node('intermediate', sk, { anchor: Vector3.FromArray(scan.if[0][Math.floor(scan.if[0].length * 0.6)]) });
+  b.put(tubes('intermediate', scene, scan.if.map((p) => smooth(path(p), 2)), { radius: 0.0034, tessellation: 4, material: M.intermediate }), ifId);
 
-  // Free ribosomes, alone and in strings (polysomes).
-  const ribs = [];
-  const mitoTaken = taken.slice(3);
-  const clear = (p) => inside(p, 0.01) && Vector3.Distance(p, nC) > 0.74 && mitoTaken.every((t) => Vector3.Distance(p, t.p) > t.r);
-  for (let i = 0; i < 4000 && ribs.length < 700; i++) {
-    const p = randomDir(rnd).scale(0.75 + rnd() * 0.68);
-    if (clear(p)) ribs.push(placeAt(p, randomDir(rnd)));
-  }
-  for (let i = 0, made = 0; i < 400 && made < 50; i++) {
-    const c = randomDir(rnd).scale(0.8 + rnd() * 0.55);
-    const ax = randomDir(rnd), u = Vector3.Cross(ax, randomDir(rnd)).normalize(), v = Vector3.Cross(ax, u);
-    const string = [];
-    for (let k = 0; k < 7; k++) {
-      const a = k * 0.9;
-      string.push(c.add(u.scale(Math.cos(a) * 0.018)).add(v.scale(Math.sin(a) * 0.018)).add(ax.scale(k * 0.008)));
-    }
-    if (!string.every(clear)) continue;
-    for (const p of string) ribs.push(placeAt(p, ax));
-    made++;
-  }
-  const rbId = b.node('ribosomes', id);
-  b.put(scatter('ribosomes', ribosomeTemplate(scene)(), ribs, M.ribosome), rbId);
-  parts.nodes[rbId].anchor = ribs[3].getTranslation();
+  const rbId = b.node('ribosomes', id, { anchor: Vector3.FromArray(scan.points.ribosomes.find((p) => p[2] > -0.04 && p[0] > 1.5 && p[1] < 0.1)) });
+  b.put(balls(scene, 'ribosomes', scan.points.ribosomes, 0.0052, M.ribosome), rbId);
 
-  return { id, root, centre: Vector3.Zero(), size: R * 2 };
+  // The microscope's own picture of the cut face, laid over it when it's asked for.
+  const picture = load('cap-cell');
+  picture.parent = root;
+  picture.position.z = 0.012;
+  picture.isPickable = false;
+  const pos = picture.getVerticesData('position'), uv = [];
+  const [x0, x1] = scan.em.x, [y0, y1] = scan.em.y;
+  for (let i = 0; i < pos.length; i += 3) uv.push((pos[i] - x0) / (x1 - x0), 1 - (pos[i + 1] - y0) / (y1 - y0));
+  picture.setVerticesData('uv', uv);
+
+  const [bx0, by0, bx1, by1] = scan.bounds;
+  return { id, root, opening: new Vector3(0, 0, 1), picture, width: bx1 - bx0, height: by1 - by0, depth: scan.depth };
 }
 
 // ---------------------------------------------------------------- the plant cell
@@ -699,7 +599,30 @@ function buildPlant(scene, parts, M, T) {
 
   // Cell wall, with plasmodesmata through it.
   const wall = b.node('cell-wall', id, { boundary: true, anchor: onto(RW, E, E, new Vector3(-1.4, 1.9, 1.9)) });
-  b.put(shell('wall-cut', scene, { r: RW, e1: E, e2: E, t0: HALF, seg: 120, rings: 60, thickness: PLANT.wall, material: M.wall }), wall, cutOnly);
+  // Its cut edge shows its layers: the middle lamella that glues it to its neighbours, then the wall itself.
+  b.put(shell('wall-cut', scene, { r: RW, e1: E, e2: E, t0: HALF, seg: 120, rings: 60, thickness: 0.014, material: M.wall }), wall, cutOnly);
+  b.put(shell('wall-inner', scene, { r: off(RW, 0.0145), e1: E, e2: E, t0: HALF, seg: 120, rings: 60, thickness: PLANT.wall - 0.0145, material: M.wallCut }), wall, cutOnly);
+  // Cellulose: bundles of fibres wound round the cell in layers, mostly across its length.
+  const fib = [];
+  for (let i = 0; i < 560; i++) {
+    let p = boxPoint(rnd, RW, E);
+    const tilt = (rnd() < 0.85 ? 0.12 : HALF * 0.8) + (rnd() - 0.5) * 0.3;
+    let run = [];
+    const sense = rnd() < 0.5 ? 1 : -1;
+    const steps = 10 + Math.floor(rnd() * 14);
+    for (let k = 0; k < steps; k++) {
+      if (fromCut(p) < 0.02) break;
+      const n = normalAt(RW, E, E, p);
+      run.push(p.add(n.scale(0.0012 * Math.sin(k + i))));
+      const across = Vector3.Cross(n, Vector3.Right());
+      const side = across.lengthSquared() > 0.05 ? across.normalize() : new Vector3(0, 1, 0);
+      const along = Vector3.Cross(side, n);
+      const d = side.scale(Math.cos(tilt) * sense).add(along.scale(Math.sin(tilt)));
+      p = onto(RW, E, E, p.add(d.scale(0.09)));
+    }
+    if (run.length > 3) fib.push(run);
+  }
+  b.put(tubes('fibrils', scene, fib, { radius: 0.0034, tessellation: 3, material: M.fibril }), wall, cutOnly);
   b.put(shell('wall-whole', scene, { r: RW, e1: E, e2: E, seg: 100, rings: 52, material: M.wall }), wall, wholeOnly);
   const pd = [];
   for (let i = 0; i < 2000 && pd.length < 160; i++) {
@@ -713,7 +636,7 @@ function buildPlant(scene, parts, M, T) {
 
   // Cell membrane, pressed against the wall.
   const mem = b.node('membrane', id, { boundary: true, anchor: onto(RM, E, E, new Vector3(-0.6, -1.9, 1.9)) });
-  b.put(shell('pmembrane-cut', scene, { r: RM, e1: E, e2: E, t0: HALF, seg: 112, rings: 56, thickness: memT, material: M.membrane }), mem, cutOnly);
+  b.put(shell('pmembrane-cut', scene, { r: RM, e1: E, e2: E, t0: HALF, seg: 112, rings: 56, thickness: memT, material: M.plasmalemma }), mem, cutOnly);
 
   // What's in the cytoplasm, placed first, so the vacuole can make room for it.
   const pushers = [];      // ellipsoids the vacuole stays out of: { c, q, r }
@@ -730,14 +653,17 @@ function buildPlant(scene, parts, M, T) {
   // The nucleus, pressed against the back wall, its rough ER on the side facing the vacuole.
   const nR = 3.5 * UM;
   const nC = new Vector3(-1.15, -0.3, -(RMI.z - nR - 0.05));
-  const nucleus = buildNucleus(scene, b, M, id, { r: nR, centre: nC, mode: 'half', rnd, strands: 30 });
+  const nucleus = buildNucleus(scene, b, M, id, { r: nR, centre: nC, rnd, strands: 60 });
   pushers.push({ c: nC, q: Quaternion.Identity(), r: new Vector3(nR + 0.17, nR + 0.17, nR + 0.17) });
   solids.push({ c: nC, q: Quaternion.Identity(), r: new Vector3(nR + 0.16, nR + 0.16, nR + 0.16) });
   buildRoughEr(scene, b, M, id, {
     centre: nC, rnd, ribTemplate: ribosomeTemplate(scene),
     stacks: [
-      { t0: HALF - 0.95, t1: HALF + 0.5, p0: -0.55, p1: 0.6, r: 0.565, n: 3 },
-      { t0: HALF + 0.7, t1: HALF + 1.9, p0: -0.25, p1: 0.75, r: 0.57, n: 3 },
+      { t0: HALF - 0.95, t1: HALF - 0.1, p0: -0.75, p1: 0.0, r: 0.558, n: 4, ribs: 170 },
+      { t0: HALF + 0.1, t1: HALF + 0.75, p0: -0.15, p1: 0.6, r: 0.56, n: 3, ribs: 150 },
+      { t0: HALF + 0.85, t1: HALF + 1.9, p0: -0.5, p1: 0.35, r: 0.558, n: 4, ribs: 170 },
+      { t0: HALF + 0.05, t1: HALF + 0.9, p0: -1.0, p1: -0.4, r: 0.562, n: 3, ribs: 110 },
+      { t0: HALF - 1.5, t1: HALF - 0.7, p0: 0.1, p1: 0.75, r: 0.56, n: 3, ribs: 120 },
     ],
   });
   parts.nodes[nId('rough-er')].anchor = nC.add(superPoint(new Vector3(0.62, 0.62, 0.62), 1, 1, HALF - 0.2, 0.0));
@@ -747,36 +673,49 @@ function buildPlant(scene, parts, M, T) {
   const cr = T.chloro.r;
   const cg = b.node('chloroplasts', id);
   const chloros = [];
-  for (let i = 0; i < 6000 && chloros.length < 24; i++) {
-    const p = at(0.03 + cr.y, boxPoint(rnd, RMI, E));
+  // A leaf cell's are packed along its walls: the first ones come out one by one, the rest are drawn together.
+  const more = [];
+  const ALONE = 28;
+  for (let i = 0; i < 16000 && chloros.length + more.length < 96; i++) {
+    const k = chloros.length;
+    const size = 0.72 + rnd() * 0.3;
+    const crk = cr.scale(size);
+    const p = at(0.03 + crk.y, boxPoint(rnd, RMI, E));
     const q = flat(p, rnd() * TAU);
-    if (!fits(p, q, cr) || clashes(p, q, cr, 0.04)) continue;
+    if (!fits(p, q, crk) || clashes(p, q, crk, -0.03)) continue;
+    solids.push({ c: p, q, r: crk });
+    pushers.push({ c: p, q, r: crk.add(new Vector3(0.04, 0.04, 0.04)) });
+    if (k >= ALONE) {
+      more.push(Matrix.Compose(new Vector3(size, size, size), q, p));
+      continue;
+    }
     const cid = b.node('chloroplast', cg, { grab: true, openable: true });
-    b.at(cid, p, q);
+    b.at(cid, p, q).scaling.setAll(size);
     const isOpen = () => parts.nodes[cid].opened;
     const env = b.node('chloro-envelope', cid);
-    const k = chloros.length;
     b.put(T.chloro.closed.clone(`chloro-${k}-closed`), env, () => !isOpen());
     b.put(T.chloro.outer.clone(`chloro-${k}-open`), env, isOpen);
     b.put(T.chloro.stroma.clone(`chloro-${k}-stroma`), b.node('stroma', cid), isOpen);
     b.put(T.chloro.thylakoids.clone(`chloro-${k}-thyl`), b.node('thylakoids', cid), isOpen);
     b.put(T.chloro.starch.clone(`chloro-${k}-starch`), b.node('starch', cid), isOpen);
     chloros.push(p);
-    solids.push({ c: p, q, r: cr });
-    pushers.push({ c: p, q, r: cr.add(new Vector3(0.04, 0.04, 0.04)) });
   }
+  const crowd = T.chloro.closed.clone('chloro-crowd');
+  crowd.makeGeometryUnique();
+  b.put(scatter('chloro-crowd', crowd, more), cg);
   parts.nodes[cg].anchor = chloros[0];
 
   // Mitochondria, peroxisomes and Golgi stacks in the same thin layer.
-  const mr = T.mito.r;
+  const shapes = T.mito.filter((t) => t.len < 0.42 && t.r.x < 0.07 && t.r.y < 0.07).slice(0, 6);
   const mg = b.node('mitochondria', id);
   let first = null;
-  for (let i = 0, placed = 0; i < 6000 && placed < 14; i++) {
+  for (let i = 0, placed = 0; i < 9000 && placed < 34; i++) {
+    const shape = shapes[placed % shapes.length], mr = shape.r;
     const p = at(0.15, boxPoint(rnd, RMI, E));
     // Long axis (z) along the wall, the side that opens facing into the cell.
     const q = flat(p, rnd() * TAU);
     if (!fits(p, q, mr) || clashes(p, q, mr)) continue;
-    addMito(scene, b, T.mito, mg, p, q, `p${placed}`);
+    addMito(scene, b, shape, mg, p, q, `p${placed}`);
     first ??= p;
     solids.push({ c: p, q, r: mr });
     pushers.push({ c: p, q, r: mr.add(new Vector3(0.04, 0.04, 0.04)) });
@@ -786,7 +725,7 @@ function buildPlant(scene, parts, M, T) {
 
   const gr = new Vector3(0.11, 0.08, 0.11);
   let golgiFirst = null;
-  for (let i = 0, placed = 0; i < 4000 && placed < 5; i++) {
+  for (let i = 0, placed = 0; i < 6000 && placed < 9; i++) {
     const p = at(0.17, boxPoint(rnd, RMI, E));
     const n = normalAt(RMI, E, E, p);
     const q = turnTo(n);
@@ -801,7 +740,7 @@ function buildPlant(scene, parts, M, T) {
   const pg = b.node('peroxisomes', id);
   first = null;
   const pr = new Vector3(0.055, 0.055, 0.055);
-  for (let i = 0, placed = 0; i < 3000 && placed < 6; i++) {
+  for (let i = 0, placed = 0; i < 5000 && placed < 12; i++) {
     const p = at(0.12, boxPoint(rnd, RMI, E));
     if (!fits(p, Quaternion.Identity(), pr) || clashes(p, Quaternion.Identity(), pr)) continue;
     addPeroxisome(scene, b, M, pg, p, rnd, `p${placed}`);
@@ -830,8 +769,20 @@ function buildPlant(scene, parts, M, T) {
   for (const th of [0, HALF]) {
     b.put(cap(`sap-${th}`, scene, th, cutCurve(RV, EV, EV, th, { n: 64 }), null, { n: 64, material: M.sap }), sap, cutOnly, { cap: true });
   }
+  // Strands of cytoplasm across the vacuole, slung from the nucleus to the walls: streaming runs along them.
+  const slung = [];
+  for (const [x, y, z] of [[-2.7, 0.9, -0.7], [-1.9, 1.5, -0.3], [-0.2, 1.5, -0.9], [0.3, -1.4, -1.2], [-2.6, -1.2, 0.5], [1.6, 0.5, -1.5]]) {
+    const to = onto(depthR(-0.01), E, E, new Vector3(x, y, z));
+    const d = to.subtract(nC).normalize();
+    const from = nC.add(d.scale(nR + 0.1));
+    const side = randomDir(rnd).scale(0.12);
+    const pts = [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => Vector3.Lerp(from, to, t).add(side.scale(Math.sin(Math.PI * t))));
+    if (pts.some((p) => fromCut(p) < 0.05)) continue;
+    slung.push(MeshBuilder.CreateTube('slung', { path: smooth(pts, 5), radiusFunction: (i) => 0.016 + 0.05 * Math.abs(i / 25 - 0.45) ** 2.2 * 4, tessellation: 12 }, scene));
+  }
   const cyto = b.node('cytoplasm', id, { anchor: new Vector3(2.75, -0.7, 0) });
   for (const th of [0, HALF]) {
+    if (slung.length) b.put(merge('slung', slung.splice(0), M.strandCyto), cyto);
     b.put(cap(`pcytoplasm-${th}`, scene, th, cutCurve(RMI, E, E, th, { n: 80 }), cutCurve(RV, EV, EV, th, { n: 64 }), { n: 80, material: M.cytoplasm }), cyto, cutOnly, { cap: true });
   }
 
@@ -865,10 +816,13 @@ function buildPlant(scene, parts, M, T) {
   const sk = b.node('cytoskeleton', id);
   const hoopR = depthR(0.024);
   const hoops = [];
-  for (let x = -RMI.x * 0.9; x <= RMI.x * 0.9; x += 0.14) {
+  for (let x0 = -RMI.x * 0.9; x0 <= RMI.x * 0.9; x0 += 0.11) {
+    const lean = rnd() * 6, gap = rnd();
     let run = [];
     for (let k = 0; k <= 72; k++) {
       const a = (k / 72) * TAU;
+      const x = x0 + 0.06 * Math.sin(a * 2 + lean);
+      if (Math.abs(k / 72 - gap) < 0.06) { if (run.length > 1) hoops.push(run); run = []; continue; }
       const d = new Vector3(0, Math.cos(a), Math.sin(a));
       let lo = 0, hi = 3;
       for (let it = 0; it < 30; it++) {
@@ -885,7 +839,7 @@ function buildPlant(scene, parts, M, T) {
   }
   const mtId = b.node('microtubules', sk);
   b.put(tubes('pmicrotubules', scene, hoops, { radius: 0.0034, tessellation: 4, material: M.microtubule }), mtId);
-  parts.nodes[mtId].anchor = hoops[Math.floor(hoops.length / 2)][20];
+  parts.nodes[mtId].anchor = hoops.slice(Math.floor(hoops.length / 2)).find((h) => h.length > 24)[20];
   const cables = [];
   for (let c = 0; c < 12; c++) {
     const a0 = rnd() * TAU;
@@ -917,21 +871,21 @@ function buildPlant(scene, parts, M, T) {
   parts.nodes[rbId].anchor = ribs[3].getTranslation();
   parts.nodes[golgiFirst].anchor = Vector3.Zero();
 
-  return { id, root, centre: Vector3.Zero(), size: RW.x * 2 };
+  return { id, root, opening: OPENING };
 }
 
 // ---------------------------------------------------------------- both
 
-export function buildCells(scene, parts) {
+export function buildCells(scene, parts, scan) {
   const M = palette(scene);
-  const T = { mito: mitoTemplate(scene, M), chloro: chloroTemplate(scene, M) };
-  const animal = buildAnimal(scene, parts, M, T);
+  const T = { mito: mitoTemplates(scene, scan, M), chloro: chloroTemplate(scene, M) };
+  const animal = buildAnimal(scene, parts, M, T, scan);
   const plant = buildPlant(scene, parts, M, T);
-  for (const t of [...Object.values(T.mito), ...Object.values(T.chloro)]) {
+  for (const t of [...T.mito.flatMap((m) => Object.values(m)), ...Object.values(T.chloro)]) {
     if (t instanceof Mesh) {
       t.setEnabled(false);
       t.isPickable = false;
     }
   }
-  return { animal, plant, M, OPENING };
+  return { animal, plant, M };
 }

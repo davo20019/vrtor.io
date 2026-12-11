@@ -64,7 +64,8 @@ export function createLabels(scene, parts, list) {
     const cellInv = l.cell.root.computeWorldMatrix(true).clone().invert();
     const inCell = Vector3.TransformCoordinates(Vector3.TransformCoordinates(anchor, n.t.computeWorldMatrix(true)), cellInv);
     const out = new Vector3(inCell.x, 0, inCell.z);
-    const dir = (out.lengthSquared() > 1e-6 ? out.normalize().scale(0.5) : Vector3.Zero()).add(l.cell.opening.scale(0.9)).normalize();
+    // A flat cut face's tags float straight out in front of it.
+    const dir = l.cell.flat ? new Vector3(Math.sign(inCell.x) * 0.25, 0, 0.6) : (out.lengthSquared() > 1e-6 ? out.normalize().scale(0.5) : Vector3.Zero()).add(l.cell.opening.scale(0.9)).normalize();
     const offsetLocal = dir.scale(l.out ?? 0.42).add(new Vector3(0, l.up ?? 0.12, 0));
     const line = MeshBuilder.CreateLines(`label-line-${i}`, { points: [Vector3.Zero(), Vector3.Zero()], updatable: true }, scene);
     line.color = lineColor;

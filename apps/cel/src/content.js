@@ -1,11 +1,27 @@
 // What every part of the cell is and does, at the level it's taught in school (about ages 10 to 15), and a little
 // past it for the curious. Each part: its name, its Spanish name, where it's found, what it does, what it's like
 // (the "cell as a city" picture many classes use), its real size, and one thing worth remembering.
-// Sizes and facts are the standard textbook values (OpenStax Biology 2e, ch. 4 "Cell Structure", gives the school-level account).
+// The animal cell is a real one (assets-src/cell), so what its cards say of shape and size is measured from the scan.
+// Other sizes and facts are the standard textbook values (OpenStax Biology 2e, ch. 4 "Cell Structure", gives the school-level account).
 
 export const SCALE_NOTE = 'Everything here is 150,000 times its real size. At this scale you would be about 250 km tall, and a grain of sand would be as big as a stadium.';
 
-export const DRAWN_NOTE = 'Sizes are to scale, with three exceptions so you can see them: membranes are drawn about 20 times thicker, ribosomes 3 times bigger, and there are fewer mitochondria and ribosomes than a real cell has.';
+export const SCAN_NOTE = 'The animal cell is real: a human white blood cell, scanned with an electron microscope at HHMI Janelia. The plant cell is drawn, because we found no open scan of one traced like this.';
+
+export const DRAWN_NOTE = 'Ribosomes are drawn 3 times too big so you can see them, and there are far fewer than a real cell has. The colours are ours: a real cell is nearly clear, and only chloroplasts are truly green.';
+
+const ANIMAL_NOTE = 'From the scan: the membrane, nucleus, ER, Golgi, mitochondria, lysosomes, fat droplets and centrioles. Drawn in to fit: the cytoskeleton, the loose DNA threads, the peroxisomes and the folds inside the mitochondria.';
+const PLANT_NOTE = 'Its sizes are to scale, except that membranes are drawn about 20 times too thick.';
+export const CREDIT = 'Scan: jrc_macrophage-2, OpenOrganelle, HHMI Janelia, CC BY 4.0, cut and coloured by VRtor.';
+/** What's real and what's drawn, for each cell's own card. */
+export const CELL_NOTES = {
+  'animal-cell': `${ANIMAL_NOTE}
+
+${DRAWN_NOTE}
+
+${CREDIT}`,
+  'plant-cell': `${PLANT_NOTE} ${DRAWN_NOTE}`,
+};
 
 const BOTH = 'Animal and plant cells';
 const ANIMAL = 'Animal cells';
@@ -16,9 +32,9 @@ export const PARTS = {
     name: 'Animal cell',
     es: 'célula animal',
     where: ANIMAL,
-    text: 'The basic unit of every animal, you included. Your body is made of about 30 trillion cells. This one is a typical animal cell: soft, roundish, with no wall around it, held together by its membrane and shaped by its cytoskeleton.',
+    text: 'The basic unit of every animal, you included. Your body is made of about 30 trillion cells. This one is real: a macrophage, a white blood cell that eats germs. It was grown in a dish, frozen in an instant, and scanned slice by slice. You’re looking down on it, sliced flat through the middle.',
     like: 'A busy city: a government (the nucleus), power plants (mitochondria), factories (ribosomes), roads (the ER), a post office (the Golgi), recycling centres (lysosomes) and a border with gates (the cell membrane).',
-    size: 'Most animal cells are 10 to 30 micrometres across. This one is 20 micrometres: about a fifth of the width of a hair.',
+    size: 'Most animal cells are 10 to 30 micrometres across. This one is about 29 by 24 micrometres, a third of the width of a hair, and only about 6 thick: cells flatten out on a dish. In the blood it would be round.',
     fact: 'Animal cells have centrioles and lysosomes, which most plant cells don’t. They have no cell wall, no chloroplasts and no big central vacuole.',
   },
   'plant-cell': {
@@ -27,7 +43,7 @@ export const PARTS = {
     where: PLANT,
     text: 'The basic unit of every plant. This one is from a leaf: box-shaped, inside a stiff cell wall, with a huge central vacuole full of water pushing everything else to the edges, and chloroplasts that make food from sunlight.',
     like: 'A walled city with its own solar power plants (chloroplasts) and a giant water tower (the central vacuole) in the middle.',
-    size: 'Plant cells are usually 10 to 100 micrometres long. This one is 40 by 25 by 25 micrometres: twice as long as the animal cell beside it.',
+    size: 'Plant cells are usually 10 to 100 micrometres long. This one is 40 by 25 by 25 micrometres: longer than the animal cell beside it, and far thicker.',
     fact: 'Plant cells have mitochondria too. Chloroplasts make sugar from light, and mitochondria then turn that sugar into energy the cell can use, day and night.',
   },
   membrane: {
@@ -37,7 +53,7 @@ export const PARTS = {
     where: BOTH,
     text: 'The thin, flexible skin around the cell. It is a double layer of fat molecules (phospholipids) with proteins floating in it. It decides what goes in and out: water, oxygen and carbon dioxide slip through, while sugars and salts need protein doors called channels and pumps.',
     like: 'The city’s border with guarded gates: it lets in what the city needs and keeps out what it doesn’t.',
-    size: 'About 7 to 10 nanometres thick: you could stack 10,000 of them in the thickness of a sheet of paper. Drawn about 20 times thicker here.',
+    size: 'About 7 to 10 nanometres thick: you could stack 10,000 of them in the thickness of a sheet of paper. Drawn thicker here.',
     fact: 'Scientists describe the membrane as a “fluid mosaic”: its molecules are always moving, like a crowd, not fixed like bricks.',
     plant: { text: 'In a plant cell the membrane lies right against the inside of the cell wall. It is the membrane, not the wall, that decides what goes in and out: the wall lets almost everything through.' },
   },
@@ -57,7 +73,7 @@ export const PARTS = {
     where: BOTH,
     text: 'The cell’s control centre. It holds the DNA, the instructions for building and running the cell, and decides which instructions are used when. It’s wrapped in a double membrane, the nuclear envelope, with pores to let messages out.',
     like: 'City hall, or the library where the city’s master plans are kept. The plans never leave: copies (messenger RNA) are sent out instead.',
-    size: 'About 5 to 10 micrometres across, the biggest organelle in an animal cell. This one is 6 micrometres.',
+    size: 'About 5 to 10 micrometres across, the biggest organelle in an animal cell. This animal cell’s is bigger than most, about 15 micrometres across, and folded in on one side, like a kidney bean. The plant cell’s is 7.',
     fact: 'Stretched out, the DNA in one human nucleus would be about 2 metres long. It fits because it is wound up very tightly.',
   },
   envelope: {
@@ -112,8 +128,8 @@ export const PARTS = {
     es: 'retículo endoplasmático rugoso',
     alt: ['rough er', 'rer', 'endoplasmic reticulum', 'er'],
     where: BOTH,
-    text: 'A stack of flattened sacs around the nucleus, joined to the nuclear envelope. It’s “rough” because it is covered in ribosomes. The proteins those ribosomes make go inside the sacs to be folded, then are sent on to the Golgi apparatus in little bubbles (vesicles).',
-    like: 'A factory floor right next to city hall, with its assembly lines (ribosomes) on the outside.',
+    text: 'A maze of flattened sacs and tubes, joined to the nuclear envelope. In this animal cell it fills nearly all the space outside the nucleus. It’s “rough” because it is covered in ribosomes. The proteins those ribosomes make go inside the sacs to be folded, then are sent on to the Golgi apparatus in little bubbles (vesicles).',
+    like: 'A factory floor that starts at city hall, with its assembly lines (ribosomes) on the outside.',
     size: 'Each sac is about 50 nanometres thick inside; the sheets together can cover more area than the cell membrane.',
     fact: 'Cells that send out lots of protein, like the ones in your pancreas that make digestive enzymes, are packed with rough ER.',
   },
@@ -144,7 +160,7 @@ export const PARTS = {
     where: BOTH,
     text: 'A stack of flat, curved sacs. Vesicles from the ER arrive at one face; the Golgi finishes the proteins and fats inside (adding sugar tags, for example), sorts them, and packs them into new vesicles at the other face, addressed to where they’re going.',
     like: 'The post office: it labels, sorts and ships packages.',
-    size: 'Each sac is about 0.5 to 1 micrometre across; a stack has about 4 to 8 of them.',
+    size: 'Each sac is about 0.5 to 1 micrometre across; a stack has about 4 to 8 of them. In the animal cell many stacks gather round the centrosome.',
     fact: 'It is named after Camillo Golgi, who first saw it in 1898. For decades many scientists thought it was a mistake in his stain.',
     plant: { text: 'Plant cells have many small Golgi stacks scattered through the cytoplasm instead of one big one. Besides packing proteins, they make the sugars that go into the cell wall.' },
   },
@@ -174,7 +190,7 @@ export const PARTS = {
     where: BOTH,
     text: 'The cell’s power plants. They use oxygen to break down sugar and release its energy, storing it in a molecule called ATP that powers almost everything the cell does. This is cellular respiration: glucose + oxygen → carbon dioxide + water + energy (ATP).',
     like: 'Power plants that burn fuel (sugar) to make electricity (ATP) for the whole city.',
-    size: 'About 0.5 to 1 micrometre wide and 1 to 4 micrometres long. A cell can have hundreds to thousands of them; fewer are shown here.',
+    size: 'About 0.5 to 1 micrometre wide and 1 to 4 micrometres long. A cell can have hundreds to thousands of them.',
     fact: 'Mitochondria have their own DNA. They were once free-living bacteria that came to live inside cells, more than 1.5 billion years ago.',
   },
   mitochondrion: {
@@ -183,7 +199,7 @@ export const PARTS = {
     where: BOTH,
     text: 'One mitochondrion. Its smooth outer membrane wraps a folded inner membrane; the folds (cristae) are where most of the ATP is made. Take it out and look inside.',
     like: 'One power plant.',
-    size: 'This one is 0.8 micrometres wide and 2.4 micrometres long.',
+    size: 'In this cell, about half a micrometre wide and 1 to 4 long. They aren’t neat beans: real ones bend, branch and join up.',
     fact: 'A muscle or heart cell, which needs lots of energy, can have thousands of mitochondria.',
   },
   'mito-outer': {
@@ -202,7 +218,7 @@ export const PARTS = {
     where: BOTH,
     text: 'The inner membrane is folded into ridges called cristae. The folds give it a huge surface, packed with the proteins of the electron transport chain and ATP synthase, the tiny machine that makes ATP.',
     like: 'The turbine hall, folded up to fit more turbines.',
-    size: 'The cristae fill the mitochondrion from side to side; there are many more of them than shown here.',
+    size: 'The cristae fill the mitochondrion from side to side; there are more of them than shown here.',
     fact: 'ATP synthase really spins: it is one of the smallest rotating motors in nature, turning about 100 times a second.',
   },
   'mito-matrix': {
@@ -230,7 +246,7 @@ export const PARTS = {
     where: ANIMAL,
     text: 'One lysosome: a sac of membrane holding about 50 different digestive enzymes.',
     like: 'One recycling truck.',
-    size: 'This one is about 0.5 to 0.9 micrometres across.',
+    size: 'In this cell, 0.3 to 0.9 micrometres across. Some are tubes up to 5 long, as they often are in macrophages.',
     fact: 'Some diseases (like Tay-Sachs disease) happen when one lysosome enzyme is missing, so its waste builds up.',
   },
   peroxisomes: {
@@ -251,6 +267,25 @@ export const PARTS = {
     like: 'One waste plant.',
     size: 'About 0.6 micrometres across.',
     fact: 'In leaves, peroxisomes work with chloroplasts and mitochondria to clean up after photosynthesis.',
+  },
+  'lipid-droplets': {
+    name: 'Fat droplets',
+    es: 'gotas de lípidos',
+    alt: ['lipid droplets', 'lipid droplet', 'fat', 'gotas de grasa'],
+    where: BOTH,
+    text: 'Round drops of fat the cell keeps as a store of energy. Each is wrapped in a single layer of fat molecules, not the double layer other organelles have.',
+    like: 'The city’s fuel tanks.',
+    size: 'About 0.1 to 5 micrometres across in most cells.',
+    fact: 'In a fat cell, one droplet can grow so big that it fills nearly the whole cell.',
+  },
+  'lipid-droplet': {
+    name: 'Fat droplet',
+    es: 'gota de lípidos',
+    where: BOTH,
+    text: 'One drop of stored fat.',
+    like: 'One fuel tank.',
+    size: 'In this cell, about 0.4 micrometres across.',
+    fact: 'Under the electron microscope they show up as smooth, round, even blobs.',
   },
   centrosome: {
     name: 'Centrosome',

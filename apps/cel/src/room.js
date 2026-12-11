@@ -40,7 +40,7 @@ function dome(scene) {
   const mat = new StandardMaterial('room-dome', scene);
   mat.disableLighting = true;
   mat.diffuseColor = Color3.White();
-  mat.emissiveColor = Color3.Black();
+  mat.emissiveColor = Color3.White();
   mat.specularColor = Color3.Black();
   mat.backFaceCulling = false;
   mesh.material = mat;
