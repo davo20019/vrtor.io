@@ -95,6 +95,10 @@ drawings. Set into our outside by its front hatch: its middle is 4.33 m up and 0
   0.82 by 0.76 m and opens inward: at 4.8 psi the push on it is 20 kN, about two tonnes. The CABIN light goes out at 4.6 psi and comes on again at 4.0
   (handbook: 4.40 to 5.0, and 3.7 to 4.45).
 - **The alarm**: 1 kHz (handbook); NASSP's recording is 3 kHz.
+- **Getting in and out**: as Cernan and Schmitt describe it in the Apollo 17 Lunar Surface Journal (117:06, 124:07 and 170:42) and Armstrong and Aldrin
+  in their 1969 debriefing: a spring to the bottom rung, a stamp, hops with both feet and the hands on the rails; the hatch, pulled nearly shut, pushed
+  in; head first on the belly so the backpack clears the DSKY, until the helmet meets the step (0.95 m in); arch, kneel, stand, then turn. Out feet first.
+  It took Cernan about half a minute to crawl in and another minute to turn round; on a screen it's 23 seconds in all. Schmitt was in first and held the hatch: nobody is shown.
 - **Wired up**: DSKY, mission and event timers, master alarm, lamp and tone test, floodlights and dimmers, lettering lights, hatch, dump valve, repress
   valve, cabin pressure gauge, suit fan and coolant pump with their breakers, and the breakers for the lights, timer and computer.
   All the other switches, breakers and knobs move, and do nothing.

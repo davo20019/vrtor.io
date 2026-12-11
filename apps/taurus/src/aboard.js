@@ -12,17 +12,59 @@ const ease = (t) => t * t * (3 - 2 * t);
 /** Mission clock (hours since launch), when you are here: evening walk of 11 December 1972, Houston time. */
 const CLOCK = 118.53;
 const PORCH = 3.2;
-/** Carried up: seconds, where your eyes are and what they look at (Challenger's own frame). */
+/**
+ * In and out as the crew did it (the Apollo 17 Lunar Surface Journal, 117:06, 124:07 and 170:42): a spring up to the bottom
+ * rung, a stamp to shake the dust off, two-footed hops up the rest with the hands on the rails; kneel on the porch and push
+ * the hatch in; crawl in head first, belly on the floor so the backpack clears the computer, till your helmet meets the step
+ * at the back; arch your back, kneel, stand, and only then turn round. Out again feet first, and down facing the ladder.
+ * Seconds, where your eyes are and what they look at (Challenger's own frame), and what's heard or done there.
+ */
+const rungEye = (k) => [0, 0.8 + (k * 2.15) / 8 + 1.6, 4.7 - (k * 1.56) / 8], rungLook = (k) => { const [x, y, z] = rungEye(k); return [x, y - 0.25, z - 1.4]; };
 const UP = [
-  [0, [0, 1.66, 5.3], [0, 2.8, 2.7]],
-  [1.2, [0, 1.9, 5.0], [0, 3.2, 2.5]],
-  [4.6, [0, 4.1, 3.5], [0, 4.0, 2.1]],
-  [6.2, [0, 4.02, 2.95], [0, 3.72, 2.0]],
-  [8.0, [0, 3.86, 2.15], [0, 3.8, 1.2]],
-  [9.4, [-0.05, 4.02, 1.55], [0, 4.0, 0.4]],
-  [11.2, [-0.36, 4.95, 1.25], [-1.0, 4.9, 1.3]],
-  [13.0, [-0.40, 4.97, 1.28], [-0.42, 4.86, 2.4]],
+  [0, [0, 1.66, 5.3], [0, 2.6, 2.7]],
+  [1.0, [0, 1.3, 5.15], [0, 2.4, 3.4]],
+  [1.9, rungEye(0), rungLook(0), 'grab'],
+  [2.3, [0, 2.36, 4.7], [0, 1.2, 4.0]],
+  [2.6, rungEye(0), [0, 1.2, 4.0], 'stamp'],
+  [2.9, [0, 2.36, 4.7], [0, 1.2, 4.0]],
+  [3.2, rungEye(0), [0, 1.3, 4.0], 'stamp'],
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map((k) => [3.2 + k * 0.5, rungEye(k), rungLook(k), 'grab']),
+  [8.2, [0, 4.7, 2.95], [0, 3.8, 2.0]],
+  [9.4, [0, 4.3, 2.85], [0, 3.7, 2.0], 'knees'],
+  [10.4, [0, 4.0, 2.62], [0, 3.7, 1.9], 'push'],
+  [12.0, [0, 3.95, 2.58], [0, 3.68, 1.6]],
+  [13.4, [0, 3.70, 2.2], [0, 3.6, 1.2], 'in'],
+  [16.4, [0, 3.66, 1.46], [0, 3.82, 0.5]],
+  [17.0, [0, 3.67, 1.38], [0, 3.95, 0.5], 'stamp'],
+  [18.2, [0, 3.95, 1.36], [0, 4.4, 0.4]],
+  [19.4, [0, 4.45, 1.45], [0, 4.5, 0.2], 'knees'],
+  [20.8, [0, 4.96, 1.42], [0, 4.8, 0.2]],
+  [22.0, [-0.2, 4.97, 1.36], [-1.3, 4.8, 1.1]],
+  [23.4, [-0.40, 4.97, 1.28], [-0.42, 4.86, 2.4]],
 ];
+const DOWN = [
+  [0, [-0.40, 4.97, 1.28], [-0.42, 4.86, 2.4]],
+  [1.3, [-0.25, 4.97, 1.36], [-1.4, 4.7, 1.2]],
+  [2.6, [-0.08, 4.45, 1.5], [-1.0, 4.0, 0.7], 'knees'],
+  [4.0, [0, 4.05, 1.42], [0, 3.65, 0.5]],
+  [5.2, [0, 3.68, 1.55], [0, 3.8, 0.5]],
+  [8.0, [0, 3.70, 2.3], [0, 3.5, 1.3], 'out'],
+  [9.4, [0, 4.0, 2.65], [0, 3.6, 1.8], 'knees'],
+  [10.6, [0, 4.4, 2.95], [0, 3.7, 2.0]],
+  ...[8, 7, 6, 5, 4, 3, 2, 1, 0].map((k) => [11.6 + (8 - k) * 0.5, rungEye(k), rungLook(k), 'grab']),
+  [16.2, [0, 2.3, 4.75], [0, 1.6, 3.9]],
+  [17.3, [0, 1.62, 5.2], [0, 1.9, 3.4], 'land'],
+  [18.0, [0, 1.66, 5.5], [0, 2.4, 2.0]],
+];
+/** How high your eyes may be in a headset, on your way through the hatch: [how far out, how high] in Challenger's frame. */
+const UNDER = [[1.30, 5.2], [1.56, 3.74], [2.28, 3.72], [2.64, 5.2]];
+const under = (z) => {
+  if (z <= UNDER[0][0] || z >= UNDER[3][0]) return 9;
+  const i = UNDER.findIndex(([at]) => at > z), [a, p] = UNDER[i - 1], [b, q] = UNDER[i];
+  return p + (q - p) * ease((z - a) / (b - a));
+};
+/** The floor under you there: the porch, then the cabin's. */
+const sill = (z) => PORCH + (MIDDLE.y + FLOOR - PORCH) * ease(clamp((2.2 - z) / 0.2, 0, 1));
 
 /** `at()`: what's here now; the rest are main.js's own. */
 export function createAboard({ scene, engine, camera, me, view, want, sound, inXr, at, stage, rig, gloves, bare, keys, outside, buzz }) {
@@ -389,30 +431,45 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
       sound.hush();
       outside.home();
       if (inXr()) {
-        const f = inShip(new Vector3(0, PORCH, 2.62)), l = inShip(new Vector3(0, PORCH + 1.6, -8));
-        await rig().moveTo(f, l, () => { on = 'porch'; look('porch'); floors(); });
+        const f = inShip(new Vector3(0, PORCH, 2.75)), l = inShip(new Vector3(0, PORCH + 1.6, -8));
+        await rig().moveTo(f, l, () => { on = 'porch'; crawl = 0; leaving = false; look('porch'); ajar(); floors(); });
         settle();
       } else {
         on = 'ride';
         ride = { t: 0, keys: UP };
         look('porch');
-        S.hatch = S.hatchTo = 1;
-        hatchPose();
+        ajar();
       }
     } finally { busy = false; }
     stage().show();
   }
-  async function enter() {
-    if (busy) return;
+  /** The hatch as they left it when they went out: pulled nearly shut. */
+  function ajar() { S.p = 0; S.repress = S.dump = false; S.hatch = S.hatchTo = 0.12; hatchPose(); }
+  function push() { if (S.hatchTo >= 1) return; S.hatchTo = 1; sound.work('hatch_open'); }
+  /** In the headset, on your way through the hatch: you pull yourself along, or (`crawl`, -1 in or 1 out) are carried. */
+  let crawl = 0, leaving = false, tall = 0;
+  /** The headset's just been put on, aboard: you stand where you were. */
+  async function arrive() {
     busy = true;
     try {
-      const w = cabin.world(new Vector3(-0.1, FLOOR, 1.0)), l = cabin.world(new Vector3(-0.1, 0.6, 9));
-      sound.grab();
-      await rig().moveTo(w, l, () => { on = 'in'; look('in'); floors(); });
+      if (on === 'ride') { ride = null; on = 'in'; S.hatch = S.hatchTo = 1; hatchPose(); }
+      await rig().moveTo(cabin.world(new Vector3(-0.1, FLOOR, 1.0)), cabin.world(new Vector3(-0.1, 0.6, 9)), () => { look('in'); floors(); });
       settle();
     } finally { busy = false; }
     stage().show();
   }
+  /** From the porch, backwards on to the ladder. */
+  async function down() {
+    if (busy) return;
+    busy = true;
+    try {
+      const f = inShip(new Vector3(0, PORCH - 0.7, 3.2));
+      await rig().moveTo(f, inShip(new Vector3(0, PORCH + 0.6, -8)), () => { on = 'ladder'; leaving = true; hold.left = hold.right = null; });
+      Object.assign(me, { x: f.x, z: f.z, floor: f.y, v: 0, vx: 0, vz: 0, up: false });
+    } finally { busy = false; }
+    stage().show();
+  }
+  function enter() { if (inXr()) { push(); crawl = -1; leaving = false; stage().render(); } }
   /** Down the ladder again (`quick`: you're off somewhere else). */
   async function leave(quick = false) {
     if (!on || (busy && !quick)) return;
@@ -421,13 +478,27 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
       if (S.hatchTo === 0) { hatch(); say('The hatch is opening.'); return; }
       return;
     }
-    const down = () => { on = null; ride = null; look(false); name(-1); sound.cabin(null); floors(); };
-    if (quick) { down(); return; }
+    const off = () => { on = null; ride = null; crawl = 0; leaving = false; hold.left = hold.right = null; look(false); name(-1); sound.cabin(null); floors(); };
+    if (quick) { off(); return; }
+    if (!inXr()) {
+      if (ride) return;
+      on = 'ride';
+      name(-1);
+      ride = { t: 0, keys: DOWN };
+      stage().close?.();
+      stage().show();
+      return;
+    }
     busy = true;
     try {
-      const f = inShip(new Vector3(0, 0, 5.5)), l = inShip(new Vector3(0, 2.4, 0));
-      if (inXr()) { await rig().moveTo(new Vector3(f.x, at().ground.height(f.x, f.z), f.z), new Vector3(l.x, rig().camera.position.y, l.z), down); outside.settle(); }
-      else { down(); Object.assign(me, { x: f.x, z: f.z, floor: at().ground.height(f.x, f.z), v: 0, vx: 0, vz: 0, up: false }); aim(new Vector3(f.x, me.floor + EYE, f.z), l); }
+      if (on === 'in') {
+        // Turned round to the back, to go out feet first.
+        await rig().moveTo(inShip(new Vector3(0, MIDDLE.y + FLOOR, 1.28)), inShip(new Vector3(0, 4.6, -8)), () => { on = 'porch'; leaving = true; crawl = 0; tall = 0; name(-1); });
+      } else {
+        const f = inShip(new Vector3(0, 0, 5.5)), l = inShip(new Vector3(0, 2.4, 0));
+        await rig().moveTo(new Vector3(f.x, at().ground.height(f.x, f.z), f.z), new Vector3(l.x, rig().camera.position.y, l.z), off);
+        outside.settle();
+      }
     } finally { busy = false; }
     stage().show();
   }
@@ -440,28 +511,41 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
   function settle() {
     const p = rig().camera.position;
     Object.assign(me, { x: p.x, z: p.z, v: 0, vx: 0, vz: 0, up: false });
-    me.floor = on === 'in' ? floorAt(cabin.local(p)) : inShip(tmp.set(0, PORCH, 2.6)).y;
+    tall = 0;
+    me.floor = on === 'in' ? floorAt(cabin.local(p)) : inShip(tmp.set(0, sill(toShip(p).z), 2.6)).y;
   }
 
   /** Each frame, on a screen. Says whether it has put the camera somewhere. */
   function flat(dt) {
     if (!on) return false;
     if (ride) {
+      const from = ride.t, k = ride.keys, was = ride.part;
       ride.t += dt;
-      const k = ride.keys, n = k.findIndex(([t]) => t > ride.t);
+      for (const [t, , , what] of k) if (what && t > from && t <= ride.t) happen(what);
+      const n = k.findIndex(([t]) => t > ride.t);
       if (n < 0) {
+        if (k === DOWN) {
+          const p = camera.position;
+          on = null; ride = null;
+          look(false); sound.cabin(null); floors();
+          Object.assign(me, { x: p.x, z: p.z, floor: at().ground.height(p.x, p.z), v: 0, vx: 0, vz: 0, up: false });
+          stage().show();
+          return true;
+        }
         ride = null;
         on = 'in';
         stage().show();
       } else {
         const [a, pa, la] = k[n - 1], [b, pb, lb] = k[n], t = ease((ride.t - a) / (b - a));
         const p = inShip(Vector3.Lerp(new Vector3(...pa), new Vector3(...pb), t)), l = inShip(Vector3.Lerp(new Vector3(...la), new Vector3(...lb), t));
-        if (pa[2] < 2.1 && !shell[1].isEnabled()) look('in');
         camera.position.copyFrom(p);
         aim(p, l);
         camera.rotation.y = view.yaw;
         camera.rotation.x = view.pitch;
         me.x = p.x; me.z = p.z; me.floor = p.y - EYE;
+        const z = toShip(p, tmp).z;
+        ride.part = z > 3.05 ? 'ladder' : z > 2.3 ? 'porch' : z > 1.5 ? 'hatch' : 'step';
+        if (ride.part !== was) stage().render();
         return true;
       }
     }
@@ -472,6 +556,15 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
     cabin.world(l, camera.position);
     me.x = camera.position.x; me.z = camera.position.z; me.floor = camera.position.y - EYE;
     return true;
+  }
+  /** What's heard, or done, along the way. */
+  function happen(what) {
+    if (what === 'grab') sound.grab();
+    else if (what === 'stamp' || what === 'knees') sound.touch('metal', what === 'stamp' ? 0.9 : 0.5);
+    else if (what === 'push') push();
+    else if (what === 'in') look('in');
+    else if (what === 'out') look('porch');
+    else if (what === 'land') sound.land(1);
   }
   let hover = -1;
   const RAY = { o: new Vector3(), d: new Vector3() };
@@ -539,7 +632,7 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
       }
       if (!cabin) { if (Math.hypot(...['x', 'z'].map((k) => toShip(p)[k] - (k === 'z' ? 4 : 0))) < 3) load(); return false; }
       if (!on && !grips.length) return false;
-      if (!on) { fit(); look('porch'); S.hatch = S.hatchTo = 1; hatchPose(); on = 'ladder'; me.up = false; floors(); }
+      if (!on) { fit(); look('porch'); ajar(); on = 'ladder'; leaving = false; me.up = false; floors(); }
       if (grips.length) {
         const d = new Vector3();
         for (const [g, s] of grips) d.addInPlace(g.subtract(s).scaleInPlace(1 / grips.length));
@@ -551,7 +644,7 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
       if (me.floor < ground + 0.02) { me.floor = ground; if (!grips.length) { on = null; look(false); floors(); hold.left = hold.right = null; return false; } }
       const top = inShip(tmp.set(0, PORCH, 2.62)).y;
       // Feet nearly up to the porch: step onto it.
-      if (me.floor > top - 0.45) { hold.left = hold.right = null; busy = true; r.moveTo(inShip(new Vector3(0, PORCH, 2.62)), inShip(new Vector3(0, PORCH + 1.6, -8)), () => { on = 'porch'; }).then(() => { busy = false; settle(); stage().show(); }); return true; }
+      if (me.floor > top - 0.45) { hold.left = hold.right = null; busy = true; r.moveTo(inShip(new Vector3(0, PORCH, 2.75)), inShip(new Vector3(0, PORCH + 1.6, -8)), () => { on = 'porch'; crawl = 0; leaving = false; }).then(() => { busy = false; settle(); stage().show(); }); return true; }
       // Let go, away from the rungs: you fall, slowly.
       if (!grips.length && (Math.abs(l.x) > 0.8 || l.z > 5.4)) { on = null; look(false); floors(); me.up = true; me.v = 0; return false; }
       p.y = me.floor + cam.realWorldHeight;
@@ -559,21 +652,38 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
       return true;
     }
     if (on === 'porch') {
-      const l = toShip(p);
-      l.x = clamp(l.x, -0.36, 0.36); l.z = clamp(l.z, 2.38, 2.7);
+      const l = toShip(p), z0 = l.z;
+      // Hands on the hatch's edge, or the floor, pull you through.
+      let pull = 0, n = 0;
+      handsNow(r, dt, (h) => {
+        const q = toShip(h.spot, tmp2), reach = q.z - z0, shutHand = h.squeeze > 0.6;
+        if (shutHand && !hold[h.side] && q.y < 4.6 && q.z < 2.75 && Math.abs(q.x) < 0.75) { hold[h.side] = { reach }; push(); buzz(h.source, 0.4, 30); sound.grab(); if (crawl) { crawl = 0; } }
+        else if (!shutHand && h.squeeze < 0.35) hold[h.side] = null;
+        if (hold[h.side]) { pull += reach - hold[h.side].reach; hold[h.side].reach = reach; n++; }
+      });
+      if (n) l.z -= pull / n;
+      l.z += crawl * 0.3 * dt;
+      // (The stick walks you slower here than outside.)
+      p.x -= (lead?.x ?? 0) * 0.6 * dt; p.z -= (lead?.z ?? 0) * 0.6 * dt;
+      const stuck = S.hatch < 0.85 && !leaving ? 2.5 : 1.2;
+      l.z = clamp(l.z, stuck, 2.85);
+      const wide = l.z > 1.7 && l.z < 2.4 ? 0.2 : 0.36;
+      l.x = clamp(l.x, -wide, wide);
       inShip(l, tmp);
       p.x = tmp.x; p.z = tmp.z; me.x = p.x; me.z = p.z;
-      p.y = me.floor + cam.realWorldHeight;
-      handsNow(r, dt, (h) => {
-        const q = toShip(h.spot), t = h.squeeze > 0.6;
-        // A hand inside the hatch, closing: in you go.
-        if (t && !tight[h.side] && q.z < 2.4 && q.y < 4.3 && Math.abs(q.x) < 0.5) enter();
-        tight[h.side] = t;
-      });
+      // Down on your belly under the computer, and up again beyond; kneel in your own room and you're there already.
+      const h = cam.realWorldHeight;
+      tall = tall ? tall + (h - tall) * (1 - Math.exp(-dt * 1.5)) : h;
+      const ground = inShip(tmp.set(l.x, sill(l.z), l.z)).y, roof = inShip(tmp.set(l.x, under(l.z), l.z)).y;
+      me.floor = Math.min(ground, roof - tall);
+      p.y = me.floor + h;
+      if (l.z < 1.9 !== shell[1].isEnabled()) look(l.z < 1.9 ? 'in' : 'porch');
+      if (leaving && l.z > 2.55) { leaving = false; crawl = 0; hold.left = hold.right = null; stage().show(); }
+      else if (!leaving && l.z < 1.31) { on = 'in'; crawl = 0; hold.left = hold.right = null; look('in'); tall = 0; stage().show(); }
       return true;
     }
     // ---- inside
-    const stick = 0.55;
+    const stick = -0.45; // (what the stick has walked you, held back: there's no room)
     p.x += (lead?.x ?? 0) * stick * dt;
     p.z += (lead?.z ?? 0) * stick * dt;
     const l = within(cabin.local(p));
@@ -605,8 +715,16 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
   const key = (...k) => { for (const x of k) agc?.key(x); sound.work('button'); };
   function card() {
     const where = { kicker: 'Apollo 17 · Challenger' };
-    if (on === 'ladder' || on === 'ride') return { ...where, title: 'Up the ladder', body: 'Nine rungs, with the last one almost a metre above the pad: they had to jump. At a sixth of your weight, it is easy.', actions: [] };
-    if (on === 'porch') return { ...where, title: 'The front porch', body: 'The way in is the square hatch at your feet, 81 cm wide. They crawled in on their knees, backpack and all. Look through the windows first, or behind you: this was the last view of the Moon from the ground.', actions: [act('Back down', () => leave()), act('Crawl in', enter, { primary: true })] };
+    const out = ride?.keys === DOWN || leaving;
+    if (on === 'ladder' || (on === 'ride' && (ride.part ?? 'ladder') === 'ladder')) return { ...where, title: out ? 'Down the ladder' : 'Up the ladder', body: 'Nine rungs, and the lowest is about 80 cm above the pad, so they sprang up to it and stamped to shake off the dust. Gene Cernan said the rest was easy: a push with the legs, a pull with the arms.', actions: on === 'ladder' ? [act('Let go', () => leave())] : [act('Skip', skip)] };
+    if (on === 'ride' || (on === 'porch' && leaving)) {
+      const body = out ? 'They came out backwards, on their knees and then their bellies, feet first. The one inside held the hatch open and told the other which way to wriggle.'
+        : ride.part === 'porch' ? 'The hatch was pulled nearly shut while they were out. It opens inward, so you kneel and push it in.'
+          : ride.part === 'hatch' ? 'Head first, with your belly on the floor: the backpack only just passes under the computer. You stop when your helmet meets the step at the back.'
+            : 'Now arch your back, get your knees under you, stand, and only then turn round. In a backpack that was the hard part.';
+      return { ...where, title: out ? 'Out, feet first' : ride.part === 'step' ? 'On your feet' : 'In by the hatch', body, fact: on === 'porch' ? 'Grip the floor or the edge of the hatch, and push yourself out. Or let yourself be carried.' : null, actions: on === 'porch' ? [act('Back inside', () => { leaving = false; crawl = -1; stage().render(); }), act('Crawl out', () => { crawl = 1; stage().render(); }, { primary: true })] : [act('Skip', skip)] };
+    }
+    if (on === 'porch') return { ...where, title: 'The front porch', body: 'The way in is the square hatch at your feet, 81 cm wide, pulled nearly shut while they were out. They knelt, pushed it in, and crawled in head first on their bellies, so the backpack passed under the computer. Harrison Schmitt went in first; Gene Cernan was last off the Moon.', fact: 'Reach down, grip the edge of the hatch, and pull yourself in, hand over hand. Then keep going till you can stand.', actions: [act('Down the ladder', down), act('Crawl in', enter, { primary: true })] };
     const how = inXr() ? 'Reach for any switch, or point at it, and pull the trigger.' : 'Point at any switch and click it. Drag to look round.';
     const fact = said ?? how;
     if (page === 1) return { ...where, title: 'The computer', fact,
@@ -617,9 +735,10 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
       body: 'Two men lived three days in here, in about the space of a small van. Gene Cernan stood on the left, Harrison Schmitt on the right: there were no seats, to save weight. They slept in hammocks strung across where you are.',
       actions: [act('Climb down', () => leave()), act('The computer', () => { page = 1; stage().render(); }), act(full || S.p > 0.02 ? 'Let the air out' : 'Shut the hatch, let the air in', air, { primary: true, disabled: S.dump })] };
   }
-  const buttons = () => (on === 'in' ? [act('Climb down', () => leave()), act(S.hatchTo ? 'Close the hatch' : 'Open the hatch', hatch)] : on === 'porch' ? [act('Crawl in', enter, { primary: true }), act('Back down', () => leave())] : []);
+  const skip = () => { if (ride) ride.t = ride.keys[ride.keys.length - 2][0]; if (ride?.keys === UP) look('in'), S.hatch = S.hatchTo = 1, hatchPose(); };
+  const buttons = () => (on === 'ride' ? [act('Skip', skip)] : on === 'in' ? [act('Climb down', () => leave()), act(S.hatchTo ? 'Close the hatch' : 'Open the hatch', hatch)] : on === 'porch' ? [leaving ? act('Crawl out', () => { crawl = 1; }) : act('Crawl in', enter, { primary: true }), act('Down the ladder', down)] : on === 'ladder' ? [act('Let go', () => leave())] : []);
   return {
-    load, climb, enter, leave, flat, xr, pointer, click, card, buttons, settle, floors, use,
+    load, climb, enter, arrive, down, leave, flat, xr, pointer, click, card, buttons, settle, floors, use,
     get on() { return on; },
     get inside() { return on === 'in'; },
     get cabin() { return cabin; }, get agc() { return agc; }, S,

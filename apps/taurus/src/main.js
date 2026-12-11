@@ -418,7 +418,7 @@ function xrFrame(r, dt) {
   rig = r;
   if (!here || going) return;
   const cam = rig.camera, p = cam.position;
-  if (arriving > 0 && --arriving === 0) { if (aboard.on) { aboard.enter(); return; } if (ride.on) seat(); else settle(); }
+  if (arriving > 0 && --arriving === 0) { if (aboard.on) { aboard.arrive(); return; } if (ride.on) seat(); else settle(); }
   if (!ride.on) {
     striding();
     if (!me.up && aboard.xr(r, dt, want)) return;
