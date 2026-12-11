@@ -124,8 +124,8 @@ ${after}
 }`;
 
 /** Makes the kind of animal: a mesh drawn many times over. place(i, position, rotation, scale), inst(i, a, b, c, d). */
-function kind(scene, mesh, name, count, { deform, skin = '', after = '', surface = [0.1, 0, 0, 0], blend = false, stirs = false }) {
-  const mat = seaMaterial(scene, name, { vertex: vertex(deform), fragment: fragment(skin, after), attributes: ['position', 'normal', 'color', 'aux', 'inst', 'world0', 'world1', 'world2', 'world3'], uniforms: ['surface'], haze: 3, blend, stirs });
+function kind(scene, mesh, name, count, { deform, skin = '', after = '', surface = [0.1, 0, 0, 0], haze = 3, blend = false, stirs = false }) {
+  const mat = seaMaterial(scene, name, { vertex: vertex(deform), fragment: fragment(skin, after), attributes: ['position', 'normal', 'color', 'aux', 'inst', 'world0', 'world1', 'world2', 'world3'], uniforms: ['surface'], haze, blend, stirs });
   mat.setArray4('surface', surface);
   mat.backFaceCulling = false;
   mesh.material = mat;
@@ -424,7 +424,7 @@ export function createEelpouts(scene, count) {
 
 /** Giant tubeworms (Riftia): a white tube, a red plume of gill that pulls in when touched. */
 export function createWorms(scene, list) {
-  const b = builder(), S = 6, N = 8;
+  const b = builder(), S = 6, N = 5;
   const rings = [];
   for (let i = 0; i <= N; i++) {
     const t = i / N, r = mix(0.0085, 0.0145, t) + (i === N ? 0.002 : 0), dirt = smooth(0.75, 0.05, t), dark = mix(0.16, 1, smooth(0.05, 0.8, t));
@@ -432,7 +432,7 @@ export function createWorms(scene, list) {
   }
   b.skin(rings);
   // the plume: a thick feather, its two halves pressed together, with a pale tip between them
-  const P = [[0, 0.011], [0.10, 0.016], [0.3, 0.025], [0.55, 0.027], [0.78, 0.021], [0.92, 0.012], [1, 0.003]], H = 0.15, sides = 16, rows = 8, pl = [];
+  const P = [[0, 0.011], [0.10, 0.016], [0.3, 0.025], [0.55, 0.027], [0.78, 0.021], [0.92, 0.012], [1, 0.003]], H = 0.15, sides = 12, rows = 6, pl = [];
   for (let i = 0; i <= rows; i++) {
     const t = i / rows, r = curve(P, t)[0];
     pl.push(Array.from({ length: sides }, (_, j) => {      // folded like a feather: gill leaves standing out all round
@@ -472,7 +472,7 @@ void move(inout vec3 p, inout vec3 n) {
     float px = fwidth(vA.x) * 26.0;
     albedo *= 0.75 + 0.2 * sin(vA.x * 9.0 + vI.x * 50.0) * sin(vA.y * 2.0 + vA.x * 5.0 + vI.x * 90.0) + 0.06 * sin(vA.x * 26.0 * 6.2832) * smoothstep(0.5, 0.15, px);
   }`,
-    surface: [0.06, 0.08, 0, 0],
+    surface: [0.06, 0.08, 0, 0], haze: 1,
   });
   const up = new Vector3(), q = new Quaternion(), spin = new Quaternion(), p = new Vector3();
   const tips = list.map(([x, y, z, nx, ny, nz, len, seed], i) => {

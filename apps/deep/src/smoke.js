@@ -5,7 +5,7 @@ import { noiseTexture } from './site.js';
 import { SCREEN, WATER, seaMaterial } from './water.js';
 
 /** sources: [[x, y, z, strength], ...] */
-export function createSmoke(scene, sources, puffs = 46) {
+export function createSmoke(scene, sources, puffs = 34) {
   const pos = [], uv = [], col = [], idx = [];
   sources.forEach(([x, y, z, strong], s) => {
     for (let i = 0; i < puffs; i++) {
@@ -34,6 +34,7 @@ varying vec2 vUv;
 varying vec4 vC;
 varying vec3 vX;
 varying vec3 vY;
+varying vec3 vHaze;
 ${WATER}
 void main() {
   float k = color.b;
@@ -56,6 +57,9 @@ void main() {
   vY = Y * cos(r) - X * sin(r);
   vUv = uv;
   vC = vec4(age, color.g, k, wide);
+  vec3 d = p - eye;
+  float D = max(length(d), 0.01);
+  vHaze = haze(d / D, D);
   gl_Position = viewProjection * vec4(p, 1.0);
 }`,
     fragment: `
@@ -64,6 +68,7 @@ varying vec2 vUv;
 varying vec4 vC;
 varying vec3 vX;
 varying vec3 vY;
+varying vec3 vHaze;
 uniform sampler2D noise;
 ${WATER}
 ${SCREEN}
@@ -86,7 +91,7 @@ void main() {
     vec3 e = lampAt(i, vP, L);
     light += e * (0.22 + 0.78 * max(0.0, dot(N, L) * 0.75 + 0.25));
   }
-  vec3 c = vec3(0.030, 0.029, 0.028) * light * (0.55 + 0.9 * n.r) * exp(-sigma * D) + haze(-V, D);
+  vec3 c = vec3(0.030, 0.029, 0.028) * light * (0.55 + 0.9 * n.r) * exp(-sigma * D) + vHaze;
   gl_FragColor = screen(c, a);
 }`,
   });
