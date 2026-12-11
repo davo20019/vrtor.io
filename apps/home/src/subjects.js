@@ -67,6 +67,8 @@ const PEARL = { name: 'Girl with a Pearl Earring', code: 'pearl', service: 'PEAR
 const ISS = { name: 'Spacewalk', code: 'iss', service: 'ISS' };
 // The total solar eclipse of 2 August 2027, seen from Luxor (apps/ecl).
 const ECL = { name: 'Total eclipse', code: 'ecl', service: 'ECL' };
+// The universe past the Solar System, from DESI's map of galaxies (apps/uni).
+const UNI = { name: 'The universe', code: 'uni', service: 'UNI' };
 const SOUND_LAB = { name: 'Sound Lab', code: 'snd', service: 'SND' };
 const MECHANICS = { name: 'Mechanics' };
 const MATH = { name: 'Math' };
@@ -94,6 +96,12 @@ export const SUBJECTS = {
   luxor: ECL,
   'eclipse-2027': ECL,
   'solar-eclipse': ECL,
+
+  uni: UNI,
+  universe: UNI,
+  galaxies: UNI,
+  cosmos: UNI,
+  desi: UNI,
 
   rms: RMS,
   titanic: RMS,

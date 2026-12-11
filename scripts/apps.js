@@ -40,6 +40,7 @@ export const SUBJECTS = [
   { code: 'pearl', port: 8824 },
   { code: 'iss', port: 8825 },
   { code: 'ecl', port: 8830 },
+  { code: 'uni', port: 8832 },
 ];
 
 export const HOME = { code: 'home', port: 8790 };
