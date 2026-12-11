@@ -47,10 +47,16 @@ Keynote hall venues; Sentinel-2 cloudless 2016 imagery by EOX.
 Michelangelo's David (Scan the World); The University of Pisa orca and dolphin scans and the orca card image; Z-Anatomy and Wikipedia text
 in the human body.
 
+**CC BY 3.0**: the photograph of the gables over the Great Pyramid's entrance, by Olaf Tausch.
+
+**Copernicus**: the relief round the Great Pyramid (WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence
+and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA) and its ground (contains
+modified Copernicus Sentinel data 2026); attribution required.
+
 **CC BY-SA 3.0**: the refectory's left wall in the Last Supper (a photograph on Wikimedia Commons).
 
 **ODbL**: OpenStreetMap-derived data (`apps/mpc/public/models/citadel-*.json`,
-`apps/cyb/public/bigsur/map.json`, `apps/wall/public/site/site.json`); share-alike for derived databases.
+`apps/cyb/public/bigsur/map.json`, `apps/wall/public/site/site.json`, `apps/giza/public/site`, whose buildings are Microsoft's); share-alike for derived databases.
 
 **swisstopo free geodata (OGD)**: Parachute terrain, imagery and buildings; attribution required.
 

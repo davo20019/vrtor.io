@@ -1,385 +1,559 @@
 // The pyramid's outside, course by course from Petrie's levels (survey.js).
 //
-// Today: the casing is gone and the core stands as steps, one course of blocks each. Two versions of it share one
-// layout of blocks (the same seeded lengths and recesses), so they agree:
-//   - the far shell: every course on every face in runs of a few blocks, one mesh, always drawn, and the floor you
-//     can teleport onto. It sits a little behind the blocks so they cover it where both are drawn.
-//   - the blocks: each block with its worn edges, made only in the chunks within reach of you, and dropped behind.
+// Today: the casing is gone and the core stands as steps, one course of blocks each (exterior-layout.js lays them out;
+// refs/exterior.md says what is read off photographs). Three things are drawn from the one layout, so they agree:
+//   - the far shell: every block of the four faces, flat, one mesh a face, always drawn; and, unseen, the floor you
+//     walk and teleport on.
+//   - the blocks near you: worn stone (exterior-mesh.js), fine within a few metres and coarser beyond, made as you
+//     move. The shell slips in behind them as they are made (exterior-stone.js), so nothing jumps.
+//   - the entrance, the stair, the casing stones in place and the summit: exterior-north.js.
 // As built: the smooth casing of fine white limestone over the same core, to the apex.
-import { Vector3 } from '@babylonjs/core';
-import { Geo, fbm, hash, noise2 } from './geom.js';
-import { ENTRANCE, S, TUNNEL, casingHalf, coreRecess } from './survey.js';
+import { DirectionalLight, Mesh, ShadowGenerator, StandardMaterial, Vector3, VertexBuffer, VertexData } from '@babylonjs/core';
+import { COURSES, FACES, blockAt, chevrons, coreHalf, h3, n2, row, wear } from './exterior-layout.js';
+import { Buf, COARSE, FINE, TILE, block, blockShape, rubble } from './exterior-mesh.js';
+import { buildNorthFace } from './exterior-north.js';
+import { casingStone, coreStone, electrum, state } from './exterior-stone.js';
+import { ENTRANCE, S, casingHalf } from './survey.js';
 
-// Faces, as seen from outside: outward normal (nx, nz) and the along direction (tx, tz) running left to right.
-export const FACES = [
-  { name: 'north', nx: 0, nz: 1, tx: 1, tz: 0 },
-  { name: 'east', nx: 1, nz: 0, tx: 0, tz: -1 },
-  { name: 'south', nx: 0, nz: -1, tx: -1, tz: 0 },
-  { name: 'west', nx: -1, nz: 0, tx: 0, tz: 1 },
-];
+export { FACES, buildNorthFace, casingStone, chevrons, coreHalf, coreStone, electrum, row };
 
-const TILE = 2; // metres per repeat of the stone textures
-const SHELL_BEHIND = 0.4; // how far the far shell sits behind the blocks' front faces
-const CHUNK_COURSES = 6;
-const CHUNK_LEN = 12;
-const NEAR = 42; // blocks are made within this distance of you…
-const FAR = 58; // …and dropped beyond this
-
-/** Where a point on face f, `u` along it and `s` out from the centre, is in the world. */
-function world(f, u, s, y) {
-  return [f.nx * s + f.tx * u, y, f.nz * s + f.tz * u];
-}
-
-/** The half-width of the core at the top of course k, before any wear: the casing line, less the casing. */
-export function coreHalf(k) {
-  const y = S.levels[k + 1];
-  const h = casingHalf(y);
-  return h - coreRecess(y, h, h);
-}
-
-/**
- * Where the north face is opened, as the z its blocks' fronts are cut back to (or null). Round the entrance, the
- * casing and the pairs of chevrons in front of the two that remain went, leaving a deep notch: under the chevrons it
- * reaches the passage's mouth (z 94.7), beside them their face (91.1), and behind their gable the masonry they shelter.
- * At Al-Ma'mun's tunnel the blocks are broken out round its bore.
- */
-function cut(fi, u, y0, y1) {
-  if (fi !== 0) return null;
-  const ch = chevrons();
-  const y = (y0 + y1) / 2;
-  const dx = Math.abs(u - ENTRANCE.x);
-  // The masonry over the passage's mouth, built here as its own face (buildNorthFace): blocks well back.
-  if (y > ch.floor && y < ch.spring && dx < ch.frame) return ENTRANCE.mouth - 2.5;
-  // Beside the mouth, under the chevrons: back to the mouth's plane.
-  if (y > ch.floor && y < ch.spring && dx < ch.notch) return ENTRANCE.mouth;
-  if (y >= ch.spring && y < ch.top + 0.3) {
-    const hw = ch.outline(y);
-    // Inside the gable's outline: behind the chevrons. Beside it, a block's width more: back to their face.
-    if (dx < hw) return ch.face - ch.depth - 0.3;
-    if (dx < hw + 1.1) return ch.face;
-  }
-  // The tunnel's mouth: a ragged hole round its bore.
-  const t = TUNNEL;
-  if (Math.abs(u - t.x) < t.width / 2 + 0.5 && y > t.floor - 0.4 && y < t.floor + t.height + 0.5) return 'tunnel';
-  return null;
-}
-
-let chev = null;
-/** The chevron gable on the face (survey.js ENTRANCE), its blocks as outlines in x, y. */
-export function chevrons() {
-  if (chev) return chev;
-  const c = ENTRANCE.chevron;
-  const X = ENTRANCE.x;
-  const P = ([dx, y], s) => [X + s * dx, y];
-  // The upper block's foot: its underside length down the lower block's top from the apex (P §34).
-  const top = [c.lowerOuter[0] - c.lowerApexTop[0], c.lowerOuter[1] - c.lowerApexTop[1]];
-  const tl = Math.hypot(top[0], top[1]);
-  const upperFoot = [(top[0] / tl) * c.upperUnder, c.lowerApexTop[1] + (top[1] / tl) * c.upperUnder];
-  const blocks = [];
-  // Each block stands on a level bed (its 39° 30' angle on the base is its own slope, P §34) with an upright outer end.
-  for (const s of [-1, 1]) {
-    blocks.push([P(c.lowerFoot, s), P([c.lowerOuter[0], c.lowerFoot[1]], s), P(c.lowerOuter, s), P(c.lowerApexTop, s), P(c.lowerApexUnder, s)]);
-    blocks.push([P(upperFoot, s), P([c.upperOuter[0], upperFoot[1]], s), P(c.upperOuter, s), P(c.upperApex, s), P(c.lowerApexTop, s)]);
-  }
-  // Half-width of the gable's outline at height y, through its outer corners.
-  const pts = [[c.lowerFoot[1], c.lowerOuter[0]], [c.lowerOuter[1], c.lowerOuter[0]], [c.upperOuter[1], c.upperOuter[0]], [c.upperApex[1], 0]];
-  const outline = (y) => {
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [ya, wa] = pts[i], [yb, wb] = pts[i + 1];
-      if (y >= ya && y <= yb) return wa + ((wb - wa) * (y - ya)) / (yb - ya);
-    }
-    return 0;
-  };
-  const D = (26.52 * Math.PI) / 180;
-  // The passage's floor at its mouth today.
-  const floor = 668.2 * 0.0254 - (4010.0 * 0.0254 - ENTRANCE.mouth) * Math.tan(D);
-  chev = {
-    blocks, outline, face: c.face, depth: c.thick, spring: c.lowerFoot[1], top: c.upperApex[1],
-    underApex: c.lowerApexUnder[1], foot: c.lowerFoot[0],
-    floor, frame: 1.4, notch: 2.6,
-  };
-  return chev;
-}
-
-// ---------------------------------------------------------------- the layout of blocks
-
-const rows = new Map();
-
-/**
- * Course k of face fi: blocks of seeded length from corner to corner. Each has a recess behind the core line
- * (weathering, and stone taken), a tint, and the depth of its top.
- */
-export function row(fi, k) {
-  const key = fi * 1000 + k;
-  let r = rows.get(key);
-  if (r) return r;
-  const f = FACES[fi];
-  const half = coreHalf(k);
-  // The first course goes down to the rock the pavement was laid on, where the ground is today.
-  const y0 = k === 0 ? -S.pavement.thick - 0.05 : S.levels[k], y1 = S.levels[k + 1];
-  const h = y1 - y0;
-  const blocks = [];
-  let u = -half - S.cornerOverlap;
-  let i = 0;
-  while (u < half + S.cornerOverlap) {
-    // Core blocks are about as long as they are tall, or up to twice that (spec.md, "Core blocks").
-    const len = Math.min(half + S.cornerOverlap - u, h * (0.9 + 1.1 * hash(fi, k, i, 1)) + 0.3);
-    const mid = u + len / 2;
-    const rec = recess(fi, k, i, mid, (y0 + y1) / 2, half);
-    const tint = 0.84 + 0.18 * hash(fi, k, i, 3) + 0.12 * (fbm(mid, y0, 9, 40 + fi) - 0.5);
-    // Cut back: to a plane (a z on the north face), or broken out round the tunnel.
-    const c = cut(fi, mid, y0, y1);
-    const deep = c === 'tunnel' ? rec + 2.6 : c === null ? rec : Math.max(rec, half - c);
-    blocks.push({ u0: u, u1: u + len, rec: deep, cut: deep - rec, tint: c !== null ? tint * 0.9 : tint, sag: 0.04 * hash(fi, k, i, 5) });
-    u += len;
-    i++;
-  }
-  r = { fi, k, y0, y1, half, blocks };
-  rows.set(key, r);
-  return r;
-}
-
-/** How far a block stands back from the core line. */
-function recess(fi, k, i, u, y, half) {
-  // The hollowing of the faces, measured from the corners (survey.js, coreRecess).
-  const hc = casingHalf(y);
-  let r = coreRecess(y, u, hc) - coreRecess(y, hc, hc);
-  r += 0.02 + 0.16 * hash(fi, k, i, 7) ** 2;
-  // Blocks taken out: in patches, more often low down (easiest to reach) and along the ridges.
-  const corner = half - Math.abs(u);
-  const patch = fbm(u + fi * 300, y * 2.2, 7, 11);
-  const low = Math.max(0, 1 - y / 40) * 0.12;
-  const ridge = Math.max(0, 1 - corner / 5) * 0.35;
-  if (patch + low + ridge > 0.82 && hash(fi, k, i, 9) > 0.35) r += 0.5 + 0.7 * hash(fi, k, i, 13);
-  // The ridges are rounded off: the corner blocks are broken back further, the nearer the corner.
-  r += Math.max(0, 2.5 - corner) * (0.25 + 0.3 * noise2(y, fi, 3, 19));
-  return r;
-}
-
-// ---------------------------------------------------------------- one block, worn
-
-const AO_FRONT = 0.62; // the foot of a riser, in the corner under the tread above
-const AO_BACK = 0.72; // the back of a tread, against the riser behind
-const JOINT = 0.3; // how dark a joint is at its deepest
-
-/**
- * A block of course `rw`. Its front stands `b.rec` behind the core line, a few centimetres narrower than its slot
- * (the joints), lumpy, leaning back at the top and worn round at its top and sides; its top runs back under the
- * next course as the tread. `plain`: the far shell's version, a flat front and the tread only.
- */
-function block(g, f, rw, b, prev, next, behind = 0, plain = false) {
-  const { half, fi, k } = rw;
-  // Each riser starts a little below the tread it stands on, so no slit opens between them at a grazing look.
-  const y0 = k === 0 ? rw.y0 : rw.y0 - 0.08;
-  const y1 = rw.y1 - b.sag;
-  const h = y1 - y0;
-  const id = Math.round(b.u0 * 10);
-  const R = (n) => hash(fi, k, id, n);
-  const s = half - b.rec - behind;
-  const t = b.tint;
-  const lo = t * AO_FRONT, hi = t;
-  const sNext = k + 1 < S.levels.length - 1 ? coreHalf(k + 1) : 0;
-  // Far enough back to pass under the next course however far its blocks stand back.
-  const back = Math.max(0, Math.min(sNext - 3.6, half - b.rec - behind - 1.0));
-  const P = (u, ss, y) => world(f, u, ss, y);
-  const along = (p) => (p[0] * f.tx + p[2] * f.tz) / TILE;
-  const out = (p) => (p[0] * f.nx + p[2] * f.nz) / TILE;
-  const uvF = (pts) => pts.map((p) => [along(p), p[1] / TILE]);
-  const uvT = (pts) => pts.map((p) => [along(p), out(p)]);
-  const cl = (u, d) => Math.max(-d, Math.min(d, u));
-
-  // The underside, seen where the course below stands further back.
-  // Over the entrance's notch and the tunnel's mouth the course below stands far back: the underside reaches over it.
-  const bm = (b.u0 + b.u1) / 2;
-  const overOpening = fi === 0 && ((Math.abs(bm - ENTRANCE.x) < 6.5 && rw.y0 > 12 && rw.y0 < 28) || (Math.abs(bm - TUNNEL.x) < 3 && rw.y0 > 5 && rw.y0 < 10.5));
-  const under = (ua, ub, sf, d) => {
-    if (overOpening) d = Math.max(d, 8);
-    const q = [P(ua, sf, y0), P(ub, sf, y0), P(ub, sf - d, y0), P(ua, sf - d, y0)];
-    g.face(q, [0, -1, 0], (p) => [along(p), out(p)], () => lo * 0.6);
-  };
-  if (plain) {
-    const q = [P(b.u0, s, y0), P(b.u1, s, y0), P(b.u1, s, y1), P(b.u0, s, y1)];
-    g.quad(q[0], q[1], q[2], q[3], uvF(q), [lo, lo, hi, hi]);
-    under(b.u0, b.u1, s, 1.6 + (b.cut ?? 0));
-    const tq = [P(cl(b.u0, s), s, y1), P(cl(b.u1, s), s, y1), P(cl(b.u1, back), back, y1), P(cl(b.u0, back), back, y1)];
-    g.quad(tq[0], tq[1], tq[2], tq[3], uvT(tq), [hi, hi, t * AO_BACK, t * AO_BACK]);
-    for (const [side, nb] of [[-1, prev], [1, next]]) {
-      const deeper = nb ? Math.max(0, nb.rec - b.rec) : 1.2;
-      if (deeper < 0.01) continue;
-      const ue = side < 0 ? b.u0 : b.u1;
-      let sq = [P(ue, s - deeper, y0), P(ue, s, y0), P(ue, s, y1), P(ue, s - deeper, y1)];
-      if (side > 0) sq = [sq[1], sq[0], sq[3], sq[2]];
-      g.quad(sq[0], sq[1], sq[2], sq[3], sq.map((p) => [out(p), p[1] / TILE]), [lo * 0.85, lo * 0.85, t * 0.85, t * 0.85]);
-    }
-    return;
-  }
-
-  // The joints: each block a little narrower than its slot. At the row's ends (the ridges) no gap.
-  const gl = prev ? 0.012 + 0.05 * R(31) : 0;
-  const gr = next ? 0.012 + 0.05 * R(32) : 0;
-  const u0 = b.u0 + gl, u1 = b.u1 - gr;
-  const ct = 0.05 + 0.17 * R(21) ** 1.5; // the top arris, worn round
-  const cs = 0.03 + 0.09 * R(22); // the side arrises
-  const lean = 0.12 * R(23) * h; // the top of the face stands back from its foot
-  const bulge = (R(24) - 0.5) * 0.08; // the face is not flat
-  const um = u0 + (u1 - u0) * (0.35 + 0.3 * R(25));
-  const ym = y0 + h * (0.4 + 0.25 * R(26));
-  const sTop = s - lean;
-  // Front: 2 x 2 patches, the middle pushed out or in.
-  const sx = (fy) => s - lean * fy;
-  const F = [
-    [P(u0 + cs, s, y0), P(um, s, y0), P(u1 - cs, s, y0)],
-    [P(u0 + cs, sx(0.45), ym), P(um, sx(0.45) + bulge, ym), P(u1 - cs, sx(0.45), ym)],
-    [P(u0 + cs, sTop, y1 - ct), P(um, sTop + bulge * 0.4, y1 - ct), P(u1 - cs, sTop, y1 - ct)],
-  ];
-  const shade = (row) => (row === 0 ? lo : row === 1 ? (lo + hi) / 2 : hi);
-  for (let r = 0; r < 2; r++) {
-    for (let cIdx = 0; cIdx < 2; cIdx++) {
-      const q = [F[r][cIdx], F[r][cIdx + 1], F[r + 1][cIdx + 1], F[r + 1][cIdx]];
-      g.quad(q[0], q[1], q[2], q[3], uvF(q), [shade(r), shade(r), shade(r + 1), shade(r + 1)]);
-    }
-  }
-  under(u0, u1, s, 1.6 + (b.cut ?? 0));
-  // The worn top arris, sloping back to the tread.
-  const sT = sTop - ct;
-  let q = [F[2][0], F[2][2], P(u1 - cs, sT, y1), P(u0 + cs, sT, y1)];
-  g.quad(q[0], q[1], q[2], q[3], uvT(q), hi);
-  // The tread: back under the next course; each face's treads stop at the diagonals so the four faces tile each
-  // course's square without overlap. Sand gathers at the back.
-  q = [P(cl(u0 + cs, sT), sT, y1), P(cl(u1 - cs, sT), sT, y1), P(cl(u1 - cs, back), back, y1), P(cl(u0 + cs, back), back, y1)];
-  const sand = [t * 1.05, t * 1.0, t * 0.9];
-  g.quad(q[0], q[1], q[2], q[3], uvT(q), [hi, hi, sand.map((v) => v * AO_BACK), sand.map((v) => v * AO_BACK)]);
-  // The sides: a worn arris, then the face of the joint going back into the dark.
-  for (const [side, nb] of [[-1, prev], [1, next]]) {
-    const ue = side < 0 ? u0 : u1, ui = ue - side * cs;
-    const deeper = nb ? Math.max(0, nb.rec - b.rec) : 1.2;
-    const depth = Math.max(0.3, deeper + 0.05);
-    let a = [P(ue, s - cs, y0), P(ui, s, y0), P(ui, sTop, y1 - ct), P(ue, sTop - cs, y1 - ct)];
-    if (side > 0) a = [a[1], a[0], a[3], a[2]];
-    g.quad(a[0], a[1], a[2], a[3], uvF(a), [lo, lo, hi, hi]);
-    let tr = [P(ue, sTop - cs, y1 - ct), P(ui, sTop, y1 - ct), P(ui, sT, y1)];
-    if (side > 0) tr = [tr[1], tr[0], tr[2]];
-    g.tri(tr[0], tr[1], tr[2], uvT(tr), hi);
-    // Into the joint. Where the neighbour stands well back, this side is in the open and stays lit.
-    const dark = deeper > 0.25 ? 0.8 : JOINT;
-    let sq = [P(ue, s - cs - depth, y0), P(ue, s - cs, y0), P(ue, sTop - cs, y1 - ct), P(ue, sTop - cs - depth, y1 - ct)];
-    if (side > 0) sq = [sq[1], sq[0], sq[3], sq[2]];
-    const cIn = t * dark, cOut = lo * 0.85;
-    const cols = side > 0 ? [cOut, cIn, cIn, cOut] : [cIn, cOut, cOut, cIn];
-    g.quad(sq[0], sq[1], sq[2], sq[3], sq.map((p) => [out(p), p[1] / TILE]), cols);
-  }
-  // The back of the joint on the left: mortar and rubble in the dark, so the far shell never shows through.
-  if (prev && gl > 0) {
-    const d = s - cs - 0.3;
-    const jq = [P(b.u0 - 0.04, d, y0), P(u0 + 0.01, d, y0), P(u0 + 0.01, d, y1), P(b.u0 - 0.04, d, y1)];
-    g.quad(jq[0], jq[1], jq[2], jq[3], uvF(jq), t * JOINT * 0.8);
-  }
-}
+// The near blocks are made and drawn within this reach, or less where they are small and many…
+const REACH = 34;
+// …and these many triangles in all, about; those within FINE_REACH in full detail.
+const BUDGET = 78000;
+const FINE_REACH = 9;
+// How deep the ends of the corner stones show.
+const CORNER = 1.6;
+const CHUNK_COURSES = 4;
+const CHUNK_LEN = 8;
+// Meshes the near sun lights, and the far one doesn't (createBlocks).
+const NEAR_LAYER = 0x20000000;
 
 // ---------------------------------------------------------------- the far shell
 
-/** Runs of about 6 m on each course, at the mean recess of their blocks: the far view and the floor. */
-export function buildShell(scene) {
-  const g = new Geo();
-  const top = S.levels.length - 1;
-  for (let fi = 0; fi < 4; fi++) {
-    const f = FACES[fi];
-    for (let k = 0; k < top; k++) {
-      const rw = row(fi, k);
-      const runs = [];
-      let cur = null;
-      for (const b of rw.blocks) {
-        if (!cur || b.u0 - cur.u0 > 6 || Math.abs(b.rec - cur.rec) > 0.4) {
-          cur = { u0: b.u0, u1: b.u1, rec: b.rec, tint: b.tint, n: 1, cut: b.cut };
-          runs.push(cur);
-        } else {
-          cur.u1 = b.u1;
-          cur.rec = (cur.rec * cur.n + b.rec) / (cur.n + 1);
-          cur.tint = (cur.tint * cur.n + b.tint) / (cur.n + 1);
-          cur.n++;
-        }
-      }
-      runs.forEach((run, i) => block(g, f, rw, { ...run, sag: 0.02 }, runs[i - 1], runs[i + 1], SHELL_BEHIND, true));
+/** How far below its own course's level a block must reach so no hole shows over the worn tops of those under it. */
+function footing(fi, k, u0, u1) {
+  if (!k) return 0;
+  let s = 0.06;
+  for (const b of spanned(row(fi, k - 1), u0, u1)) if (b.sag + 0.05 > s) s = b.sag + 0.05;
+  return s;
+}
+
+/** The blocks of a course that stand between u0 and u1. */
+function spanned(rw, u0, u1) {
+  const bs = rw.blocks;
+  const list = [];
+  for (let i = bs.indexOf(blockAt(rw, u0)); i < bs.length && (bs[i].u0 < u1 || !list.length); i++) list.push(bs[i]);
+  return list;
+}
+
+/** The blocks of a course in runs of up to `len` m that stand much alike: { u0, u1, rec, sag, tone, gap }. */
+function runs(rw, len, apart) {
+  const list = [];
+  let cur = null;
+  for (const b of rw.blocks) {
+    if (cur && !b.gap && !cur.gap && b.u1 - cur.u0 < len && Math.abs(b.rec - cur.rec) < apart && Math.abs(b.sag - cur.sag) < apart) {
+      const t = (b.u1 - b.u0) / (b.u1 - cur.u0);
+      cur.rec += (b.rec - cur.rec) * t;
+      cur.sag += (b.sag - cur.sag) * t;
+      cur.tone = cur.tone.map((v, i) => v + (b.tone[i] - v) * t);
+      cur.u1 = b.u1;
+    } else {
+      cur = { id: b.id, u0: b.u0, u1: b.u1, rec: b.rec, sag: b.sag, tone: b.tone, gap: b.gap };
+      list.push(cur);
     }
   }
-  // The top platform: the last course's surface, made by the four faces' treads meeting in the middle.
-  return g.mesh('core-shell', scene);
+  return list;
+}
+
+/** One course of the shell or of the floor, as [corner, corner, corner, corner, kind, run] quads. */
+function courseQuads(fi, k, list, emit, treads = true) {
+  const f = FACES[fi];
+  const rw = row(fi, k);
+  const P = (u, s, y) => [f.nx * s + f.tx * u, y, f.nz * s + f.tz * u];
+  // (A little past the diagonals, so there is no crack to fall through.)
+  const cl = (u, d) => Math.max(-d - 0.04, Math.min(d + 0.04, u));
+  for (let i = 0; i < list.length; i++) {
+    const b = list[i];
+    if (b.gap) continue;
+    const s = rw.half - b.rec;
+    const y1 = rw.y1 - b.sag;
+    const y0 = rw.y0 - (k ? footing(fi, k, b.u0, b.u1) : 0);
+    const um = (b.u0 + b.u1) / 2;
+    // Low down, where single blocks show, no two top corners quite alike.
+    const worn = k < 36 && treads !== 'plain' ? (0.02 + 0.12 * wear(fi, um, y1)) * Math.min(1, (36 - k) / 14) : 0;
+    const j = (n) => worn * h3(b.id, n, 9);
+    const tl = [b.u0 + j(1), s - j(5) * 0.6, y1 - j(2)], tr = [b.u1 - j(3), s - j(6) * 0.6, y1 - j(4)];
+    emit(P(b.u0, s, y0), P(b.u1, s, y0), P(...tr), P(...tl), 'front', b);
+    // The tread, in under the course above; the top course's, to the middle.
+    let back = 0;
+    if (k + 1 < COURSES) {
+      const up = row(fi, k + 1);
+      back = s - 0.3;
+      const over = spanned(up, b.u0, b.u1);
+      // (Before the entrance's notch only as far as the course's own stones go: exterior-north.js floors the rest.)
+      if (over.some((a) => a.gap)) back = s - 1.2;
+      else for (const a of over) back = Math.min(back, up.half - a.rec - 0.06);
+    }
+    if (treads && back < s) emit(P(cl(tl[0], s), tl[1], tl[2]), P(cl(tr[0], s), tr[1], tr[2]), P(cl(b.u1, back), back, y1), P(cl(b.u0, back), back, y1), 'tread', b);
+    // The ends that stand out beyond their neighbours.
+    for (let side = 0; side < 2; side++) {
+      const nb = list[side ? i + 1 : i - 1];
+      const out = nb ? nb.rec - b.rec : 0;
+      if (out < (k < 40 ? 0.12 : 0.2)) continue;
+      const into = nb.gap ? 0.3 : 0; // behind the entrance's own side stones
+      const u = (side ? b.u1 - into : b.u0 + into), d = s - out;
+      if (side) emit(P(u, s, y0), P(u, d, y0), P(u, d, y1), P(u, s, y1), 'side', b);
+      else emit(P(u, d, y0), P(u, s, y0), P(u, s, y1), P(u, d, y1), 'side', b);
+    }
+    // The underside, where the course below is broken back further.
+    if (k) {
+      const under = blockAt(row(fi, k - 1), um);
+      const below = row(fi, k - 1).half - under.rec;
+      if (below < s - 0.05) emit(P(b.u0, below - 0.4, y0), P(b.u1, below - 0.4, y0), P(b.u1, s, y0), P(b.u0, s, y0), 'under', b);
+    }
+  }
+}
+
+/**
+ * The whole pyramid as seen from afar. Returns the floor (unseen: what you stand on, pick and teleport to), with
+ * `faces`, the four meshes that are seen; only those that face you are drawn.
+ */
+export function buildShell(scene, material = null) {
+  const faces = [];
+  material ??= coreStone(scene, true);
+  const floor = { p: [], i: [] };
+  for (let fi = 0; fi < 4; fi++) {
+    const f = FACES[fi];
+    const p = [], n = [], uv = [], c = [], inward = [], idx = [];
+    const quad = (a, b, cc, d, kind, r) => {
+      const base = p.length / 3;
+      p.push(...a, ...b, ...cc, ...d);
+      const t = r.tone;
+      const top = kind === 'tread' ? 1.1 : 1;
+      let ao, nn, w;
+      if (kind === 'front') {
+        ao = [0.45, 0.45, 1.16, 1.16];
+        nn = [f.nx, 0, f.nz];
+        w = (q) => [q[0] * f.tx + q[2] * f.tz, q[1]];
+      } else if (kind === 'tread') {
+        ao = [1.05, 1.05, 0.55, 0.55];
+        nn = [0, 1, 0];
+        w = (q) => [q[0] * f.tx + q[2] * f.tz, q[0] * f.nx + q[2] * f.nz];
+      } else if (kind === 'side') {
+        ao = Math.hypot(b[0] - a[0], b[2] - a[2]) > 2 ? [0.7, 0.7, 0.95, 0.95] : [0.4, 0.4, 0.75, 0.75];
+        const s = Math.sign((b[0] - a[0]) * f.nx + (b[2] - a[2]) * f.nz) > 0 ? -1 : 1;
+        nn = [f.tx * s, 0, f.tz * s];
+        w = (q) => [q[0] * f.nx + q[2] * f.nz, q[1]];
+      } else {
+        ao = [0.2, 0.2, 0.35, 0.35];
+        nn = [0, -1, 0];
+        w = (q) => [q[0] * f.tx + q[2] * f.tz, q[0] * f.nx + q[2] * f.nz];
+      }
+      [a, b, cc, d].forEach((q, j) => {
+        const u = w(q);
+        // A front's normals lean out towards its edges, as a worn block's do.
+        if (kind === 'front' && r !== dark) {
+          const al = j === 1 || j === 2 ? 0.28 : -0.28, up = j > 1 ? 0.42 : -0.12;
+          const l = Math.hypot(1, al, up);
+          n.push((f.nx + f.tx * al) / l, up / l, (f.nz + f.tz * al) / l);
+        } else n.push(nn[0], nn[1], nn[2]);
+        uv.push(u[0] / TILE, u[1] / TILE);
+        c.push(t[0] * top, t[1] * top, t[2] * top, ao[j]);
+        inward.push(-f.nx, -f.nz);
+      });
+      idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+    };
+    const dark = { tone: [0.3, 0.28, 0.26] };
+    for (let k = 0; k < COURSES; k++) {
+      const rw = row(fi, k);
+      // Single blocks low down; higher, where each is a pixel or two, two or three together.
+      courseQuads(fi, k, runs(rw, k < 30 ? 0 : k < 45 ? 1.7 : k < 90 ? 2.2 : 3, 0.18), quad, k < 40);
+      // …and their treads, which are seen only from above, longer still.
+      if (k >= 40) courseQuads(fi, k, runs(rw, 6, 9), (a, b, cc, d, kind, r) => kind === 'tread' && quad(a, b, cc, d, kind, r));
+      // Behind it all a plain dark wall, so no sky shows through a joint.
+      const wall = Math.min(rw.half - rw.tread, rw.half - 0.5) - 0.9;
+      const at = (u, y) => [f.nx * wall + f.tx * u, y, f.nz * wall + f.tz * u];
+      let from = -wall;
+      // (The entrance's notch has its own: exterior-north.js.)
+      const gaps = fi === 0 && k >= 18 && k < 34 ? [{ u0: ENTRANCE.x - 5.3, u1: ENTRANCE.x + 5.3 }] : rw.blocks.filter((b) => b.gap);
+      for (const g of [...gaps, { u0: wall, u1: wall }]) {
+        if (g.u0 > from) quad(at(from, rw.y0 - 0.05), at(g.u0, rw.y0 - 0.05), at(g.u0, rw.y1 + 0.02), at(from, rw.y1 + 0.02), 'front', dark);
+        from = g.u1;
+      }
+      // The floor: longer runs, so a ray down meets few of them.
+      courseQuads(fi, k, runs(rw, fi === 0 && k === 17 ? 0 : 12, 0.3), (a, b, cc, d, kind) => {
+        if (kind !== 'front' && kind !== 'tread') return;
+        const base = floor.p.length / 3;
+        floor.p.push(...a, ...b, ...cc, ...d);
+        floor.i.push(base, base + 2, base + 1, base, base + 3, base + 2);
+      }, 'plain');
+    }
+    const m = new Mesh(`core-${f.name}`, scene);
+    const vd = new VertexData();
+    vd.positions = new Float32Array(p);
+    vd.normals = new Float32Array(n);
+    vd.uvs = new Float32Array(uv);
+    vd.colors = new Float32Array(c);
+    vd.indices = new Uint32Array(idx);
+    vd.applyToMesh(m);
+    m.setVerticesBuffer(new VertexBuffer(scene.getEngine(), new Float32Array(inward), 'inward', false, false, 2));
+    m.material = material;
+    m.isPickable = false;
+    m.freezeWorldMatrix();
+    // Drawn only when the eye is out beyond the face's slope (or within a few metres of it, up on the steps).
+    const inFrustum = m.isInFrustum.bind(m);
+    m.isInFrustum = (planes) => {
+      const eye = scene.activeCamera?.globalPosition;
+      if (eye) {
+        const out = f.nx * eye.x + f.nz * eye.z;
+        if (out < casingHalf(eye.y) - 8) return false;
+      }
+      return inFrustum(planes);
+    };
+    faces.push(m);
+  }
+  const m = new Mesh('core-shell', scene);
+  const vd = new VertexData();
+  vd.positions = new Float32Array(floor.p);
+  vd.indices = new Uint32Array(floor.i);
+  vd.applyToMesh(m);
+  // In many parts, each with its own box, so a ray tests few triangles.
+  m.subdivide(256);
+  m.isVisible = false;
+  m.faces = faces;
+  for (const fm of faces) fm.parent = m;
+  m.caster = caster(scene);
+  return m;
+}
+
+/** A plain solid of the pyramid's size, unseen, to cast its shadow on the ground (the faces, open behind, let light by). */
+function caster(scene) {
+  const m = new Mesh('core-caster', scene);
+  const a = coreHalf(0) - 0.6, b = coreHalf(COURSES - 1) - 0.6, y0 = -2, y1 = S.levels[COURSES] - 0.6;
+  const p = [];
+  for (const [h, y] of [[a, y0], [b, y1]]) p.push(-h, y, -h, h, y, -h, h, y, h, -h, y, h);
+  const i = [4, 5, 6, 4, 6, 7, 4, 6, 5, 4, 7, 6];
+  for (let k = 0; k < 4; k++) {
+    const q = (k + 1) % 4;
+    i.push(k, q, q + 4, k, q + 4, k + 4, k, q + 4, q, k, k + 4, q + 4);
+  }
+  const vd = new VertexData();
+  vd.positions = new Float32Array(p);
+  vd.indices = new Uint16Array(i);
+  vd.applyToMesh(m);
+  m.material = new StandardMaterial('core-caster', scene);
+  m.material.disableColorWrite = true;
+  m.material.disableDepthWrite = true;
+  m.isPickable = false;
+  m.freezeWorldMatrix();
+  return m;
 }
 
 // ---------------------------------------------------------------- the blocks near you
 
-/** Makes and drops chunks of blocks as you move. Call update(eye) a few times a second. */
-export function createBlocks(scene, material, shadowOf = null) {
+const smooth = (a, b, x) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Block b of course rw as worn stone. */
+function nearBlock(buf, rw, i, detail) {
+  const { fi, k, half } = rw;
+  const f = FACES[fi];
+  const b = rw.blocks[i], prev = rw.blocks[i - 1], next = rw.blocks[i + 1];
+  const fine = detail === FINE;
+  const seed = b.id;
+  const R = (n) => h3(seed, n, 2);
+  // The joints: each block stands a little short of its slot, more where it is worn.
+  const wide = (n) => 0.006 + (0.012 + 0.075 * R(n) ** 2) * (0.25 + 0.75 * b.wear);
+  const gl = prev ? wide(1) : 0, gr = next ? wide(2) : 0;
+  const u0 = b.u0 + gl, w = b.u1 - gr - u0;
+  const foot = k ? Math.min(0.12, footing(fi, k, b.u0, b.u1)) : 0;
+  const y0 = rw.y0 - foot, y1 = rw.y1 - b.sag;
+  const h = y1 - y0;
+  // Set a little askew, and leaning back.
+  // At the corners the north and south faces' stones are whole, and the others' stop a little behind them.
+  const whole = !(fi & 1);
+  const s = half - b.rec - (!whole && (!prev || !next) ? 0.05 : 0);
+  const yaw = (R(3) - 0.5) * 0.07 * b.wear, lean = (R(4) - 0.15) * 0.08 * b.wear;
+  const um = (b.u0 + b.u1) / 2;
+  const above = k + 1 < COURSES ? blockAt(row(fi, k + 1), um) : null;
+  const aboveFront = !above ? s - 5 : above.gap ? s - 1.1 : half - rw.tread - above.rec;
+  const tread = Math.max(0.15, s - aboveFront);
+  const deep = tread + 0.45;
+  const q = blockShape(w, h, b.wear, seed);
+  const at = (a, y, d, o) => {
+    const ss = s - d - lean * y - yaw * (a - w / 2);
+    // The east and west faces' treads stop at the diagonals.
+    const u = whole ? u0 + a : Math.max(-ss, Math.min(ss, u0 + a));
+    o[0] = f.nx * ss + f.tx * u;
+    o[1] = y0 + y;
+    o[2] = f.nz * ss + f.tz * u;
+  };
+  // As deep as the tread, at least: a neighbour's top may be broken well below this one's.
+  const exposed = (nb) => (nb ? Math.max(tread + 0.25, (nb.gap ? 1.2 : nb.rec - b.rec) + 0.1) : whole ? CORNER : 1.1);
+  const sides = [exposed(prev), exposed(next)];
+  // Rain has drawn pale streaks down the dressed courses, from their tops (photographs).
+  const streaky = k < 7 ? 0.22 * (R(6) > 0.35 ? R(5) : 0) : 0;
+  const shade = (kind, a, y, d, reach) => {
+    if (kind === 'f') {
+      let m = 0.42 + 0.62 * smooth(0, Math.min(0.6, h * 0.7), y - foot);
+      if (prev && next) m *= 0.7 + 0.3 * smooth(0, 0.1, Math.min(a, w - a));
+      if (streaky) m += streaky * Math.max(0, n2(a * 7, seed, 5) - 0.45) * 2 * smooth(h * (0.2 + 0.5 * n2(a * 3, seed, 6)), h, y);
+      m *= 1 + 0.1 * smooth(h - 0.16, h, y);
+      return [m, 0.25 * smooth(h - 0.1, h, y)];
+    }
+    if (kind === 't') {
+      const back = above?.gap ? 0 : smooth(tread * 0.35, tread * 0.95, d);
+      return [1.1 - 0.5 * back, 0.3 + 0.45 * back];
+    }
+    if (reach === CORNER) return shade('f', d, y, 0);
+    const into = d > 0.5 ? 0.6 : 0.42;
+    return [(0.62 - 0.3 * Math.min(1, d / Math.max(0.35, reach))) * into * 1.5 * (0.6 + 0.4 * smooth(0, 0.6, y)), 0];
+  };
+  block(buf, at, q, detail, deep, sides, b.tone, shade);
+
+  // Sand and chips lie along the back of the tread, banked against the course above.
+  const o = [0, 0, 0];
+  if (above && !above.gap && k > 0) {
+    const bank = 0.04 + 0.5 * n2(um / 2.6, k * 5.1, 131 + fi) * n2(um / 9, k * 2.3, 132 + fi);
+    if (bank > (fine ? 0.1 : 0.18)) {
+      // A drift: highest at the back, running out to nothing in front and at the block's ends.
+      const n = fine ? 8 : 4;
+      const base = buf.count;
+      const reach = Math.min(tread * 0.8, bank * 2.2);
+      for (let j = 0; j < 4; j++) {
+        for (let m = 0; m <= n; m++) {
+          const a = w * (0.1 + (0.8 * m) / n);
+          const z = n2((u0 + a) * 2.3, k * 3.3, 133 + fi);
+          const e = smooth(0, 0.8, (Math.min(m, n - m) * w * 0.8) / n) * (0.45 + 0.75 * z);
+          const t = j / 3;
+          at(a, h - 0.05 + (j ? bank * (fine ? 1 : 0.6) * e * [0, 0.3, 0.72, 1][j] + 0.03 * e : -0.03) - (m && m < n ? 0 : 0.15), tread - reach * (1 - t) * (0.35 + 0.65 * e) + (j === 3 ? 0.15 : 0), o);
+          const l = 1.02 - 0.3 * t;
+          buf.vert(o[0], o[1], o[2], 0, 1, 0, (u0 + a) / TILE, (k * 3.1 + t * reach) / TILE, b.tone[0] * 0.5 + 0.5 * l, b.tone[1] * 0.5 + 0.48 * l, b.tone[2] * 0.5 + 0.45 * l, 0.85);
+        }
+      }
+      buf.grid(base, n, 3);
+    }
+  }
+  if (!fine) return;
+  // Loose stones on the tread, more where it is worn and deep.
+  const many = Math.floor((tread > 0.35 ? 1 : 0) * (0.4 + 2.2 * b.wear) * R(60) * 2);
+  for (let j = 0; j < many; j++) {
+    const sz = 0.025 + 0.15 * R(61 + j) ** 3 * (0.5 + b.wear);
+    at(w * (0.08 + 0.84 * R(66 + j)), h, tread * (0.3 + 0.6 * R(71 + j)), o);
+    rubble(buf, o[0], o[1] + sz * 0.3, o[2], sz, sz * 0.65, sz * (0.7 + 0.5 * R(76 + j)), seed + j * 17, b.tone);
+  }
+  // Packing stones and mortar wedged in the joint (gypsum mortar, pinkish grey: refs/exterior.md).
+  if (next && !next.gap && Math.abs(next.rec - b.rec) < 0.25 && R(80) > 0.45) {
+    const g = 0.5 + 0.5 * R(81);
+    for (let j = 0; j < 2 + 2 * R(82); j++) {
+      const sz = 0.03 + 0.05 * R(83 + j) * (0.4 + b.wear);
+      at(w + gr, h * (0.06 + 0.9 * R(87 + j)), 0.06 + 0.05 * R(90 + j) + Math.max(0, next.rec - b.rec), o);
+      rubble(buf, o[0], o[1], o[2], sz, sz * 0.8, sz, seed + j * 29, [0.95 * g, 0.9 * g, 0.86 * g], 0.7);
+    }
+  }
+}
+
+/**
+ * Makes and drops blocks as you move. Call update(eye) every frame, or a few times a second: each call works for a
+ * millisecond or two at most. `sun`: the sun's light; given, the blocks (and whatever lit() is handed) are lit by a
+ * twin of it with a shadow map of their own round you, sharp enough for the steps' shadows.
+ */
+export function createBlocks(scene, material, sun = null) {
   const live = new Map();
-  const top = S.levels.length - 1;
   const chunks = [];
   for (let fi = 0; fi < 4; fi++) {
     const f = FACES[fi];
-    for (let k0 = 0; k0 < top; k0 += CHUNK_COURSES) {
-      const k1 = Math.min(top, k0 + CHUNK_COURSES);
-      const half = coreHalf(k0) + S.cornerOverlap;
-      for (let u = -half; u < half; u += CHUNK_LEN) {
-        const um = Math.min(half, u + CHUNK_LEN);
-        const ym = (S.levels[k0] + S.levels[k1]) / 2;
-        const sm = coreHalf(Math.floor((k0 + k1) / 2));
-        const c = world(f, (u + um) / 2, sm, ym);
-        chunks.push({ key: `${fi}:${k0}:${u.toFixed(1)}`, fi, k0, k1, u0: u, u1: um, centre: new Vector3(...c) });
+    for (let k0 = 0; k0 < COURSES; k0 += CHUNK_COURSES) {
+      const k1 = Math.min(COURSES, k0 + CHUNK_COURSES);
+      const half = coreHalf(k0);
+      const count = Math.max(1, Math.round((2 * half) / CHUNK_LEN));
+      for (let j = 0; j < count; j++) {
+        const u0 = -half + (2 * half * j) / count, u1 = -half + (2 * half * (j + 1)) / count;
+        const sIn = coreHalf(k1 - 1) - 1.2, sOut = half;
+        const xs = [f.nx * sIn + f.tx * u0, f.nx * sOut + f.tx * u1, f.nx * sIn + f.tx * u1, f.nx * sOut + f.tx * u0];
+        const zs = [f.nz * sIn + f.tz * u0, f.nz * sOut + f.tz * u1, f.nz * sIn + f.tz * u1, f.nz * sOut + f.tz * u0];
+        chunks.push({
+          fi, k0, k1, u0: j ? u0 : -1e3, u1: j < count - 1 ? u1 : 1e3, d: Infinity,
+          box: [Math.min(...xs), S.levels[k0] - (k0 ? 0 : 0.6), Math.min(...zs), Math.max(...xs), S.levels[k1], Math.max(...zs)],
+          blocks: null, want: null,
+        });
       }
     }
   }
+  const twin = sun ? nearSun(scene, sun) : null;
 
-  function make(ch) {
-    const g = new Geo();
-    const f = FACES[ch.fi];
+  function blocksOf(ch) {
+    if (ch.blocks) return ch.blocks;
+    ch.blocks = [];
     for (let k = ch.k0; k < ch.k1; k++) {
       const rw = row(ch.fi, k);
-      const bl = rw.blocks;
-      for (let i = 0; i < bl.length; i++) {
-        const b = bl[i];
+      rw.blocks.forEach((b, i) => {
         const mid = (b.u0 + b.u1) / 2;
-        if (mid < ch.u0 || mid >= ch.u1) continue;
-        block(g, f, rw, b, bl[i - 1], bl[i + 1]);
-      }
+        if (!b.gap && mid >= ch.u0 && mid < ch.u1) ch.blocks.push([rw, i]);
+      });
     }
-    const m = g.mesh(`blocks-${ch.key}`, scene);
+    return ch.blocks;
+  }
+
+  /** Makes a chunk block by block, stopping whenever it has had its time. */
+  function* make(ch, detail) {
+    const buf = new Buf();
+    for (const [rw, i] of blocksOf(ch)) {
+      nearBlock(buf, rw, i, detail);
+      yield null;
+    }
+    const m = buf.mesh(`blocks-${ch.fi}:${ch.k0}:${ch.u0.toFixed(0)}`, scene);
     m.material = material;
     m.isPickable = false;
-    m.receiveShadows = true;
     m.freezeWorldMatrix();
-    m.alwaysSelectAsActiveMesh = false;
-    return m;
+    m.doNotSyncBoundingInfo = true;
+    if (twin) twin.add([m]);
+    const old = live.get(ch);
+    if (old) drop(ch, old);
+    live.set(ch, { mesh: m, detail });
+    m.setEnabled(enabled);
+  }
+
+  function drop(ch, l) {
+    if (twin) twin.remove(l.mesh);
+    l.mesh.dispose();
+    live.delete(ch);
   }
 
   let enabled = true;
+  let job = null;
+  const planned = new Vector3(1e9, 0, 0);
+  let near = [];
+
+  /** What should stand round the eye: the nearest chunks first, fine then coarse, until the triangles are spent. */
+  function plan(eye) {
+    planned.copyFrom(eye);
+    near = [];
+    for (const ch of chunks) {
+      const [x0, y0, z0, x1, y1, z1] = ch.box;
+      const dx = Math.max(x0 - eye.x, 0, eye.x - x1), dy = Math.max(y0 - eye.y, 0, eye.y - y1), dz = Math.max(z0 - eye.z, 0, eye.z - z1);
+      ch.d = Math.hypot(dx, dy, dz);
+      ch.want = null;
+      if (ch.d < REACH + 4) near.push(ch);
+    }
+    near.sort((a, b) => a.d - b.d);
+    let spent = 0;
+    for (const ch of near) {
+      const n = blocksOf(ch).length;
+      const had = live.get(ch)?.detail;
+      const detail = ch.d < FINE_REACH + (had === FINE ? 2 : 0) && spent < BUDGET * 0.6 ? FINE : COARSE;
+      spent += n * (detail === FINE ? 330 : 62);
+      if (spent > BUDGET || ch.d > REACH) break;
+      ch.want = detail;
+    }
+  }
+
   return {
     chunks,
+    /** The near sun's shadows also fall from and on these (the north face's meshes). */
+    lit(meshes) {
+      twin?.add(meshes);
+    },
     get count() {
       return live.size;
     },
+    get triangles() {
+      let t = 0;
+      for (const l of live.values()) t += l.mesh.getTotalIndices() / 3;
+      return t;
+    },
+    get busy() {
+      return !!job;
+    },
     setEnabled(on) {
       enabled = on;
-      for (const m of live.values()) m.setEnabled(on);
+      for (const l of live.values()) l.mesh.setEnabled(on);
+      twin?.setEnabled(on);
     },
-    /** One chunk made per call at most, the nearest first, so a frame never stalls. */
-    update(eye) {
+    update(eye, ms = 1.8) {
       if (!enabled) return;
-      let best = null, bestD = NEAR;
-      for (const ch of chunks) {
-        const d = Vector3.Distance(eye, ch.centre);
-        const m = live.get(ch.key);
-        if (m && d > FAR) {
-          m.dispose();
-          live.delete(ch.key);
-        } else if (!m && d < bestD) {
-          best = ch;
-          bestD = d;
+      if (Vector3.DistanceSquared(eye, planned) > 1) plan(eye);
+      const t0 = performance.now();
+      do {
+        if (!job) {
+          const ch = near.find((c) => c.want && live.get(c)?.detail !== c.want);
+          if (!ch) break;
+          job = make(ch, ch.want);
         }
-      }
-      if (best) live.set(best.key, make(best));
+        if (job.next().done) job = null;
+      } while (performance.now() - t0 < ms);
+      // The shell stands aside as far out as every chunk is there; and steps back at once where one isn't.
+      const missing = near.find((c) => !live.has(c));
+      const target = Math.max(0, missing ? missing.d : REACH);
+      state.eye.copyFrom(eye);
+      state.radius = target < state.radius ? target : Math.min(target, state.radius + 1.5);
+      for (const [ch, l] of live) if (!ch.want && ch.d > state.radius + 1) drop(ch, l);
+      twin?.update(eye);
     },
     dispose() {
-      for (const m of live.values()) m.dispose();
-      live.clear();
+      for (const [ch, l] of [...live]) drop(ch, l);
+    },
+  };
+}
+
+/** A twin of the sun for what is near you, with a shadow map 80 m across that follows you. */
+function nearSun(scene, sun) {
+  const light = new DirectionalLight('sun-near', sun.direction.clone(), scene);
+  light.includeOnlyWithLayerMask = NEAR_LAYER;
+  sun.excludeWithLayerMask = NEAR_LAYER;
+  light.shadowFrustumSize = 84;
+  light.autoCalcShadowZBounds = false;
+  light.shadowMinZ = 1;
+  light.shadowMaxZ = 300;
+  const gen = new ShadowGenerator(2048, light);
+  gen.usePercentageCloserFiltering = true;
+  gen.filteringQuality = ShadowGenerator.QUALITY_LOW;
+  gen.bias = 0.0006;
+  gen.normalBias = 0.02;
+  const map = gen.getShadowMap();
+  map.refreshRate = 0;
+  map.renderList = [];
+  const at = new Vector3(1e9, 0, 0);
+  let dirty = true, since = 0;
+  return {
+    add(meshes) {
+      for (const m of meshes) {
+        m.layerMask |= NEAR_LAYER;
+        m.receiveShadows = true;
+        map.renderList.push(m);
+      }
+      dirty = true;
+    },
+    remove(m) {
+      const i = map.renderList.indexOf(m);
+      if (i >= 0) map.renderList.splice(i, 1);
+    },
+    setEnabled(on) {
+      light.setEnabled(on);
+    },
+    update(eye) {
+      state.toSun.copyFrom(sun.direction).scaleInPlace(-1).normalize();
+      light.diffuse = sun.diffuse;
+      light.specular = sun.specular;
+      light.intensity = sun.intensity;
+      // (A degree of the sun's way is as much as a shadow near you shows.)
+      if (Vector3.Dot(light.direction, sun.direction) < 0.99985) {
+        light.direction.copyFrom(sun.direction);
+        dirty = true;
+      }
+      if (Vector3.DistanceSquared(eye, at) > 36) dirty = true;
+      // Drawn again when you, the sun or the blocks have moved, but not for every chunk that is made.
+      since++;
+      if (dirty && since > 24) {
+        since = 0;
+        dirty = false;
+        at.copyFrom(eye);
+        light.position = eye.subtract(sun.direction.normalizeToNew().scale(140));
+        map.resetRefreshCounter();
+      }
     },
   };
 }
@@ -387,177 +561,90 @@ export function createBlocks(scene, material, shadowOf = null) {
 // ---------------------------------------------------------------- as built
 
 /**
- * The casing as finished: four smooth faces of fine limestone to the apex, a course line at each of Petrie's levels,
- * and the doorway left open on the north face.
+ * The casing as finished: four smooth faces of fine limestone to the apex, a course at each of Petrie's levels, the
+ * doorway left open on the north face. `capstone`, a mesh of its own, is the topmost stone: what covered it, if
+ * anything did, is not known (casing.capstone.material = electrum(scene) for the conjecture).
  */
 export function buildCasing(scene) {
-  const g = new Geo();
+  const p = [], n = [], uv = [], courses = [], idx = [];
   const top = S.levels.length - 1;
   // Above the last surviving course the courses are unknown: carry on at the last course's height to the apex.
   const levels = [...S.levels];
   const last = levels[top] - levels[top - 1];
-  while (levels[levels.length - 1] + last < S.apex) levels.push(levels[levels.length - 1] + last);
-  levels.push(S.apex);
-  const door = { x: ENTRANCE.x, y0: 668.2 * 0.0254, width: 41.53 * 0.0254, height: 47.24 * 0.0254 / Math.cos(26.52 * Math.PI / 180) };
+  const CAP = 1.4; // the capstone's height (estimated)
+  while (levels[levels.length - 1] + last < S.apex - CAP) levels.push(levels[levels.length - 1] + last);
+  levels[levels.length - 1] = S.apex - CAP;
+  const door = { x: ENTRANCE.x, y0: 668.2 * 0.0254, width: 41.53 * 0.0254, height: (47.24 * 0.0254) / Math.cos((26.52 * Math.PI) / 180) };
+  const cos = Math.cos(S.slope), sin = Math.sin(S.slope);
   for (let fi = 0; fi < 4; fi++) {
     const f = FACES[fi];
     for (let k = 0; k < levels.length - 1; k++) {
-      const y0 = levels[k], y1 = levels[k + 1];
+      const y0 = k === 0 ? -S.pavement.thick : levels[k], y1 = levels[k + 1];
       const h0 = casingHalf(y0), h1 = casingHalf(y1);
-      const s0 = h0, s1 = h1;
-      const P = (u, s, y) => world(f, u, s, y);
-      const uv = (pts) => pts.map((p) => [(p[0] * f.tx + p[2] * f.tz) / TILE, p[1] / TILE]);
-      const joint = 0.004; // the fine joint between courses, a few millimetres
-      const shade = 0.96 + 0.05 * hash(fi, k, 77);
-      // On the north face, leave the doorway open.
-      if (fi === 0 && y1 > door.y0 && y0 < door.y0 + door.height) {
-        const segs = [[-h0, door.x - door.width / 2], [door.x + door.width / 2, h0]];
-        for (const [a, bb] of segs) {
-          const a1 = Math.max(a, -h1), b1 = Math.min(bb, h1);
-          const q = [P(a, s0, y0), P(bb, s0, y0), P(b1, s1, y1), P(a1, s1, y1)];
-          g.quad(q[0], q[1], q[2], q[3], uv(q), shade);
+      let segs = [[-h0, h0, -h1, h1]];
+      if (fi === 0 && y1 > door.y0 && y0 < door.y0 + door.height) segs = [[-h0, door.x - door.width / 2, -h1, door.x - door.width / 2], [door.x + door.width / 2, h0, door.x + door.width / 2, h1]];
+      for (const [a0, b0, a1, b1] of segs) {
+        const base = p.length / 3;
+        for (const [u, s, y] of [[a0, h0, y0], [b0, h0, y0], [b1, h1, y1], [a1, h1, y1]]) {
+          p.push(f.nx * s + f.tx * u, y, f.nz * s + f.tz * u);
+          n.push(f.nx * sin, cos, f.nz * sin);
+          uv.push(u / TILE, y / sin / TILE);
+          courses.push(u, (y - y0) / sin, (y1 - y0) / sin, k + fi * 300);
         }
-        continue;
+        idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
       }
-      const q = [P(-h0, s0, y0), P(h0, s0, y0), P(h1, s1, y1 - joint), P(-h1, s1, y1 - joint)];
-      g.quad(q[0], q[1], q[2], q[3], uv(q), shade);
-      const jq = [P(-h1, s1, y1 - joint), P(h1, s1, y1 - joint), P(h1, s1 - 0.003, y1), P(-h1, s1 - 0.003, y1)];
-      g.quad(jq[0], jq[1], jq[2], jq[3], uv(jq), 0.55);
     }
   }
-  return g.mesh('casing', scene);
-}
-
-// ---------------------------------------------------------------- the north face today: entrance, casing, stair
-
-/**
- * The two pairs of chevron blocks over the original entrance and the masonry round the passage's mouth; the casing
- * stones still in place at the foot of the north face, on their pavement; today's stair to Al-Ma'mun's tunnel.
- */
-export function buildNorthFace(scene, mats) {
-  const core = new Geo(), fine = new Geo(), floor = new Geo();
-  const ch = chevrons();
-  const X = ENTRANCE.x;
-  const T = 2;
-  const uvF = (p) => [p[0] / T, p[1] / T];
-  const uvS = (p) => [p[2] / T, p[1] / T];
-  const uvT = (p) => [p[0] / T, p[2] / T];
-  const depth = ch.depth;
-  const z0 = ch.face;
-
-  /** A prism from an x-y outline (four points), from the face back by `d`. */
-  function prism(geo, pts, zf, d, tint) {
-    const back = zf - d;
-    const P = (q, z) => [q[0], q[1], z];
-    for (let i = 1; i < pts.length - 1; i++) geo.face([P(pts[0], zf), P(pts[i], zf), P(pts[i + 1], zf), P(pts[i + 1], zf)], [0, 0, 1], uvF, () => tint);
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i], b = pts[(i + 1) % pts.length];
-      // The edge's outward normal in x-y: pick the side away from the outline's centre.
-      const cx = pts.reduce((s, q) => s + q[0], 0) / pts.length, cy = pts.reduce((s, q) => s + q[1], 0) / pts.length;
-      let n = [b[1] - a[1], -(b[0] - a[0]), 0];
-      const mx = (a[0] + b[0]) / 2 - cx, my = (a[1] + b[1]) / 2 - cy;
-      if (n[0] * mx + n[1] * my < 0) n = [-n[0], -n[1], 0];
-      const l = Math.hypot(n[0], n[1]) || 1;
-      n = [n[0] / l, n[1] / l, 0];
-      geo.face([P(a, zf), P(b, zf), P(b, back), P(a, back)], n, Math.abs(n[1]) > 0.7 ? uvT : uvS, () => tint * (n[1] < -0.5 ? 0.7 : 0.95));
-    }
-  }
-
-  // The chevrons, as drawn from the scan: each block drawn in a little at its edges, so the joints between them show.
-  ch.blocks.forEach((pts, i) => {
-    const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cy = pts.reduce((a, q) => a + q[1], 0) / pts.length;
-    const shrunk = pts.map(([x, y]) => {
-      const dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy);
-      return [x - (dx / l) * 0.03, y - (dy / l) * 0.03];
-    });
-    prism(core, shrunk, z0, depth, i % 2 ? 1.04 : 1.0);
-  });
-  // The stone under the lower pair's gable, just behind them.
-  core.rect([0, 0, z0 - 0.08], [1, 0, 0], [0, 1, 0], X - ch.foot - 0.2, X + ch.foot + 0.2, ch.spring - 0.1, ch.underApex, [0, 0, 1], { cell: 1, uv: uvF, col: () => 0.72 });
-
-  // The mouth today, where the passage's roof begins (z 94.7): the masonry round it up to the chevrons' bed, with the
-  // passage through it, and the ledge from it back to the chevrons' feet.
+  // The doorway: the passage running down into the dark behind it.
   {
-    const D = (26.52 * Math.PI) / 180;
-    const zm = ENTRANCE.mouth;
-    const yF = ch.floor;
-    const hv = (47.24 * 0.0254) / Math.cos(D);
-    const w = 41.53 * 0.0254;
-    const hw = ch.frame;
-    const yb = yF - 0.25;
-    core.rect([0, 0, zm], [1, 0, 0], [0, 1, 0], X - hw, X + hw, yb, ch.spring, [0, 0, 1], { cell: 1.2, holes: [{ u0: X - w / 2, u1: X + w / 2, v0: yF, v1: yF + hv }], uv: uvF, col: (p) => 0.85 + 0.12 * hash(Math.round(p[0] * 2), Math.round(p[1] * 1.5)) });
-    for (const sx of [-1, 1]) core.rect([X + sx * hw, 0, 0], [0, 0, 1], [0, 1, 0], zm - 2.5, zm, yb, ch.spring, [sx, 0, 0], { cell: 1.2, uv: uvS, col: () => 0.8 });
-    core.rect([0, ch.spring, 0], [1, 0, 0], [0, 0, 1], X - ch.notch, X + ch.notch, z0, zm, [0, 1, 0], { cell: 1.5, uv: uvT, col: () => 0.88 });
-    // The landing in front of the mouth, on the broken courses (its extent is estimated).
-    core.rect([0, yF, 0], [1, 0, 0], [0, 0, 1], X - ch.notch, X + ch.notch, zm, zm + 3.2, [0, 1, 0], { cell: 1.2, uv: uvT, col: (p) => 0.8 + 0.1 * hash(Math.round(p[0] * 3), Math.round(p[2] * 3)) });
-    floor.rect([0, yF, 0], [1, 0, 0], [0, 0, 1], X - ch.notch, X + ch.notch, zm, zm + 3.2, [0, 1, 0], { cell: 4, uv: () => [0, 0] });
+    const hw = door.width / 2, dn = Math.tan((26.52 * Math.PI) / 180);
+    const z = (y) => casingHalf(y);
+    const P = (dx, y, inn) => [door.x + dx, y - inn * dn, z(y) - inn];
+    const yb = door.y0, yt = door.y0 + door.height;
+    const quad = (pts, nn) => {
+      const base = p.length / 3;
+      pts.forEach((q, i) => {
+        p.push(...q);
+        n.push(...nn);
+        uv.push(q[0] / TILE, q[1] / TILE);
+        // Dark from its mouth in; its end wall all dark.
+        courses.push(0, i > 1 || nn[2] ? 1 : 0, 1, -1);
+      });
+      idx.push(base, base + 2, base + 1, base, base + 3, base + 2, base, base + 1, base + 2, base, base + 2, base + 3);
+    };
+    const D = 4;
+    quad([P(hw, yb, 0), P(-hw, yb, 0), P(-hw, yb, D), P(hw, yb, D)], [0, 1, 0]);
+    quad([P(-hw, yb, 0), P(-hw, yt, 0), P(-hw, yt, D), P(-hw, yb, D)], [1, 0, 0]);
+    quad([P(hw, yt, 0), P(hw, yb, 0), P(hw, yb, D), P(hw, yt, D)], [-1, 0, 0]);
+    quad([P(-hw, yt, 0), P(hw, yt, 0), P(hw, yt, D), P(-hw, yt, D)], [0, -1, 0]);
+    quad([P(-hw, yb, D), P(hw, yb, D), P(hw, yt, D), P(-hw, yt, D)], [0, 0, 1]);
   }
-
-  // The casing stones in place at the middle of the north side, on their pavement (P §26, §27).
-  {
-    const c = S.casingStones;
-    const zf = S.half;
-    const run = 1.495 / S.tan;
-    let u = c.u0;
-    let i = 0;
-    while (u < c.u1 - 0.3) {
-      const l = Math.min(c.u1 - u, 1.6 + 1.4 * hash(i, 91));
-      const a = u + 0.003, b = u + l - 0.003;
-      const t = 0.92 + 0.08 * hash(i, 92);
-      const top = c.height - 0.02 * hash(i, 93);
-      fine.face([[a, 0, zf], [b, 0, zf], [b, top, zf - run], [a, top, zf - run]], [0, Math.cos(S.slope), Math.sin(S.slope)], uvF, () => t);
-      fine.face([[a, top, zf - run], [b, top, zf - run], [b, top, zf - c.bottom], [a, top, zf - c.bottom]], [0, 1, 0], uvT, () => t * 0.95);
-      for (const [x, n] of [[a, [-1, 0, 0]], [b, [1, 0, 0]]]) fine.face([[x, 0, zf], [x, top, zf - run], [x, top, zf - c.bottom], [x, 0, zf - c.bottom]], n, uvS, () => t * 0.8);
-      u += l;
-      i++;
+  const make = (name, pos, nor, uvs, cs, ind) => {
+    const m = new Mesh(name, scene);
+    const vd = new VertexData();
+    vd.positions = new Float32Array(pos);
+    vd.normals = new Float32Array(nor);
+    vd.uvs = new Float32Array(uvs);
+    vd.indices = new Uint32Array(ind);
+    vd.applyToMesh(m);
+    m.setVerticesBuffer(new VertexBuffer(scene.getEngine(), new Float32Array(cs), 'courses', false, false, 4));
+    return m;
+  };
+  const m = make('casing', p, n, uv, courses, idx);
+  // The capstone.
+  const cp = [], cn = [], cu = [], cc = [], ci = [];
+  const y0 = S.apex - CAP, h = casingHalf(y0);
+  for (const f of FACES) {
+    const base = cp.length / 3;
+    for (const [u, s, y] of [[-h, h, y0], [h, h, y0], [0, 0, S.apex]]) {
+      cp.push(f.nx * s + f.tx * u, y, f.nz * s + f.tz * u);
+      cn.push(f.nx * sin, cos, f.nz * sin);
+      cu.push(u / TILE, y / TILE);
+      cc.push(0, 0.5, 1, 9999);
     }
-    // The pavement in front of them, 0.53 m thick, broken off irregularly (estimated extent, spec.md).
-    const pv = S.pavement;
-    const zA = zf + pv.beyond + 2.2;
-    fine.rect([0, 0, 0], [1, 0, 0], [0, 0, 1], c.u0 - 1, c.u1 + 1.5, zf - 0.2, zA, [0, 1, 0], { cell: 1.5, uv: uvT, col: (p) => 0.85 + 0.1 * hash(Math.round(p[0]), Math.round(p[2])) });
-    fine.rect([0, 0, zA], [1, 0, 0], [0, 1, 0], c.u0 - 1, c.u1 + 1.5, -pv.thick, 0, [0, 0, 1], { cell: 1.5, uv: uvF, col: () => 0.75 });
-    for (const [x, n] of [[c.u0 - 1, [-1, 0, 0]], [c.u1 + 1.5, [1, 0, 0]]]) fine.rect([x, 0, 0], [0, 0, 1], [0, 1, 0], zf - 0.2, zA, -pv.thick, 0, n, { cell: 1.5, uv: uvS, col: () => 0.72 });
-    floor.rect([0, 0, 0], [1, 0, 0], [0, 0, 1], c.u0 - 1, c.u1 + 1.5, zf + 0.1, zA, [0, 1, 0], { cell: 4, uv: () => [0, 0] });
+    ci.push(base, base + 2, base + 1);
   }
-
-  // Today's way up: a stone stair from the ground to the tunnel's mouth, with a landing.
-  {
-    const t = TUNNEL;
-    const h = casingHalf(t.floor + 1);
-    const zTop = h - coreRecess(t.floor + 1, t.x, h) + 0.4;
-    const yTop = t.floor;
-    const yBot = -S.pavement.thick;
-    const n = Math.ceil((yTop - yBot) / 0.18);
-    const rise = (yTop - yBot) / n, tread = 0.38;
-    const x0 = t.x - 1.1, x1 = t.x + 1.1;
-    const zLand = zTop + 1.8;
-    core.rect([0, yTop, 0], [1, 0, 0], [0, 0, 1], x0, x1, zTop - 0.2, zLand, [0, 1, 0], { cell: 1, uv: uvT, col: () => 0.95 });
-    floor.rect([0, yTop, 0], [1, 0, 0], [0, 0, 1], x0, x1, zTop - 0.2, zLand, [0, 1, 0], { cell: 4, uv: () => [0, 0] });
-    for (let i = 0; i < n; i++) {
-      const y = yTop - i * rise;
-      const za = zLand + i * tread, zb = za + tread;
-      core.rect([0, y - rise, 0], [1, 0, 0], [0, 0, 1], x0, x1, za, zb, [0, 1, 0], { cell: 3, uv: uvT, col: () => 0.92 });
-      core.rect([0, 0, zb], [1, 0, 0], [0, 1, 0], x0, x1, y - 2 * rise, y - rise, [0, 0, 1], { cell: 3, uv: uvF, col: () => 0.75 });
-      for (const [x, nn] of [[x0, [-1, 0, 0]], [x1, [1, 0, 0]]]) core.rect([x, 0, 0], [0, 0, 1], [0, 1, 0], za, zb, yBot, y - rise, nn, { cell: 3, uv: uvS, col: () => 0.8 });
-    }
-    // The stair as one slope to walk on.
-    const zEnd = zLand + n * tread;
-    const L = Math.hypot(zEnd - zLand, yTop - yBot);
-    floor.rect([0, yTop, zLand], [1, 0, 0], [0, -(yTop - yBot) / L, (zEnd - zLand) / L], x0, x1, 0, L, [0, 1, 0], { cell: 4, uv: () => [0, 0] });
-  }
-
-  const meshes = [];
-  for (const [geo, mat, name] of [[core, mats.core, 'north-core'], [fine, mats.fine, 'north-fine']]) {
-    const m = geo.mesh(name, scene);
-    m.material = mat;
-    m.isPickable = false;
-    m.receiveShadows = true;
-    m.freezeWorldMatrix();
-    meshes.push(m);
-  }
-  const f = floor.mesh('north-floors', scene);
-  f.isVisible = false;
-  f.isPickable = true;
-  f.freezeWorldMatrix();
-  return { meshes, floor: f };
+  m.capstone = make('capstone', cp, cn, cu, cc, ci);
+  m.capstone.parent = m;
+  return m;
 }

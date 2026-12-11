@@ -13,7 +13,7 @@
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>The Great Pyramid of Giza, life size · VRtor</title>
-  <meta name="description" content="The Great Pyramid of Khufu at its real size, course by course from Petrie's survey. Walk round it, climb to the top, then go inside: the descending passage, the Grand Gallery and the King's Chamber. See it as built, and see through it. In a VR headset's browser or any web browser." />
+  <meta name="description" content="The Great Pyramid of Khufu at its real size, course by course from Petrie's survey. Walk round it, climb to the top, then go inside: the descending passage, the Grand Gallery and the King's Chamber. See it built, and see through it. In a VR headset's browser or any web browser." />
   <link rel="canonical" href="https://vrtor.io/giza/" />
   <meta name="theme-color" content="#1a1510" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -22,12 +22,16 @@
   <meta property="og:image" content="https://vrtor.io/assets/cards/giza.jpg" />
   <meta property="og:url" content="https://vrtor.io/giza/" />
 </head>
-<body>
+<body class="home">
   <canvas id="scene" tabindex="0" aria-label="3D scene: the Great Pyramid of Giza at its real size, with its passages and chambers inside"></canvas>
+  <div class="veil" aria-hidden="true"></div>
 
   <header class="top">
     <a class="brand" href="/">VRtor<span>The Great Pyramid</span></a>
-    <p class="detail" hidden></p>
+    <div class="top-tools">
+      <button class="icon-btn" type="button" data-sound aria-pressed="true" aria-label="Sound" hidden></button>
+      <button class="icon-btn" type="button" data-about aria-label="About and sources">i</button>
+    </div>
   </header>
 
   <div class="loading" role="status">
@@ -36,14 +40,35 @@
     <button class="btn" type="button" data-retry hidden>Try again</button>
   </div>
 
+  <section class="hero" hidden>
+    <p class="kicker">Giza, Egypt · about 2560 BC</p>
+    <h1>The Great Pyramid</h1>
+    <p class="hero-line">At its real size, inside and out. Stand at its foot, ride to the top, and follow a torch to the King’s Chamber.</p>
+    <div class="hero-actions">
+      <button class="btn btn-primary btn-big" type="button" data-visit>Start the visit<small>about 10 minutes</small></button>
+      <button class="btn btn-big" type="button" data-explore>Explore freely</button>
+    </div>
+  </section>
+
   <section class="card" aria-live="polite" hidden>
     <button class="card-close" type="button" aria-label="Close card">×</button>
     <p class="card-kicker"></p>
-    <h1 class="card-title"></h1>
+    <h2 class="card-title"></h2>
     <p class="card-body"></p>
     <p class="card-fact"></p>
     <p class="card-source" hidden></p>
     <div class="card-actions"></div>
+  </section>
+
+  <section class="caption" aria-label="The visit" hidden>
+    <p class="caption-kicker"></p>
+    <p class="caption-line" aria-live="polite"></p>
+    <div class="caption-nav">
+      <button class="btn" type="button" data-visit-back>Back</button>
+      <ol class="dots" aria-hidden="true"></ol>
+      <button class="btn btn-primary" type="button" data-visit-next>Continue</button>
+    </div>
+    <button class="caption-leave" type="button" data-visit-leave>Leave the visit</button>
   </section>
 
   <button class="vr-cta" type="button" data-enter-vr hidden>
@@ -51,14 +76,23 @@
     <span class="vr-cta-text"><strong>Enter VR</strong><small>Stand at its foot</small></span>
   </button>
 
-  <nav class="bar" aria-label="Controls">
-    <button class="btn" type="button" data-tour disabled>Tour</button>
-    <button class="btn" type="button" data-inside disabled>Go inside</button>
-    <button class="btn" type="button" data-built aria-pressed="false" disabled>As built</button>
-    <button class="btn" type="button" data-xray aria-pressed="false" disabled>See through</button>
-    <button class="btn" type="button" data-light disabled>Morning</button>
-    <p class="hint" hidden>Drag to look round · scroll to get closer · click a stop in the tour to go there</p>
+  <button class="walk-btn" type="button" data-walk hidden>Walk</button>
+
+  <nav class="bar" aria-label="Controls" hidden>
+    <button class="btn" type="button" data-visit>The visit</button>
+    <button class="btn" type="button" data-places aria-expanded="false">Places</button>
+    <button class="btn" type="button" data-built aria-pressed="false">As built</button>
+    <button class="btn" type="button" data-xray aria-pressed="false">See through</button>
+    <button class="btn" type="button" data-torch aria-pressed="false">Torch</button>
+    <button class="btn" type="button" data-light>Morning</button>
+    <span class="presence-controls"></span>
+    <p class="hint"></p>
   </nav>
+
+  <dialog class="places" aria-label="Places">
+    <form method="dialog"><h2>Places</h2><button class="card-close" aria-label="Close">×</button></form>
+    <div class="places-list"></div>
+  </dialog>
 
   <script type="module" src="/src/main.js"></script>
 </body>
