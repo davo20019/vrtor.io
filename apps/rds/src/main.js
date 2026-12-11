@@ -1,22 +1,21 @@
 // VRtor Roadster (/rds): a full-size model of the second-generation Roadster revealed on 15 October 2026,
-// built in assets-src/roadster with the building-3d-replicas skill, on a turntable in a dark studio
-// (studio.js). Walk round it, open its scissor doors and raise its wing.
+// built in assets-src/roadster with the building-3d-replicas skill, in the pale studio of Tesla's film
+// (studio.js). Walk round it, open its butterfly doors and raise its wing.
 // Flat screens: an orbit camera, set views, and an HTML card (About brings it back). Headset: walk and
 // teleport round the studio; A, X or the menu button opens and closes the card. Other visitors show up as
 // avatars and can talk (presence, from xr-shell).
 import {
   ArcRotateCamera,
   Color3,
-  Constants,
   DefaultRenderingPipeline,
   DirectionalLight,
   Engine,
-  HemisphericLight,
+  GlowLayer,
+  HDRFiltering,
   ImageProcessingConfiguration,
   LoadAssetContainerAsync,
   PointerEventTypes,
   Quaternion,
-  ReflectionProbe,
   RenderTargetTexture,
   Scene,
   ShadowGenerator,
@@ -37,12 +36,12 @@ import {
   xrPose,
   xrSupported,
 } from '@vrtor/xr-shell';
-import { createStudio, TABLE_TOP } from './studio.js';
+import { createStudio, reflections } from './studio.js';
 import './style.css';
 
 const BASE = import.meta.env.BASE_URL;
 /** The model's version: its files are cached for an hour at a stable path, so the app asks for this one. */
-const MODEL_V = '20261016c';
+const MODEL_V = '20261210a';
 /** Seconds for a door to open or shut. */
 const DOOR_SECONDS = 1.4;
 /** The turntable's speed, rad/s: once round in about 50 s. */
@@ -65,6 +64,7 @@ const ui = {
   doors: $('[data-doors]'),
   wing: $('[data-wing]'),
   turn: $('[data-turn]'),
+  lights: $('[data-lights]'),
   menu: $('[data-menu]'),
   views: [...document.querySelectorAll('[data-view]')],
   hint: $('.hint'),
@@ -72,15 +72,19 @@ const ui = {
 
 const engine = new Engine(canvas, true, { xrCompatible: true, stencil: true }, true);
 const scene = new Scene(engine);
-scene.clearColor.set(0.04, 0.05, 0.06, 1);
+scene.clearColor.set(0.5, 0.5, 0.52, 1);
 scene.ambientColor = new Color3(0.25, 0.25, 0.27);
 const ip = scene.imageProcessingConfiguration;
 ip.toneMappingEnabled = true;
 ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
 ip.exposure = 1.0;
+ip.contrast = 1.1;
+ip.vignetteEnabled = true;
+ip.vignetteWeight = 1.6;
+ip.ditheringEnabled = true;
 
 /** Looking at the front left three-quarter, as the reveal photos do. */
-const HOME = { alpha: Math.PI / 2 + 0.8, beta: 1.22, radius: 8.2, target: new Vector3(0, 0.62, 0) };
+const HOME = { alpha: Math.PI / 2 + 0.8, beta: 1.33, radius: 6.6, target: new Vector3(0, 0.62, 0) };
 const camera = new ArcRotateCamera('orbit', HOME.alpha, HOME.beta, HOME.radius, HOME.target.clone(), scene);
 camera.minZ = 0.02;
 camera.maxZ = 200;
@@ -100,22 +104,20 @@ pipeline.fxaaEnabled = pipeline.samples < 2;
 
 // ---------------------------------------------------------------- the studio
 
-const studio = createStudio(scene);
-const hemi = new HemisphericLight('hemi', new Vector3(0, 1, 0), scene);
-hemi.diffuse = Color3.FromHexString('#dfe6ee');
-hemi.groundColor = Color3.FromHexString('#2a2c30');
-hemi.specular = Color3.Black();
-hemi.intensity = 0.55;
+const studio = createStudio(scene, BASE);
 /** A key light high over the front left, so the shoulders and the hood's facets read. */
-const TO_KEY = new Vector3(-0.35, 0.85, 0.4).normalize();
+const TO_KEY = new Vector3(-0.3, 0.9, 0.3).normalize();
 const key = new DirectionalLight('key', TO_KEY.scale(-1), scene);
 key.position = TO_KEY.scale(20);
-key.intensity = 1.7;
+/** The key's strength with the studio lit; with the lights out it comes from low on the car's left. */
+const KEY_LIT = 0.35;
+key.intensity = KEY_LIT;
+key.specular = Color3.Black();       // the paint and the glass mirror the studio's lights, not this one
 const shadows = new ShadowGenerator(2048, key);
 shadows.usePercentageCloserFiltering = true;
 shadows.filteringQuality = ShadowGenerator.QUALITY_LOW;
-shadows.bias = 0.0015;
-shadows.normalBias = 0.02;
+shadows.bias = 0.003;
+shadows.normalBias = 0.03;
 key.autoCalcShadowZBounds = true;
 /** The shadow is drawn once; a door or the turntable moving asks for it again. */
 let shadowStale = false;
@@ -126,13 +128,60 @@ scene.onBeforeRenderObservable.add(() => {
   shadows.getShadowMap().resetRefreshCounter();
 });
 
-// White paint and gold glass show what surrounds them: the studio rendered once into a cube map.
-const probe = new ReflectionProbe('env', 256, scene);
-probe.position = new Vector3(0, 1.0, 0);
-probe.renderList.push(...studio.envMeshes);
-probe.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
-scene.environmentTexture = probe.cubeTexture;
+// White paint and gold glass show what surrounds them: the studio as an HDR cube map (studio.js), then
+// blurred for every roughness, as a photographed environment would be.
 scene.environmentIntensity = 1.0;
+/** Resolves once the reflections are ready. */
+const mirrored = (async () => {
+  const cube = reflections(scene);
+  void cube.sphericalPolynomial;                  // the soft light from all round, read before the filtering replaces it
+  try {
+    await new HDRFiltering(engine, { quality: 512 }).prefilter(cube);
+  } catch (e) {
+    console.warn('[rds] reflections are not filtered', e);
+  }
+  scene.environmentTexture = cube;
+})();
+
+// Flat screens only: the lamps glow.
+const lampGlow = new GlowLayer('lamps', scene, { mainTextureRatio: 0.5, blurKernelSize: 48 });
+lampGlow.intensity = 0.35;
+lampGlow.customEmissiveColorSelector = (mesh, sub, mat, out) => {
+  const lamp = /light_front|light_rear|headlamp|red$/.test(mat?.name ?? '');
+  if (lamp) out.set(mat.emissiveColor.r, mat.emissiveColor.g, mat.emissiveColor.b, 1);
+  else out.set(0, 0, 0, 1);
+};
+function flatEffects(on) {
+  lampGlow.isEnabled = on;
+  ip.vignetteEnabled = on;
+}
+flatEffects(true);
+
+/** The studio's lights: 1 on, 0 out; `lit` eases to `litTarget`. */
+let lit = 1;
+let litTarget = 1;
+const TO_SIDE = new Vector3(-0.8, 0.5, 0.35).normalize();
+function setLights(on) {
+  litTarget = on ? 1 : 0;
+  render();
+}
+function moveLights(dt) {
+  if (lit === litTarget) return;
+  lit = litTarget > lit ? Math.min(1, lit + dt / 1.2) : Math.max(0, lit - dt / 1.2);
+  const k = lit * lit;
+  studio.dim(k);
+  scene.environmentIntensity = 0.025 + 0.975 * k;
+  lampGlow.intensity = 0.35 + 0.5 * (1 - lit);
+  // the key fades out, changes place, and fades in again
+  const side = lit < 0.5;
+  key.intensity = side ? 0.5 * (1 - lit * 2) : KEY_LIT * (lit * 2 - 1);
+  const to = side ? TO_SIDE : TO_KEY;
+  if (!key.position.equalsWithEpsilon(to.scale(20), 0.01)) {
+    to.scaleToRef(-1, key.direction);
+    key.position = to.scale(20);
+    shadowMoved();
+  }
+}
 
 // ---------------------------------------------------------------- the car
 
@@ -140,9 +189,10 @@ scene.environmentIntensity = 1.0;
 const pose = studio.table;
 /** Doors by node name (door_l, door_r): node, axis, how far it opens, and how far open it is now (0..1). */
 const doors = {};
-/** The active rear wing: the same kind of mover as a door (node, axis, angle, 0..1); null until the model loads. */
+/** The active rear wing: t runs through its poses (0 stowed, 1 long tail, 2 downforce); null until the model loads. */
 let wing = null;
 let turning = false;
+let turns = 0;
 
 async function loadCar() {
   const info = await (await fetch(`${BASE}models/roadster.json?v=${MODEL_V}`)).json();
@@ -152,16 +202,17 @@ async function loadCar() {
   container.addAllToScene();
   const root = container.meshes[0];
   root.parent = pose;
-  root.position.y = TABLE_TOP;
   for (const m of container.meshes) {
-    if (m.getTotalVertices() > 0) shadows.addShadowCaster(m, false);
+    if (m.getTotalVertices() === 0) continue;
+    if (m.material?.name !== 'glass') shadows.addShadowCaster(m, false);
+    m.receiveShadows = m.material?.name !== 'glass';
+    // the vertex colours are baked shade, their alpha always 1
+    m.hasVertexAlpha = false;
   }
-  // The probe's cube map isn't prefiltered: glossy paint read its plain mips, which band where the light
-  // panels' edges are. Filtering per pixel blurs them as a real finish does; LOW is cheap enough for Quest.
   for (const mat of container.materials) {
-    if (mat.realTimeFiltering === undefined) continue;
-    mat.realTimeFiltering = true;
-    mat.realTimeFilteringQuality = Constants.TEXTURE_FILTERING_QUALITY_LOW;
+    if (mat.name === 'glass') {
+      mat.backFaceCulling = false;       // an open door's glass is seen from inside too
+    }
   }
   // The doors' nodes sit on their hinges, so turning the node about the json's axis swings the door.
   // The axis is in glTF's frame, which is the node's own (the loader's root does the change to Babylon's).
@@ -173,10 +224,19 @@ async function loadCar() {
     doors[name] = { node, axis: Vector3.FromArray(d.axis).normalize(), open: (d.openDeg * Math.PI) / 180, t: 0, target: 0, meshes };
   }
   if (info.wing) {
-    const node = container.transformNodes.find((n) => n.name === info.wing.node);
+    const find = (name) => container.transformNodes.find((n) => n.name === name);
+    const node = find(info.wing.node);
     if (node) {
       node.rotationQuaternion ??= Quaternion.Identity();
-      wing = { node, axis: Vector3.FromArray(info.wing.axis).normalize(), open: (info.wing.openDeg * Math.PI) / 180, t: 0, target: 0, meshes: new Set(node.getChildMeshes()) };
+      // The model's nodes are in millimetres under a root scaled to metres.
+      const poses = info.wing.poses.map((p) => ({ name: p.name, angle: (p.deg * Math.PI) / 180, y: p.shift[0] * 1000, z: p.shift[1] * 1000 }));
+      const links = info.wing.links.map((l) => {
+        const n = find(l.node);
+        n.rotationQuaternion ??= Quaternion.Identity();
+        return { node: n, foot: Vector3.FromArray(l.foot).scale(1000), head: Vector3.FromArray(l.head).scale(1000) };
+      });
+      wing = { node, home: node.position.clone(), poses, links, t: 0, target: 0, meshes: new Set([node, ...links.map((l) => l.node)].flatMap((n) => n.getChildMeshes())) };
+      poseWing();
     }
   }
   shadows.getShadowMap().refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
@@ -188,28 +248,51 @@ function setDoors(open) {
   for (const d of Object.values(doors)) d.target = open ? 1 : 0;
   render();
 }
-const wingUp = () => !!wing && wing.target > 0.5;
-function setWing(up) {
-  if (wing) wing.target = up ? 1 : 0;
+/** The wing's button: what the next press does. It goes stowed, long tail, downforce, and back. */
+const WING_NEXT = ['Raise wing', 'Wing: downforce', 'Stow wing'];
+const wingLabel = () => WING_NEXT[wing?.target ?? 0];
+function nextWing() {
+  if (wing) wing.target = (wing.target + 1) % wing.poses.length;
   render();
 }
 function toggleDoor(name) {
-  if (name === 'wing') return setWing(!wingUp());
+  if (name === 'wing') return nextWing();
   const d = doors[name];
   if (!d) return;
   d.target = d.target > 0.5 ? 0 : 1;
   render();
 }
 const ease = (t) => t * t * (3 - 2 * t);
+const wingAt = new Vector3();
+/** Stands the wing at wing.t, and each of its links between its foot on the body and its head under the wing. */
+function poseWing() {
+  const i = Math.min(wing.poses.length - 2, Math.floor(wing.t));
+  const a = wing.poses[i];
+  const b = wing.poses[i + 1];
+  const u = ease(wing.t - i);
+  const mix = (p, q, k) => p + (q - p) * k;
+  // out of its seat it lifts before it slides back
+  const slide = i === 0 ? ease(Math.max(0, (wing.t - 0.15) / 0.85)) : u;
+  Quaternion.RotationAxisToRef(Vector3.Right(), mix(a.angle, b.angle, u), wing.node.rotationQuaternion);
+  wing.node.position.set(wing.home.x, wing.home.y + mix(a.y, b.y, u), wing.home.z + mix(a.z, b.z, slide));
+  for (const l of wing.links) {
+    l.head.rotateByQuaternionToRef(wing.node.rotationQuaternion, wingAt);
+    wingAt.addInPlace(wing.node.position).subtractInPlace(l.foot);
+    const length = wingAt.length();
+    Quaternion.FromUnitVectorsToRef(Vector3.Up(), wingAt.scale(1 / length), l.node.rotationQuaternion);
+    l.node.scaling.y = length;
+  }
+}
 function moveDoors(dt) {
   let moving = false;
-  for (const d of [...Object.values(doors), ...(wing ? [wing] : [])]) {
-    if (d.t === d.target) continue;
-    const step = dt / DOOR_SECONDS;
-    d.t = d.target > d.t ? Math.min(d.target, d.t + step) : Math.max(d.target, d.t - step);
-    Quaternion.RotationAxisToRef(d.axis, d.open * ease(d.t), d.node.rotationQuaternion);
-    moving = true;
-  }
+  const step = (d) => {
+    if (d.t === d.target) return false;
+    const k = dt / DOOR_SECONDS;
+    d.t = d.target > d.t ? Math.min(d.target, d.t + k) : Math.max(d.target, d.t - k);
+    return (moving = true);
+  };
+  for (const d of Object.values(doors)) if (step(d)) Quaternion.RotationAxisToRef(d.axis, d.open * ease(d.t), d.node.rotationQuaternion);
+  if (wing && step(wing)) poseWing();
   if (moving) shadowMoved();
 }
 /** Which door a picked mesh belongs to, if any. */
@@ -223,9 +306,9 @@ function doorOf(mesh) {
 
 const VIEWS = {
   home: HOME,
-  front: { alpha: Math.PI / 2, beta: 1.45, radius: 7.2, target: new Vector3(0, 0.55, 0) },
+  front: { alpha: Math.PI / 2, beta: 1.45, radius: 5.8, target: new Vector3(0, 0.55, 0) },
   side: { alpha: Math.PI, beta: 1.45, radius: 8.6, target: new Vector3(0, 0.55, 0) },
-  rear: { alpha: -Math.PI / 2, beta: 1.42, radius: 7.2, target: new Vector3(0, 0.6, 0) },
+  rear: { alpha: -Math.PI / 2, beta: 1.36, radius: 5.8, target: new Vector3(0, 0.6, 0) },
   top: { alpha: Math.PI, beta: 0.03, radius: 9.5, target: new Vector3(0, 0.6, 0) },
 };
 let flight = null;
@@ -278,7 +361,7 @@ let page = 'intro';
 const inXr = () => !!rig?.inXr();
 const action = (label, onClick, primary = false) => ({ label, onClick: () => { if (!busy) onClick(); }, primary });
 const doorAction = (primary = true) => action(doorsOpen() ? 'Close doors' : 'Open doors', () => setDoors(!doorsOpen()), primary);
-const wingAction = () => action(wingUp() ? 'Stow wing' : 'Raise wing', () => setWing(!wingUp()));
+const wingAction = () => action(wingLabel(), nextWing);
 const CONTROLS_XR = 'Left stick: walk. Right stick: forward to teleport, left or right to turn. Point at a door or the wing and pull the trigger to move it. A or X opens and closes this card; B or Y joins other visitors.';
 const CONTROLS_FLAT = 'Drag to look around, scroll to zoom. Click a door or the rear wing to move it.';
 
@@ -288,17 +371,17 @@ function content() {
   if (page === 'people' && presence) return presenceCard(presence, action, () => { page = 'intro'; render(); });
   if (page === 'sizes') {
     return {
-      kicker: 'Measured from photos',
-      title: 'About 4.59 m long',
-      body: 'No dimensions have been published, so these come from six reveal photos and the reveal stream, scaled by the US licence plate on the tail (12 by 6 in): 4.59 m long, 2.01 m wide, 1.18 m high, 2.92 m between the axles. Good to about one percent, not to the millimetre.',
-      fact: 'Guessed, not measured: the cabin\'s sizes, the door hinge (the doors open as in the reveal, but no photo shows the hinge) and the path of the wing\'s struts.',
+      kicker: 'Sizes',
+      title: '2,825 mm between the axles',
+      body: 'Tesla has given the wheelbase (2,825 mm), the width (2 m) and the tyres (295/30 on 20-inch wheels in front, 335/30 on 21-inch behind). Everything else is measured from nine of its photos, each through the camera that took it: 4.59 m long and 1.18 m high, good to about one percent.',
+      fact: 'The door hinge and both raised poses of the wing are measured from photos too. Estimated: the sizes inside the cabin, and the links that carry the wing.',
       actions: [action('Back', () => { page = 'intro'; render(); }), doorAction(), wingAction()],
     };
   }
   return {
     kicker: 'Revealed 15 October 2026',
     title: 'Roadster',
-    body: 'A full-size model of the new two-seat Roadster, built from the reveal photos. Walk round it, open the scissor doors, raise the rear wing, and stand beside it: the roof comes up to about your chest.',
+    body: 'A full-size model of the new two-seat Roadster, built from Tesla\'s photos and film. Walk round it, open the butterfly doors, raise the rear wing to its long tail and then to full downforce, and stand beside it: the roof comes up to about your chest.',
     fact: inXr() ? CONTROLS_XR : CONTROLS_FLAT,
     actions: [action('Sizes', () => { page = 'sizes'; render(); }), ...peopleAction(), doorAction(), wingAction()],
   };
@@ -316,6 +399,7 @@ function tools() {
   if (busy || page === 'people' || page === 'rooms') return [];
   return [
     action(turning ? 'Stop turntable' : 'Turntable', toggleTurn),
+    action(litTarget ? 'Lights out' : 'Lights on', () => setLights(!litTarget)),
     action('Change room', () => { page = 'rooms'; cardOpen = true; render(); }),
   ];
 }
@@ -323,9 +407,10 @@ function tools() {
 function render() {
   const data = content();
   ui.doors.textContent = doorsOpen() ? 'Close doors' : 'Open doors';
-  if (ui.wing) ui.wing.textContent = wingUp() ? 'Stow wing' : 'Raise wing';
+  if (ui.wing) ui.wing.textContent = wingLabel();
+  if (ui.lights) ui.lights.textContent = litTarget ? 'Lights out' : 'Lights on';
   ui.turn.textContent = turning ? 'Stop turning' : 'Turntable';
-  for (const b of [ui.doors, ui.wing, ui.turn, ui.menu, ...ui.views].filter(Boolean)) b.disabled = busy;
+  for (const b of [ui.doors, ui.wing, ui.turn, ui.lights, ui.menu, ...ui.views].filter(Boolean)) b.disabled = busy;
   if (inXr()) {
     ui.card.hidden = true;
     if (!cardOpen) {
@@ -385,7 +470,7 @@ new ResizeObserver(() => {
 // ---------------------------------------------------------------- start
 
 async function start() {
-  const car = await loadCar();
+  const [car] = await Promise.all([loadCar(), Promise.race([mirrored, new Promise((r) => setTimeout(r, 8000))])]);
   panel = createCard(scene, { name: 'rds-card' });
   let refreshBar = () => {};
   presence = createPresence(scene, {
@@ -414,6 +499,7 @@ async function start() {
     rig.onChange((entered) => {
       document.body.classList.toggle('in-xr', entered);
       frames = entered ? 0 : -1;
+      flatEffects(!entered);
       if (!entered) render();
     });
     // A few frames in, the card opens in front of you (the headset knows where you're looking by then).
@@ -431,9 +517,10 @@ async function start() {
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(0.1, engine.getDeltaTime() / 1000);
     moveDoors(dt);
+    moveLights(dt);
     if (turning) {
       pose.rotation.y += TURN_SPEED * dt;
-      shadowMoved();
+      if (++turns % 6 === 0) shadowMoved();
     }
     if (!inXr()) {
       flyStep(dt);
@@ -459,8 +546,9 @@ async function start() {
 }
 
 ui.doors.addEventListener('click', () => setDoors(!doorsOpen()));
-ui.wing?.addEventListener('click', () => setWing(!wingUp()));
+ui.wing?.addEventListener('click', nextWing);
 ui.turn.addEventListener('click', toggleTurn);
+ui.lights?.addEventListener('click', () => setLights(!litTarget));
 ui.menu.addEventListener('click', () => { cardOpen = !cardOpen || page !== 'intro'; page = 'intro'; render(); });
 for (const b of ui.views) b.addEventListener('click', () => fly(b.dataset.view));
 ui.vr.addEventListener('click', async () => {
@@ -480,7 +568,8 @@ window.addEventListener('keydown', (e) => {
   if (e.target.matches?.('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'm' || e.key === 'M') { cardOpen = !cardOpen; page = 'intro'; render(); }
   if (e.key === 'd' || e.key === 'D') setDoors(!doorsOpen());
-  if (e.key === 'w' || e.key === 'W') setWing(!wingUp());
+  if (e.key === 'l' || e.key === 'L') setLights(!litTarget);
+  if (e.key === 'w' || e.key === 'W') nextWing();
 });
 window.addEventListener('resize', () => {
   engine.resize();
@@ -488,7 +577,7 @@ window.addEventListener('resize', () => {
 });
 engine.runRenderLoop(() => scene.render());
 // `?xrdebug`: the scene in the console, for poking at it.
-if (new URLSearchParams(location.search).has('xrdebug')) window.rds = { scene, camera, doors, wing: () => wing };
+if (new URLSearchParams(location.search).has('xrdebug')) window.rds = { scene, camera, doors, wing: () => wing, poseWing, moveDoors, engine };
 render();
 start().catch((e) => {
   console.error('[rds]', e);

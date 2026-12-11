@@ -1,0 +1,3 @@
+{"glbFrame": "y-up", "exposure": -1.2, "samples": 16,
+ "cameras": {"tip": {"eye": [2600, 1700, -3600], "look": [800, 950, -2050], "fovDeg": 30, "size": [1200, 800]},
+             "top": {"eye": [0, 4500, -2600], "look": [0, 900, -2050], "fovDeg": 35, "size": [1200, 800]}}}

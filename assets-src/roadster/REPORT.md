@@ -1,5 +1,48 @@
 # Roadster: build report
 
+## Round 8 (10 December): rebuilt
+
+The whole car rebuilt to Tesla's stated wheelbase and tyres and to nine photos solved together at 2.5 px rms (spec.md,
+"Round 8"). 263,000 triangles, 2.3 MB shipped.
+
+- **Body, glass, doors, tail, wheels and cabin** are all new (skin.py, ext.py, cabin.py).
+- **Doors**: on their measured hinge; build.sh tests the swing (clear from 6 degrees on; below that the sealed edges touch
+  by a few millimetres).
+- **Wing**: two measured raised poses in place of one guessed turn.
+- **Studio** (apps/rds/src/studio.js): the film's pale seamless sweep under one large soft light, worked out as an HDR
+  environment so that the paint and the glass mirror it, the car's shadow baked from the model; and the film's dark second
+  half as "Lights out".
+
+Open: the cabin's sizes; the wing's links; the hood's small triangular panels (seen in the film) are not placed; not yet
+tried in a headset, where 263,000 triangles is ten times round 7.
+
+## Round 7 (8 December): Tesla's design film
+
+What the 77 s studio film (refs/video/design/, spec.md "Round 7") changed, each measured through a solved camera:
+
+- **The raised wing** (Roadster_91, 6.7 px rms; the film at 7.5 and 73 s): a flat wing over the tail, top 1,060 to
+  1,075 up, tips 886 out, trailing edge 7 degrees up; two black struts from the fins' crests; end plates 257 mm deep,
+  splayed 68 mm. Round 6 tilted the panel 30 degrees, its trailing edge 300 mm too high, with no struts or plates. The
+  struts and plates are new parts; the plates unfold once the wing is up (apps/rds animates them). Overlay:
+  review/round-7/film/r91_pair.png.
+- **Headlights**: the lens's top edge 0.41 of the way up the facet (0.47 before, read from a lit glow), with a chrome
+  lip along its top and outer edges.
+- **Frunk seam**: 1,765 ahead of the axles' midpoint (1,803 before; three frames: 1,736 to 1,783).
+- **Splitter**: an 18 mm carbon blade, top 221 up (a 70 mm slab, 160 to 230, before).
+
+Checks: build.sh passes the door swing check; 26,592 triangles, 234 KB shipped; review.py's automatic checks pass. The
+wing's motion was rendered at four points (stowed, rising, up with plates folded, unfolding): the plates stay inside the
+deck until the wing is up; mid-unfold a plate's trailing corner passes about 50 mm into the tail's top corner.
+
+Open after round 7:
+- **The front wheel's position**: the film's frames and the front three-quarter photo put the front rim 60 to 110 px
+  behind the model's; the side photo agrees with the model. Unresolved (spec.md, "Round 7"); a long-lens view from the
+  side or straight down with the front wheel and the nose would settle it.
+- **The cabin**: the film shows its layout (seats with integrated headrests, the light console between them, the red
+  strip in the door card), which round 6 already has; no size in it is measurable.
+- **The hood's small triangular panels** at the windshield's corners (the film at 9 to 12 s) are not placed: no frame
+  shows them next to enough known points.
+
 ## Round 6 (16 October): every detail against the reveal
 
 Asked to make every detail match what is published. Still no dimension, wheel or tyre size anywhere (searched 16

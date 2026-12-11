@@ -1,0 +1,49 @@
+{
+ "photo": "../../refs/video/design/f004.0.jpg",
+ "refs": {
+  "nose_corner": [
+   1660,
+   1536
+  ],
+  "nose_corner_R": [
+   424,
+   1310
+  ],
+  "ws_corner": [
+   1880,
+   970
+  ],
+  "ws_corner_R": [
+   1000,
+   886
+  ],
+  "ws_wrap_R": [
+   910,
+   790
+  ],
+  "rimc_fl": [
+   2470,
+   1338
+  ],
+  "rimc_rl": [
+   2983,
+   885
+  ]
+ },
+ "queries": {
+  "cowl_L": [
+   [
+    1870,
+    1080
+   ],
+   "hood"
+  ],
+  "cowl_R": [
+   [
+    870,
+    980
+   ],
+   "hood"
+  ]
+ }
+}

@@ -3,7 +3,7 @@
 For comparison only: nothing here is shipped, and none of it may be published (all © Tesla or the
 publications named). Collected 15 October 2026, the night of the reveal.
 
-## press/ — Tesla's press photos, as republished by TechCrunch
+## press/: Tesla's press photos, as republished by TechCrunch
 
 `Roadster_63.jpg` … `Roadster_99.jpg` (3840 px wide), from
 techcrunch.com/2026/10/15/tesla-reveals-spacex-powered-roadster-that-flies-and-falls-with-style/
@@ -38,7 +38,7 @@ Added 16 October from tesla.com/roadster (digitalassets.tesla.com, q_100):
 | tesla-Roadster-03-Carousel-Slide-3-Desktop.jpg | from above the nose, doors open |
 | tesla-Roadster-03-Carousel-Slide-5-Desktop.jpg | rear suspension and tyre tread, close (no size on the sidewall in view) |
 
-## news/ — reveal coverage
+## news/: reveal coverage
 
 | File | Source | View |
 |---|---|---|
@@ -63,7 +63,7 @@ and that its figures are for the Thrust version. Its images are Roadster-01 … 
 (Roadster-02-Pilot and -03-Carousel-Slide-1 are the side and front photos used here; 05 is a downforce graph without
 numbers).
 
-## news2/ — added 16 October, the day after the reveal
+## news2/: added 16 October, the day after the reveal
 
 Reveal coverage collected on 16 October; still no dimensions, wheel or tyre sizes published anywhere (Wikipedia's
 second-generation page, Electrek, paultan.org, Motor Illustrated, The Autopian, TechCrunch). Comparison only.
@@ -77,7 +77,7 @@ second-generation page, Electrek, paultan.org, Motor Illustrated, The Autopian, 
 | ap-Screenshot-…, ap-tesla_roadster-… | theautopian.com, livestream frames | stage, telemetry, details |
 | pt-*.jpg | paultan.org (Tesla images) | front, rear thrusters, side with Starman, COPV tank |
 
-## video/ — frames of the reveal livestream
+## video/: frames of the reveal livestream
 
 Tesla's reveal stream, 15 October 2026 (x.com/i/broadcasts/1yKAPwNggRaxb, 1920 x 1080, 31 min), fetched with yt-dlp
 on 16 October; only these frames are kept. Times are stream time (mm-ss). Comparison only, © Tesla.
@@ -91,3 +91,28 @@ on 16 October; only these frames are kept. Times are stream time (mm-ss). Compar
 | reveal-19-40.jpg | rear close, wing raised: light housing, white trim, pale rear face, carbon corners, diffuser, reflector |
 | reveal-19-51.jpg, reveal-19-53.jpg | front close, square on: hood, facets, lit headlights, carbon band, intake, splitter, legs' carbon feet |
 | reveal-18-50.jpg, reveal-19-10.jpg, reveal-19-48.jpg | other angles |
+
+## video/design/: Tesla's design film
+
+Tesla's post on X of 16 October 2026 (x.com/Tesla/status/2110903770838384773), a 77 s studio film of the Roadster,
+3840 x 2160, fetched with yt-dlp on 8 December 2026: `design-film-2026-10-16.mp4` and stills `fNNN.N.jpg` at the
+second named. Comparison only, © Tesla. Shot close on wide lenses: good for details next to known points and for how
+parts are built, not for overall sizes (spec.md, "Round 7").
+
+| Seconds | What |
+|---|---|
+| 0 to 8 | a slow orbit, front three-quarter, high to low, wing raised: hood seams, facets, headlights, splitter, wheels |
+| 8 to 13 | the hood's and facets' seams, close |
+| 13 to 16 | a headlight, close: chrome lip along its top and outer edges |
+| 17 to 26, 58 | the rear: plate, nozzles with bronze rings, the diffuser's fans and strakes |
+| 28 to 34 | the underside at the rear: diffuser, strakes, a central mount |
+| 36 to 49 | the cabin: yoke, screen, red light strip in the door card, seats with integrated headrests, the console between them |
+| 66 to 74 | the rear deck in the dark, then the rear with the wing raised (end plates, struts) |
+
+## Round 8 (December 2026)
+
+- Top Gear, "Tesla Roadster" film, https://www.youtube.com/watch?v=JdkIOhFmbKI : watched for the stated sizes (wheelbase,
+  tyres, width) and the wing's and doors' description; nothing downloaded. Copyright Top Gear / BBC.
+- EVXL, https://evxl.co/2026/10/16/tesla-roadster-everything-we-know/ ; EV-Global,
+  https://ev-global.org/blogs/articles/article54-tesla-roadster ; Wikipedia, "Tesla Roadster (second generation)":
+  read for published sizes.

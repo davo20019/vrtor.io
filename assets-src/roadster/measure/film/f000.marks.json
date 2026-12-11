@@ -1,0 +1,6 @@
+{"photo": "../../refs/video/design/f000.0.jpg",
+ "refs": {"nose_corner": [1848, 1723], "nose_corner_R": [433, 1478], "ws_corner": [1910, 1001],
+          "ws_corner_R": [931, 889], "ws_wrap": [2329, 899], "ws_wrap_R": [754, 735]},
+ "queries": {"cowl_L": [[1894, 1165], "hood"], "cowl_R": [[806, 1025], "hood"],
+             "hl_A_L": [[1874, 1396], "facet"], "hl_B_L": [[2090, 1377], "facet"], "hl_C_L": [[1852, 1716], "facet"],
+             "hl_A_R": [[626, 1225], "facet_R"], "hl_B_R": [[486, 1148], "facet_R"], "hl_C_R": [[447, 1404], "facet_R"]}}

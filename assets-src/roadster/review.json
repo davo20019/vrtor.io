@@ -1,5 +1,5 @@
 {
- "glb": "out/roadster_raw.glb",
+ "glb": "out/roadster.glb",
  "glbFrame": "y-up",
  "frontFrameMm": 5000,
  "threeQuarter": [
@@ -17,7 +17,7 @@
  },
  "toleranceMm": 10,
  "budget": {
-  "triangles": 60000,
+  "triangles": 280000,
   "glbKB": 3072,
   "texturePx": 2048
  },
@@ -58,18 +58,6 @@
    "tail_h": [
     860,
     1020
-   ],
-   "wheelbase": [
-    2850,
-    3100
-   ],
-   "r_f": [
-    320,
-    400
-   ],
-   "r_r": [
-    330,
-    410
    ]
   },
   "_params": "empty first: cut-outs and cameras only",

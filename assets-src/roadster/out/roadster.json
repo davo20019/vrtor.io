@@ -3,38 +3,38 @@
   "wheels": {
     "fl": {
       "centre": [
-        0.8250000000000001,
-        0.32755,
-        1.462345
-      ]
-    },
-    "rl": {
-      "centre": [
-        0.8215,
-        0.36089,
-        -1.462345
+        0.825,
+        0.333,
+        1.4125
       ]
     },
     "fr": {
       "centre": [
-        -0.8250000000000001,
-        0.32755,
-        1.462345
+        -0.825,
+        0.333,
+        1.4125
+      ]
+    },
+    "rl": {
+      "centre": [
+        0.815,
+        0.357,
+        -1.4125
       ]
     },
     "rr": {
       "centre": [
-        -0.8215,
-        0.36089,
-        -1.462345
+        -0.815,
+        0.357,
+        -1.4125
       ]
     }
   },
   "spin": {
     "nodes": [
       "wheel_fl",
-      "wheel_rl",
       "wheel_fr",
+      "wheel_rl",
       "wheel_rr"
     ],
     "axis": [
@@ -42,7 +42,7 @@
       0,
       0
     ],
-    "note": "wheel_*.rotation.x += distance_m / radius_m (front 0.328 m, rear 0.361 m)"
+    "note": "wheel_*.rotation.x += distance_m / radius_m (front 0.3425 m, rear 0.3672 m); the tyres stand on their flattened patch under steer_* and do not spin"
   },
   "steer": {
     "nodes": [
@@ -54,52 +54,130 @@
       1,
       0
     ],
-    "note": "steer_*.rotation.y = angle; pivot is the vertical through the wheel centre (the kingpin is not published)"
+    "note": "steer_*.rotation.y = angle"
   },
   "doors": {
     "door_l": {
       "pivot": [
-        0.9021150000000001,
-        0.772198859005705,
-        1.0887772151898736
+        0.6228739700248523,
+        0.8985180765382874,
+        0.6999870944712406
       ],
       "axis": [
-        0.9291641282577402,
-        -0.36966744887673536,
-        0.0
+        0.7269969242368248,
+        -0.41725153697342815,
+        0.5453224982003845
       ],
-      "openDeg": 80,
-      "note": "quaternion from axis-angle: angle 0 shut, openDeg open. The hinge is not published (spec.md, \"Doors\")."
+      "openDeg": 64.34
     },
     "door_r": {
       "pivot": [
-        -0.9021150000000001,
-        0.772198859005705,
-        1.0887772151898736
+        -0.6228739700248523,
+        0.8985180765382874,
+        0.6999870944712406
       ],
       "axis": [
-        0.9291641282577402,
-        0.36966744887673536,
-        -0.0
+        0.7269969242368248,
+        0.41725153697342815,
+        -0.5453224982003845
       ],
-      "openDeg": 80,
-      "note": "quaternion from axis-angle: angle 0 shut, openDeg open. The hinge is not published (spec.md, \"Doors\")."
+      "openDeg": 64.34
     }
   },
+  "doorsNote": "quaternion from axis-angle: 0 shut, openDeg open. The hinge is measured: one axis carries the shut door onto the open one in Roadster_78 and Roadster_96 (4.3 px rms).",
   "wing": {
     "node": "wing",
     "pivot": [
       0.0,
-      0.9561611763018701,
-      -1.3667353043292474
+      0.865,
+      -2.128
     ],
     "axis": [
-      1.0,
-      0.0,
-      0.0
+      1,
+      0,
+      0
     ],
-    "openDeg": 30,
-    "note": "quaternion from axis-angle: 0 stowed (road mode), openDeg raised. The struts' path is not published: one turn standing in for it (spec.md, \"Wing\")."
+    "links": [
+      {
+        "node": "wing_link_l0",
+        "foot": [
+          0.425,
+          0.83,
+          -1.985
+        ],
+        "head": [
+          0.425,
+          0.007,
+          0.223
+        ]
+      },
+      {
+        "node": "wing_link_l1",
+        "foot": [
+          0.425,
+          0.832,
+          -2.08
+        ],
+        "head": [
+          0.425,
+          -0.009,
+          0.113
+        ]
+      },
+      {
+        "node": "wing_link_r0",
+        "foot": [
+          -0.425,
+          0.83,
+          -1.985
+        ],
+        "head": [
+          -0.425,
+          0.007,
+          0.223
+        ]
+      },
+      {
+        "node": "wing_link_r1",
+        "foot": [
+          -0.425,
+          0.832,
+          -2.08
+        ],
+        "head": [
+          -0.425,
+          -0.009,
+          0.113
+        ]
+      }
+    ],
+    "poses": [
+      {
+        "name": "stowed",
+        "deg": 0,
+        "shift": [
+          0,
+          0
+        ]
+      },
+      {
+        "name": "long tail",
+        "deg": 3.7732416116387504,
+        "shift": [
+          0.14260524172644398,
+          -0.2873266857468645
+        ]
+      },
+      {
+        "name": "downforce",
+        "deg": 36.12712979293666,
+        "shift": [
+          0.23401848495745392,
+          -0.2670728199130007
+        ]
+      }
+    ],
+    "note": "the node turns by deg about +x and moves by shift (y, z) from its pivot. Both raised poses are measured (Roadster_99 and 91; Roadster_76); the path between them is not seen."
   },
-  "triangles": 25752
+  "triangles": 265180
 }

@@ -1,0 +1,2 @@
+{"glbFrame": "y-up", "exposure": -1.2, "samples": 16,
+ "cameras": {"rq": {"eye": [3200, 1900, -5200], "look": [0, 850, -1900], "fovDeg": 32, "size": [1200, 800]}}}

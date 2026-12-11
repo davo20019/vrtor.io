@@ -44,6 +44,12 @@ PARAMS = HERE / 'params.json'
 if PARAMS.exists():
     P.update(json.loads(PARAMS.read_text()))
 
+# Stated by Tesla's VP of vehicle engineering at the car (Top Gear's film, spec.md "Published sizes"), applied after
+# params.json so a refit can't move them: wheelbase 2,825; tyres 295/30 R20 front and 335/30 R21 rear (radius = half the
+# rim's inches + 30% of the width).
+PUBLISHED = dict(wheelbase=2825.0, r_f=342.5, r_r=367.2, w_f=295.0, w_r=335.0, track_f=1640.0)
+P.update(PUBLISHED)
+
 # Cross-sections, read from the side view (heights, z) and the top-down view (half-widths), in mm at the first
 # scale (spec.md, "Sections"). Columns:
 #   z, xs (half width, widest), ymid (its height: above the wheel arches over the wheels, as the rear and front views show), xsh, ysh (shoulder crease), xe, ye (crest), xr, yr (roof or hood
@@ -465,15 +471,17 @@ def hinge(p=P):
 # ------------------------------------------------------------------ black and lit parts
 
 def splitter(p=P):
-    """The splitter: a carbon lip 160 to 230 up (side photo), its front edge under the light bar's plan curve (nothing
-    stands ahead of the nose: side photo), running the full width (front close-up, 19:51) and back under the car."""
+    """The splitter: a thin carbon blade under the nose face's lower edge, 18 mm thick with its top 221 mm up (round 7:
+    the design film at 7.5 s, its corner measured through that frame's camera; round 6 read a lip 160 to 230 up from the
+    side photo's dark band, which is the face and the blade together), its front edge under the light bar's plan curve
+    (nothing stands ahead of the nose: side photo), running the full width and back under the car."""
     sy = p['roof_h'] / REF['roof_h']
     N, C = meas('nose_corner', p), meas('nose_centre', p)
     xs = np.linspace(0.0, N[0] + 20, 9)
     front = [(x, C[2] - (C[2] - N[2]) * min(1.0, x / N[0]) ** 2) for x in xs]
     back = zf(1880, p)
     poly = [(-x, z) for x, z in reversed(front[1:])] + front + [(N[0] + 20, back), (-(N[0] + 20), back)]
-    return prism_xz(poly, 160 * sy, 230 * sy)
+    return prism_xz(poly, 203 * sy, 221 * sy)
 
 def nose_face(shell, p=P):
     """Below the light bar, between the legs, the nose is carbon and black (front photos): the body's skin there, from
@@ -575,7 +583,9 @@ def side_trim(paint, p=P):
     mark = prism_zy(mm_zy(MARKER, p), -1400, 1400)
     return paint & (trim - mark), paint & mark, trim
 
-HEADLIGHT = 0.47                 # the lens is the facet's lower part: its top edge 0.47 of the way up (front photo: 526 to 537 px)
+HEADLIGHT = 0.41                 # the lens is the facet's lower part: its top edge 0.41 of the way up (round 7: the design film's
+                                 # chrome-edged lens, measured through three frames' cameras on the facet's plane at 0.40 to 0.42;
+                                 # round 6's 0.47 was read from the front photo's lit glow, which spills past the lens)
 
 def headlights(body, p=P):
     """The headlights: the lower point of each fender facet (the triangle nose corner, windshield corner, wrap corner),
@@ -592,6 +602,23 @@ def headlights(body, p=P):
         n = nrm * m
         w = Wire.make_polygon([Vector(*(q + n * 0.5)) for q in tri], close=True)
         out.append(Solid.extrude(Face(w), Vector(*(n * 3))))
+    return out
+
+def headlight_trims(p=P):
+    """The chrome lip round each lens's top and outer edges (round 7: the design film, 13 to 16 s, a bright bevel along
+    both, none along the hood seam): 8 mm round bars, 3 mm proud of the facet."""
+    N, W, A = meas('nose_corner', p), meas('ws_corner', p), meas('ws_wrap', p)
+    nrm = np.cross(W - N, A - N); nrm /= np.linalg.norm(nrm)
+    if nrm[1] < 0:
+        nrm = -nrm
+    out = []
+    for sg in (1, -1):
+        m = np.array([sg, 1, 1])
+        a_, b_, c_ = (N + HEADLIGHT * (W - N)) * m, (N + HEADLIGHT * (A - N)) * m, N * m
+        for u, v in ((a_, b_), (b_, c_)):
+            u, v = u + nrm * m * 3, v + nrm * m * 3
+            L = float(np.linalg.norm(v - u))
+            out.append(Solid.make_cylinder(4, L, Plane(origin=tuple(u), z_dir=tuple((v - u) / L))))
     return out
 
 # ------------------------------------------------------------------ wheels (built at the origin, axis +x outward)
@@ -739,7 +766,8 @@ def interior(p=P):
     out['console'] = [plate([(620, fl), (620, fl + 160), (300, fl + 260), (-380, fl + 300), (-420, fl), ], -110, 110)]
     return {k: Compound(v) if len(v) > 1 else v[0] for k, v in out.items()}
 
-FRUNK_SEAM = 1803.0              # the frunk lid's rear seam, straight across the hood (top view: 1,405 px; front photo)
+FRUNK_SEAM = 1765.0              # the frunk lid's rear seam, straight across the hood (round 7: the design film, through three
+                                 # frames' cameras on the hood's plane, 1,736 to 1,783; round 6 read 1,803 from the top view)
 
 def seams(p=P):
     """Panel gaps cut into the paint, 4 mm wide and 6 deep: the hood's two side seams (top view: dark lines from the
@@ -779,13 +807,124 @@ def wing_region(p, grow=0.0):
     reg = prism_zy(poly, -(C[0] + 20), C[0] + 20)
     return reg
 
-def wing_hinge(p=P):
-    """The wing rises on two swan-neck struts and tilts (reveal 19:38 to 19:40, Roadster_76, 91, 94, 99). The struts'
-    path is not published; one turn stands in for it: about a cross axis at the deck's height 550 mm ahead of the seam,
-    30 degrees, which lifts the panel's front edge 0.28 m and its trailing edge 0.43 m, as the raised photos stand
-    (clear of the deck, trailing edge highest). A guess (spec.md, "Wing")."""
+# The raised wing, measured (round 7) in Tesla's square rear photo Roadster_91 (camera solved on the plate's corners, the
+# light bar's and tail's corners and the tyres' contact points: 6.7 px rms; measure/film/r91.md) and seen in the design
+# film (68 to 74 s, 7.5 s): a flat wing standing over the tail, its top 1,060 to 1,075 up, its tips 886 out (the stowed
+# deck panel's own width), the underside showing 90 mm deep at the tips from hub height, so the trailing edge stands
+# about 7 degrees higher than the leading edge; two thin struts from the fins' crests (405 out, 870 up) to the wing's
+# underside (440 out, 1,019 up); at each tip an end plate hanging 257 mm, deepest at the trailing edge, splayed 68 mm
+# outward at its foot. Not seen: how far the wing moves aft (kept over its stowed place), the struts' path between the
+# two poses (one turn stands in for it), and how the end plates stow (folded flat under the wing here, inside the deck).
+WING_UP = dict(trail_y=1070.0, pitch_deg=7.0, plate_depth=257.0, plate_splay=68.0, strut_foot=(405.0, 870.0),
+               strut_head=(440.0, 1019.0), strut_z=-2100.0)
+PLATE_FOLD = 105.0               # the end plates' fold, degrees: flat under the wing when stowed (a guess)
+TIP_X = 840.0                    # the end plates' top edge: just inside the deck panel's edge (the tail's corner is 854 out)
+
+def deck_y(z, x, p=P):
+    """The body's top surface height at (x, z): the section's upper chain, linear between its named points."""
+    S = st(p)
+    zs = [q['z'] for q in S][::-1]
+    d = {k: float(np.interp(z, zs, [q[k] for q in S][::-1])) for k in S[0]}
+    chain = [(d['xs'], d['ymid']), (d['xsh'], d['ysh']), (d['xe'], d['ye']), (d['xr'], d['yr']), (0.0, d['yc'])]
+    xs_ = [c[0] for c in chain][::-1]; ys_ = [c[1] for c in chain][::-1]
+    return float(np.interp(abs(x), xs_, ys_))
+
+def _wing_ends(p):
+    """The stowed wing's top centre line: leading edge (at the seam) and trailing edge, as (y, z)."""
     G = meas('rear_glass_corner', p)
-    return {'point': [0.0, G[1] + 10.0, G[2] + 550.0], 'axis': [1.0, 0.0, 0.0], 'openDeg': 30}
+    z0, z1 = G[2], p['tail_z'] + 5
+    return (at(z0, 'yc', p), z0), (at(z1, 'yc', p), z1)
+
+def wing_hinge(p=P):
+    """One turn about a cross axis carries the stowed deck panel onto the measured raised pose (WING_UP): the trailing
+    edge's top to trail_y over its stowed place, the panel pitched trailing edge up by pitch_deg. In y + iz, a turn by
+    phi about +x is w -> c + (w - c) e^(i phi); the pivot c follows from the two edges."""
+    (ya, za), (yb, zb) = _wing_ends(p)
+    w0a, w0b = complex(ya, za), complex(yb, zb)
+    chord = abs(w0b - w0a)
+    t = math.radians(WING_UP['pitch_deg'])
+    w1b = complex(WING_UP['trail_y'], zb)
+    w1a = w1b + chord * complex(-math.sin(t), math.cos(t))          # leading edge ahead and lower
+    e = (w1b - w1a) / (w0b - w0a)
+    e /= abs(e)
+    c = (w1a - w0a * e) / (1 - e)
+    return {'point': [0.0, c.real, c.imag], 'axis': [1.0, 0.0, 0.0], 'openDeg': round(math.degrees(math.atan2(e.imag, e.real)), 3)}
+
+def _turn_x(pts, centre, deg):
+    """Turn points about the x axis through centre (y, z) by deg (glTF's right hand: +deg lifts what is behind)."""
+    a = math.radians(deg); c, s_ = math.cos(a), math.sin(a)
+    out = []
+    for x, y, z in pts:
+        dy, dz = y - centre[0], z - centre[1]
+        out.append((x, centre[0] + dy * c - dz * s_, centre[1] + dy * s_ + dz * c))
+    return out
+
+def _turn_axis(pts, a, b, deg):
+    """Turn points about the line a-b by deg (right hand about b - a)."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    k = (b - a) / np.linalg.norm(b - a)
+    t = math.radians(deg)
+    out = []
+    for q in pts:
+        v = np.asarray(q, float) - a
+        v = v * math.cos(t) + np.cross(k, v) * math.sin(t) + k * np.dot(k, v) * (1 - math.cos(t))
+        out.append(tuple(a + v))
+    return out
+
+def _plate_solid(pts, thick):
+    """A flat plate through three or more coplanar points, thick mm, centred on their plane."""
+    P_ = [np.asarray(q, float) for q in pts]
+    n = np.cross(P_[1] - P_[0], P_[2] - P_[0]); n /= np.linalg.norm(n)
+    w = Wire.make_polygon([Vector(*(q - n * thick / 2)) for q in P_], close=True)
+    return Solid.extrude(Face(w), Vector(*(n * thick)))
+
+def wing_parts(p=P):
+    """The struts and end plates in the stowed frame (the wing node's rest pose), and each end plate's fold hinge there.
+    Built in the raised pose where they were measured, then turned back by the wing's turn; the end plates are folded
+    about their top edge by PLATE_FOLD first, so the app's unfold (after the wing's turn) stands them as measured."""
+    h = wing_hinge(p)
+    ctr = (h['point'][1], h['point'][2]); back = -h['openDeg']
+    (ya, za), (yb, zb) = _wing_ends(p)
+    t = math.radians(WING_UP['pitch_deg'])
+    lead = (WING_UP['trail_y'] - abs(zb - za) * math.tan(t), za)    # raised leading edge top (y, z), approximately
+    tip_x = 886.0
+    sx = p['half_w'] / REF['half_w']
+    struts, plates, hinges = [], [], {}
+    for sg, k in ((1, 'l'), (-1, 'r')):
+        # strut: a 14 mm blade, 60 mm chord, from the fin's crest to the wing's underside (raised pose)
+        (fx, fy), (hx, hy) = WING_UP['strut_foot'], WING_UP['strut_head']
+        zc = WING_UP['strut_z']
+        foot = np.array([sg * fx * sx, fy, zc]); head = np.array([sg * hx * sx, hy, zc])
+        L = float(np.linalg.norm(head - foot)); d = (head - foot) / L
+        loc = Location(Plane(origin=tuple((foot + head) / 2), x_dir=(1, 0, 0), z_dir=tuple(d)))
+        strut = Box(14, 60, L).moved(loc)
+        struts.append(strut)
+        # end plate: its top edge along the stowed panel's tip (TIP_X in, on the deck's surface), carried to the raised
+        # pose by the wing's turn; its foot where the rear photo has it (raised: plate_splay outside the tip, 802 up,
+        # deepest at the trailing edge)
+        tl = (sg * TIP_X * sx, deck_y(za, TIP_X * sx, p) - 5, za + 5)
+        tt = (sg * TIP_X * sx, deck_y(zb, TIP_X * sx, p) - 5, zb + 5)
+        top_lead, top_trail = _turn_x([tl, tt], ctr, h['openDeg'])
+        foot_p = (sg * (tip_x + WING_UP['plate_splay']) * sx, WING_UP['trail_y'] - WING_UP['plate_depth'] - 11, top_trail[2] + 30)
+        tri = [top_lead, top_trail, foot_p]
+        # fold it inward under the wing: about the top edge, the sense that sends the foot toward the centre line
+        best = None
+        for sgn in (1, -1):
+            f = _turn_axis(tri, top_lead, top_trail, sgn * PLATE_FOLD)
+            if best is None or abs(f[2][0]) < abs(best[1][2][0]):
+                best = (sgn, f)
+        sgn, folded = best
+        stowed = _turn_x(folded, ctr, back)
+        a_, b_ = _turn_x([top_lead, top_trail], ctr, back)
+        plates.append((k, _plate_solid(stowed, 10.0)))
+        # the app turns the plate node by +openDeg about axis: unfold = -sgn * PLATE_FOLD about (b - a)
+        ax = np.array(b_) - np.array(a_); ax /= np.linalg.norm(ax)
+        hinges[k] = {'point': [float(v) for v in a_], 'axis': (ax * -sgn).tolist(), 'openDeg': PLATE_FOLD}
+    return [_turn_x_shape(s_, ctr, back) for s_ in struts], plates, hinges
+
+def _turn_x_shape(shape, centre, deg):
+    """Turn a shape about the x axis through centre (y, z) by deg."""
+    return shape.rotate(Axis((0, centre[0], centre[1]), (1, 0, 0)), deg)
 
 def build(p=P, doors=True):
     body = body_solid(p)
@@ -844,6 +983,11 @@ def build(p=P, doors=True):
     parts['side_trim'], parts['markers'], trim_region = side_trim(parts['body'], p)
     parts['body'] = parts['body'] - trim_region
     parts['headlights'] = Compound([h for h in headlights(body, p) if h])
+    parts['headlight_trim'] = Compound(headlight_trims(p))
+    struts, plates, _ = wing_parts(p)
+    parts['wing_struts'] = Compound(struts)
+    for k, pl in plates:
+        parts[f'wing_plate_{k}'] = pl
     return parts
 
 FIT_STEP = 300.0                 # coarser sections for the fit: each evaluation is one build
@@ -896,7 +1040,7 @@ if __name__ == '__main__':
         fine = name in ('body',) or name.startswith(('glass', 'door'))
         save(shape, name, tolerance=0.08 if fine else 0.3, angular=0.08 if fine else 0.25)
     # wheels, one per axle size, at the origin
-    geo = {'wheels': wheel_centres(), 'hinges': hinge(), 'wing': wing_hinge(), 'P': P}
+    geo = {'wheels': wheel_centres(), 'hinges': hinge(), 'wing': wing_hinge(), 'wing_plates': wing_parts()[2], 'P': P}
     for ax in ('f', 'r'):
         r, w = P[f'r_{ax}'], P[f'w_{ax}']
         rr = P['rim_ratio'] * r

@@ -3,11 +3,7 @@ carries tested against every fixed mesh (BVH overlap of triangles).
   blender -b --factory-startup --python check_doors.py -- out/roadster.glb out/roadster.json
 
 Prints, per door, each angle step with the fixed parts it passes through; exits 1 if anything crosses from FROM_DEG
-on. The hinge is not published and the one in cad.py is chosen, not measured: through the first 5 degrees the door's
-front edge and roof glass edge pass into the A-pillar and the fixed roof glass at its front (seen at 2 and 5 degrees,
-not at 10 and beyond), which a real
-hinge's path and shut-face shape would avoid. FROM_DEG = 6 accepts that, and only that, until the hinge is known
-(REPORT.md, "Open items").
+on. Shut, the door's seals touch the body, and over the first few degrees the belt corner brushes past by 2 or 3 mm.
 """
 import bpy, sys, json, math
 from mathutils import Vector, Quaternion, Matrix
@@ -36,7 +32,7 @@ def world(o):
 meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 fixed = {}
 for o in meshes:
-    if any(under(o, d) for d in INFO['doors']) or o.name.startswith(('tyre', 'rim', 'spokes')):
+    if any(under(o, d) for d in INFO['doors']) or o.name.startswith(('steer_', 'wheel_')):
         continue
     vs, tris = world(o)
     if tris:

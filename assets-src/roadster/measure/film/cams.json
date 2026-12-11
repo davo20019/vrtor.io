@@ -1,0 +1,5 @@
+{"glbFrame": "y-up", "exposure": -1.2, "samples": 24,
+ "cameras": {
+  "f000": {"measure": "f000.ba.camera.json", "photo": "../../refs/video/design/f000.0.jpg"},
+  "f040": {"measure": "f040.ba.camera.json", "photo": "../../refs/video/design/f004.0.jpg"},
+  "f075": {"measure": "f075.ba.camera.json", "photo": "../../refs/video/design/f007.5.jpg"}}}
