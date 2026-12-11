@@ -6,21 +6,22 @@ export default {
   title: 'Great Pyramid of Giza in VR: go inside, life size | VRtor',
   description: 'Walk round the Great Pyramid at its real size, then go inside to the Grand Gallery and King\'s Chamber. Free in VR, on a computer or a phone.',
   h1: 'Go inside the Great Pyramid of Giza',
-  lede: 'This is Khufu\'s pyramid at its real size, 230 metres a side, built course by course from Flinders Petrie\'s survey. Stand at its foot, climb to the top, then crawl in through the robbers\' tunnel and up the Grand Gallery to the King\'s Chamber.',
+  lede: 'This is Khufu\'s pyramid at its real size, 230 metres a side, built course by course from Flinders Petrie\'s survey. Stand at its foot among the worn blocks, ride up its face to the top, then follow a torch through the robbers\' tunnel and up the Grand Gallery to the King\'s Chamber.',
   enter: 'Step inside',
-  heroAlt: 'The Great Pyramid of Giza in VRtor, seen from a corner: 203 stepped courses of limestone rising from the sand to a worn, flat top',
+  heroAlt: 'The Great Pyramid of Giza in VRtor, seen from a corner: 203 courses of worn limestone blocks under a blue sky, with the low walls of the tombs in front',
   shots: [
     { file: 'gallery', alt: 'Looking up the Grand Gallery: limestone walls that step inwards as they rise, with ramps and handrails either side of a wooden walkway', caption: 'The Grand Gallery, 47 m long and 8.6 m high' },
+    { file: 'king', alt: 'The King\'s Chamber: dark granite walls lit by floor lamps, with the broken stone coffer at the far end', caption: 'The King\'s Chamber, with Khufu\'s coffer' },
     { file: 'xray', alt: 'The pyramid turned see-through, its passages and chambers in yellow and the spaces found by cosmic rays in blue', caption: 'See through it: passages in yellow, what the cosmic-ray scans found in blue' },
     { file: 'built', alt: 'The pyramid as it was finished, its faces smooth white limestone', caption: 'As it was finished, in white Tura limestone' },
   ],
   do: [
     { title: 'Stand at its foot', text: 'The first course of blocks is 1.49 m high. In a headset you look up at 138 m of stone, the size it really is.' },
     { title: 'Go in the way visitors do', text: 'Follow the tunnel robbers cut in the 9th century, then the ascending passage, just over a metre wide and 1.2 m high.' },
-    { title: 'Reach the King\'s Chamber', text: 'A room of red Aswan granite, with Khufu\'s coffer still at its west end. Below it are the Queen\'s Chamber and an unfinished room cut in the bedrock.' },
+    { title: 'Reach the King\'s Chamber', text: 'A room of red Aswan granite, with Khufu\'s coffer still at its west end. Above it are five low rooms; below are the Queen\'s Chamber and an unfinished room cut in the bedrock.' },
     { title: 'See it as it was built', text: 'Put back the white casing, taken away to build Cairo, up to its original height of 146.7 m.' },
     { title: 'See straight through it', text: 'Make the stone transparent to see how the passages connect, and where ScanPyramids found a hidden corridor and a large void.' },
-    { title: 'Stand on the top', text: 'A platform about 11 m across, 137 m up, with Khafre\'s pyramid to the south-west.' },
+    { title: 'Take the visit', text: 'Ten minutes in eleven scenes, from the dark before sunrise to the top, the harbour as it may have been, and a corridor nobody has stood in.' },
   ],
   factsTitle: 'The Great Pyramid in numbers',
   facts: [
@@ -37,6 +38,7 @@ export default {
   made: [
     'It is not a scan. The pyramid is generated in your browser from published measurements: the base, the slope and the level of all 203 courses come from the survey Flinders Petrie made from 1880 to 1882, which a 2015 survey matches to within 2 cm on the length of a side.',
     'The passages and chambers follow Petrie too. The joints between the King\'s Chamber blocks and the 56 slots in the Grand Gallery\'s ramps come from Charles Piazzi Smyth\'s measurements, and the hidden corridor from the ScanPyramids results published in 2023.',
+    'The plateau round it is real too: its relief from satellite radar, its tombs, walls and roads from OpenStreetMap, and Khufu\'s ship built from its published measurements.',
     'Some things are estimates. The shape and wear of each block are random within the range seen in photographs, the width and exact bend of the robbers\' tunnel are approximate, and the shape of the large void found in 2017 is not known.',
   ],
   faq: [
@@ -55,6 +57,9 @@ export default {
     { label: 'G. Dash, The Great Pyramid\'s Footprint, AERAGRAM 16-2 (2015)' },
     { label: 'Morishima et al., Discovery of a big void in Khufu\'s Pyramid, Nature (2017)', url: 'https://doi.org/10.1038/nature24647' },
     { label: 'Procureur et al., Precise characterization of a corridor-shaped structure in Khufu\'s Pyramid, Nature Communications (2023)', url: 'https://doi.org/10.1038/s41467-023-36351-0' },
+    { label: 'Ruins and roads © OpenStreetMap contributors, buildings by Microsoft (both ODbL)', url: 'https://www.openstreetmap.org/copyright' },
+    { label: 'Relief: Copernicus WorldDEM-30 © DLR e.V. and © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA' },
+    { label: 'Photograph of the gables over the entrance: Olaf Tausch, CC BY 3.0' },
     { label: 'Stone surfaces from Poly Haven and ambientCG (CC0)' },
   ],
 };

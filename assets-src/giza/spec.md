@@ -71,23 +71,25 @@ axes along the pyramid's sides (3' 43" anticlockwise of true north, P §21).
   his side lengths and centre distances to under 3 cm), base levels from Perring's levelling (refs/neighbours.md).
   Still estimated: the height of Menkaure's granite casing on its east face (taken as the north's 7.87 m).
 - **Not modelled**: the well shaft (only its two mouths), Davison's passage, the Queen's Chamber shafts beyond 3 m,
-  the boat pits, the queens' pyramids, the temple and causeway.
+  and the boat pits. The ruins round the pyramid, the queens' pyramids and the Sphinx are on the plateau (refs/plateau.md);
+  how high each still stands is estimated, and the Sphinx's shape is modelled by eye to its measured sizes.
 
 ## Materials
 
 Photo-scanned CC0 surfaces (refs/SOURCES.md), graded by `photo_textures.py`:
 
-- Core: Poly Haven rock_05, graded to the core's colour measured in a CC0 photograph of the north face
-  (159, 131, 97 sRGB in sun), less a quarter of its saturation and at 0.92 of its value for the light.
+- Core, inside and plateau: the photo-scanned sets in refs/SOURCES.md, graded by `exterior_textures.py`,
+  `interior_textures.py` and `plateau_textures.py` to colours measured in photographs (refs/exterior.md, "Colour").
 - Fine limestone (passages, casing stones, Khafre's cap): Poly Haven rock_01 at (214, 202, 180); as built, tinted
   whiter (Tura limestone, fresh).
 - Granite (King's Chamber, antechamber, plugs, coffer): ambientCG Granite006B at (138, 100, 88).
-- Sand: Poly Haven sandy_gravel_02 at (206, 178, 136). Wood: Poly Haven brown_planks_09.
+- Wood: Poly Haven brown_planks_09.
 
 ## Review
 
 - Checked through every tour stop in the browser: exterior from the north, the N.E. corner, the casing stones, the
   entrance, the tunnel, the ascending passage, the gallery, the step, the antechamber, the King's and Queen's
   Chambers, the subterranean chamber and the top; as built; seen through.
-- Budget: about 120k triangles in the far shell (one draw), up to about 50k in the blocks near you, 22.5k inside.
-- **Headset test still to do.**
+- On a Quest 3 (10 December 2026): 70 to 72 frames a second at every stop outside and up the face, 72 to 90 inside.
+- A traced list of what the visit says and where it is from: refs/visit.md. The outside: refs/exterior.md; the inside:
+  refs/interior.md; Khufu's ship: ship/spec.md.
