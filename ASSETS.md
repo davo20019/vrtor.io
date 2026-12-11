@@ -21,6 +21,10 @@ overview.
 | The heart, Mona Lisa, Coronation, Great Pyramid | the About text in `apps/<code>/src/content.js` |
 | Great Wall | [apps/wall/public/CREDITS.md](apps/wall/public/CREDITS.md) |
 | Starry Night, Last Supper, David, The Scream, The Great Wave | [assets-src/art/SOURCES.md](assets-src/art/SOURCES.md) |
+| Titanic | [apps/rms/public/CREDITS.md](apps/rms/public/CREDITS.md) |
+| Around the Moon | [apps/moon/public/CREDITS.md](apps/moon/public/CREDITS.md) |
+| Black hole | [apps/hole/public/CREDITS.md](apps/hole/public/CREDITS.md) |
+| The Solar System | [apps/sol/public/CREDITS.md](apps/sol/public/CREDITS.md) |
 | Parachute | `apps/jump/index.html`, `apps/jump/public/models/ec135.json` |
 | Cybertruck | `apps/cyb/public/models/cybertruck.json`, `apps/cyb/public/bigsur/bigsur.json` |
 
@@ -28,7 +32,7 @@ overview.
 
 **Public domain and CC0**: reuse freely.
 Smithsonian CC0 scans (Apollo 11 command module Columbia, 1903 Wright Flyer); NASA imagery and models
-(Perseverance, Moon, Earth); Poly Haven and ambientCG textures; USGS terrain and NAIP imagery; Mapzen
+(Perseverance, Moon, Earth, the planets, the Milky Way); Poly Haven and ambientCG textures; USGS terrain and NAIP imagery; Mapzen
 terrain tiles; the Mona Lisa (C2RMF scan) and the Coronation of Napoleon (photograph), both
 public-domain paintings; the Starry Night, Scream, Last Supper and Great Wave photographs, the paintings
 and prints round them, and the Bearded Slave (a cast's scan, Statens Museum for Kunst); the US National Park Service orca recording.
@@ -41,7 +45,7 @@ alongside).
 **CC BY 4.0**: reuse with attribution.
 BodyParts3D (human body, heart); the Rodero et al. average-heart CT; Ministerio de Cultura Perú's
 Machu Picchu model; the Taj Mahal model by Dinendra Neyo; "EC135" by NG; the Cafe-Misti and
-Keynote hall venues; Sentinel-2 cloudless 2016 imagery by EOX.
+Keynote hall venues; Solar System Scope's Saturn, Venus, Neptune and cloud maps; Sentinel-2 cloudless 2016 imagery by EOX.
 
 **CC BY-SA 4.0**: attribution, and adaptations must use the same licence.
 Michelangelo's David (Scan the World); The University of Pisa orca and dolphin scans and the orca card image; Z-Anatomy and Wikipedia text

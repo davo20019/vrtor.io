@@ -22,6 +22,10 @@ visitors can see and talk to each other ([Visitors](docs/visitors.md)).
 | [`taj`](https://vrtor.io/taj) | Taj Mahal | A detailed exterior with observation activities ([notes](docs/subjects/taj.md)) |
 | [`apo`](https://vrtor.io/apo) | Apollo 11 | Inside the command module Columbia, from the Smithsonian's scans, in lunar orbit ([notes](docs/subjects/apo.md)) |
 | [`fly`](https://vrtor.io/fly) | Wright Flyer | The 1903 Flyer at Kill Devil Hills, from the Smithsonian's scan |
+| [`rms`](https://vrtor.io/rms) | Titanic | The ship at real size on the night she sank, her Grand Staircase, and the wreck |
+| [`moon`](https://vrtor.io/moon) | Around the Moon | Artemis II's real path round the far side, beside Orion, from JPL's trajectory |
+| [`hole`](https://vrtor.io/hole) | Black hole | Light bent by Einstein's equations at every pixel, all the way in |
+| [`sol`](https://vrtor.io/sol) | The Solar System | The planets where they are today, held in your hands, at true size and true distance |
 | [`spc`](https://vrtor.io/spc) | Space | Perseverance on Mars |
 | [`orca`](https://vrtor.io/orca) | Orca | A killer whale skeleton, inside out |
 | [`bdy`](https://vrtor.io/bdy) | The human body | A life-size body of 3,273 anatomical parts, every one of which comes out in your hands |
