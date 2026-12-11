@@ -4,16 +4,21 @@ import './style.css';
 import { ABOUT, PLACES, STOPS } from './content.js';
 import { loadGround } from './ground.js';
 import { loadThings, model } from './things.js';
-import { createFigure, createFloor, createPrints, createRocks } from './body.js';
+import { createDents, createFigure, createFloor, createPrints, createRocks } from './body.js';
 import { createDust } from './dust.js';
-import { G, release } from './physics.js';
+import { createGloves } from './gloves.js';
+import { createBareHands } from './hands.js';
+import { G, R, carry, met, release, stop as stopAt } from './physics.js';
 import { createSky } from './sky.js';
+import { createSound } from './sound.js';
 
 const EYE = 1.66, DEG = Math.PI / 180, EDGE = 39;
 /** Off the ground at this speed (m/s), a hop rises half a metre and lasts a second and a half. */
 const HOP = 1.27;
 /** How hard your boots can push you along (m/s²): friction is a share of your weight, and here that's a sixth. */
 const PUSH = 0.8 * G;
+/** How fast the headset's walking stick goes, pushed right over (xr-shell's walk.js), and where it starts. */
+const STRIDE = 1.4, DEAD = 0.15;
 const $ = (s) => document.querySelector(s);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -36,8 +41,10 @@ const sky = createSky(scene);
 const prints = createPrints(scene);
 const floor = createFloor(scene);
 const figure = createFigure();
+const dents = createDents(scene);
 const dust = createDust(scene);
-let rig = null, rocks = null;
+const sound = createSound();
+let rig = null, rocks = null, gloves = null;
 const inXr = () => !!rig?.inXr();
 
 // ---------------------------------------------------------------- places
@@ -74,18 +81,32 @@ async function arrive(stop) {
     sky.aim(p.ground.site);
     floor.lay(p.ground.height);
     prints.use(p.ground);
+    dents.use(p.ground);
     rocks?.clear();
-    p.things.shade(dust.material);
-    for (const m of [...p.ground.materials, ...p.things.materials, dust.material]) m.setVector3('sunDir', new Vector3(...p.ground.site.sun));
+    light();
+    for (const m of [...p.ground.materials, ...p.things.materials]) m.setVector3('sunDir', new Vector3(...p.ground.site.sun));
   }
   stand(stop);
 }
+/** This place's Sun and shadows, for what goes with you. */
+function light() {
+  for (const m of [dust.material, gloves?.material]) {
+    if (!m || !here) continue;
+    here.things.shade(m);
+    m.setVector3('sunDir', new Vector3(...here.ground.site.sun));
+  }
+  const { name, date, far } = PLACES[here.name];
+  gloves?.cuff({ title: 'Apollo 17', rows: [['Where', name], ['When', date], ['To Challenger', far], ['Your weight', 'one sixth']] });
+}
 /** Where your feet are, and how fast you're going. `up`: off the ground, with nothing to push on until you're down. */
 const me = { x: 0, z: 0, floor: 0, v: 0, vx: 0, vz: 0, up: false };
+/** In the headset: how fast the stick, or a hop, is carrying you; and, for both, where you're trying to go. */
+const glide = { x: 0, z: 0 }, want = { x: 0, z: 0 };
 function stand(stop) {
   const { at: [x, z], look: [lx, lz], up = 0 } = tall() ? { ...stop, ...stop.phone } : stop;
   grounded();
   Object.assign(me, { x, z, v: 0, vx: 0, vz: 0, floor: here.ground.height(x, z) });
+  glide.x = glide.z = 0;
   view.yaw = camera.rotation.y = Math.atan2(lx - x, lz - z) - (stage.isOpen && wide() ? 0.13 : 0);
   view.pitch = camera.rotation.x = -up * DEG + (tall() && stage.isOpen ? 0.16 : 0);
   here.ground.centre(x, z);
@@ -98,6 +119,7 @@ let going = false, seen = false;
 async function go(i) {
   if (going) return;
   going = true;
+  sound.hush();
   state.step = i;
   state.card = 'tour';
   const stop = STOPS[i];
@@ -114,6 +136,7 @@ async function go(i) {
       $('.black').classList.remove('on');
     } else await arrive(stop);
     seen = true;
+    sound.tune(stop.radio?.[0]);
   } finally {
     going = false;
   }
@@ -127,6 +150,7 @@ async function go(i) {
 const view = { yaw: 0, pitch: 0, zoom: 1 };
 const keys = new Set(), pointers = new Map();
 let pinch = 0;
+for (const ev of ['pointerup', 'keydown', 'touchend']) addEventListener(ev, () => sound.start());
 canvas.addEventListener('pointerdown', (e) => { pointers.set(e.pointerId, e); canvas.setPointerCapture(e.pointerId); pinch = 0; });
 for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, (e) => pointers.delete(e.pointerId));
 canvas.addEventListener('pointermove', (e) => {
@@ -149,7 +173,7 @@ const KEYS = { w: [0, 1], s: [0, -1], a: [-1, 0], d: [1, 0], arrowup: [0, 1], ar
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey) return;
   const k = e.key.toLowerCase();
-  if (k === ' ' && !e.target.closest?.('button')) { e.preventDefault(); if (!e.repeat) hop(); return; }
+  if (k === ' ' && !e.target.closest?.('button')) { e.preventDefault(); keys.add(k); if (!e.repeat) hop(); return; }
   if (k === 'shift') keys.add(k);
   if (!KEYS[k]) return;
   e.preventDefault();
@@ -168,6 +192,8 @@ function hop() {
   if (me.up || going || !here) return;
   me.up = true;
   me.v = HOP;
+  if (inXr()) { glide.x = me.vx; glide.z = me.vz; }
+  sound.step(0.8);
   // In the air there's nothing to push on: no walking, and no jumping ahead, until you're down.
   if (!inXr()) return;
   aloft = true;
@@ -180,12 +206,14 @@ function grounded() {
   aloft = false;
   rig.xr.teleportation?.addFloorMesh(floor.mesh);
 }
-/** Keeps a place out of what's solid and on the ground there is. */
-function keepOut(p) {
-  for (const [x, z, r] of here.things.solids) {
-    const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), gap = r + 0.3;
+/** Keeps a place out of what's solid and on the ground there is. `landed`: you've just jumped there. */
+function keepOut(p, landed = false) {
+  const { hard } = here.things, close = hard.ready && !landed;
+  for (const [x, z, r, core] of here.things.solids) {
+    const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), gap = (close ? core : r) + 0.3;
     if (d < gap && d > 1e-3) { p.x = x + (dx / d) * gap; p.z = z + (dz / d) * gap; }
   }
+  if (close) stopAt(p, me.floor, 1.7, hard);
   const d = Math.hypot(p.x, p.z);
   if (d > EDGE) { p.x *= EDGE / d; p.z *= EDGE / d; }
 }
@@ -197,14 +225,34 @@ function fall(dt, ground) {
   dust.puff(me.x - 0.1, ground + 0.02, me.z, 0.7 - me.v, [me.vx, me.vz], 26);
   dust.puff(me.x + 0.1, ground + 0.02, me.z, 0.7 - me.v, [me.vx, me.vz], 26);
   me.floor = ground;
+  sound.land(-me.v);
+  if (bounding()) {
+    // Keep hold of the button and you lope, as they did: push off again the moment you're down, the way you're heading.
+    const now = inXr() ? glide : { x: me.vx, z: me.vz };
+    const ax = want.x - now.x, az = want.z - now.z, a = Math.hypot(ax, az), k = a > 0.5 ? 0.5 / a : 1;
+    now.x += ax * k;
+    now.z += az * k;
+    if (!inXr()) { me.vx = now.x; me.vz = now.z; }
+    me.v = HOP * 0.72;
+    return;
+  }
   me.v = 0;
   grounded();
+}
+/** Whether the hop button is being held. */
+function bounding() {
+  if (!inXr()) return keys.has(' ');
+  return rig.xr.input.controllers.some((c) => ['b-button', 'y-button'].some((id) => c.motionController?.getComponent(id)?.pressed));
 }
 
 // ---------------------------------------------------------------- rocks
 const hands = { left: null, right: null };
 const was = { left: [], right: [] }, turned = { left: [], right: [] }, shut = { left: false, right: false };
 let holding = null, grasp = null, against = false;
+const bare = createBareHands();
+/** Each glove: where what it touches lets it be, what that is, and how fast the hand goes (m/s). */
+const palms = { left: { p: new Vector3(), off: new Vector3(), what: null, speed: 0 }, right: { p: new Vector3(), off: new Vector3(), what: null, speed: 0 } };
+const PALM = 0.045;
 const buzz = (source, v, ms) => { try { source?.motionController?.pulse(v, ms); } catch { /* bare hands */ } };
 /** Somewhere in front of you, where a hand would be. */
 const ahead = new Vector3();
@@ -245,7 +293,7 @@ function content() {
   return {
     kicker: `${state.step + 1} of ${STOPS.length} · ${stop.name}`,
     title: stop.title, body: stop.body,
-    fact: rocks?.held ? HELD[inXr() ? 'xr' : 'flat'] : stop.how ? HOW[inXr() ? 'xr' : touch ? 'touch' : 'flat'] : stop.fact,
+    fact: sound.playing && stop.radio ? `On the radio, as recorded in 1972: ${stop.radio[1]}.` : rocks?.held ? HELD[inXr() ? 'xr' : 'flat'] : stop.how ? HOW[inXr() ? 'xr' : touch ? 'touch' : 'flat'] : stop.fact,
     actions: [
       ...(state.step > 0 ? [act('Back', () => go(state.step - 1))] : []),
       act('About', () => { state.card = 'about'; stage.render(); }),
@@ -256,62 +304,122 @@ function content() {
 const controls = () => [
   ...(inXr() || !touch ? [act('Hop', hop)] : []),
   act(rocks?.held ? (inXr() ? 'Drop the rock' : 'Throw the rock') : 'Pick up a rock', rock),
+  act('Radio', () => { sound.start(); if (!sound.on) sound.set(true); if (sound.playing) sound.hush(); else sound.tune(STOPS[state.step].radio?.[0]); stage.render(); }, { pressed: !!sound.playing }),
+  act('Sound', () => { sound.start(); sound.set(!sound.on); stage.render(); }, { pressed: sound.on }),
 ];
 const stage = createStage({
   code: 'taurus', scene, engine, content,
   bar: () => [...(stage.isOpen ? [] : [act('Tour', () => stage.show(), { primary: true })]), ...controls()],
   tools: controls,
   hint: () => (stage.isOpen || touch ? '' : 'Drag to look · WASD to walk · Space to hop'),
-  xr: () => ({ floorMeshes: [floor.mesh], near: false, start: { position: new Vector3(me.x, me.floor, me.z), lookAt: new Vector3(STOPS[state.step].look[0], me.floor + EYE, STOPS[state.step].look[1]) } }),
+  xr: () => ({ floorMeshes: [floor.mesh], near: false, ownHands: true, start: { position: new Vector3(me.x, me.floor, me.z), lookAt: new Vector3(STOPS[state.step].look[0], me.floor + EYE, STOPS[state.step].look[1]) } }),
   clip: { minZ: 0.06, maxZ: 120000 },
-  onEnter: () => { arriving = 5; },
-  onExit: () => { stand(STOPS[state.step]); holding = rocks?.held ? 'flat' : null; stage.render(); },
+  onEnter: () => { arriving = 5; sound.start(); },
+  onExit: () => { gloves?.hide(); stand(STOPS[state.step]); holding = rocks?.held ? 'flat' : null; stage.render(); },
   onXrFrame: (r, dt) => xrFrame(r, dt),
   stats: () => ({ place: here?.name, step: state.step }),
 });
 
 // ---------------------------------------------------------------- in the headset
 let arriving = 0;
+sound.onRadio(() => stage.render());
 const seenButtons = new WeakSet();
 function settle() {
   const p = rig.camera.position;
   grounded();
   Object.assign(me, { v: 0, vx: 0, vz: 0, x: p.x, z: p.z, floor: here.ground.height(p.x, p.z) });
+  glide.x = glide.z = 0;
   here.ground.centre(p.x, p.z);
+}
+/** Where the walking stick is taking you (m/s), as walk.js reads it. */
+function striding() {
+  want.x = want.z = 0;
+  const source = rig.xr.input.controllers.find((c) => c.inputSource.handedness === 'left' && c.motionController);
+  const { x = 0, y = 0 } = source?.motionController.getComponent('xr-standard-thumbstick')?.axes ?? {}, tilt = Math.hypot(x, y);
+  if (tilt < DEAD || rig.comfort?.oneHand?.() === 'left' || !rig.xr.teleportation?.attached) return;
+  const f = rig.camera.getDirection(Vector3.Forward()), l = Math.hypot(f.x, f.z);
+  if (l < 1e-3) return;
+  const s = (STRIDE * Math.min(1, (tilt - DEAD) / (1 - DEAD))) / tilt / l;
+  want.x = (f.x * -y + f.z * x) * s;
+  want.z = (f.z * -y - f.x * x) * s;
+}
+/** The glove of one hand: stopped by what it touches, which you feel, and hear through the suit. */
+function feel(side, source, at, now, dt) {
+  const palm = palms[side], track = was[side], n = track.length;
+  palm.speed = n > 1 ? Math.min(8, Math.hypot(...[1, 2, 3].map((k) => track[n - 1][k] - track[n - 2][k])) / Math.max(0.005, dt)) : 0;
+  if (Vector3.Distance(palm.p, at) > 0.5) palm.p.copyFrom(at);
+  const touching = carry(palm.p, at, here.ground.height, here.things.hard, PALM) ? met.what : null;
+  palm.p.subtractToRef(at, palm.off);
+  // Right through something thin: let it go.
+  if (palm.off.length() > 0.3) { palm.p.copyFrom(at); palm.off.setAll(0); }
+  if (touching && !palm.what && now - (palm.when ?? 0) > 180) {
+    palm.when = now;
+    sound.touch(touching, palm.speed);
+    buzz(source, Math.min(0.7, 0.2 + palm.speed * 0.25), 25);
+    if (touching === 'soil') dust.puff(palm.p.x, palm.p.y - PALM, palm.p.z, 0.6 + palm.speed, [0, 0], 10);
+  }
+  palm.what = touching;
+  const flag = here.things.flag;
+  if (flag && n > 1 && here.things.hard.touch(at.x, at.y, at.z, 0.07)?.kind.name === 'cloth') {
+    const a = track[n - 2], b = track[n - 1];
+    flag.push((b[1] - a[1]) / dt, (b[3] - a[3]) / dt, Math.min(0.2, dt * 5));
+  }
 }
 function xrFrame(r, dt) {
   rig = r;
   if (!here || going) return;
   const cam = rig.camera, p = cam.position;
   if (arriving > 0 && --arriving === 0) settle();
+  const jumped = Math.hypot(p.x - me.x, p.z - me.z) > 0.6;
+  if (jumped) glide.x = glide.z = 0;
+  striding();
   if (me.up) {
     // The speed you left the ground with is the speed you keep.
-    p.x += me.vx * dt;
-    p.z += me.vz * dt;
+    p.x += glide.x * dt;
+    p.z += glide.z * dt;
+  } else {
+    // The stick would start and stop you dead. But you weigh little, so your boots grip little: it takes a step or two.
+    const ax = want.x - glide.x, az = want.z - glide.z, a = Math.hypot(ax, az), most = PUSH * dt, k = a > most ? most / a : 1;
+    glide.x += ax * k;
+    glide.z += az * k;
+    if (!jumped) {
+      p.x += (glide.x - want.x) * dt;
+      p.z += (glide.z - want.z) * dt;
+    }
   }
-  keepOut(p);
+  const px = p.x, pz = p.z;
+  keepOut(p, jumped);
+  const ox = p.x - px, oz = p.z - pz, o = Math.hypot(ox, oz);
+  if (o > 1e-4) {
+    // What you walk into stops you.
+    const into = Math.min(0, (glide.x * ox + glide.z * oz) / o);
+    glide.x -= (into * ox) / o;
+    glide.z -= (into * oz) / o;
+  }
   if (!me.up && dt > 0) {
     // Your speed over the ground: walking, not a head turning; nor a jump ahead.
     const vx = (p.x - me.x) / dt, vz = (p.z - me.z) / dt, k = 1 - Math.exp(-dt * 9);
     if (Math.hypot(vx, vz) < 4) { me.vx += (vx - me.vx) * k; me.vz += (vz - me.vz) * k; }
   }
-  const jumped = me.up;
   me.x = p.x;
   me.z = p.z;
   const ground = here.ground.height(p.x, p.z);
   if (me.up) fall(dt, ground);
   else me.floor += (ground - me.floor) * (Math.abs(ground - me.floor) > 0.6 ? 1 : 1 - Math.exp(-dt * 8));
   p.y = me.floor + cam.realWorldHeight;
-  if (jumped && !me.up) me.vx = me.vz = 0;
   here.ground.centre(p.x, p.z);
   hands.left = hands.right = null;
+  const tracked = rig.xr.baseExperience.featuresManager.getEnabledFeature('xr-hand-tracking'), now = performance.now();
+  const worn = { left: null, right: null };
   for (const source of rig.xr.input.controllers) {
     const side = source.inputSource.handedness;
     if (side !== 'left' && side !== 'right') continue;
-    const node = source.grip ?? source.pointer, at = node.getAbsolutePosition();
+    const hand = source.inputSource.hand ? bare.read(side, tracked?.getHandByControllerId(source.uniqueId) ?? null, dt) : null;
+    if (source.inputSource.hand && !hand) continue;
+    const node = source.grip ?? source.pointer, at = hand ? hand.at : node.getAbsolutePosition();
     hands[side] = at;
     const track = was[side], turns = turned[side], q = (node.absoluteRotationQuaternion ?? Quaternion.Identity()).clone();
-    track.push([performance.now(), at.x, at.y, at.z]);
+    track.push([now, at.x, at.y, at.z]);
     turns.push(q);
     if (track.length > 12) { track.shift(); turns.shift(); }
     const mc = source.motionController;
@@ -319,17 +427,35 @@ function xrFrame(r, dt) {
       seenButtons.add(mc);
       for (const id of ['b-button', 'y-button']) mc.getComponent(id)?.onButtonStateChangedObservable.add((c) => { if (c.pressed && inXr()) hop(); });
     }
-    const grip = source.inputSource.hand ? (mc?.getComponent('xr-standard-trigger')?.value ?? 0) : (mc?.getComponent('xr-standard-squeeze')?.value ?? 0);
+    const grip = hand ? Math.max(mc?.getComponent('xr-standard-trigger')?.value ?? 0, hand.closed) : (mc?.getComponent('xr-standard-squeeze')?.value ?? 0);
+    if (!hand && mc?.rootMesh) mc.rootMesh.setEnabled(false);
+    feel(side, source, at, now, dt);
+    worn[side] = { grip: hand ? null : node, pointer: source.pointer, at: hand?.wrist, q: hand?.q, off: palms[side].off, closed: grip };
     const tight = grip > 0.6 || (shut[side] && grip > 0.3), closed = tight && !shut[side];
     shut[side] = tight;
     if (!rocks) continue;
     if (!rocks.held) {
-      // One you threw, lying within reach: close your hand on it.
-      if (closed && rocks.again(at, 0.24)) { holding = side; grasp = null; buzz(source, 0.4, 30); stage.render(); }
+      // Close your hand on one you threw, or on any stone lying in reach; or dig one out of the soil.
+      if (closed) {
+        let got = rocks.again(at, 0.2);
+        const stone = !got && here.things.lift(at.x, at.y, at.z, 0.14);
+        if (stone) got = rocks.take(here.things.pebble, at, 1, stone);
+        else if (!got && palms[side].what === 'soil') got = rocks.take(here.things.pebble, at, 0.45 + 0.4 * Math.random());
+        if (got) {
+          holding = side;
+          grasp = null;
+          against = false;
+          buzz(source, 0.4, 30);
+          sound.grab();
+          if (at.y < here.ground.height(at.x, at.z) + 0.3) dust.puff(at.x, here.ground.height(at.x, at.z) + 0.02, at.z, 1.2, [0, 0], 16);
+          stage.render();
+        }
+      }
     } else if (holding === 'open' && closed) {
       holding = side;
       grasp = null;
       buzz(source, 0.4, 30);
+      sound.grab();
     } else if (holding === side && !tight) {
       // Let go: it flies on as your hand was moving, and turning.
       const v = release(track), n = turns.length, o = Math.max(0, n - 5), w = new Vector3();
@@ -348,10 +474,35 @@ function xrFrame(r, dt) {
       const mesh = rocks.held.mesh;
       if (grasp?.side !== side) grasp = { side, turn: Quaternion.Inverse(q).multiply(mesh.rotationQuaternion) };
       q.multiplyToRef(grasp.turn, mesh.rotationQuaternion);
-      const met = rocks.carry(at, here.ground.height, here.things.hard);
-      if (met && !against) buzz(source, 0.5, 25);
-      against = met;
+      const stopped = rocks.carry(at, here.ground.height, here.things.hard);
+      if (stopped && !against) {
+        buzz(source, 0.5, 25);
+        sound.touch(met.what === 'soil' ? 'soil' : 'stone', palms[side].speed);
+      }
+      against = stopped;
+      // The glove stays on the rock.
+      mesh.position.subtractToRef(at, palms[side].off);
+      worn[side].closed = 0.7;
     }
+  }
+  for (const side of ['left', 'right']) {
+    if (!worn[side]) palms[side].speed = 0;
+    gloves?.wear(side, worn[side] && { ...worn[side], off: palms[side].off }, worn[side]?.closed ?? 0, dt);
+  }
+}
+
+/** A step: heard through the boot, and whatever small stone is under it is kicked on. */
+function tread([x, z, way], pace) {
+  sound.step(pace);
+  if (!rocks || pace < 0.5) return;
+  const stone = here.things.lift(x, here.ground.height(x, z) + 0.03, z, 0.07);
+  const loose = rocks.kicked(x, z);
+  if (stone) loose.push(rocks.make(here.things.pebble, null, 1, stone));
+  for (const r of loose) {
+    const a = way + (Math.random() - 0.5) * 0.9, s = pace * (0.7 + 0.5 * Math.random()) * Math.min(1.2, (R / r.r) ** 1.5);
+    r.v.set(Math.sin(a) * s, 0.35 * s, Math.cos(a) * s);
+    r.still = false;
+    r.calm = 0;
   }
 }
 
@@ -373,10 +524,12 @@ scene.onBeforeRenderObservable.add(() => {
       if (d) { dx += d[0]; dz += d[1]; }
     }
     const l = Math.hypot(dx, dz);
+    const speed = l > 0 && !going ? (keys.has('shift') ? 3 : 1.5) / l : 0, y = camera.rotation.y;
+    want.x = (Math.sin(y) * dz + Math.cos(y) * dx) * speed;
+    want.z = (Math.cos(y) * dz - Math.sin(y) * dx) * speed;
     if (!me.up) {
       // You weigh little, so your boots grip little: it takes a step or two to get going, and as many to stop.
-      const speed = l > 0 && !going ? (keys.has('shift') ? 3 : 1.5) / l : 0, y = camera.rotation.y;
-      const ax = (Math.sin(y) * dz + Math.cos(y) * dx) * speed - me.vx, az = (Math.cos(y) * dz - Math.sin(y) * dx) * speed - me.vz;
+      const ax = want.x - me.vx, az = want.z - me.vz;
       const a = Math.hypot(ax, az), most = PUSH * dt, k2 = a > most ? most / a : 1;
       me.vx += ax * k2;
       me.vz += az * k2;
@@ -396,7 +549,8 @@ scene.onBeforeRenderObservable.add(() => {
     if (rocks?.held) rocks.carry(before(), here.ground.height, here.things.hard);
   }
   // The machines' surfaces are got ready a little each frame, or at once when a rock is picked up.
-  here.things.hard.more(rocks?.held ? 12000 : 1200);
+  here.things.hard.more(rocks?.held ? 12000 : 3000);
+  here.things.flag?.step(dt);
   rocks?.step(dt, here.ground.height, here.things.hard);
   const cam = scene.activeCamera ?? camera;
   head.copyFrom(inXr() ? rig.camera.globalPosition : camera.position);
@@ -404,14 +558,21 @@ scene.onBeforeRenderObservable.add(() => {
   const yaw = Math.atan2(forward.x, forward.z);
   figure.pose(head, me.floor, yaw, inXr() ? hands : null, moving, dt);
   const trod = prints.step(head.x, head.z, yaw, !me.up);
+  const pace = Math.hypot(me.vx, me.vz);
+  sound.strain(dt, clamp(pace / 2.4 + (me.up ? 0.35 : 0), 0, 1), inXr() ? clamp((palms.left.speed + palms.right.speed) / 3, 0, 1) : 0);
+  if (trod) tread(trod, pace);
   if (trod) dust.puff(trod[0] + Math.sin(trod[2]) * 0.14, here.ground.height(trod[0], trod[1]) + 0.02, trod[1] + Math.cos(trod[2]) * 0.14, 1.5, [Math.sin(trod[2]) * 2, Math.cos(trod[2]) * 2], 8);
 
   // Your eyes open a little facing the Sun, where the ground is at its darkest.
   const sun = here.ground.site.sun;
   const toward = (forward.x * sun[0] + forward.z * sun[2]) / Math.hypot(sun[0], sun[2]);
-  const want = (PLACES[here.name].exposure ?? 2.2) * (1 + 0.85 * smooth(-0.2, 0.9, toward));
-  state.exposure += (want - state.exposure) * (1 - Math.exp(-dt * 2.2));
+  const open = (PLACES[here.name].exposure ?? 2.2) * (1 + 0.85 * smooth(-0.2, 0.9, toward));
+  state.exposure += (open - state.exposure) * (1 - Math.exp(-dt * 2.2));
   dust.step(dt, state.exposure);
+  if (gloves) {
+    gloves.material.setFloat('exposure', state.exposure);
+    gloves.dim(0.8);
+  }
   const { ground, things } = here, strays = rocks?.shade;
   for (const m of ground.materials) {
     m.setFloat('exposure', state.exposure);
@@ -439,9 +600,16 @@ async function begin() {
   state.step = first;
   stage.progress('The valley');
   const shapes = await Promise.all([0, 2, 5].map((k) => model(`stone${k}a`)));
-  rocks = createRocks(scene, shapes, (r, speed, soil) => { if (soil && speed > 0.4) dust.puff(r.p.x, here.ground.height(r.p.x, r.p.z) + 0.02, r.p.z, speed, [r.v.x, r.v.z], Math.min(70, 14 + speed * 14)); });
+  rocks = createRocks(scene, shapes, (r, speed, what) => {
+    if (what === 'cloth') here.things.flag?.push(r.v.x, r.v.z, 0.5);
+    if (what !== 'soil' || speed < 0.4) return;
+    dust.puff(r.p.x, here.ground.height(r.p.x, r.p.z) + 0.02, r.p.z, speed, [r.v.x, r.v.z], Math.min(70, 14 + speed * 14));
+    if (speed > 0.8) dents.add(r.p.x, r.p.z, r.r, speed);
+  });
+  createGloves(scene, `${import.meta.env.BASE_URL}models/glove.glb`).then((g) => { gloves = g; if (here) light(); }).catch((err) => console.warn('[taurus] no gloves', err));
   await arrive(STOPS[first]);
   seen = true;
+  sound.tune(STOPS[first].radio?.[0]);
 }
 stage.start(begin()).then(() => {
   rig = stage.rig;
@@ -451,7 +619,8 @@ stage.start(begin()).then(() => {
 });
 
 window.__vr = {
-  scene, engine, stage, state, camera, view, me, sky, places, go, hop, rock, dust,
+  scene, engine, stage, state, camera, view, me, sky, places, go, hop, rock, dust, sound, palms, glide, want, dents,
+  get gloves() { return gloves; },
   get rocks() { return rocks; },
   xrFrame,
   get here() { return here; },

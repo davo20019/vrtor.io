@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { G, R, carry, createHard, fly, knock, release } from '../src/physics.js';
+import { G, R, carry, createHard, fly, knock, release, createSwing, stop } from '../src/physics.js';
 
 const flat = () => 0;
 const rock = (p, v) => ({ p: { x: p[0], y: p[1], z: p[2] }, v: { x: v[0], y: v[1], z: v[2] }, w: { x: 0, y: 0, z: 0 }, still: false });
@@ -98,11 +98,31 @@ test('rocks thrown at Challenger hit it, never go through it, and come to rest',
     let hit = false;
     for (let t = 0; t < 1.6; t += 1 / 600) {
       const was = { ...b.p };
-      fly(b, 1 / 600, flat, h, (_, soil) => { if (!soil) hit = true; });
+      fly(b, 1 / 600, flat, h, (_, what) => { if (what !== 'soil') hit = true; });
       if (Math.hypot(b.p.x, b.p.z) < 5) assert.ok(!crosses(lm, was, b.p), `through it from ${a}, ${s} m/s`);
     }
     if (sure) assert.ok(hit, `missed from ${a}`);
     for (let t = 0; t < 90 && !b.still; t += 1 / 72) fly(b, 1 / 72, flat, h);
     assert.ok(b.still, `from ${a}, ${s} m/s: still going at ${JSON.stringify([b.p, b.v])}`);
   }
+});
+test('you can walk right up to Challenger, but not into it', () => {
+  const h = createHard([read('lm')]);
+  h.more();
+  let nearest = 9;
+  for (let a = 0; a < 360; a += 7) {
+    const x = Math.sin(a * Math.PI / 180), z = Math.cos(a * Math.PI / 180), p = { x: x * 8, z: z * 8 };
+    for (let t = 0; t < 8; t += 1 / 72) { p.x -= x * 1.4 / 72; p.z -= z * 1.4 / 72; stop(p, 0, 1.7, h); }
+    const d = Math.hypot(p.x, p.z);
+    nearest = Math.min(nearest, d);
+  }
+  assert.ok(nearest > 1.9, `got to ${nearest} m from its middle`);
+});
+test('a flag touched on the Moon swings slowly, and for a long time', () => {
+  const s = createSwing(1.63, 0.025, 0.3);
+  s.push(0.2);
+  let t = 0, first = 0, was = 0, late = 0;
+  for (; t < 30; t += 1 / 72) { s.step(1 / 72); if (!first && was > 0 && s.x <= 0) first = t; was = s.x; if (t > 20) late = Math.max(late, Math.abs(s.x)); }
+  assert.ok(Math.abs(first - Math.PI / 1.63) < 0.05, `half a swing in ${first} s`);
+  assert.ok(late > 0.03, `${late} m after 20 s`);
 });

@@ -2,7 +2,7 @@
 // Sun alone and by what the ground throws back. Models are made by assets-src/taurus (lm.py, props.py).
 import { Constants, DynamicTexture, Effect, FreeCamera, Camera, Matrix, Mesh, Quaternion, RenderTargetTexture, ShaderMaterial, Texture, Vector3, VertexData, Color4 } from '@babylonjs/core';
 import './light.js';
-import { createHard } from './physics.js';
+import { createHard, createSwing } from './physics.js';
 
 const BASE = import.meta.env.BASE_URL;
 const DEG = Math.PI / 180;
@@ -15,6 +15,9 @@ attribute vec4 color;
 attribute vec2 uv;
 #include<instancesDeclaration>
 uniform mat4 viewProjection;
+#ifdef CLOTH
+uniform vec2 sway;   // how far the hem swings about the rod, and the rod's end about the pole (m)
+#endif
 varying vec3 vP;
 varying vec3 vN;
 varying vec3 vO;
@@ -25,6 +28,7 @@ varying float vS;
 void main() {
   #include<instancesVertex>
   vec4 p = finalWorld * vec4(position, 1.0);
+
   vP = p.xyz;
   vN = normalize(mat3(finalWorld) * normal);
   vS = length(finalWorld[0].xyz);
@@ -32,6 +36,10 @@ void main() {
   vM = normal;
   vC = color;
   vUv = uv;
+  #ifdef CLOTH
+  // (Its shadows are drawn once, for where it hangs at rest: vP stays there.)
+  p.xyz += finalWorld[2].xyz * (sway.x * uv.y * (0.35 + 0.65 * uv.x) + sway.y * uv.x);
+  #endif
   gl_Position = viewProjection * p;
 }`;
 
@@ -280,7 +288,7 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
   function material(kind, defines, samplers = {}) {
     const m = new ShaderMaterial(`${name}-${kind}`, scene, { vertex: 'thing', fragment: 'thing' }, {
       attributes: ['position', 'normal', 'color', 'uv'],
-      uniforms: ['viewProjection', 'world', 'sunDir', 'exposure', 'cameraPosition', 'shadowMatrix', 'shadowSize', 'shadowOn', 'limbA', 'limbB', 'visitorOn', 'stray'],
+      uniforms: ['viewProjection', 'world', 'sunDir', 'exposure', 'cameraPosition', 'shadowMatrix', 'shadowSize', 'shadowOn', 'limbA', 'limbB', 'visitorOn', 'stray', 'sway'],
       samplers: ['shadowMap', ...Object.keys(samplers)],
       defines: defines.map((d) => `#define ${d}`),
     });
@@ -292,7 +300,7 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
   const made = material('made', ['GAIN 0.62']);
   const rock = material('rock', ['ROCK 1.6', 'GAIN 1.12', 'VISITOR_NEAR 0.2'], { rock: rockTex });
   const pebble = material('pebble', ['ROCK 1.5', 'GAIN 1.2', 'VISITOR_NEAR 0.2'], { rock: rockTex });
-  let clothMat = null, clothTex = null;
+  let clothMat = null, clothTex = null, flag = null;
 
   function put(data, id, mat, { x = 0, z = 0, y = null, yaw = 0, pitch = 0, roll = 0, scale = 1, cast = true, turn = null }) {
     const m = new Mesh(`${name}-${id}`, scene);
@@ -307,7 +315,7 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
     meshes.push(m);
     if (cast) casters.push(m);
     // What rocks can hit, if one could be thrown that far.
-    if (cast && Math.hypot(x, z) < 130) parts.push({ positions: data.positions, indices: data.indices, world: m.getWorldMatrix().m, stone: mat === rock });
+    if (cast && Math.hypot(x, z) < 130) parts.push({ positions: data.positions, indices: data.indices, world: m.getWorldMatrix().m, stone: mat === rock, cloth: mat === clothMat });
     return m;
   }
   await Promise.all(objects.map(async (o) => {
@@ -318,6 +326,16 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
       clothMat = material('cloth', ['CLOTH', 'GAIN 0.72'], { cloth: clothTex });
       const c = put(flagCloth(), 'cloth', clothMat, o);
       c.material.backFaceCulling = false;
+      // Touched, it swings like a pendulum: slowly, at the Moon's pull, and for a long time, with no air to stop it.
+      const hem = createSwing(1.63, 0.025, 0.3), rod = createSwing(8, 0.02, 0.05), n = [Math.sin(o.yaw * DEG), Math.cos(o.yaw * DEG)];
+      const set = () => clothMat.setVector2('sway', { x: hem.x, y: rod.x });
+      set();
+      flag = {
+        /** Something going at vx, vz (m/s) brushes it; `k`: how hard. */
+        push(vx, vz, k) { const v = (vx * n[0] + vz * n[1]) * k; hem.push(v); rod.push(v * 0.35); },
+        step(dt) { hem.step(dt); rod.step(dt); set(); },
+        get sway() { return [hem.x, rod.x]; },
+      };
       return;
     }
     if (o.kind === 'cables') {
@@ -353,23 +371,25 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
       turn = Quaternion.RotationYawPitchRoll(a, Math.atan((w[1] + w[3] - w[0] - w[2]) / 4.572), Math.atan((w[0] + w[1] - w[2] - w[3]) / 3.66));
     }
     put(data, o.model, o.rock ? rock : made, { ...o, turn, y: y + (o.lift ?? 0) });
-    if (o.round) solids.push([o.x, o.z, o.round]);
+    // Kept out of whole, until its own faces can be walked up to (`core`: what's certainly inside it).
+    if (o.round) solids.push([o.x, o.z, o.round, o.core ?? (o.rock ? o.round * 0.5 : o.model === 'rover' ? 0.5 : o.round * 0.6)]);
     // Its feet, where they stand out past the rest.
-    for (const [dx, dz] of o.legs ?? []) if (o.round) solids.push([o.x + dx, o.z + dz, 0.5]);
+    for (const [dx, dz] of o.legs ?? []) if (o.round) solids.push([o.x + dx, o.z + dz, 0.5, 0.15]);
   }));
 
   // ---- the stones strewn about: their shadows are baked into the ground
+  const loose = [];
   {
     const sizes = { a: [], b: [], c: [] };
     const near = (e, n, d) => { const r = Math.hypot(e, n); return d / Math.max(2, r - 14); };
     const rng = (i, k) => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
     site.stones.forEach(([e, n, d], i) => {
       const look = near(e, n, d);
-      if (d > 0.1) balls.push([e, height(e, n) + d * 0.12, n, d * 0.43]);
+      const ball = d > 0.1 ? balls.push([e, height(e, n) + d * 0.12, n, d * 0.43]) - 1 : -1;
       if (look < 0.0075 && d < 0.2) return;
       const lod = look > 0.2 && d > 0.3 ? 'a' : look > 0.04 ? 'b' : 'c';
-      (sizes[lod][i % 6] ??= []).push([e, n, d, i]);
-      if (d > 0.75) solids.push([e, n, d * 0.5]);
+      (sizes[lod][i % 6] ??= []).push([e, n, d, i, ball]);
+      if (d > 0.75) solids.push([e, n, d * 0.5, d * 0.3]);
     });
     await Promise.all(Object.entries(sizes).flatMap(([lod, kinds]) => kinds.map(async (list, k) => {
       if (!list?.length) return;
@@ -379,10 +399,12 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
       m.material = pebble;
       m.isPickable = false;
       const mats = new Float32Array(list.length * 16);
-      list.forEach(([e, n, d, i], q) => {
+      list.forEach(([e, n, d, i, ball], q) => {
         const turn = Quaternion.RotationYawPitchRoll(rng(i, 1) * 6.28, (rng(i, 2) - 0.5) * 0.7, (rng(i, 3) - 0.5) * 0.7);
         const s = d * 1.12;
-        Matrix.Compose(new Vector3(s * (0.9 + 0.3 * rng(i, 4)), s * (0.62 + 0.3 * rng(i, 5)), s), turn, new Vector3(e, height(e, n) + d * 0.12, n)).copyToArray(mats, q * 16);
+        const scale = new Vector3(s * (0.9 + 0.3 * rng(i, 4)), s * (0.62 + 0.3 * rng(i, 5)), s), at = new Vector3(e, height(e, n) + d * 0.12, n);
+        Matrix.Compose(scale, turn, at).copyToArray(mats, q * 16);
+        if (d < 0.19) loose.push({ data, at, scale, turn, r: d * 0.43, ball, hide() { mats.fill(0, q * 16, q * 16 + 15); m.thinInstanceSetBuffer('matrix', mats, 16, true); } });
       });
       m.thinInstanceSetBuffer('matrix', mats, 16, true);
       m.alwaysSelectAsActiveMesh = true;
@@ -431,8 +453,20 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
   }
   for (const m of [...materials, ...ground.materials]) if (!m.name.includes('-far')) shade(m);
 
+  const hard = createHard(parts, balls);
   return {
-    meshes, materials, solids, rock, pebble, map, cam, shade, hard: createHard(parts, balls),
+    meshes, materials, solids, rock, pebble, map, cam, shade, hard, loose,
+    get flag() { return flag; },
+    /** The stone lying within `reach` of a place that's small enough to pick up; it's taken from where it lay. */
+    lift(x, y, z, reach) {
+      let best = -1, near = reach;
+      loose.forEach((s, i) => { const d = Math.hypot(s.at.x - x, s.at.y - y, s.at.z - z) - s.r; if (d < near) { near = d; best = i; } });
+      if (best < 0) return null;
+      const [stone] = loose.splice(best, 1);
+      stone.hide();
+      if (stone.ball >= 0) hard.lift(stone.ball);
+      return stone;
+    },
     add(mesh) { meshes.push(mesh); },
     setEnabled(on) { for (const m of meshes) m.setEnabled(on); },
     dispose() {

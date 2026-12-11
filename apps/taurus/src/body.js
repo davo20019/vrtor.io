@@ -1,4 +1,4 @@
-// The visitor: the suited shadow they throw, the prints they leave, and the rocks they throw.
+// The visitor: the suited shadow they throw, the prints they leave, and the rocks they throw, with the dents those make.
 import { Matrix, Mesh, MeshBuilder, Quaternion, Vector3, VertexData } from '@babylonjs/core';
 import { LIMBS, STRAYS } from './light.js';
 import { R, carry, fly, knock } from './physics.js';
@@ -106,8 +106,43 @@ export function createPrints(scene) {
   };
 }
 
-const MOST = 24;
-/** The rocks you pick up and throw (physics.js moves them). `onHit(rock, speed, soil)` hears each knock. */
+const DENTS = 64;
+/** The dents rocks leave where they come down. */
+export function createDents(scene) {
+  const mesh = new Mesh('dents', scene), data = new VertexData();
+  data.positions = [-0.13, 0, -0.13, 0.13, 0, -0.13, 0.13, 0, 0.13, -0.13, 0, 0.13];
+  data.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+  data.indices = [0, 2, 1, 0, 3, 2];
+  data.applyToMesh(mesh);
+  mesh.isPickable = false;
+  mesh.alwaysSelectAsActiveMesh = true;
+  mesh.setEnabled(false);
+  const mats = new Float32Array(DENTS * 16), m = new Matrix();
+  let ground = null, count = 0;
+  return {
+    mesh,
+    use(g) {
+      ground = g;
+      count = 0;
+      mesh.material = g.dentMat;
+      mesh.setEnabled(false);
+    },
+    /** One at x, z, made by a rock of size r at `speed` (m/s). */
+    add(x, z, r, speed) {
+      const s = Math.min(1.5, (r / R) * (0.45 + 0.14 * speed)), a = Math.random() * 6.28, e = 0.12;
+      const n = new Vector3((ground.height(x - e, z) - ground.height(x + e, z)) / (2 * e), 1, (ground.height(x, z - e) - ground.height(x, z + e)) / (2 * e)).normalize();
+      const right = Vector3.Cross(n, new Vector3(Math.sin(a), 0, Math.cos(a))).normalize(), f = Vector3.Cross(right, n);
+      Matrix.FromValuesToRef(right.x * s, right.y * s, right.z * s, 0, n.x, n.y, n.z, 0, f.x * s, f.y * s, f.z * s, 0, x, ground.height(x, z) + 0.008, z, 1, m);
+      m.copyToArray(mats, (count++ % DENTS) * 16);
+      mesh.thinInstanceSetBuffer('matrix', mats, 16, false);
+      mesh.thinInstanceCount = Math.min(count, DENTS);
+      mesh.setEnabled(true);
+    },
+  };
+}
+
+const MOST = 32;
+/** The rocks you pick up and throw (physics.js moves them). `onHit(rock, speed, what)` hears each knock. */
 export function createRocks(scene, shape, onHit) {
   const rocks = [], shade = new Float32Array(STRAYS * 4), q = new Quaternion();
   let held = null, made = 0;
@@ -119,28 +154,36 @@ export function createRocks(scene, shape, onHit) {
     /** x, y, z and size of those that throw a shadow on the ground. */
     get shade() {
       shade.fill(0);
-      rocks.slice(-STRAYS).forEach((r, i) => shade.set([r.p.x, r.p.y, r.p.z, R], i * 4));
+      rocks.slice(-STRAYS).forEach((r, i) => shade.set([r.p.x, r.p.y, r.p.z, r.r], i * 4));
       return shade;
     },
-    /** A new one, in the hand at `at`. */
-    take(material, at) {
+    /** A new one, loose, at `at`. `size`: 1 is 12 cm long; `stone`: one of those strewn about (things.js), as it lay. */
+    make(material, at, size = 1, stone = null) {
       const mesh = new Mesh('rock', scene);
-      shape[made++ % shape.length].applyToMesh(mesh, false);
+      (stone?.data ?? shape[made++ % shape.length]).applyToMesh(mesh, false);
       mesh.material = material;
       mesh.isPickable = false;
-      mesh.scaling.set(0.12, 0.095, 0.11);
-      mesh.rotationQuaternion = Quaternion.RotationYawPitchRoll(1, 2, 0.5);
-      mesh.position.copyFrom(at);
-      held = { mesh, p: mesh.position, v: new Vector3(), w: new Vector3(), still: true, calm: 0 };
-      rocks.push(held);
+      if (stone) mesh.scaling.copyFrom(stone.scale);
+      else mesh.scaling.set(0.12 * size, 0.095 * size, 0.11 * size);
+      mesh.rotationQuaternion = stone?.turn.clone() ?? Quaternion.RotationYawPitchRoll(made, 2, 0.5);
+      mesh.position.copyFrom(stone?.at ?? at);
+      const rock = { mesh, p: mesh.position, v: new Vector3(), w: new Vector3(), r: stone?.r ?? R * size, still: true, calm: 0 };
+      rocks.push(rock);
       if (rocks.length > MOST) rocks.shift().mesh.dispose();
+      return rock;
+    },
+    /** A new one, in the hand at `at`. */
+    take(material, at, size = 1, stone = null) {
+      held = this.make(material, at, size, stone);
       return held;
     },
+    /** Loose ones a boot at x, z has caught. */
+    kicked(x, z) { return rocks.filter((r) => r !== held && r.still && Math.hypot(r.p.x - x, r.p.z - z) < 0.16 + r.r); },
     /** Takes up again one that's lying (or flying) within `reach` of `at`. */
     again(at, reach) {
       let best = null, near = reach;
       for (const r of rocks) {
-        const d = Vector3.Distance(r.p, at);
+        const d = Vector3.Distance(r.p, at) - r.r + R;
         if (r !== held && d < near) { best = r; near = d; }
       }
       if (!best || held) return null;
@@ -151,7 +194,7 @@ export function createRocks(scene, shape, onHit) {
       return best;
     },
     /** The one in the hand, moved to `to`; true where something's in its way. */
-    carry(to, height, hard) { return carry(held.p, to, height, hard); },
+    carry(to, height, hard) { return carry(held.p, to, height, hard, held.r); },
     /** Lets go, at v (m/s) and turning w (rad/s). */
     throw(v, w = null) {
       if (!held) return;
@@ -165,7 +208,7 @@ export function createRocks(scene, shape, onHit) {
     step(dt, height, hard) {
       for (const r of rocks) {
         if (r === held || r.still) continue;
-        fly(r, dt, height, hard, (speed, soil) => onHit?.(r, speed, soil));
+        fly(r, dt, height, hard, (speed, what) => onHit?.(r, speed, what));
         for (const o of rocks) if (o !== r && o !== held) knock(r, o);
         const l = r.w.length();
         if (l > 0.01) {

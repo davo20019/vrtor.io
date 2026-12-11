@@ -64,7 +64,13 @@ uniform sampler2D soilMap;
 uniform vec3 soilAt;
 #endif
 vec2 spot(vec2 p, float half_) { return vec2(p.x, -p.y) / (2.0 * half_) + 0.5; }
-#ifdef PRINT
+#ifdef DENT
+// Where a rock came down: a small round pit with a raised rim, 10 cm across.
+float tread(vec2 p) {
+  float q = length(p) / 0.05 * (1.0 + 0.05 * sin(p.x * 90.0) + 0.05 * sin(p.y * 70.0 + 1.0));
+  return q < 1.0 ? -0.013 + 0.018 * q * q : 0.005 * exp(-(q - 1.0) * 3.5);
+}
+#elif defined(PRINT)
 // A lunar overshoe's print, 34 cm long: the heights of the soil in and round it.
 float tread(vec2 p) {
   float wd = 0.072 - 0.016 * clamp(-(p.y + 0.02) / 0.1, 0.0, 1.0) + 0.006 * clamp((p.y - 0.05) / 0.1, 0.0, 1.0);
@@ -199,7 +205,7 @@ export async function loadGround(scene, name) {
       uniforms: [...COMMON, ...(kind.startsWith('far') ? [] : LIT), ...uniforms],
       samplers: [...Object.keys(samplers), ...(kind.startsWith('far') ? [] : ['shadowMap'])],
       defines: defines.map((d) => `#define ${d}`),
-      needAlphaBlending: kind === 'print',
+      needAlphaBlending: kind === 'print' || kind === 'dent',
     });
     for (const [k, t] of Object.entries(samplers)) m.setTexture(k, t);
     m.backFaceCulling = false;
@@ -212,6 +218,9 @@ export async function loadGround(scene, name) {
   const printMat = material('print', ['NEAR', 'PRINT'], base4);
   printMat.zOffset = -2;
   printMat.zOffsetUnits = -2;
+  const dentMat = material('dent', ['NEAR', 'PRINT', 'DENT'], base4);
+  dentMat.zOffset = -2;
+  dentMat.zOffsetUnits = -2;
   const soilMat = site.soil ? material('soil', ['NEAR', 'SOILMAP'], { ...base4, soilMap }, ['soilAt']) : null;
   if (soilMat) {
     soilMat.setVector3('soilAt', new Vector3(...site.soil));
@@ -420,7 +429,7 @@ export async function loadGround(scene, name) {
   }
 
   return {
-    name, site, height, centre, materials, meshes, printMat, textures,
+    name, site, height, centre, materials, meshes, printMat, dentMat, textures,
     setEnabled(on) { for (const m of meshes) m.setEnabled(on); },
     dispose() {
       for (const m of meshes) m.dispose();
