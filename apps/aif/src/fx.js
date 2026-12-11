@@ -2,6 +2,7 @@
 // cells (hundreds of small solids in one draw call), word stars, and soft glows. All unlit and all
 // cheap: a headset draws each of these once, however many there are.
 import { Constants, DynamicTexture, Matrix, Mesh, MeshBuilder, Quaternion, ShaderMaterial, Vector3, VertexData } from '@babylonjs/core';
+import { TEXTURE_SPREAD } from '@vrtor/xr-shell';
 import { BODY, rgb } from './theme.js';
 
 const uniforms = ['world', 'view', 'projection', 'viewProjection'];
@@ -220,15 +221,28 @@ export const cellSource = (scene, name) => MeshBuilder.CreateBox(name, { size: 1
 
 // ---------------------------------------------------------------- word stars and soft glows
 
+/**
+ * Read a word's letters this much softer (a scale on their footprint, a mipmap level in all in a headset): strokes
+ * thinner than a pixel sparkle as the head moves (0.93% of the start view to 0.15%). The 1.3 in the shader gives back
+ * the brightness the softer letters lose.
+ */
+const WORD_SPREAD = 2 ** 0.5;
+
 const STAR_V = `precision highp float; attribute vec3 position; attribute vec2 uv; attribute vec4 spot, cell, tint; uniform mat4 view, projection; uniform vec2 shape; varying vec2 vUv; varying vec4 vTint;
 void main() { vec4 p = view * vec4(spot.xyz, 1.); p.xy += position.xy * shape * spot.w; vUv = cell.xy + uv * cell.zw; vTint = tint; gl_Position = projection * p; }`;
 const STAR_F = `precision highp float; varying vec2 vUv; varying vec4 vTint; uniform sampler2D tex;
-void main() { float a = texture2D(tex, vUv).r; gl_FragColor = vec4(vTint.rgb * a * vTint.a, a * vTint.a); }`;
+void main() {
+#ifdef WORDS
+  float a = min(1., 1.3 * textureGrad(tex, vUv, dFdx(vUv) * ${(TEXTURE_SPREAD * WORD_SPREAD).toFixed(3)}, dFdy(vUv) * ${(TEXTURE_SPREAD * WORD_SPREAD).toFixed(3)}).r);
+#else
+  float a = texture2D(tex, vUv).r;
+#endif
+  gl_FragColor = vec4(vTint.rgb * a * vTint.a, a * vTint.a); }`;
 
 /** Up to `max` pictures that always face you, each a cell of `tex`. at(i, pos, size), paint(i, rgb, alpha), cell(i, [u, v, w, h]). */
-export function createSprites(scene, name, tex, max, { aspect = 1, add = true } = {}) {
+export function createSprites(scene, name, tex, max, { aspect = 1, add = true, words = false } = {}) {
   const mesh = MeshBuilder.CreatePlane(name, { size: 1 }, scene);
-  const m = new ShaderMaterial(name, scene, { vertexSource: STAR_V, fragmentSource: STAR_F }, { attributes: ['position', 'uv', 'spot', 'cell', 'tint'], uniforms: [...uniforms, 'shape'], samplers: ['tex'], needAlphaBlending: true });
+  const m = new ShaderMaterial(name, scene, { vertexSource: STAR_V, fragmentSource: STAR_F }, { attributes: ['position', 'uv', 'spot', 'cell', 'tint'], uniforms: [...uniforms, 'shape'], samplers: ['tex'], needAlphaBlending: true, defines: words ? ['#define WORDS'] : [] });
   m.setTexture('tex', tex);
   m.setVector2('shape', { x: aspect, y: 1 });
   m.alphaMode = add ? Constants.ALPHA_ADD : Constants.ALPHA_PREMULTIPLIED;

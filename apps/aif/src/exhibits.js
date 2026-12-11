@@ -163,7 +163,7 @@ export function createStars(scene, mind) {
   const n = words.length;
   const dots = createSprites(scene, 'stars', glowTexture(scene), n);
   const atlas = wordAtlas(scene, words);
-  const names = createSprites(scene, 'star-names', atlas.tex, n, { aspect: atlas.aspect });
+  const names = createSprites(scene, 'star-names', atlas.tex, n, { aspect: atlas.aspect, words: true });
   const links = createThreads(scene, 'star-links', 8);
   const tints = words.map((w, i) => rgb(KINDS[kinds[i]][1]));
   words.forEach((_, i) => names.cell(i, atlas.cell(i)));
