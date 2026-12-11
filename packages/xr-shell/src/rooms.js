@@ -49,6 +49,7 @@ export const ROOMS = [
   { code: 'spc', name: 'Mars', group: 'gone' },
   { code: 'uni', name: 'The universe', group: 'gone' },
   { code: 'dino', name: 'Dinosaurs', group: 'gone' },
+  { code: 'taurus', name: 'Apollo 17', group: 'gone' },
   { code: 'jump', name: 'Parachute', group: 'risky' },
   { code: 'cyb', name: 'Cybertruck', group: 'risky' },
   { code: 'rds', name: 'Roadster', group: 'risky' },
