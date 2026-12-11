@@ -394,7 +394,7 @@ stage.start((async () => {
 });
 engine.runRenderLoop(() => scene.render());
 
-if (import.meta.env.DEV) {
+{
   window.__vr = {
     scene, engine, stage, walker, land, look, air, names, sky, STOPS, PLACES, START,
     stop: travel, go, visit, setHour,
