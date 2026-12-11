@@ -157,7 +157,9 @@ void main() {
   float fine = macro.b;
   float edge = (macro.b - 0.5) * 0.45 + (n.y - 0.7) * 0.10;
 #endif
-  snowy = smoothstep(0.34, 0.50, lum + edge * fade);
+  // the snow's edge never sharper than about a pixel and a half: a harder one far off sparkles as the head moves
+  float snowAt = lum + edge * fade, snowSoft = max(0.08, 0.75 * fwidth(snowAt));
+  snowy = smoothstep(0.42 - snowSoft, 0.42 + snowSoft, snowAt);
   vec3 rock = rockTint * (0.60 + 0.80 * fine) * (0.80 + 0.40 * macro.b);
 #if DETAIL > 1 && !defined(STONY)
   // the limestone's beds, tipped gently north; and the Yellow Band through Everest, a little above 8,200 m
