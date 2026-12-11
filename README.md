@@ -24,6 +24,7 @@ visitors can see and talk to each other ([Visitors](docs/visitors.md)).
 | [`fly`](https://vrtor.io/fly) | Wright Flyer | The 1903 Flyer at Kill Devil Hills, from the Smithsonian's scan |
 | [`rms`](https://vrtor.io/rms) | Titanic | The ship at real size on the night she sank, her Grand Staircase, and the wreck |
 | [`iss`](https://vrtor.io/iss) | Spacewalk | Outside the International Space Station at real size, hand over hand, above the real Earth ([notes](assets-src/iss/spec.md)) |
+| [`peak`](https://vrtor.io/peak) | The summit of Everest | The summit of Everest and four places round it, on measured terrain, from dawn to sunset ([notes](assets-src/peak/spec.md)) |
 | [`dino`](https://vrtor.io/dino) | Dinosaurs | A Triceratops and a woolly mammoth at real size, from the Smithsonian's scans, as bones and as they may have looked ([notes](assets-src/dino/spec.md)) |
 | [`uni`](https://vrtor.io/uni) | The universe | From the nearest stars to the first light, through 1.76 million galaxies and quasars where DESI measured them ([notes](assets-src/uni/spec.md)) |
 | [`deep`](https://vrtor.io/deep) | Deep sea | Down through the Pacific to a whale's skeleton, a black smoker and the Octopus Garden, from MBARI's seafloor scans ([notes](assets-src/deep/spec.md)) |

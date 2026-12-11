@@ -29,6 +29,7 @@ overview.
 | Around the Moon | [apps/moon/public/CREDITS.md](apps/moon/public/CREDITS.md) |
 | Black hole | [apps/hole/public/CREDITS.md](apps/hole/public/CREDITS.md) |
 | The Solar System | [apps/sol/public/CREDITS.md](apps/sol/public/CREDITS.md) |
+| The summit of Everest | [apps/peak/public/CREDITS.md](apps/peak/public/CREDITS.md) |
 | Dinosaurs | [apps/dino/public/CREDITS.md](apps/dino/public/CREDITS.md) |
 | The universe | [apps/uni/public/CREDITS.md](apps/uni/public/CREDITS.md) |
 | Deep sea | [apps/deep/public/CREDITS.md](apps/deep/public/CREDITS.md) |
@@ -55,7 +56,8 @@ The Terracotta Army's armoured body (th1ng) and face (pixelmitherer), both scans
 Machu Picchu model; the Taj Mahal's cenotaph photograph (Wellcome Collection); "EC135" by NG; the Cafe-Misti and
 Keynote hall venues; Solar System Scope's Saturn, Venus, Neptune and cloud maps; Sentinel-2 cloudless 2016 imagery by EOX.
 MBARI's scans of the Octopus Garden, a whale fall and its robot (deep sea); the Colossi of Memnon scan by INSIGHT (total eclipse); DESI Data Release 1, Cosmicflows-4, the
-Hunt and Reffert star clusters and galaxy photographs by ESO and ESA/Hubble (the universe).
+Hunt and Reffert star clusters and galaxy photographs by ESO and ESA/Hubble (the universe);
+Etienne Berthier's Pléiades map of Everest's heights (© CNES 2017, distribution Airbus DS).
 
 **CC BY-SA 4.0**: attribution, and adaptations must use the same licence.
 The HYG star catalogue (the universe); Michelangelo's David (Scan the World); some of the Sistine Chapel's photographs (SZ Romtour and others); The University of Pisa orca and dolphin scans and the orca card image; Z-Anatomy and Wikipedia text
@@ -66,7 +68,8 @@ from photographs by Biswarup Ganguly, Dey.sandip and Rob Pinion.
 
 **Copernicus**: the relief round the Great Pyramid (WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence
 and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA) and its ground (contains
-modified Copernicus Sentinel data 2026); attribution required.
+modified Copernicus Sentinel data 2026); Everest's far mountains (Copernicus DEM GLO-30, the same notice) and colours
+(contains modified Copernicus Sentinel data 2023 to 2025); attribution required.
 
 **CC BY-SA 3.0**: the refectory's left wall in the Last Supper (a photograph on Wikimedia Commons).
 

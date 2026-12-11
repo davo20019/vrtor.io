@@ -52,6 +52,7 @@ export const ROOMS = [
   { code: 'jump', name: 'Parachute', group: 'risky' },
   { code: 'cyb', name: 'Cybertruck', group: 'risky' },
   { code: 'rds', name: 'Roadster', group: 'risky' },
+  { code: 'peak', name: 'Everest', group: 'risky' },
   { code: 'aif', name: 'AI foundations', group: 'home' },
   { code: 'snd', name: 'Sound Lab', group: 'home' },
 ];
