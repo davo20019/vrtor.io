@@ -65,10 +65,10 @@ function content() {
     return {
       kicker: "World wonders · 01",
       title: "Symmetry in stone",
-      body: "Explore the Taj Mahal’s exterior in 3D. Find its mirror line, recognize its arches and towers, and test what you learn.",
+      body: "The whole Taj Mahal at its true size: the garden, the tomb and the hall inside it. Find its mirror line, its arches and its towers, and test what you learn.",
       fact: inXr()
         ? controls
-        : "A 17th-century Mughal mausoleum in Agra, India. Exterior reconstruction; approximate scale.",
+        : "A 17th-century Mughal tomb in Agra, India. Built from its survey, with its marble and inlay from photographs.",
       actions: [
         action("Explore", close),
         action("Start lesson", () => go(0), true),
@@ -284,11 +284,11 @@ async function start() {
   );
   scene = world.scene;
   camera = new ArcRotateCamera("orbit", 0, 1, 120, V(0, 20, 0), scene);
-  camera.setPosition(V(76, 42, -116));
+  camera.setPosition(V(88, 46, -150));
   camera.minZ = 0.15;
-  camera.maxZ = 1600;
-  camera.lowerRadiusLimit = 5;
-  camera.upperRadiusLimit = 220;
+  camera.maxZ = 3200;
+  camera.lowerRadiusLimit = 2;
+  camera.upperRadiusLimit = 420;
   camera.lowerBetaLimit = 0.12;
   camera.upperBetaLimit = 2.7;
   camera.wheelDeltaPercentage = 0.012;
@@ -316,12 +316,13 @@ async function start() {
     if (await xrSupported())
       rig = await createXr(scene, {
         floorMeshes: world.floors,
-        start: { position: V(5.5, 0, -105), lookAt: V(0, 22, 0) },
+        start: { position: VIEWS[0].stand, lookAt: VIEWS[0].at },
       });
   } catch (e) {
     console.warn("[taj] VR unavailable", e);
   }
   if (rig) {
+    rig.camera.maxZ = 3200; // past the sky
     ui.vr.hidden = false;
     document.body.classList.add("xr-ready");
     for (const p of panel.panels) rig.mirrorPanel(p, { interactive: true });
@@ -343,8 +344,8 @@ async function start() {
     // The viewpoints, named out where they are.
     createSignposts(scene, rig, {
       shown: () => panel.visible,
-      list: () => ["Down the long pool", "The great door", "Under a minaret", "Beside the water"].map((name, i) => ({
-        id: i, name, at: VIEWS[i].stand, go: () => { if (lesson >= 0) lesson = -1; travel(i).then(render); },
+      list: () => VIEWS.map(({ name, stand }, i) => ({
+        id: i, name, at: stand, go: () => { if (lesson >= 0) lesson = -1; travel(i).then(render); },
       })),
     });
     createMenuControls(scene, rig, panel, {
@@ -356,7 +357,11 @@ async function start() {
     });
   }
   scene.onBeforeRenderObservable.add(() => {
-    if (!flight || inXr()) return;
+    if (inXr()) return;
+    // Never under the ground: the reflection in the water is down there.
+    const low = (0.8 - camera.target.y) / camera.radius;
+    if (Math.cos(camera.beta) < low && low < 1) camera.beta = Math.acos(low);
+    if (!flight) return;
     const k = Math.min(1, engine.getDeltaTime() / 180);
     Vector3.LerpToRef(camera.target, flight.target, k, camera.target);
     const da = Math.atan2(
@@ -383,6 +388,7 @@ async function start() {
     scene,
     world,
     panel,
+    travel,
     get state() {
       return { lesson, phase, score, view, study };
     },

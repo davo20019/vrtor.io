@@ -24,7 +24,19 @@ Copyright (c) Microsoft Corporation. Licensed under the MIT License.
 
 ## Taj Mahal
 
-- **Taj Mahal 3D Model** by **Dinendra Neyo (@NeyoZ)** — [original model](https://sketchfab.com/3d-models/taj-mahal-3d-model-1eb09052f6cd421caeaa6cb3204cb15d), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Served at `/taj/models/taj-mahal.glb`. Changes: hierarchy baked, square plinth normalized to approximately 95.4 metres, full geometry compressed with Draco (16-bit positions, 12-bit normals), placeholder colors replaced with marble and metal materials. No mesh decimation: all 409,419 triangles in the downloaded GLB are retained. Source is an artistic reconstruction, not a measured survey. Garden approach and educational overlays authored by VRtor.
+- **The model** (`/taj/models/taj.glb`) is VRtor's own, built from published survey sizes and measured photographs (`assets-src/taj/spec.md`).
+- **Its stone** (`/taj/tex/`) is cut from photographs on Wikimedia Commons, evened out in light and colour, and drawn where there was none:
+  - the great arch: inscription, inlay, recess and door: [Southern Portal - Taj Mahal - Agra 2014-05-14 3793.JPG](https://commons.wikimedia.org/wiki/File:Southern_Portal_-_Taj_Mahal_-_Agra_2014-05-14_3793.JPG) by Biswarup Ganguly, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+  - the side bays: [Section of Taj Mahal -Original Version.jpg](https://commons.wikimedia.org/wiki/File:Section_of_Taj_Mahal_-Original_Version.jpg) by Dey.sandip, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+  - the parapet: [Taj Mahal reflective tiles in normal exposure.JPG](https://commons.wikimedia.org/wiki/File:Taj_Mahal_reflective_tiles_in_normal_exposure.JPG) by Rob Pinion, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+  - the bands round the tomb's base: [Marble Relief Dado - Taj Mahal - Agra 2014-05-14 3917.JPG](https://commons.wikimedia.org/wiki/File:Marble_Relief_Dado_-_Taj_Mahal_-_Agra_2014-05-14_3917.JPG) by Biswarup Ganguly, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+  - inlaid borders: [Taj Mahal detail-1.jpg](https://commons.wikimedia.org/wiki/File:Taj_Mahal_detail-1.jpg) by David Castor, public domain
+  - the flower reliefs: [Taj Mahal (22825225087).jpg](https://commons.wikimedia.org/wiki/File:Taj_Mahal_%2822825225087%29.jpg) by Gary Todd, [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+  - the inlay over the hall arches: [Taj Mahal Main Marble Spandrel.svg](https://commons.wikimedia.org/wiki/File:Taj_Mahal_Main_Marble_Spandrel.svg) by Nina Garman, public domain
+  - the cenotaphs: [Detail of the tomb in the Taj Mahal, Agra Wellcome V0046068.jpg](https://commons.wikimedia.org/wiki/File:Detail_of_the_tomb_in_the_Taj_Mahal%2C_Agra_Wellcome_V0046068.jpg) by Wellcome Collection, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  - the marble screen: [The Screen Enclosing the Sarcophagi in the Interior of the Taj, 28193801.jpg](https://commons.wikimedia.org/wiki/File:The_Screen_Enclosing_the_Sarcophagi_in_the_Interior_of_the_Taj%2C_28193801.jpg) by 19th-century photograph, public domain
+  - the mosque and its twin: [Taj Mahal mosque-1.jpg](https://commons.wikimedia.org/wiki/File:Taj_Mahal_mosque-1.jpg) by David Castor, public domain
+  - the great gate: [Taj Mahal gate-2.jpg](https://commons.wikimedia.org/wiki/File:Taj_Mahal_gate-2.jpg) by David Castor, public domain
 - **Draco decoders** — Google Draco, Apache 2.0, copied from the existing Space experience. See [Draco license](https://github.com/google/draco/blob/main/LICENSE).
 - Educational references: [UNESCO Taj Mahal](https://whc.unesco.org/en/list/252/), [official architecture](https://tajmahal.gov.in/architecture.aspx), [official exteriors](https://tajmahal.gov.in/the-taj-exteriors.aspx), [official outlying buildings](https://tajmahal.gov.in/outlying-building.aspx).
 

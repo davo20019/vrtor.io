@@ -12,7 +12,7 @@ overview.
 
 | Subject | Credits |
 |---|---|
-| Catalog, avatars, Space, Taj Mahal, Machu Picchu, card images | [apps/home/public/assets/CREDITS.md](apps/home/public/assets/CREDITS.md) |
+| Catalog, avatars, Space, Taj Mahal, Machu Picchu, card images | [apps/home/public/assets/CREDITS.md](apps/home/public/assets/CREDITS.md); the Taj also [assets-src/taj/refs/SOURCES.md](assets-src/taj/refs/SOURCES.md) |
 | Machu Picchu | [apps/mpc/public/models/CREDITS.md](apps/mpc/public/models/CREDITS.md), [SITE-CREDITS.md](apps/mpc/public/models/SITE-CREDITS.md) |
 | Apollo 11 | [apps/apo/public/models/CREDITS.md](apps/apo/public/models/CREDITS.md) |
 | Wright Flyer | [apps/fly/public/models/CREDITS.md](apps/fly/public/models/CREDITS.md) |
@@ -51,7 +51,7 @@ alongside).
 
 **CC BY 4.0**: reuse with attribution.
 The Terracotta Army's armoured body (th1ng) and face (pixelmitherer), both scans from Sketchfab; HHMI Janelia's OpenOrganelle scan of a macrophage (the cell); BodyParts3D (human body, heart, the head in the Sound Lab); the Rodero et al. average-heart CT; the real heart (Human Organ Atlas, donor LADAF-2021-17, doi:10.15151/ESRF-DC-1634390196); Ministerio de Cultura Perú's
-Machu Picchu model; the Taj Mahal model by Dinendra Neyo; "EC135" by NG; the Cafe-Misti and
+Machu Picchu model; the Taj Mahal's cenotaph photograph (Wellcome Collection); "EC135" by NG; the Cafe-Misti and
 Keynote hall venues; Solar System Scope's Saturn, Venus, Neptune and cloud maps; Sentinel-2 cloudless 2016 imagery by EOX.
 MBARI's scans of the Octopus Garden, a whale fall and its robot (deep sea); the Colossi of Memnon scan by INSIGHT (total eclipse); DESI Data Release 1, Cosmicflows-4, the
 Hunt and Reffert star clusters and galaxy photographs by ESO and ESA/Hubble (the universe).
@@ -60,7 +60,8 @@ Hunt and Reffert star clusters and galaxy photographs by ESO and ESA/Hubble (the
 The HYG star catalogue (the universe); Michelangelo's David (Scan the World); some of the Sistine Chapel's photographs (SZ Romtour and others); The University of Pisa orca and dolphin scans and the orca card image; Z-Anatomy and Wikipedia text
 in the human body.
 
-**CC BY 3.0**: the photograph of the gables over the Great Pyramid's entrance, by Olaf Tausch.
+**CC BY 3.0**: the photograph of the gables over the Great Pyramid's entrance, by Olaf Tausch; the Taj Mahal's marble,
+from photographs by Biswarup Ganguly, Dey.sandip and Rob Pinion.
 
 **Copernicus**: the relief round the Great Pyramid (WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence
 and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA) and its ground (contains

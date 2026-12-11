@@ -7,7 +7,7 @@ export const LESSONS = [
     choices: ["Central dome", "A minaret", "Plinth edge"],
     answer: 0,
     why: "The central dome and great entrance align with the garden’s main axis. The towers and smaller pavilions form corresponding pairs.",
-    fact: "Symmetry is a major organizing idea of this Mughal complex.",
+    fact: "Even the red mosque on the left has a twin on the right, built to balance it.",
   },
   {
     title: "Read the entrance",
@@ -17,7 +17,7 @@ export const LESSONS = [
     choices: ["A minaret", "A pishtaq", "A chhatri"],
     answer: 1,
     why: "A pishtaq is the tall arched portal. A minaret is a tower; a chhatri is a small domed pavilion.",
-    fact: "The arched recesses repeat around the mausoleum.",
+    fact: "All four sides have one. The writing round this arch is from the Quran, set in black stone.",
   },
   {
     title: "Look up at the towers",
@@ -27,7 +27,7 @@ export const LESSONS = [
     choices: ["Two", "Four", "Six"],
     answer: 1,
     why: "Four minarets stand at the corners of the terrace, balancing the central mausoleum.",
-    fact: "The official site describes the minarets as about 137 feet tall.",
+    fact: "Each one rises 43 meters, or 141 feet, above the platform.",
   },
   {
     title: "Compare the domes",

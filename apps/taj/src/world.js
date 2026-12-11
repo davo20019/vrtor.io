@@ -1,282 +1,510 @@
+// The Taj Mahal complex, at its measured size. The model (assets-src/taj/build.py) holds the stone; its textures are
+// put on here by material name, and the garden's trees, the water, the sky and the light are made here.
+// Metres: x east, y up, z north, the tomb's centre over the origin, the garden's ground at y 0.
 import {
-  Color3,
-  Color4,
-  DirectionalLight,
-  DracoDecoder,
-  DynamicTexture,
-  HemisphericLight,
-  ImageProcessingConfiguration,
-  LoadAssetContainerAsync,
-  Mesh,
-  MeshBuilder,
-  PBRMaterial,
-  ReflectionProbe,
-  RenderTargetTexture,
-  Scene,
-  ShadowGenerator,
-  StandardMaterial,
-  Texture,
-  Vector3,
+  Color3, Color4, DirectionalLight, DracoDecoder, DynamicTexture, HemisphericLight, ImageProcessingConfiguration,
+  LoadAssetContainerAsync, Matrix, Mesh, MeshBuilder, PBRMaterial, Quaternion, ReflectionProbe, RenderTargetTexture, Scene,
+  ShadowGenerator, StandardMaterial, Texture, TransformNode, Vector3, VertexBuffer,
 } from "@babylonjs/core";
 import { createSoftLines } from "@vrtor/xr-shell";
 import "@babylonjs/loaders/glTF";
+
 const BASE = import.meta.env.BASE_URL;
 DracoDecoder.DefaultConfiguration = {
   wasmUrl: `${BASE}draco/draco_wasm_wrapper_gltf.js`,
   wasmBinaryUrl: `${BASE}draco/draco_decoder_gltf.wasm`,
   fallbackUrl: `${BASE}draco/draco_decoder_gltf.js`,
 };
-export const TERRACE_Y = 5.93;
 export const V = (x, y, z) => new Vector3(x, y, z);
+/** The riverside terrace, the marble plinth's floor, and the floor inside the tomb, above the garden. */
+export const TERRACE_Y = 1.2;
+export const PLINTH_Y = 6.9;
+export const HALL_Y = 7.85;
+const POOL_Z = -205; // the marble tank in the middle of the garden
+const WATER_Y = -0.14;
+
+// The first four are the lessons' (lesson.js).
 export const VIEWS = [
-  { stand: V(0, 0, -105), at: V(0, 22, 0) },
-  { stand: V(0, TERRACE_Y, -36), at: V(0, 16, -22) },
-  { stand: V(-35, TERRACE_Y, -32), at: V(-43, 25, -43) },
-  { stand: V(5.5, 0, -85), at: V(0, 37, 0) },
+  { name: "Down the long pool", stand: V(0, 1.1, POOL_Z + 8.6), at: V(0, 26, 0) },
+  { name: "The great door", stand: V(0, PLINTH_Y, -45), at: V(0, PLINTH_Y + 11, -28) },
+  { name: "Under a minaret", stand: V(-37, PLINTH_Y, -36), at: V(-47.7, PLINTH_Y + 24, -47.7) },
+  { name: "Beside the water", stand: V(4.7, 0, -112), at: V(0, 40, 0) },
+  { name: "Inside the tomb", stand: V(0, HALL_Y, -7.4), at: V(0, HALL_Y + 1.5, 0) },
+  { name: "At the great gate", stand: V(0, 0, -345), at: V(0, 24, 0) },
+  { name: "The mosque", stand: V(-86, TERRACE_Y, -14), at: V(-127, 11, 0) },
 ];
+
+const PHOTO = { pish: 0.66, bay: 0.62, mosque: 0.9, gate: 0.9 };
+const STONE = { hall: 0.5, marble: 0.5, mortar: 0.55, floor: 0.6, sand: 0.9, pave: 0.9, grass: 1, trim: 0.55, panels: 0.55 };
+const PLAIN = {
+  metal: { color: "#a27b35", metallic: 0.7, roughness: 0.38 },
+  dark: { color: "#14110f", metallic: 0, roughness: 1 },
+};
 
 export async function buildWorld(engine, onProgress) {
   const scene = new Scene(engine);
-  scene.clearColor = new Color4(0.69, 0.8, 0.88, 1);
+  scene.clearColor = new Color4(0.75, 0.84, 0.9, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
-  scene.fogDensity = 0.00085;
-  scene.fogColor = Color3.FromHexString("#c4d4dc");
+  scene.fogDensity = 0.0008;
+  scene.fogColor = Color3.FromHexString("#cfdbe2").toLinearSpace();
   const ip = scene.imageProcessingConfiguration;
   ip.toneMappingEnabled = true;
-  ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-  ip.exposure = 0.95;
+  ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_KHR_PBR_NEUTRAL;
+  ip.exposure = 1;
   const anisotropy = Math.min(16, engine.getCaps().maxAnisotropy || 4);
-  scene.onNewTextureAddedObservable.add(
-    (t) => (t.anisotropicFilteringLevel = anisotropy),
-  );
-  scene.onNewMeshAddedObservable.add((m) => {
-    if (m.name !== "sky") m.renderingGroupId = 1;
+  scene.onNewTextureAddedObservable.add((t) => (t.anisotropicFilteringLevel = anisotropy));
+  const { sky } = makeSky(scene);
+
+  // ---- light
+  const hemi = new HemisphericLight("sky-light", V(0, 1, 0), scene);
+  hemi.groundColor = Color3.FromHexString("#a89882");
+  const sun = new DirectionalLight("sun", V(-0.65, -1, 0.35).normalize(), scene);
+  sun.position = V(100, 140, -70);
+  sun.autoCalcShadowZBounds = true;
+  // The reflection in the water is a second Taj under the ground, lit by a sun shining up.
+  const sunBelow = new DirectionalLight("sun-below", V(0, 1, 0), scene);
+  const hemiBelow = new HemisphericLight("sky-below", V(0, -1, 0), scene);
+  hemiBelow.groundColor = hemi.groundColor;
+  const shadows = new ShadowGenerator(4096, sun);
+  shadows.usePercentageCloserFiltering = true;
+  shadows.filteringQuality = ShadowGenerator.QUALITY_LOW;
+  shadows.bias = 0.0006;
+  shadows.normalBias = 0.03;
+  const shadowMap = shadows.getShadowMap();
+  shadowMap.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+
+  // ---- the model
+  const container = await LoadAssetContainerAsync(`${BASE}models/taj.glb`, scene, {
+    onProgress: (e) => e.lengthComputable && onProgress?.((0.5 * e.loaded) / e.total),
   });
-  const sky = MeshBuilder.CreateSphere(
-    "sky",
-    { diameter: 2000, segments: 24, sideOrientation: Mesh.BACKSIDE },
-    scene,
-  );
-  const skyTex = new DynamicTexture(
-    "sky-gradient",
-    { width: 4, height: 512 },
-    scene,
-    false,
-  );
-  const ctx = skyTex.getContext();
-  const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0, "#527fa4");
-  grad.addColorStop(0.38, "#9dc4dd");
-  grad.addColorStop(0.5, "#c9deea");
-  grad.addColorStop(1, "#b2c1ae");
+  container.addAllToScene();
+  const materials = dress(container.materials, scene);
+  const monument = container.meshes.filter((m) => m.getTotalVertices() > 0);
+  const tomb = monument.filter((m) => /^(tomb_|chhatri|minaret|plinth_)/.test(rootName(m)));
+  const inside = monument.filter((m) => rootName(m) === "inside");
+  for (const m of monument) {
+    m.isPickable = false;
+    if (inside.includes(m)) continue;
+    if (!m.isAnInstance) m.receiveShadows = true;
+  }
+  for (const m of tomb) shadows.addShadowCaster(m, false);
+  for (const m of monument) m.computeWorldMatrix(true);
+  const reflected = reflect(scene, tomb);
+  for (const m of monument) m.freezeWorldMatrix();
+
+  // ---- the garden
+  const { cypresses, below } = plant(scene);
+  reflected.push(...below);
+  const country = farGround(scene);
+  for (const m of [...cypresses, ...country]) m.isPickable = false;
+  sun.excludedMeshes = hemi.excludedMeshes = [...reflected];
+  sunBelow.includedOnlyMeshes = hemiBelow.includedOnlyMeshes = [...reflected];
+  water(scene);
+
+  fountains(scene);
+  const { floors, ground } = standable(scene);
+  const study = symmetry(scene);
+
+  let light = 1;
+  function daylight() {
+    light = (light + 1) % 2;
+    sun.direction = (light ? V(0.8, -0.5, 0.42) : V(-0.62, -0.95, 0.62)).normalize();
+    sunBelow.direction = V(sun.direction.x, -sun.direction.y, sun.direction.z);
+    sun.diffuse = sunBelow.diffuse = Color3.FromHexString(light ? "#ffd49a" : "#fff3df");
+    sun.intensity = light ? 2.5 : 2.6;
+    sunBelow.intensity = sun.intensity * 0.8;
+    hemi.diffuse = hemiBelow.diffuse = Color3.FromHexString(light ? "#d9dcec" : "#e6eef7");
+    hemi.intensity = light ? 0.8 : 0.95;
+    hemiBelow.intensity = hemi.intensity * 0.8;
+    shadowMap.resetRefreshCounter();
+    return light ? "Late afternoon" : "Morning";
+  }
+  daylight();
+  await scene.whenReadyAsync();
+  shadowMap.resetRefreshCounter();
+  onProgress?.(1);
+  return {
+    scene, floors, ground, monument, materials, sky, daylight, study,
+    triangleCount: monument.reduce((n, m) => n + m.getTotalIndices() / 3, 0),
+  };
+}
+
+/** The object a glTF primitive belongs to: "tomb_quarter_2_primitive3" is of "tomb_quarter_2". */
+function rootName(m) {
+  return m.name.replace(/_primitive\d+$/, "");
+}
+
+/** Put the textures on, by the material's name. "in_" ones carry the light of the hall baked into their vertices. */
+function dress(list, scene) {
+  const cache = {};
+  const texture = (file) => (cache[file] ??= new Texture(`${BASE}tex/${file}`, scene, false, false));
+  const out = {};
+  for (const m of list) {
+    if (!(m instanceof PBRMaterial)) continue;
+    const name = m.name.replace(/^in_/, "");
+    out[m.name] = m;
+    m.metallic = 0;
+    m.albedoColor = Color3.White();
+    m.environmentIntensity = 0.5;
+    m.backFaceCulling = true;
+    if (PLAIN[name]) {
+      const p = PLAIN[name];
+      m.albedoColor = Color3.FromHexString(p.color).toLinearSpace();
+      m.metallic = p.metallic;
+      m.roughness = p.roughness;
+    } else if (name === "jali") {
+      m.albedoTexture = texture("jali.png");
+      m.albedoTexture.hasAlpha = true;
+      m.useAlphaFromAlbedoTexture = true;
+      m.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATESTANDBLEND;
+      m.alphaCutOff = 0.35;
+      m.forceDepthWrite = true;
+      m.unlit = true;
+    } else {
+      m.albedoTexture = texture(`${name}.jpg`);
+      m.roughness = STONE[name] ?? PHOTO[name] ?? 0.6;
+    }
+    if (m.name.startsWith("in_") || name === "jali") {
+      m.unlit = true;
+      m.albedoColor.multiplyInPlace(new Color3(0.84, 0.785, 0.7)); // the hall is dim, and warm
+    }
+    // The photographs already hold the light in their own recesses, and the stone's own sheen.
+    if (PHOTO[name]) m.specularIntensity = 0.4;
+  }
+  return out;
+}
+
+function makeSky(scene) {
+  const sky = MeshBuilder.CreateSphere("sky", { diameter: 3000, segments: 24, sideOrientation: Mesh.BACKSIDE }, scene);
+  const tex = new DynamicTexture("sky-gradient", { width: 4, height: 1024 }, scene, false);
+  const ctx = tex.getContext();
+  const grad = ctx.createLinearGradient(0, 0, 0, 1024);
+  // Below the horizon it's the sky again, upside down: that half is only ever seen in the water.
+  for (const [at, c] of [[0, "#4f86bb"], [0.2, "#79a9d0"], [0.36, "#a5c8de"], [0.46, "#cbdfe8"], [0.5, "#dde6e6"]]) {
+    grad.addColorStop(at, c);
+    grad.addColorStop(1 - at, c);
+  }
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 4, 512);
-  skyTex.update();
-  skyTex.wrapU = skyTex.wrapV = Texture.CLAMP_ADDRESSMODE;
-  const skyMat = new StandardMaterial("sky", scene);
-  skyMat.disableLighting = true;
-  skyMat.emissiveTexture = skyTex;
-  skyMat.backFaceCulling = false;
-  sky.material = skyMat;
+  ctx.fillRect(0, 0, 4, 1024);
+  tex.update();
+  tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+  const mat = new StandardMaterial("sky", scene);
+  mat.disableLighting = true;
+  mat.emissiveTexture = tex;
+  mat.disableDepthWrite = true;
+  sky.material = mat;
   sky.isPickable = false;
   sky.infiniteDistance = true;
   sky.applyFog = false;
-  sky.renderingGroupId = 0;
+  sky.alwaysSelectAsActiveMesh = true;
   const probe = new ReflectionProbe("daylight", 128, scene);
   probe.renderList = [sky];
   probe.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
   scene.environmentTexture = probe.cubeTexture;
-  scene.environmentIntensity = 0.4;
-  const hemi = new HemisphericLight("sky-light", V(0, 1, 0), scene);
-  hemi.intensity = 0.3;
-  hemi.groundColor = Color3.FromHexString("#99896f");
-  const sun = new DirectionalLight(
-    "sun",
-    V(-0.65, -1, 0.35).normalize(),
-    scene,
-  );
-  sun.position = V(100, 140, -70);
-  sun.intensity = 1.9;
-  const shadows = new ShadowGenerator(2048, sun);
-  shadows.usePercentageCloserFiltering = true;
-  shadows.filteringQuality = ShadowGenerator.QUALITY_LOW;
-  shadows.bias = 0.0004;
-  shadows.normalBias = 0.04;
-  const shadowMap = shadows.getShadowMap();
-  shadowMap.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
-  const stone = material("courtyard", "#baa58b", scene);
-  const ground = MeshBuilder.CreateGround(
-    "garden-court",
-    { width: 240, height: 340 },
-    scene,
-  );
-  ground.position.z = -60;
-  ground.material = stone;
-  ground.receiveShadows = true;
-  ground.isPickable = false;
-  const lawnMat = material("garden-green", "#536c36", scene);
-  for (const x of [-44, 44])
-    for (const z of [-91, -149]) {
-      const lawn = MeshBuilder.CreateBox(
-        "garden-bed",
-        { width: 66, height: 0.16, depth: 48 },
-        scene,
-      );
-      lawn.position = V(x, 0.08, z);
-      lawn.material = lawnMat;
-      lawn.isPickable = false;
-      lawn.receiveShadows = true;
-      lawn.freezeWorldMatrix();
-    }
-  const waterMat = new PBRMaterial("reflecting-water", scene);
-  waterMat.albedoColor = Color3.FromHexString("#357776");
-  waterMat.roughness = 0.2;
-  waterMat.metallic = 0.1;
-  const water = MeshBuilder.CreateBox(
-    "reflecting-channel",
-    { width: 7, height: 0.12, depth: 123 },
-    scene,
-  );
-  water.position = V(0, 0.08, -115);
-  water.material = waterMat;
-  water.isPickable = false;
-  water.freezeWorldMatrix();
-  // Repeated garden trees share their mesh and material: few draw calls in stereo.
-  const treeMat = material("cypress", "#294e33", scene);
-  const tree = MeshBuilder.CreateLathe(
-    "cypress",
-    {
-      shape: [
-        V(0.2, 0, 0),
-        V(0.65, 0.6, 0),
-        V(0.9, 1.8, 0),
-        V(0.92, 3, 0),
-        V(0.8, 4.5, 0),
-        V(0.65, 6, 0),
-        V(0.4, 7.5, 0),
-        V(0, 9, 0),
-      ],
-      tessellation: 16,
-    },
-    scene,
-  );
-  tree.material = treeMat;
-  tree.position = V(-17, 0.4, -62);
-  tree.isPickable = false;
-  for (let side of [-1, 1])
-    for (let i = 0; i < 10; i++) {
-      if (side === -1 && i === 0) continue;
-      const t = tree.createInstance(`cypress-${side}-${i}`);
-      t.position = V(side * 17, 0.4, -62 - i * 12);
-      t.isPickable = false;
-      t.freezeWorldMatrix();
-    }
-  const container = await LoadAssetContainerAsync(
-    `${BASE}models/taj-mahal.glb`,
-    scene,
-    {
-      onProgress: (e) => e.lengthComputable && onProgress?.(e.loaded / e.total),
-    },
-  );
-  container.addAllToScene();
-  const monument = container.meshes.filter((m) => m.getTotalVertices() > 0);
-  for (const m of container.materials) {
-    if (!(m instanceof PBRMaterial)) continue;
-    // Source materials are colored placeholders. Replace them with restrained ivory marble;
-    // the architectural edges and moldings remain actual geometry, at their full triangle count.
-    m.albedoColor = Color3.FromHexString(
-      m.name === "Cuivre_verdi"
-        ? "#b09c65"
-        : m.name === "facade_2"
-          ? "#d4cfc0"
-          : "#e7e1d1",
-    ).toLinearSpace();
-    m.metallic = m.name === "Cuivre_verdi" ? 0.55 : 0;
-    m.roughness = m.name === "Cuivre_verdi" ? 0.35 : 0.62;
-    m.backFaceCulling = true;
+  return { sky };
+}
+
+/** The same meshes upside down under the water, seen only where the ground is open for the channels. */
+function reflect(scene, meshes) {
+  const root = new TransformNode("reflection", scene);
+  root.scaling.y = -1;
+  root.position.y = 2 * WATER_Y;
+  const made = new Map();
+  for (const m of meshes) {
+    const source = m.isAnInstance ? m.sourceMesh : m;
+    let c = made.get(source);
+    if (!c) {
+      c = source.clone(`below-${source.name}`, null, true);
+      c.receiveShadows = false;
+      made.set(source, c);
+    } else c = c.createInstance(`below-${m.name}`);
+    const s = V(1, 1, 1), q = Quaternion.Identity(), p = Vector3.Zero();
+    m.getWorldMatrix().decompose(s, q, p);
+    c.parent = root;
+    c.scaling = s;
+    c.rotationQuaternion = q;
+    c.position = p;
+    c.isPickable = false;
+    c.computeWorldMatrix(true);
+    c.freezeWorldMatrix();
   }
-  for (const m of monument) {
-    m.isPickable = false;
-    m.receiveShadows = true;
-    shadows.addShadowCaster(m, false);
-    m.freezeWorldMatrix();
-  }
-  // Limit teleporting to the approach and open terrace strips; never into the tomb, pool or beds.
-  const floors = [];
-  const floor = (name, x, y, z, w, d) => {
-    const m = MeshBuilder.CreateGround(name, { width: w, height: d }, scene);
+  return [...made.values()];
+}
+
+function water(scene) {
+  const mat = new PBRMaterial("water", scene);
+  mat.albedoColor = Color3.FromHexString("#16302f").toLinearSpace();
+  mat.metallic = 0;
+  mat.roughness = 0.12;
+  mat.alpha = 0.42;
+  mat.environmentIntensity = 0.5;
+  mat.specularIntensity = 0.6;
+  const strip = (x, z, w, d, y = WATER_Y) => {
+    const m = MeshBuilder.CreateGround("water", { width: w, height: d }, scene);
     m.position = V(x, y, z);
+    m.material = mat;
+    m.isPickable = false;
+    m.freezeWorldMatrix();
+    return m;
+  };
+  for (const s of [-1, 1]) {
+    strip(0, POOL_Z + s * 79.35, 5.2, 123.3);
+    strip(s * 76.35, POOL_Z, 117.3, 5.2);
+  }
+  // The raised tank holds its own water: dark, with the sky in it.
+  const deep = mat.clone("tank-water");
+  deep.alpha = 1;
+  deep.albedoColor = Color3.FromHexString("#35555a").toLinearSpace();
+  strip(0, POOL_Z, 12.5, 12.5, 0.85).material = deep;
+  for (const s of [-1, 1]) strip(s * 78, 0, 12.1, 12.1, TERRACE_Y - 0.12).material = deep;
+}
+
+/** The row of fountain heads down the middle of the long pools. */
+function fountains(scene) {
+  const head = MeshBuilder.CreateLathe("fountain", {
+    shape: [V(0.07, -0.3, 0), V(0.07, 0.06, 0), V(0.1, 0.12, 0), V(0.12, 0.2, 0), V(0.08, 0.28, 0), V(0.03, 0.33, 0), V(0, 0.34, 0)],
+    tessellation: 10,
+  }, scene);
+  const mat = new StandardMaterial("fountain", scene);
+  mat.diffuseColor = Color3.FromHexString("#2c251b");
+  mat.specularColor = Color3.Black();
+  head.material = mat;
+  head.isPickable = false;
+  const list = [];
+  for (let d = 24; d < 140; d += 5) for (const s of [-1, 1]) list.push(Matrix.Translation(0, 0, POOL_Z + s * d));
+  const b = new Float32Array(list.length * 16);
+  list.forEach((m, i) => m.copyToArray(b, i * 16));
+  head.thinInstanceSetBuffer("matrix", b, 16, true);
+  head.thinInstanceRefreshBoundingInfo();
+  head.freezeWorldMatrix();
+}
+
+/** Repeatable random numbers. */
+function dice(seed) {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+/** A leafy shape: a rounded form pushed in and out, darker underneath and in its hollows. */
+function foliage(scene, name, blobs, seed, tone) {
+  const rand = dice(seed);
+  const parts = blobs.map(([x, y, z, r, tall]) => {
+    const s = MeshBuilder.CreateSphere(name, { diameter: 2, segments: 2, updatable: true }, scene);
+    const p = s.getVerticesData(VertexBuffer.PositionKind), col = [];
+    const a = rand() * 9, b = rand() * 9;
+    for (let i = 0; i < p.length; i += 3) {
+      const [u, v, w] = [p[i], p[i + 1], p[i + 2]];
+      const n = Math.sin(u * 5 + a) * Math.sin(v * 6 + b) * Math.sin(w * 5 + a - b) * 0.5 + Math.sin(u * 13 + b) * Math.sin(v * 11 + a) * Math.sin(w * 12) * 0.5;
+      const k = r * (1 + n * 0.34);
+      p[i] = x + u * k; p[i + 1] = y + v * k * tall; p[i + 2] = z + w * k;
+      const l = (0.6 + 0.34 * v + n * 0.5) * (0.92 + rand() * 0.16);
+      col.push(tone[0] * l, tone[1] * l, tone[2] * l, 1);
+    }
+    s.setVerticesData(VertexBuffer.PositionKind, p);
+    // Its normals stay a ball's: soft, not faceted.
+    s.setVerticesData(VertexBuffer.ColorKind, col);
+    s.setVerticesData(VertexBuffer.UVKind, s.getVerticesData(VertexBuffer.UVKind).map((t) => t * r * 1.6));
+    return s;
+  });
+  return Mesh.MergeMeshes(parts, true, true);
+}
+
+function plant(scene) {
+  const mat = new StandardMaterial("leaves", scene);
+  mat.specularColor = Color3.Black();
+  mat.diffuseTexture = new Texture(`${BASE}tex/leaf.jpg`, scene);
+  // Cypress-like evergreens, clipped narrow, in rows along the water.
+  const shape = [[0.1, 0], [0.11, 0.4], [0.42, 0.5]];
+  for (let i = 1; i <= 9; i++) {
+    const t = i / 9;
+    shape.push([0.8 * Math.pow(Math.sin(Math.PI * (0.16 + 0.84 * Math.pow(t, 0.8))), 0.75) + 0.005, 0.5 + 4.9 * t]);
+  }
+  const cypress = MeshBuilder.CreateLathe("cypress", { shape: shape.map(([x, y]) => V(x, y, 0)), tessellation: 11 }, scene);
+  {
+    const p = cypress.getVerticesData(VertexBuffer.PositionKind), col = [], uv = [];
+    for (let i = 0; i < p.length; i += 3) {
+      const a = Math.atan2(p[i + 2], p[i]), y = p[i + 1];
+      const n = Math.sin(a * 5 + y * 3.1) * 0.5 + Math.sin(a * 3 - y * 7.3) * 0.3 + Math.sin(a * 9 + y * 12) * 0.4;
+      if (y > 0.45) { p[i] *= 1 + n * 0.13; p[i + 2] *= 1 + n * 0.13; }
+      const l = y < 0.45 ? 0.35 : 0.62 + 0.07 * y + n * 0.22;
+      col.push(0.5 * l, 0.72 * l, 0.36 * l, 1);
+      uv.push(((a + 6.2832) % 6.2832) * 0.48, y * 0.9);
+    }
+    const normals = [];
+    for (let i = 0; i < p.length; i += 3) {
+      const r = Math.hypot(p[i], p[i + 2]) || 1, up = 0.25 + 0.12 * Math.max(0, p[i + 1] - 1.5), l = Math.hypot(1, up);
+      normals.push(p[i] / r / l, up / l, p[i + 2] / r / l);
+    }
+    cypress.setVerticesData(VertexBuffer.PositionKind, p);
+    cypress.setVerticesData(VertexBuffer.NormalKind, normals);
+    cypress.setVerticesData(VertexBuffer.ColorKind, col);
+    cypress.setVerticesData(VertexBuffer.UVKind, uv);
+  }
+  const broad = [0, 1].map((k) => {
+    const rand = dice(90 + k), blobs = [[0, 1.6, 0, 0.28, 8]];
+    for (let i = 0; i < 11; i++) {
+      const turn = i * 2.4, out = i < 8 ? 1.7 + rand() * 1.1 : 0.7 * rand();
+      blobs.push([Math.cos(turn) * out, (i < 8 ? 3.4 + rand() * 2.6 : 6.2 + rand() * 1.2) + k, Math.sin(turn) * out, 1.5 + rand() * 0.6, 1 + 0.2 * k]);
+    }
+    return foliage(scene, `tree-${k}`, blobs, 11 + k, [0.62, 0.8, 0.4]);
+  });
+  for (const m of [cypress, ...broad]) m.material = mat;
+  const at = (list, x, z, size, turn, stretch = 1) => list.push(
+    Matrix.Compose(V(size, size * stretch, size), Quaternion.RotationAxis(Vector3.Up(), turn), V(x, 0, z)));
+  const rand = dice(1632), rows = [], groves = [[], []];
+  for (let d = 21; d < 140; d += 5.6)
+    for (const s of [-1, 1])
+      for (const side of [-8.2, 8.2]) {
+        at(rows, side, POOL_Z + s * d, 0.92 + rand() * 0.16, rand() * 6);
+        if (d < 133) at(rows, s * d, POOL_Z + side, 0.92 + rand() * 0.16, rand() * 6);
+      }
+  // Broad trees back from the water, thickest by the walls, as the gardens are now.
+  for (let i = 0; i < 420 && groves[0].length + groves[1].length < 110; i++) {
+    const x = (rand() < 0.5 ? -1 : 1) * (34 + 106 * Math.pow(rand(), 0.75)), z = POOL_Z - 138 + rand() * 272;
+    const ax = Math.abs(x), az = Math.abs(z - POOL_Z);
+    if (az < 20 || (ax > 74 && ax < 86) || (az > 73 && az < 86)) continue;
+    at(groves[i % 2], x, z, 0.75 + rand() * 0.5, rand() * 6, 0.9 + rand() * 0.3);
+  }
+  for (let i = 0; i < 44; i++) at(groves[i % 2], (rand() < 0.5 ? -1 : 1) * (162 + rand() * 130), 30 - rand() * 430, 0.9 + rand() * 0.6, rand() * 6);
+  const grow = (mesh, list) => {
+    const b = new Float32Array(list.length * 16);
+    list.forEach((m, i) => m.copyToArray(b, i * 16));
+    mesh.thinInstanceSetBuffer("matrix", b, 16, true);
+    mesh.thinInstanceRefreshBoundingInfo();
+    mesh.freezeWorldMatrix();
+  };
+  // The rows' reflections, upside down under the water.
+  const below = cypress.clone("below-cypress");
+  below.makeGeometryUnique();
+  const flip = Matrix.Scaling(1, -1, 1).multiply(Matrix.Translation(0, 2 * WATER_Y, 0));
+  grow(below, rows.map((m) => m.multiply(flip)));
+  below.sideOrientation = Mesh.BACKSIDE;
+  below.isPickable = false;
+  grow(cypress, rows);
+  broad.forEach((m, i) => grow(m, groves[i]));
+  return { cypresses: [cypress, ...broad], below: [below] };
+}
+
+/** Beyond the walls: flat country, and the Yamuna to the north. */
+function farGround(scene) {
+  const flat = (name, hex) => {
+    const m = new StandardMaterial(name, scene);
+    m.diffuseColor = Color3.FromHexString(hex).scale(0.36);
+    m.specularColor = Color3.Black();
+    return m;
+  };
+  const land = flat("country", "#a3a284"), bed = flat("river-sand", "#b3a685");
+  const river = new PBRMaterial("river", scene);
+  river.albedoColor = Color3.FromHexString("#5d6f6c").toLinearSpace();
+  river.metallic = 0;
+  river.roughness = 0.2;
+  const rect = (x0, x1, z0, z1, y, mat) => {
+    const m = MeshBuilder.CreateGround("country", { width: x1 - x0, height: z1 - z0 }, scene);
+    m.position = V((x0 + x1) / 2, y, (z0 + z1) / 2);
+    m.material = mat;
+    m.freezeWorldMatrix();
+    return m;
+  };
+  const out = [
+    rect(-1400, -148, -1400, 54, -0.05, land), rect(148, 1400, -1400, 54, -0.05, land), rect(-148.2, 148.2, -1400, -352, -0.05, land),
+    rect(-1400, 1400, 54, 90, -7.6, bed), rect(-1400, 1400, 90, 290, -7.8, river), rect(-1400, 1400, 290, 1400, -7.2, land),
+  ];
+  for (const s of [-1, 1]) {
+    const bank = MeshBuilder.CreateGround("bank", { width: 1250, height: 16 }, scene);
+    bank.position = V(s * 774, -3.9, 61);
+    bank.rotation.x = Math.atan2(7.7, 14);
+    bank.material = bed;
+    out.push(bank);
+  }
+  return out;
+}
+
+/** Where you can stand: invisible floors over the paths, the terrace, the plinth and the hall. */
+function standable(scene) {
+  const floors = [];
+  const keep = (m) => {
     m.visibility = 0;
     m.isPickable = true;
     m.freezeWorldMatrix();
     floors.push(m);
   };
-  floor("front-approach", 0, 0.02, -51, 86, 7);
-  floor("left-garden-path", -5.5, 0.02, -118, 3, 126);
-  floor("right-garden-path", 5.5, 0.02, -118, 3, 126);
-  floor("garden-cross-path", 0, 0.02, -119, 150, 8);
-  floor("terrace-front", 0, TERRACE_Y, -34, 76, 16);
-  floor("terrace-back", 0, TERRACE_Y, 34, 76, 16);
-  floor("terrace-left", -34, TERRACE_Y, 0, 16, 64);
-  floor("terrace-right", 34, TERRACE_Y, 0, 16, 64);
-  // The opening viewpoint stands on a path rather than in the water.
-  VIEWS[0].stand.x = 5.5;
-  const { mesh: axis } = createSoftLines(
-    scene,
-    "symmetry-axis",
-    [
-      [
-        V(0, 0.22, -180),
-        V(0, 0.22, -49),
-        V(0, TERRACE_Y + 0.1, -48),
-        V(0, TERRACE_Y + 0.1, -24),
-        V(0, 54, 0),
-      ],
-    ],
-    { color: Color3.FromHexString("#ffc34a"), width: 1.5 },
-  );
-  axis.setEnabled(false);
-  const rings = [];
-  for (const x of [-43, 43]) {
-    const ring = MeshBuilder.CreateTorus(
-      "paired-minaret",
-      { diameter: 5.8, thickness: 0.22, tessellation: 48 },
-      scene,
-    );
-    ring.position = V(x, 12, -43);
-    ring.material = material("study-gold", "#efb73e", scene, true);
-    ring.isPickable = false;
-    ring.setEnabled(false);
-    rings.push(ring);
-  }
-  let light = 0;
-  function daylight() {
-    light = (light + 1) % 2;
-    sun.direction = light
-      ? V(0.85, -0.6, 0.4).normalize()
-      : V(-0.65, -1, 0.35).normalize();
-    sun.diffuse = Color3.FromHexString(light ? "#ffe1af" : "#fff8eb");
-    sun.intensity = light ? 1.7 : 1.9;
-    shadowMap.resetRefreshCounter();
-    return light ? "Late afternoon" : "Morning";
-  }
-  return {
-    scene,
-    floors,
-    ground,
-    monument,
-    daylight,
-    study(show) {
-      axis.setEnabled(show);
-      rings.forEach((m) => m.setEnabled(show));
-    },
-    triangleCount: monument.reduce((n, m) => n + m.getTotalIndices() / 3, 0),
+  const floor = (name, x0, x1, z0, z1, y) => {
+    const m = MeshBuilder.CreateGround(name, { width: x1 - x0, height: z1 - z0 }, scene);
+    m.position = V((x0 + x1) / 2, y, (z0 + z1) / 2);
+    keep(m);
   };
+  const G = 0.02, N = POOL_Z + 143, S = POOL_Z - 143;
+  for (const s of [-1, 1]) {
+    for (const [a, b] of [[2.8, 6.2], [10.2, 15.5]]) {
+      const x = [s * a, s * b].sort((p, q) => p - q);
+      floor("walk-north", ...x, POOL_Z + 17, N, G);
+      floor("walk-south", ...x, S, POOL_Z - 17, G);
+      const z = [POOL_Z + s * a, POOL_Z + s * b].sort((p, q) => p - q);
+      floor("walk-east", 17, 141, ...z, G);
+      floor("walk-west", -141, -17, ...z, G);
+    }
+    const side = (a, b, z0, z1, y, n) => floor(n, ...[s * a, s * b].sort((p, q) => p - q), z0, z1, y);
+    side(12.2, 17, POOL_Z - 17, POOL_Z + 17, G, "pool-side");
+    side(6.4, 11.6, POOL_Z - 11.6, POOL_Z + 11.6, 1.12, "tank-side");
+    side(48, 71, -57, 53, TERRACE_Y, "terrace-side");
+    side(85, 126, -57, 53, TERRACE_Y, "terrace-far");
+    side(71, 85, -57, -7, TERRACE_Y, "terrace-tank");
+    side(29.2, 46.8, -42, 42, PLINTH_Y, "plinth-side");
+    // The steps up to the terrace.
+    const ramp = MeshBuilder.CreateGround("steps", { width: 8, height: Math.hypot(2.5, TERRACE_Y) }, scene);
+    ramp.position = V(s * 28, TERRACE_Y / 2, -58.2);
+    ramp.rotation.x = -Math.atan2(TERRACE_Y, 2.5);
+    keep(ramp);
+  }
+  for (const s of [-1, 1]) {
+    const zz = [POOL_Z + s * 6.4, POOL_Z + s * 11.6].sort((p, q) => p - q);
+    floor("tank-end", -6.4, 6.4, ...zz, 1.12);
+    const pp = [POOL_Z + s * 12.2, POOL_Z + s * 17].sort((p, q) => p - q);
+    floor("pool-end", -12.2, 12.2, ...pp, G);
+  }
+  floor("garden-head", -140, 140, N, -57.2, G);
+  floor("garden-foot", -140, 140, -352, S, G);
+  floor("gate-arch", -5.6, 5.6, -359, -352, G);
+  floor("terrace-south", -48, 48, -57, -48.5, TERRACE_Y);
+  floor("terrace-north", -48, 48, 48.5, 53, TERRACE_Y);
+  floor("plinth-south", -42, 42, -46.8, -29.6, PLINTH_Y);
+  floor("plinth-north", -42, 42, 29.6, 46.8, PLINTH_Y);
+  floor("door-steps", -2, 2, -29.9, -28.8, PLINTH_Y + 0.5);
+  floor("door-arch", -6.3, 6.3, -28.8, -21.6, HALL_Y);
+  floor("passage", -0.7, 0.7, -21.7, -21.2, HALL_Y);
+  floor("vestibule", -2, 2, -21.4, -8.4, HALL_Y + 0.004);
+  // The hall, outside the marble screen.
+  const ring = (r) => Array.from({ length: 25 }, (_, i) => V(Math.cos((i * Math.PI) / 12) * r, HALL_Y, Math.sin((i * Math.PI) / 12) * r));
+  keep(MeshBuilder.CreateRibbon("hall", { pathArray: [ring(5.2), ring(8.7)], sideOrientation: Mesh.DOUBLESIDE }, scene));
+  const ground = MeshBuilder.CreateGround("garden", { width: 300, height: 420 }, scene);
+  ground.position.z = -150;
+  ground.visibility = 0;
+  ground.isPickable = false;
+  return { floors, ground };
 }
-function material(name, hex, scene, emissive = false) {
-  const m = new StandardMaterial(name, scene);
-  m.diffuseColor = Color3.FromHexString(hex).scale(0.65);
-  m.specularColor = new Color3(0.05, 0.05, 0.05);
-  if (emissive) m.emissiveColor = m.diffuseColor.scale(0.55);
-  return m;
+
+/** The lesson's mirror line and the rings round a pair of minarets. */
+function symmetry(scene) {
+  const { mesh: axis } = createSoftLines(scene, "symmetry-axis", [[
+    V(0, 0.3, -340), V(0, 0.3, POOL_Z - 12), V(0, 1.3, POOL_Z - 11.8), V(0, 1.3, POOL_Z + 11.8), V(0, 0.3, POOL_Z + 12),
+    V(0, 0.3, -57), V(0, TERRACE_Y + 0.1, -56.5), V(0, TERRACE_Y + 0.1, -48), V(0, PLINTH_Y + 0.1, -47.6),
+    V(0, PLINTH_Y + 0.1, -29.2), V(0, PLINTH_Y + 28.2, -29), V(0, 76, 0),
+  ]], { color: Color3.FromHexString("#ffc34a"), width: 1.5 });
+  axis.setEnabled(false);
+  const gold = new StandardMaterial("study-gold", scene);
+  gold.diffuseColor = Color3.FromHexString("#9b7728");
+  gold.emissiveColor = Color3.FromHexString("#55411a");
+  const rings = [-47.68, 47.68].map((x) => {
+    const r = MeshBuilder.CreateTorus("paired-minaret", { diameter: 7, thickness: 0.22, tessellation: 48 }, scene);
+    r.position = V(x, PLINTH_Y + 6, -47.68);
+    r.material = gold;
+    r.isPickable = false;
+    r.setEnabled(false);
+    return r;
+  });
+  return (show) => {
+    axis.setEnabled(show);
+    rings.forEach((m) => m.setEnabled(show));
+  };
 }

@@ -19,7 +19,7 @@ visitors can see and talk to each other ([Visitors](docs/visitors.md)).
 | [`mpc`](https://vrtor.io/mpc) | Machu Picchu | The citadel walkable stone by stone, with CAST laser scans of three buildings in place ([notes](docs/subjects/mpc.md)) |
 | [`giza`](https://vrtor.io/giza) | The Great Pyramid | Khufu's pyramid at real size, inside and out, generated from Petrie's survey on the real Giza plateau, with a ten-minute visit |
 | [`wall`](https://vrtor.io/wall) | The Great Wall | Walk the wall at Huanghuacheng, rebuilt on its real ridge from open elevation data and OpenStreetMap |
-| [`taj`](https://vrtor.io/taj) | Taj Mahal | A detailed exterior with observation activities ([notes](docs/subjects/taj.md)) |
+| [`taj`](https://vrtor.io/taj) | Taj Mahal | The whole complex at its true size, and the hall inside the tomb ([notes](docs/subjects/taj.md)) |
 | [`apo`](https://vrtor.io/apo) | Apollo 11 | Inside the command module Columbia, from the Smithsonian's scans, in lunar orbit ([notes](docs/subjects/apo.md)) |
 | [`fly`](https://vrtor.io/fly) | Wright Flyer | The 1903 Flyer at Kill Devil Hills, from the Smithsonian's scan |
 | [`rms`](https://vrtor.io/rms) | Titanic | The ship at real size on the night she sank, her Grand Staircase, and the wreck |

@@ -6,6 +6,7 @@ dist
 # Generated renders and videos (large, regenerable)
 output/
 __pycache__/
+.venv/
 *.log
 
 # Private notes (plans, integrations): kept locally, not published
@@ -22,6 +23,8 @@ assets-src/roadster/refs/**
 assets-src/altimeter/refs/**
 !assets-src/*/refs/**/
 !assets-src/*/refs/**/SOURCES.md
+assets-src/taj/raw/
+assets-src/taj/out/
 assets-src/*/measure/**/*.png
 assets-src/*/measure/**/*.jpg
 assets-src/*/measure/**/*.jpeg

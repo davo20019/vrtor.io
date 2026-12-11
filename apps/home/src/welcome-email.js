@@ -6,7 +6,7 @@ const NAMES = { math: 'Math', nature: 'Nature', mechanics: 'Mechanics', pro: 'Pr
 const OPEN = [
   ['Communication', 'vrtor.io/com', 'Practice a coffee chat, a job interview or a talk, with an AI coach between takes.'],
   ['Machu Picchu', 'vrtor.io/mpc', 'Walk the citadel and look closely at Inca stonework.'],
-  ['Taj Mahal', 'vrtor.io/taj', 'Explore symmetry and Mughal architecture.'],
+  ['Taj Mahal', 'vrtor.io/taj', 'Walk the garden, the terrace and the hall inside.'],
   ['Space', 'vrtor.io/spc', "Walk around NASA's Perseverance rover on Mars."],
 ];
 const TOGETHER = 'In Space, Taj Mahal and Machu Picchu, choose Join others to see and talk with whoever else is exploring.';
