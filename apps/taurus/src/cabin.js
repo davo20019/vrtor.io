@@ -28,11 +28,13 @@ varying vec2 vUv;
 varying vec3 vL;
 varying vec3 vTint;
 varying vec4 vGlow;
+varying float vSmall;
 vec3 turn(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void main() {
   vec3 p = position, n = normal;
   vGlow = vec4(0.0);
   int id = int(extra.x + 0.5);
+  vSmall = id > 0 ? 1.0 : 0.0;
   if (id > 0) {
     vec4 at = texelFetch(table, ivec2(0, id), 0), q = texelFetch(table, ivec2(1, id), 0), t = texelFetch(table, ivec2(2, id), 0);
     p = turn(q, p - at.xyz) + at.xyz + t.xyz;
@@ -60,6 +62,7 @@ varying vec2 vUv;
 varying vec3 vL;
 varying vec3 vTint;
 varying vec4 vGlow;
+varying float vSmall;
 vec3 show(vec3 c) {
   c = max(c, 0.0);
   c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
@@ -69,7 +72,8 @@ void main() {
   #ifdef NET
   #define SOFT (SPREAD * 1.6)
   #else
-  #define SOFT SPREAD
+  // (Switches and breakers softer still: small and far off, they crawl.)
+  #define SOFT (SPREAD * (1.0 + 1.5 * vSmall))
   #endif
   vec4 t = textureGrad(sheet, vUv, dFdx(vUv) * SOFT, dFdy(vUv) * SOFT);
   float there = 1.0;
