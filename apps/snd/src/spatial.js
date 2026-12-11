@@ -5,7 +5,7 @@ export function createObjectInteraction({ models, target, enabled, onAnswer, onS
   let held = null;
   const homes = models.map((m) => m.position.clone());
   function reset() {
-    if (held) held.model.setParent(null);
+    if (held) { held.model.setParent(null); held.model.scaling.setAll(1); }
     held = null;
     models.forEach((m, i) => { m.position.copyFrom(homes[i]); m.rotationQuaternion = null; m.rotation.setAll(0); });
     onSelect(null);
@@ -16,7 +16,8 @@ export function createObjectInteraction({ models, target, enabled, onAnswer, onS
     held = { side, model, anchor };
     if (anchor) {
       model.parent = anchor;
-      model.position.set(0, -0.35, 0.05);
+      // Half its size in the hand, so that it doesn't hide the ring.
+      model.scaling.setAll(0.55); model.position.set(0, -0.15, 0.05);
       model.rotationQuaternion = null; model.rotation.setAll(0);
     }
     onSelect(side); return true;
@@ -63,10 +64,11 @@ export function attachGripInteraction(rig, interaction, models) {
   rig.onChange(() => interaction.reset());
 }
 
+// Where you stand for each step, what you face, and the board of buttons (its place and its turn, for VR).
 export const STATIONS = {
-  listen: { position: [0, 0, -2.6], lookAt: [0, 1.5, 0.6], console: [0, -0.45, -0.9], target: [0, 1.5, 0.5], radius: 6.3 },
-  mouth: { position: [3, 0, 0.2], lookAt: [3, 2.0, 3.0], console: [3, -0.25, 1.4], target: [3, 1.75, 3], radius: 5.8 },
-  speak: { position: [-3, 0, 0.2], lookAt: [-3, 1.6, 3], console: [-3, 0, 1.4], target: [-3, 1.6, 3], radius: 5.4 },
+  listen: { position: [0, 0, -1.65], lookAt: [0, 1.5, 1], console: [0, 2.22, 0.75], turn: 0 },
+  mouth: { position: [2.75, 0, 0.75], lookAt: [2.75, 1.45, 3], console: [1.35, 1.5, 2.0], turn: -0.84 },
+  speak: { position: [-2.85, 0, 0.7], lookAt: [-2.2, 1.6, 5], console: [-4.0, 1.5, 2.0], turn: -0.74 },
 };
 export function stationFor(view) {
   return view === 'mouth' ? 'mouth' : view === 'speak' ? 'speak' : 'listen';

@@ -1,0 +1,3 @@
+# everything the scripts regenerate (the solid head alone is over 200 MB)
+work/
+__pycache__/

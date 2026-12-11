@@ -21,7 +21,7 @@ export const LESSONS = [
   },
   {
     id: 'thin-sin', title: 'Thin or sin?', sounds: ['th-voiceless', 's'],
-    symbols: ['θ', 's'], words: ['thin', 'sin'], objects: ['thin', 'symbol'],
+    symbols: ['θ', 's'], words: ['thin', 'sin'], objects: ['thin', 'apple'],
     pairs: [['thin', 'sin'], ['think', 'sink'], ['thumb', 'sum']],
     sentences: ['The book is thin.', 'Think before you speak.'],
     tip: 'For /θ/, put your tongue tip lightly between your front teeth and let air pass. For /s/, keep the tongue behind the teeth. Neither sound uses vocal-fold vibration.',

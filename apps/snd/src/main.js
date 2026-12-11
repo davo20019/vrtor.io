@@ -1,4 +1,4 @@
-import { Engine, ArcRotateCamera, Viewport } from '@babylonjs/core';
+import { Engine, ArcRotateCamera } from '@babylonjs/core';
 import {
   createCard, createXr, xrSupported, createMenuControls, continueInVr,
   createPresence, mountPresenceControls, presenceCard, orbitPose, xrPose, roomsCard,
@@ -8,6 +8,7 @@ import { GUIDES, GUIDE_BY_ID, LESSONS, guideUrl, makeRound, initialSelection } f
 import { readProgress, saveProgress, completeRound, addRecording, reviewLesson } from './progress.js';
 import { createAudio } from './audio.js';
 import { STATIONS, stationFor } from './spatial.js';
+import { sonogram } from './sonogram.js';
 import './style.css';
 
 const $ = (selector) => document.querySelector(selector);
@@ -24,7 +25,26 @@ let mouthSide = 0, speakIndex = 0, libraryPage = 0, libraryCategory = 'All', car
 let progress;
 try { progress = readProgress(localStorage); } catch { progress = {}; }
 let storageAvailable = true;
-const audio = createAudio(() => { if (panel) render(false); });
+const audio = createAudio(() => { if (panel) render(false); }, {
+  // The sound wall shows what's heard and said.
+  example: (url, player) => drawSound(url, () => fetch(url).then((r) => r.arrayBuffer()), 'example', player),
+  mine: (player) => world.wall.follow('mine', player),
+  recording: (bands) => { mineDrawn++; world.wall.live(bands); },
+  recorded: (blob) => drawSound(null, () => blob.arrayBuffer(), 'mine'),
+  silence: () => { mineDrawn++; world?.wall.clear('mine'); world?.wall.rest(); },
+});
+const drawn = new Map();
+let mineDrawn = 0;
+async function drawSound(url, read, track, player) {
+  const turn = mineDrawn;
+  if (track === 'mine') world.wall.endLive();
+  try {
+    let sound = url && drawn.get(url);
+    if (!sound) { sound = await sonogram(await read(), { cut: track === 'mine' }); if (url) drawn.set(url, sound); }
+    // A sound that has been stopped or replaced meanwhile isn't drawn.
+    if (track === 'mine' ? turn === mineDrawn : !player.paused || player.ended) world.wall.show(track, sound, player?.ended ? null : player);
+  } catch (error) { console.warn('[snd] Sound not drawn', error); }
+}
 const inXr = () => !!rig?.inXr();
 const button = (label, onClick, primary = false) => ({ label, onClick, primary });
 const mappedMouth = { 'short-i': 'ih', 'long-e': 'ee', 'short-a': 'ae', 'short-u': 'uh', 'th-voiceless': 'th', s: 's', v: 'v', b: 'b' };
@@ -41,10 +61,11 @@ function setQuery(values = {}) {
 }
 function navigate(next) {
   const before = stationFor(view);
-  audio.cancel(); world?.stopComparison(); view = next;
+  audio.cancel(); world?.stopComparison(); world?.wall.clear('example'); view = next;
   cardOpen = !['preview', 'listen', 'feedback', 'mouth', 'speak'].includes(next);
   render();
-  if (stationFor(next) !== before || next === 'preview') focusStation();
+  if (!inXr()) frame();
+  else if (stationFor(next) !== before || next === 'preview') focusStation();
 }
 function home() { setQuery(); navigate('home'); }
 function begin(id) {
@@ -113,16 +134,16 @@ function content() {
   if (view === 'rooms') return roomsCard('snd', rig, button, () => navigate(previousView));
   if (view === 'people') return presenceCard(presence, button, () => navigate(previousView));
   if (view === 'home') return {
-    kicker: 'English sounds · A hands-on lab', title: 'Hear the difference. Find your voice.',
-    body: 'Learn by doing in three spaces: place the word you hear in an answer ring, inspect a moving mouth cutaway, then see your voice while you record and compare. Start with a contrast.',
-    fact: 'American English lessons · No sign-in needed',
+    kicker: 'English sounds', title: 'Hear the difference. Find your voice.',
+    body: 'Pick two words that sound alike. Hear them, sort them by ear, look inside a mouth as it says them, then record yourself and see the two voices side by side.',
+    fact: 'Free · American English · No sign-in',
     choices: LESSONS.map((l, i) => button(`${String(i + 1).padStart(2, '0')}  ${l.title}`, () => begin(l.id))),
     actions: [button('Start with ship / sheep', () => begin('ship-sheep'), true), button('All 44 guides', showLibrary)],
   };
   if (view === 'preview') return {
     kicker: 'Step 1 / Listen together', title: lesson.title,
-    body: `These words differ by one sound: /${lesson.symbols[0]}/ and /${lesson.symbols[1]}/. Listen to each example, or tap the two pedestals. Then try six listening questions.`,
-    fact: lesson.id === 'thin-sin' ? 'The thin book and abstract ring are memory cues. This lesson also uses think / sink and thumb / sum.' : 'Listen for the sound, rather than the spelling.',
+    body: `These words differ by one sound: /${lesson.symbols[0]}/ and /${lesson.symbols[1]}/. Tap each one to hear it. Then try six listening questions.`,
+    fact: lesson.id === 'thin-sin' ? 'A thin book, and the apple of the first sin. You will also hear think / sink and thumb / sum.' : 'Listen for the sound, rather than the spelling.',
     choices: lesson.words.map((word, i) => button(`/${lesson.symbols[i]}/ · ${word}`, () => choose(i))),
     actions: [button('Back', home), button('Start listening game', startRound, true)],
   };
@@ -130,8 +151,8 @@ function content() {
     const q = round[question], words = lesson.pairs[q.pairIndex];
     return {
       kicker: `Step 2 / Listening · ${question + 1} of ${round.length}`, title: 'What did you hear?',
-      body: 'Press Listen, then place the matching word in the gold answer ring. You can replay the example as often as you need, or use the word buttons here.',
-      fact: 'VR: squeeze to grab a word, then release it in the gold ring. Or point and tap a word, then the ring.',
+      body: 'Press Listen, then choose the word: tap it and then the gold ring, or use the buttons here. Listen as often as you like.',
+      fact: inXr() ? 'Squeeze to grab a word, then let go over the gold ring. Or point and tap it, then the ring.' : '',
       choices: words.map((word, i) => button(word, () => choose(i))),
       actions: [button('Listen', () => listen(), true), button('Listen slower', () => listen(true))],
     };
@@ -140,7 +161,7 @@ function content() {
     const q = round[question], right = response === q.answer;
     return {
       kicker: `Listening · ${question + 1} of ${round.length}`, title: right ? 'You heard it!' : 'Listen to the contrast.',
-      body: `The word was “${q.word}” — /${lesson.symbols[q.answer]}/. ${right ? 'Notice the sound that made the difference.' : lesson.tip}`,
+      body: `The word was “${q.word}”, with /${lesson.symbols[q.answer]}/. ${right ? 'Notice the sound that made the difference.' : lesson.tip}`,
       fact: `${correct} correct so far. ${right ? 'Keep going.' : 'Mistakes help you find what to practice.'}`,
       choices: lesson.pairs[q.pairIndex].map((word) => button(`Hear ${word}`, () => audio.play(word))),
       actions: [button(question === round.length - 1 ? 'See the mouth position' : 'Next question', nextQuestion, true)],
@@ -149,7 +170,7 @@ function content() {
   if (view === 'mouth') return {
     kicker: 'Step 3 / See the sound', title: `/${lesson.symbols[mouthSide]}/ as in ${lesson.words[mouthSide]}`,
     body: lesson.tip,
-    fact: 'Inspect the enlarged 3D cutaway: point at tongue, teeth or lips. Compare positions and rotate to see depth. Mint dots illustrate airflow.',
+    fact: 'The beads are the air. The vocal folds light up when the voice is on. Tap the tongue, teeth or lips.',
     choices: lesson.words.map((word, i) => button(`Show /${lesson.symbols[i]}/ · ${word}`, () => choose(i))),
     actions: [button(world.comparing ? 'Stop comparison' : 'Compare movement', () => { if (!world.compareMouth(lesson.mouth, lesson.symbols)) world.setMouth(lesson.mouth[mouthSide], lesson.symbols[mouthSide]); render(false); }),
       button('Rotate left', () => world.rotateMouth(-1)), button('Rotate right', () => world.rotateMouth(1)),
@@ -158,7 +179,7 @@ function content() {
   if (view === 'speak') return {
     kicker: `Step 4 / Speak & compare · ${speakIndex + 1} of 4`, title: speakingText(),
     body: 'Listen, say it aloud, then record yourself. Play your recording and the example one after the other. What would you change on your next attempt?',
-    fact: 'The 3D bars show your live volume while recording. They do not grade pronunciation. Recordings stay in this tab; compare by listening.',
+    fact: 'The wall draws the example in amber and your voice in green: time goes across, pitch goes up. It is a picture, not a score. Recordings stay in this tab.',
     actions: [...recordingActions(speakingText(), 'American English', lesson.id), button(speakIndex === 3 ? 'Finish lesson' : 'Next practice', () => {
       if (speakIndex < 3) { speakIndex++; navigate('speak'); } else navigate('complete');
     })],
@@ -214,19 +235,52 @@ function updateWorld() {
   sceneKey = key;
   const useObjects = pair[0] === lesson.words[0];
   world.setChoices(useObjects ? lesson.objects : ['symbol', 'symbol'], pair);
-  const show = ['home', 'preview', 'mouth', 'speak', 'complete'].includes(view) || (view === 'guide' && mappedMouth[selectedGuide.id]);
-  world.showMouth(!!show);
+  world.showMouth(['mouth', 'speak'].includes(view) || (view === 'guide' && !!mappedMouth[selectedGuide.id]));
   if (view === 'guide' && mappedMouth[selectedGuide.id]) world.setMouth(mappedMouth[selectedGuide.id], selectedGuide.ipa);
   else world.setMouth(lesson.mouth[view === 'speak' ? speakIndex % 2 : mouthSide], lesson.symbols[view === 'speak' ? speakIndex % 2 : mouthSide]);
 }
 
+// Where the page's camera looks from, for each step: what it aims at, how far off, and how it's turned.
+const SHOTS = {
+  home: { target: [0.75, 1.5, 1.0], radius: 5.1, alpha: -1.62, beta: 1.46 },
+  listen: { target: [0, 1.2, -0.45], radius: 3.1, alpha: -Math.PI / 2, beta: 1.36 },
+  mouth: { target: [2.6, 1.52, 3], radius: 3.3, alpha: -1.64, beta: 1.5 },
+  speak: { target: [-2.1, 1.68, 4], radius: 5.0, alpha: -1.5, beta: 1.5 },
+};
+const narrow = () => innerWidth <= 800;
+let shot = null, flight = null;
+function shotFor() {
+  if (['preview', 'listen', 'feedback'].includes(view)) return 'listen';
+  if (view === 'mouth' || (view === 'guide' && mappedMouth[selectedGuide.id])) return 'mouth';
+  return view === 'speak' ? 'speak' : 'home';
+}
+/** Frames the step on the page: the room stays clear of the card on the left. */
+function frame(cut = false) {
+  const name = shotFor();
+  if (inXr() || !camera || (name === shot && !cut)) return;
+  shot = name;
+  const s = SHOTS[name], tall = camera.getEngine().getAspectRatio(camera);
+  // As wide a view as was planned for, on any screen; a phone's keeps the middle.
+  const need = { home: 2.25, listen: 1.35, mouth: 1.25, speak: 2.5 }[name], room = narrow() ? tall * 0.98 : tall * (1 - 440 / innerWidth) ;
+  const radius = Math.max(s.radius, need / (Math.tan(camera.fov / 2) * Math.max(0.4, room)));
+  const across = narrow() ? 0 : Math.tan(camera.fov / 2) * radius * tall * (430 / innerWidth) * 0.86;
+  const to = { target: V(...s.target), radius: Math.min(radius, camera.upperRadiusLimit), alpha: s.alpha, beta: s.beta, off: across };
+  const from = { target: camera.target.clone(), radius: camera.radius, alpha: camera.alpha, beta: camera.beta, off: camera.targetScreenOffset.x };
+  flight = { from, to, t: cut || matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0 };
+  if (flight.t === 1) fly(0);
+}
+function fly(dt) {
+  if (!flight) return;
+  flight.t = Math.min(1, flight.t + dt / 1.3);
+  const t = flight.t, k = t * t * t * (t * (6 * t - 15) + 10), { from, to } = flight, mix = (a, b) => a + (b - a) * k;
+  camera.setTarget(V(mix(from.target.x, to.target.x), mix(from.target.y, to.target.y), mix(from.target.z, to.target.z)), false, false, true);
+  camera.alpha = mix(from.alpha, to.alpha); camera.beta = mix(from.beta, to.beta); camera.radius = mix(from.radius, to.radius); camera.targetScreenOffset.x = mix(from.off, to.off);
+  if (t === 1) flight = null;
+}
+
 let moving = false, moveQueued = false;
 async function focusStation() {
-  if (!inXr()) {
-    const s = STATIONS[stationFor(view)];
-    camera.setTarget(V(...s.target)); camera.radius = s.radius; camera.alpha = -Math.PI / 2; camera.beta = 1.38;
-    return;
-  }
+  if (!inXr()) { frame(); return; }
   moveQueued = true;
   if (moving) return;
   moving = true;
@@ -246,9 +300,9 @@ function render(place = true) {
   updateWorld();
   const data = content();
   world.setActivity({
-    view, station: stationFor(view), heard, recording: audio.state.recording, busy: audio.state.recording || audio.state.requesting,
+    view, inXr: inXr(), playing: audio.state.playing, station: stationFor(view), heard, recording: audio.state.recording, busy: audio.state.recording || audio.state.requesting,
     title: data.title, teaching: lesson.tip, status: audio.state.message || (view === 'feedback' ? `Answer: ${round[question].word} · ${correct} correct` : ''),
-    hint: view === 'listen' ? (heard ? 'Squeeze to grab · release in gold ring · or tap word then ring' : 'Press Listen, then find the matching word') : view === 'preview' ? 'Tap an object to hear it · then start the listening game' : '',
+    hint: view === 'listen' ? (heard ? 'Squeeze to grab the word and let go over the gold ring, or tap it and then the ring.' : 'Press Listen, then find the word you heard.') : view === 'preview' ? 'Tap an object to hear it, then start the listening game.' : view === 'speak' ? 'Read it off the music stand. Listen, record yourself, and compare the two pictures on the wall.' : '',
     actions: [...(['mouth', 'feedback'].includes(view) ? (data.choices ?? []) : []), ...(data.actions ?? [])],
   });
   if (inXr()) {
@@ -268,6 +322,7 @@ function render(place = true) {
     return;
   }
   panel.hide(); ui.card.hidden = false;
+  ui.card.dataset.view = view;
   ui.kicker.textContent = data.kicker;
   ui.title.textContent = data.title;
   ui.body.textContent = data.body;
@@ -281,24 +336,31 @@ function render(place = true) {
     element.addEventListener('click', a.onClick); return element;
   };
   ui.choices.replaceChildren(...(data.choices ?? []).map(createButton));
+  if (view === 'mouth') ui.choices.children[mouthSide]?.classList.add('on');
   ui.actions.replaceChildren(...(data.actions ?? []).map(createButton));
   $('[data-home]').disabled = $('[data-library]').disabled = $('[data-progress]').disabled = audio.state.recording || audio.state.requesting;
 }
 
 async function start() {
-  world = buildWorld(engine, choose);
-  camera = new ArcRotateCamera('lab camera', -Math.PI / 2, 1.38, 8.4, V(0, 1.6, 1.1), world.scene);
-  camera.lowerRadiusLimit = 2.8; camera.upperRadiusLimit = 11;
-  camera.lowerBetaLimit = 0.55; camera.upperBetaLimit = 1.65;
-  camera.lowerAlphaLimit = -Math.PI * 0.8; camera.upperAlphaLimit = -Math.PI * 0.2;
-  camera.panningSensibility = 0; camera.wheelDeltaPercentage = 0.01;
-  camera.minZ = 0.05; camera.attachControl(ui.canvas, true);
-  const layout = () => {
-    engine.resize();
-    camera.viewport = innerWidth > 800 ? new Viewport(0.25, 0, 0.75, 1) : innerWidth > 520 ? new Viewport(0.3, 0, 0.7, 1) : new Viewport(0, 0, 1, 1);
-  };
-  addEventListener('resize', layout); layout();
-  world.voiceLevel(() => audio.level());
+  world = await buildWorld(engine, choose, (k) => { $('.loading-bar i').style.transform = `scaleX(${k})`; });
+  camera = new ArcRotateCamera('lab camera', SHOTS.home.alpha, SHOTS.home.beta, SHOTS.home.radius, V(...SHOTS.home.target), world.scene);
+  camera.fov = 0.82; camera.lowerRadiusLimit = 1.2; camera.upperRadiusLimit = 9;
+  camera.lowerBetaLimit = 0.7; camera.upperBetaLimit = 1.62;
+  camera.lowerAlphaLimit = -Math.PI * 0.82; camera.upperAlphaLimit = -Math.PI * 0.18;
+  camera.panningSensibility = 0; camera.wheelDeltaPercentage = 0.01; camera.pinchDeltaPercentage = 0.01;
+  camera.minZ = 0.05; camera.maxZ = 60; camera.attachControl(ui.canvas, true);
+  ui.canvas.addEventListener('pointerdown', () => { flight = null; });
+  ui.canvas.addEventListener('wheel', () => { flight = null; }, { passive: true });
+  addEventListener('resize', () => { engine.resize(); frame(true); });
+  world.scene.onBeforeRenderObservable.add(() => {
+    fly(Math.min(0.1, engine.getDeltaTime() / 1000));
+    if (inXr()) return;
+    // The camera stays inside the room: no farther back than the first wall.
+    const t = camera.target, sb = Math.sin(camera.beta), dir = [Math.cos(camera.alpha) * sb, Math.cos(camera.beta), Math.sin(camera.alpha) * sb];
+    let far = camera.radius;
+    [[-5.3, 5.3], [0.25, 3.9], [-4.4, 4.9]].forEach(([lo, hi], i) => { const at = [t.x, t.y, t.z][i]; if (Math.abs(dir[i]) > 1e-4) far = Math.min(far, ((dir[i] > 0 ? hi : lo) - at) / dir[i]); });
+    if (far < camera.radius) camera.radius = Math.max(camera.lowerRadiusLimit, far);
+  });
   world.animateMouth(!matchMedia('(prefers-reduced-motion: reduce)').matches);
   panel = createCard(world.scene, { name: 'sound-lab-menu', width: 0.86, height: 1.0 });
   let refreshPresence = () => {};
@@ -315,7 +377,7 @@ async function start() {
   refreshPresence(presence.state);
   try {
     if (await xrSupported()) rig = await createXr(world.scene, {
-      floorMeshes: [world.floor], start: { position: V(0, 0, -2.8), lookAt: V(0, 1.5, 1.1) }, walk: false,
+      floorMeshes: [world.floor], start: { position: V(...STATIONS.listen.position), lookAt: V(...STATIONS.listen.lookAt) }, walk: false,
     });
   } catch (error) { console.warn('[snd] VR unavailable', error); }
   if (rig) {
@@ -324,7 +386,7 @@ async function start() {
     for (const p of panel.panels) rig.mirrorPanel(p, { interactive: true });
     rig.onChange((entered) => {
       document.body.classList.toggle('in-xr', entered);
-      if (!entered) { audio.cancel(); render(); focusStation(); }
+      if (!entered) { audio.cancel(); render(); frame(true); }
     });
     let enteredFrames = 0;
     rig.xr.baseExperience.sessionManager.onXRFrameObservable.add(() => {
@@ -341,12 +403,13 @@ async function start() {
   if (selection.lesson) begin(selection.lesson);
   else if (selection.sound) openGuide(selection.sound);
   else render();
+  engine.resize(); frame(true);
   continueInVr(rig, ui.vr);
   ui.loading.hidden = true;
   $('[data-home]').disabled = $('[data-library]').disabled = $('[data-progress]').disabled = false;
   engine.runRenderLoop(() => world.scene.render());
   // Read-only inspection makes rendering and state smoke checks possible without a headset.
-  window.__snd = { scene: world.scene, panel, get state() {
+  window.__snd = { scene: world.scene, world, camera, panel, get state() {
     return { view, lesson: lesson.id, question, correct, heard, response, speakIndex, mouthSide, station: stationFor(view), selectedObject: world.interaction.held?.side ?? null, comparing: world.comparing, progress, audio: { ...audio.state } };
   } };
 }
