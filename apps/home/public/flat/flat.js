@@ -98,7 +98,7 @@ function touchWords(text) {
       const tap = part.match(/tap (?:on )?the (\w+)/i);
       return tap ? `use the stick, or tap the ${tap[1]}, to ${verb}` : `use the stick to ${verb}`;
     }
-    if (/lamp follows|\bSpace\b|for the menu|E, Q|right-drag or/i.test(part)) return '';
+    if (/lamp follows|\bSpace\b|for the menu|E, Q|right-drag or/i.test(part) || /^[A-Z] [a-z]+s\b/.test(part)) return '';
     return part
       .replace(/^scroll to zoom in$/i, 'pinch to get closer')
       .replace(/^scroll to/i, 'pinch to').replace(/^right-drag to/i, 'two fingers to')

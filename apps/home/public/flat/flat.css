@@ -103,7 +103,9 @@ body:has(.flat-sides:not([hidden])) .flat-tip { bottom: calc(var(--flat-bar, 60p
   .flat-touch:has(.card:not([hidden])) .flat-stick { left: auto; right: 24px; }
   .flat-phone .flat-tip { bottom: calc(var(--flat-bottom, 60px) + 14px); }
   .flat-phone:has(.flat-sheet:not([hidden])) .flat-tip { left: calc(50% + min(170px, 23vw)); max-width: min(360px, 40vw); }
-  .flat-sticks .flat-tip, .flat-phone:is(.flat-at-iss, .flat-at-taurus) .flat-tip { bottom: auto; top: 62px; }
+  /* Between the sheet and the stick or the buttons, clear of the readouts along the top */
+  .flat-sticks .flat-tip, .flat-phone:is(.flat-at-iss, .flat-at-taurus) .flat-tip { bottom: calc(var(--flat-bar, 60px) + 14px); }
+  .flat-sticks.flat-phone:has(.flat-sheet:not([hidden])) .flat-tip, .flat-phone:is(.flat-at-iss, .flat-at-taurus):has(.flat-sheet:not([hidden])) .flat-tip { left: 60%; max-width: 34vw; }
 }
 
 /* Subject by subject */
@@ -116,7 +118,9 @@ body:has(.flat-sides:not([hidden])) .flat-tip { bottom: calc(var(--flat-bar, 60p
 .flat-phone .top:has(.search) .brand span { display: none; }
 .flat-phone .top .search { flex: 1 1 60px; min-width: 60px; }
 /* Over the buttons these two fly and walk with */
-.flat-phone:is(.flat-at-iss, .flat-at-taurus) .flat-tip { bottom: calc(var(--flat-bottom, 60px) + 142px); }
+@media (orientation: portrait) {
+  .flat-phone:is(.flat-at-iss, .flat-at-taurus) .flat-tip { bottom: calc(var(--flat-bottom, 60px) + 142px); }
+}
 /* What else a subject says along the top goes on a line of its own */
 .flat-phone .top { flex-wrap: wrap; }
 .flat-phone .top > .brand { flex: none; max-width: calc(100% - 150px); }
