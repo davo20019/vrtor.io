@@ -34,7 +34,7 @@ const scene = createSpaceScene(engine);
 scene.skipPointerMovePicking = false;
 
 const camera = new ArcRotateCamera('orbit', -2.2, 1.2, 7, Vector3.Zero(), scene);
-camera.minZ = 0.02;
+camera.minZ = 0.04;
 camera.maxZ = 9000;
 camera.wheelDeltaPercentage = 0.01;
 camera.pinchDeltaPercentage = 0.004;
@@ -366,7 +366,7 @@ async function start() {
     });
   }
   if (rig) {
-    rig.camera.minZ = 0.02;
+    rig.camera.minZ = 0.04;
     rig.camera.maxZ = 9000;
     attachFloat(rig, scene, { center: capsule.center, range: 30 });
     ui.vr.hidden = false;

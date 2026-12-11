@@ -152,8 +152,12 @@ void main() {
   vec3 n = normalize(mat3(world) * nObj);
   vec3 g = normalize(mat3(world) * p);
   vec3 v = normalize(eye - vWorld);
+  // Near the Moon's edge the ground is seen so aslant that its slopes are finer than a pixel and would sparkle: they
+  // flatten out there, and the shade with them.
+  float aslant = dot(g, v);
+  n = normalize(mix(g, n, smoothstep(0.0, 0.22, aslant)));
   float ci = max(dot(n, sunDir), 0.0);
-  float ce = max(dot(n, v), 0.02);
+  float ce = max(dot(n, v), 0.08);
   // Lunar soil scatters light back the way it came (Lommel-Seeliger), with a little Lambert for relief;
   // the geometric normal sets the terminator so slopes can't light the night side.
   float shade = mix(2.0 * ci / (ci + ce), ci * 1.5, 0.35) * smoothstep(-0.02, 0.06, dot(g, sunDir));
@@ -324,19 +328,24 @@ attribute vec3 position;
 attribute vec4 color;
 uniform mat4 worldViewProjection;
 varying vec4 vColor;
+varying vec2 vSoft;
 void main() {
   vColor = color;
   gl_Position = worldViewProjection * vec4(position, 1.0);
-  gl_PointSize = 8.0 * color.a;
+  // A star smaller than a pixel would blink from pixel to pixel as your head moves: it is drawn over a few, and fainter.
+  float px = 8.0 * color.a;
+  gl_PointSize = max(px, 3.2);
+  vSoft = vec2(0.5 - min(0.5, 1.6 / gl_PointSize), pow(px / gl_PointSize, 0.65));
 }`;
 
 Effect.ShadersStore.starsFragmentShader = `
 precision highp float;
 varying vec4 vColor;
+varying vec2 vSoft;
 void main() {
   vec2 c = gl_PointCoord - 0.5;
   // A round disc with a soft edge: the size carries a star's brightness, so it mustn't shrink to its core.
-  float a = smoothstep(0.5, 0.3, length(c));
+  float a = smoothstep(0.5, vSoft.x, length(c)) * vSoft.y;
   gl_FragColor = vec4(vColor.rgb * a, 1.0);
 }`;
 

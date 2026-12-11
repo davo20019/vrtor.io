@@ -1,7 +1,7 @@
 // The Sun and planets at one scale, sizes and distances both: 1 to 10 billion. The Sun is a 14 cm ball, the Earth a
 // grain of sand 15 metres off, Neptune 450 metres. The line of worlds slides past you; you stay on your platform.
 import { Color3, DynamicTexture, MeshBuilder, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
-import { faceViewer } from '@vrtor/xr-shell';
+import { createSoftLines, faceViewer } from '@vrtor/xr-shell';
 import { AU_KM, BODIES, C_KM_S, DISTANCE } from './bodies.js';
 import { makeLabel } from './labels.js';
 import { pointCloud } from './sky.js';
@@ -34,9 +34,7 @@ export function createDistance(scene, worlds, { changed }) {
     const far = along('pluto');
     const L = [[new Vector3(0, 0, 0), new Vector3(0, 0, far + 4)]];
     for (let i = 1; i <= 40; i++) L.push([new Vector3(-0.1, 0, i * AU), new Vector3(0.1, 0, i * AU)]);
-    const line = MeshBuilder.CreateLineSystem('distance-line', { lines: L }, scene);
-    line.color = new Color3(0.4, 0.55, 0.85);
-    line.alpha = 0.55;
+    const line = createSoftLines(scene, 'distance-line', L, { color: new Color3(0.4, 0.55, 0.85), alpha: 0.5 }).mesh;
     line.parent = track;
     line.position.copyFrom(LINE);
     line.position.y -= 0.12;
@@ -85,12 +83,11 @@ export function createDistance(scene, worlds, { changed }) {
       mark.isPickable = false;
       marks[id] = { mark, label: makeLabel(scene, BODIES[id].name, { size: 0.02, sub: id === 'sun' ? 'you could hold it in one hand' : `${duration(d / LIGHT)} for light` }) };
     }
-    const leaders = MeshBuilder.CreateLineSystem('leaders', { lines: STOPS.map(() => [Vector3.Zero(), Vector3.Zero()]), updatable: true }, scene);
-    leaders.color = new Color3(1, 0.75, 0.3);
-    leaders.alpha = 0.35;
+    const leaderLines = createSoftLines(scene, 'leaders', STOPS.map(() => [Vector3.Zero(), Vector3.Zero()]), { color: new Color3(1, 0.75, 0.3), alpha: 0.32 });
+    const leaders = leaderLines.mesh;
     leaders.alwaysSelectAsActiveMesh = true;
     for (const m of [line, deck, rim, leaders]) m.isPickable = false;
-    parts = { root, track, cloud, marks, leaders };
+    parts = { root, track, cloud, marks, leaders, leaderLines };
   }
 
   const show = (yes) => {
@@ -188,7 +185,7 @@ export function createDistance(scene, worlds, { changed }) {
         lines.push([p.add(new Vector3(dist * 0.004, dist * 0.005, 0)), at.subtract(new Vector3(dist * label.width * 0.5, 0, 0))]);
         label.at(at, eye);
       }
-      MeshBuilder.CreateLineSystem('leaders', { lines, instance: parts.leaders }, scene);
+      parts.leaderLines.update(lines);
     },
     /** [how far, how long light took] */
     readout() {

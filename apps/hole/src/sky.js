@@ -268,6 +268,7 @@ uniform mat4 projection;
 uniform mat4 uFromSky;
 uniform vec4 uPoint;     // pixel scale, fade, disk shown, sky gain
 varying vec4 vStar;
+varying float vSoft;
 float inv(float t) {
   float x = clamp(t / (2.0 * PI), 0.0, 1.0) * ${(N - 1).toFixed(1)};
   int i = min(int(x), ${N - 2});
@@ -318,15 +319,20 @@ void main() {
   vStar = vec4(mix(vec3(1.0), tint, 0.6) * bright, 1.0);
   vec4 p = projection * vec4(mat3(view) * d, 1.0);
   gl_Position = bright < 0.02 || a >= uObs.w - 1e-5 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(p.xy, p.w * 0.9999, p.w);
-  gl_PointSize = clamp(2.0 + (3.5 - mag) * 0.95, 2.0, 9.0) * uPoint.x;
+  float px = clamp(2.0 + (3.5 - mag) * 0.95, 2.0, 9.0) * uPoint.x;
+  // A star smaller than a pixel would blink from pixel to pixel as your head moves: it is drawn over a few, and fainter.
+  gl_PointSize = max(px, 3.2);
+  vStar.rgb *= pow(px / gl_PointSize, 0.65);
+  vSoft = min(0.15, 0.5 - min(0.5, 1.6 / gl_PointSize));
 }`;
 
 Effect.ShadersStore.holeStarsFragmentShader = `
 precision highp float;
 varying vec4 vStar;
+varying float vSoft;
 void main() {
   float k = length(gl_PointCoord - 0.5);
-  gl_FragColor = vec4(vStar.rgb * smoothstep(0.5, 0.15, k), 1.0);
+  gl_FragColor = vec4(vStar.rgb * smoothstep(0.5, vSoft, k), 1.0);
 }`;
 
 /** A star's temperature from its B-V colour (Ballesteros 2012). */

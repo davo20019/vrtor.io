@@ -186,7 +186,8 @@ function parquetTexture(scene) {
   const S = 1024;
   const t = new DynamicTexture('parquet', { width: S, height: S }, scene, true);
   const g = t.getContext();
-  g.fillStyle = '#2b1d12';
+  // The joints, only a little darker than the boards: near-black lines this thin would sparkle in a headset.
+  g.fillStyle = '#4a3520';
   g.fillRect(0, 0, S, S);
   const rows = 16;
   const B = S / rows;

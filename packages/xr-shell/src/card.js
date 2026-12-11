@@ -6,6 +6,7 @@
 // doesn't block the view).
 import { Color3, Matrix, MeshBuilder, Quaternion, StandardMaterial, Vector3 } from '@babylonjs/core';
 import { headsetNote } from './headsetLog.js';
+import { createSoftLines } from './softLines.js';
 import { AdvancedDynamicTexture, Button, Control, Rectangle, StackPanel, TextBlock } from '@babylonjs/gui';
 
 const ACCENT = '#ffb020';
@@ -292,19 +293,19 @@ export function createCard(scene, { width = 0.8, height = 0.56, name = 'card' } 
   const linePoints = [Vector3.Zero(), Vector3.Zero()];
   const drawLine = (target) => {
     if (!target) {
-      line?.setEnabled(false);
+      line?.mesh.setEnabled(false);
       return;
     }
     const below = bar.isEnabled() ? cardHeight / 2 + BAR_GAP + barHeight : cardHeight / 2;
     const down = plane.getDirection(Vector3.Down()).scale(below);
     linePoints[0] = plane.getAbsolutePosition().add(down);
     linePoints[1] = target;
-    line = MeshBuilder.CreateLines(`${name}-line`, { points: linePoints, updatable: true, instance: line ?? undefined }, scene);
-    line.color = Color3.FromHexString(ACCENT);
-    line.alpha = 0.8;
-    line.isPickable = false;
-    line.renderingGroupId = 2;
-    line.setEnabled(true);
+    if (line) line.update([linePoints]);
+    else {
+      line = createSoftLines(scene, `${name}-line`, [linePoints], { color: Color3.FromHexString(ACCENT), alpha: 0.8 });
+      line.mesh.renderingGroupId = 2;
+    }
+    line.mesh.setEnabled(true);
   };
 
   // Moving an open card: it glides there in its parent's frame (so a card riding in a moving
@@ -439,7 +440,7 @@ export function createCard(scene, { width = 0.8, height = 0.56, name = 'card' } 
       pinned = false;
       glide = null;
       plane.setEnabled(false);
-      line?.setEnabled(false);
+      line?.mesh.setEnabled(false);
     },
     get visible() {
       return plane.isEnabled();

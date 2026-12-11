@@ -11,6 +11,7 @@
 import {
   Color3, Matrix, MeshBuilder, Mesh, PBRMaterial, Quaternion, TransformNode, Vector3, VertexData, VertexBuffer,
 } from '@babylonjs/core';
+import { createSoftLines } from '@vrtor/xr-shell';
 import { BOTTOM_V, CELLS, NAVY_UV, ROW_X, TOP_V, WHITE_UV, createFabric } from './fabric.js';
 import { RISER_BASE } from './body.js';
 
@@ -115,13 +116,10 @@ export function createCanopy(scene) {
   // the brake lines (to a cascade per side, then to the toggle), in yellow as on most canopies.
   const lineSet = (name, count, color, alpha) => {
     const lines = Array.from({ length: count }, () => [new Vector3(), new Vector3()]);
-    const mesh = MeshBuilder.CreateLineSystem(name, { lines, updatable: true }, scene);
-    mesh.color = color;
-    mesh.alpha = alpha;
+    const { mesh, update } = createSoftLines(scene, name, lines, { color, alpha });
     mesh.parent = root;
-    mesh.isPickable = false;
     mesh.alwaysSelectAsActiveMesh = true;
-    return { lines, mesh };
+    return { lines, mesh, update };
   };
   const suspension = lineSet('canopy-lines', ROWS.length * (CELLS + 1 + CASCADES.length) + 1, new Color3(0.8, 0.79, 0.75), 0.8);
   const brakes = lineSet('canopy-brake-lines', 2 * (BRAKE_POINTS.length + 1), new Color3(0.93, 0.74, 0.16), 0.9);
@@ -434,10 +432,10 @@ export function createCanopy(scene) {
       lines[n][1].copyFrom(pc);
       pilot.position.copyFrom(pc);
       pilot.rotation.x = extracting ? 0 : -1.25 * flatten - 1.5 * (1 - flatten);
-      MeshBuilder.CreateLineSystem('canopy-lines', { lines, instance: suspension.mesh });
+      suspension.update(lines);
       lowerCords.update();
       brakeCords.update();
-      MeshBuilder.CreateLineSystem('canopy-brake-lines', { lines: brakes.lines, instance: brakes.mesh });
+      brakes.update(brakes.lines);
 
       // Stabilizers: from the end rib's bottom skin, front to back, down to a point on the lines.
       for (const [side, at] of [[-1, 0], [1, 3]]) {

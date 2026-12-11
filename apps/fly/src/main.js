@@ -33,7 +33,7 @@ const scene = createScene(engine);
 scene.skipPointerMovePicking = false;
 
 const camera = new ArcRotateCamera('orbit', -2.2, 1.2, 14, Vector3.Zero(), scene);
-camera.minZ = 0.02;
+camera.minZ = 0.04;
 camera.maxZ = 2400;
 camera.wheelDeltaPercentage = 0.01;
 camera.pinchDeltaPercentage = 0.004;
@@ -375,7 +375,7 @@ async function start() {
     console.warn('[fly] VR unavailable', err);
   }
   if (rig) {
-    rig.camera.minZ = 0.02;
+    rig.camera.minZ = 0.04;
     rig.camera.maxZ = 2400;
     ui.vr.hidden = false;
     document.body.classList.add('xr-ready');

@@ -24,6 +24,7 @@ import { createPanelLayers, quadLayersSupported } from './layers.js';
 import { PressAim } from './pressAim.js';
 import { chooseEyeBufferScale, eyeBufferMemory } from './eyeBuffer.js';
 import { AdaptiveResolution } from './resolution.js';
+import { steadyPicture } from './steady.js';
 import { enableWalking } from './walk.js';
 import { headsetLogging, headsetNote, startHeadsetLog } from './headsetLog.js';
 
@@ -86,6 +87,7 @@ function viewportScalingSupported() {
  */
 export async function createXr(scene, { floorMeshes = [], start = null, maxResolution = MAX_RESOLUTION_SCALE, foveation = FOVEATION, walk = true, near = true, handColors = null } = {}) {
   if (!(await xrSupported())) return null;
+  steadyPicture(scene);
 
   const fovParam = numberParam('fov');
   const fov = fovParam === null ? foveation : Math.min(1, Math.max(0, fovParam));

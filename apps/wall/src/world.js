@@ -4,6 +4,7 @@ import {
   RenderTargetTexture, Scene, ShadowGenerator, StandardMaterial, Texture, Vector3, VertexBuffer, VertexData,
 } from '@babylonjs/core';
 import { buildSkyline, buildWall, createPath, SIZE } from './wall.js';
+import { softLeaves } from './leaves.js';
 import { createSky } from './sky.js';
 
 const BASE = import.meta.env.BASE_URL;
@@ -127,7 +128,8 @@ export async function buildWorld(engine, onProgress) {
   }
   card.applyToMesh(bush);
   const leaves = tex('tex/shrub.png'); leaves.hasAlpha = true; leaves.wrapU = leaves.wrapV = Texture.CLAMP_ADDRESSMODE;
-  bush.material = matte('leaves', { diffuseTexture: leaves, backFaceCulling: false, alphaCutOff: 0.4 });
+  bush.material = matte('leaves', { diffuseTexture: leaves, backFaceCulling: false, alphaCutOff: 0.15 });
+  softLeaves(bush);
   bush.isPickable = false; bush.alwaysSelectAsActiveMesh = true;
   const M = [], C = [];
   for (let k = 0; k < 5200; k++) {

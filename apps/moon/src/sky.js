@@ -290,17 +290,22 @@ uniform mat3 toView;
 uniform float scale;
 uniform float light;
 varying vec4 vColor;
+varying vec2 vSoft;
 void main() {
   vColor = vec4(color.rgb * light, color.a);
   gl_Position = viewProjection * (world * vec4(toView * position * ${STARS_AT.toFixed(1)}, 1.0));
   gl_Position.z = gl_Position.w * 0.99999;
-  gl_PointSize = 8.0 * color.a * scale;
+  // A star smaller than a pixel would blink from pixel to pixel as your head moves: it is drawn over a few, and fainter.
+  float px = 8.0 * color.a * scale;
+  gl_PointSize = max(px, 3.2);
+  vSoft = vec2(0.5 - min(0.5, 1.6 / gl_PointSize), pow(px / gl_PointSize, 0.65));
 }`;
 Effect.ShadersStore.starsFragmentShader = `
 precision highp float;
 varying vec4 vColor;
+varying vec2 vSoft;
 void main() {
-  float a = smoothstep(0.5, 0.25, length(gl_PointCoord - 0.5));
+  float a = smoothstep(0.5, vSoft.x, length(gl_PointCoord - 0.5)) * vSoft.y;
   gl_FragColor = vec4(vColor.rgb * a, 1.0);
 }`;
 Effect.ShadersStore.milkyVertexShader = `

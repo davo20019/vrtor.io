@@ -848,7 +848,7 @@ async function start() {
 }
 
 function startXr() {
-  rig.camera.minZ = 0.03;
+  rig.camera.minZ = 0.05;
   rig.camera.maxZ = 14000;
   ui.vr.hidden = false;
   document.body.classList.add('xr-ready');

@@ -1,6 +1,7 @@
 // The Solar System round a point in front of you: every planet in its true direction from the Sun on the date,
 // its distance squeezed so that Pluto fits in the room, its size made up.
-import { Color3, MeshBuilder, Vector3 } from '@babylonjs/core';
+import { Color3, Vector3 } from '@babylonjs/core';
+import { createSoftLines } from '@vrtor/xr-shell';
 import { BODIES, PLANETS } from './bodies.js';
 import { makeLabel } from './labels.js';
 import { helio, julian, moonAt, orbitPath } from './orbits.js';
@@ -27,10 +28,7 @@ export function createOrrery(scene, worlds, { changed }) {
   const ids = ['sun', ...PLANETS];
 
   function build() {
-    lines = MeshBuilder.CreateLineSystem('orbits', { lines: PLANETS.map((id) => orbitPath(id, jd).map((v) => put(v).addInPlace(CENTRE))) }, scene);
-    lines.color = new Color3(0.42, 0.52, 0.7);
-    lines.alpha = 0.4;
-    lines.isPickable = false;
+    lines = createSoftLines(scene, 'orbits', PLANETS.map((id) => orbitPath(id, jd).map((v) => put(v).addInPlace(CENTRE))), { color: new Color3(0.42, 0.52, 0.7), alpha: 0.36 }).mesh;
     let seed = 3;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const scatter = (n, pick, tilt, color, size) => {

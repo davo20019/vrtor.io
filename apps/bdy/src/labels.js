@@ -1,5 +1,6 @@
 // Names in the air beside what they name: the part a hand touches or holds, and the pieces of one that's opened up.
 // Each faces the eye and keeps the same size to it however far off it is, with a thin line to its part.
+import { createSoftLines } from '@vrtor/xr-shell';
 import { Color3, DynamicTexture, Matrix, MeshBuilder, Quaternion, StandardMaterial, Vector3 } from '@babylonjs/core';
 
 const W = 768, H = 168;
@@ -29,13 +30,11 @@ export function createLabels(scene, eye) {
     mat.disableDepthWrite = true;
     mat.backFaceCulling = false;
     plane.material = mat;
-    const line = MeshBuilder.CreateLines('label-line', { points: [Vector3.Zero(), Vector3.Up()], updatable: true }, scene);
-    line.color = Color3.FromHexString('#ffb020');
-    line.alpha = 0.7;
-    line.isPickable = false;
+    const ends = createSoftLines(scene, 'label-line', [[Vector3.Zero(), Vector3.Up()]], { color: Color3.FromHexString('#ffb020'), alpha: 0.7, width: 0.85 });
+    const line = ends.mesh;
     line.renderingGroupId = 1;
     line.alwaysSelectAsActiveMesh = true;
-    return { plane, tex, line, text: null, sub: null, wide: 1 };
+    return { plane, tex, line, ends, text: null, sub: null, wide: 1 };
   }
 
   function draw(l, text, sub) {
@@ -107,7 +106,7 @@ export function createLabels(scene, eye) {
       l.line.setEnabled(line);
       if (line) {
         away.copyFrom(up).scaleInPlace(-h * l.tall * 0.5).addInPlace(place);
-        l.line = MeshBuilder.CreateLines('label-line', { points: [away, at], instance: l.line });
+        l.ends.update([[away, at]]);
       }
     }
   });

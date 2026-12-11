@@ -22,6 +22,9 @@ export async function createHelicopter(scene) {
     }),
   ]);
   container.addAllToScene();
+  // The yellow trim lies a hair over the black paint, too close for the depth buffer to tell them apart: drawn as if a
+  // little nearer, it no longer flickers through it.
+  for (const mat of container.materials) if (mat.name === 'Material.006') mat.zOffset = -2;
   const root = new TransformNode('helicopter', scene);
   for (const node of container.rootNodes) node.parent = root;
   for (const mesh of container.meshes) mesh.isPickable = false;

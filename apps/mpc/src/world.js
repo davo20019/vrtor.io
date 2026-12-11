@@ -89,7 +89,8 @@ export async function buildWorld(engine, onProgress) {
     const camera=scene.activeCamera;if(!camera||active!==SITE)return;eye.copyFrom(camera.globalPosition);
     for(const v of scanViews){
       const c=v.meshes[0]?.getBoundingInfo().boundingSphere.centerWorld;if(!c)continue;
-      const near=Vector3.Distance(eye,c)<NEAR;
+      // Once in full it stays so a little past that, or standing at the edge would switch it back and forth.
+      const near=Vector3.Distance(eye,c)<NEAR*(v.meshes[0].isEnabled()?1.12:1);
       if(v.meshes[0].isEnabled()!==near){for(const m of v.meshes)m.setEnabled(near);for(const m of v.far)m.setEnabled(!near);}
     }
   });

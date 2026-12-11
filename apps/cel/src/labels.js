@@ -1,7 +1,7 @@
 // Name tags, like a textbook diagram's: each floats out towards the cut-away opening from the part it names,
 // with a thin line back to it, turns to face you, and follows its part when you take it out.
 import { Color3, DynamicTexture, MeshBuilder, StandardMaterial, Vector3 } from '@babylonjs/core';
-import { faceViewer } from '@vrtor/xr-shell';
+import { createSoftLines, faceViewer } from '@vrtor/xr-shell';
 
 const HEIGHT = 0.07;
 const TEX_H = 96;
@@ -67,12 +67,10 @@ export function createLabels(scene, parts, list) {
     // A flat cut face's tags float straight out in front of it.
     const dir = l.cell.flat ? new Vector3(Math.sign(inCell.x) * 0.25, 0, 0.6) : (out.lengthSquared() > 1e-6 ? out.normalize().scale(0.5) : Vector3.Zero()).add(l.cell.opening.scale(0.9)).normalize();
     const offsetLocal = dir.scale(l.out ?? 0.42).add(new Vector3(0, l.up ?? 0.12, 0));
-    const line = MeshBuilder.CreateLines(`label-line-${i}`, { points: [Vector3.Zero(), Vector3.Zero()], updatable: true }, scene);
-    line.color = lineColor;
-    line.alpha = 0.8;
+    const ends = createSoftLines(scene, `label-line-${i}`, [[Vector3.Zero(), Vector3.Zero()]], { color: lineColor, alpha: 0.8, width: 0.85 });
+    const line = ends.mesh;
     line.renderingGroupId = 1;
-    line.isPickable = false;
-    return { ...l, n, anchor, offsetLocal, plane, line, last: null };
+    return { ...l, n, anchor, offsetLocal, plane, line, ends, last: null };
   });
   let visible = true;
 
@@ -98,14 +96,14 @@ export function createLabels(scene, parts, list) {
       const p = a.add(off);
       // Readable from across the room and not in the way up close: tags keep about the same size on screen, in steps
       // (each step moves the tag's line, which costs an upload).
-      const k = eye ? Math.round(Math.min(3.2, Math.max(0.45, Vector3.Distance(eye, p) / 2.2)) * 6) / 6 : 1;
+      const k = eye ? Math.round(Math.min(3.2, Math.max(0.45, Vector3.Distance(eye, p) / 2.2)) * 30) / 30 : 1;
       l.plane.scaling.setAll(k);
       if (l.last && Vector3.DistanceSquared(l.last, p) < 1e-8 && Vector3.DistanceSquared(l.lastA, a) < 1e-8 && l.lastK === k) continue;
       l.lastK = k;
       l.last = p;
       l.lastA = a;
       l.plane.position.copyFrom(p);
-      MeshBuilder.CreateLines(l.line.name, { points: [a, p.add(new Vector3(0, (-HEIGHT * k) / 2, 0))], instance: l.line });
+      l.ends.update([[a, p.add(new Vector3(0, (-HEIGHT * k) / 2, 0))]]);
     }
   }
   scene.onBeforeRenderObservable.add(refresh);

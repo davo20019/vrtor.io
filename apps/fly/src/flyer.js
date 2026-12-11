@@ -16,6 +16,7 @@ import {
 } from '@babylonjs/core';
 import { faceViewer } from '@vrtor/xr-shell';
 import '@babylonjs/loaders/glTF';
+import { steadyWires } from './wires.js';
 import { RAIL, heightAt } from './world.js';
 
 const BASE = import.meta.env.BASE_URL;
@@ -65,6 +66,7 @@ export async function loadFlyer(scene, stopsData, { shadows, onProgress } = {}) 
     // Thin wires and fabric seen from either side.
     mat.backFaceCulling = false;
     mat.twoSidedLighting = true;
+    steadyWires(mat);
   }
   const propellers = ['propeller-left', 'propeller-right'].map((name) => meshes.find((m) => m.name === name)).filter(Boolean);
 

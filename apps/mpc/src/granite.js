@@ -1,4 +1,5 @@
 import { DynamicTexture, MaterialPluginBase, Texture } from '@babylonjs/core';
+import { TEXTURE_SPREAD } from '@vrtor/xr-shell';
 
 // Illustrative mineral grain, sampled in world space so untextured scan meshes
 // need no invented UVs. Mipmaps filter the grain in stereo instead of shimmering.
@@ -127,9 +128,12 @@ export class GraniteMaterial extends MaterialPluginBase {
         }
         void siteTiled(sampler2D albedo,sampler2D normal,vec2 uv,out vec3 color,out vec3 bump){
           vec3 w;vec2 a,b,c;siteGrid(uv,w,a,b,c);
+          // The shifts jump from one triangle to the next: given the plain derivatives, the reads along the seams keep
+          // their mipmap instead of flickering in fine lines across the ground.
+          vec2 dx=dFdx(uv)*${TEXTURE_SPREAD.toFixed(4)},dy=dFdy(uv)*${TEXTURE_SPREAD.toFixed(4)};
           vec2 oa=masonryHash2(a)*7.0,ob=masonryHash2(b)*7.0,oc=masonryHash2(c)*7.0;
-          color=texture2D(albedo,uv+oa).rgb*w.x+texture2D(albedo,uv+ob).rgb*w.y+texture2D(albedo,uv+oc).rgb*w.z;
-          bump=(texture2D(normal,uv+oa).rgb*w.x+texture2D(normal,uv+ob).rgb*w.y+texture2D(normal,uv+oc).rgb*w.z)*2.0-1.0;
+          color=textureGrad(albedo,uv+oa,dx,dy).rgb*w.x+textureGrad(albedo,uv+ob,dx,dy).rgb*w.y+textureGrad(albedo,uv+oc,dx,dy).rgb*w.z;
+          bump=(textureGrad(normal,uv+oa,dx,dy).rgb*w.x+textureGrad(normal,uv+ob,dx,dy).rgb*w.y+textureGrad(normal,uv+oc,dx,dy).rgb*w.z)*2.0-1.0;
         }
         `:''}`,
       CUSTOM_FRAGMENT_BEFORE_LIGHTS:citadel?`
@@ -142,6 +146,7 @@ export class GraniteMaterial extends MaterialPluginBase {
         // Metres a pixel covers here: joints, arrises and per-stone colour fade to their average as they shrink.
         // Taken before the branch below: derivatives need every pixel of a quad.
         float pixel=max(length(fwidth(wallAt)),1e-4);
+        vec2 wallDx=dFdx(wallAt)*${TEXTURE_SPREAD.toFixed(4)},wallDy=dFdy(wallAt)*${TEXTURE_SPREAD.toFixed(4)};
         vec3 wallColor=vec3(0.0),wallNormal=normalW;
         if(wallKind>-.5&&stoneWall>0.0){
         vec2 stoneId,stoneEdge,stoneToward;float stoneSize;
@@ -149,7 +154,7 @@ export class GraniteMaterial extends MaterialPluginBase {
         bool rustic=wallKind<.5;
         // Rustic stones are roughly squared, with rounded corners and wandering edges, set in mud joints a few cm
         // wide; ashlar joints are hairline and the arrises rounded over about 15 mm.
-        float wander=rustic?(texture2D(graniteGrainSampler,wallAt*.03+stoneId*.13).r-.5)*.05:0.0;
+        float wander=rustic?(textureGrad(graniteGrainSampler,wallAt*.03+stoneId*.13,wallDx*.03,wallDy*.03).r-.5)*.05:0.0;
         float corner=rustic?.07:.02;
         vec2 inner=stoneEdge+wander;
         float edgeDistance=min(inner.x,inner.y);
@@ -159,25 +164,25 @@ export class GraniteMaterial extends MaterialPluginBase {
         float joint=rustic?.016:.0015,arris=rustic?.05:wallKind>1.5?.035:.017;
         float mortar=1.0-smoothstep(joint-pixel,joint+pixel,edgeDistance);
         float jointShare=clamp(2.0*joint*(2.0/max(stoneSize,.1)),0.0,1.0);
-        mortar=mix(mortar,jointShare,smoothstep(joint,joint*6.0,pixel));
+        mortar=mix(mortar,jointShare,smoothstep(joint*.5,joint*3.0,pixel));
         // The stone's face rounds off towards its nearest edge.
-        float slope=(1.0-smoothstep(0.0,arris,edgeDistance-joint))*(1.0-smoothstep(arris*.5,arris*3.0,pixel));
+        float slope=(1.0-smoothstep(0.0,arris,edgeDistance-joint))*(1.0-smoothstep(arris*.3,arris*1.2,pixel));
         vec2 nearest=inner.x<inner.y?vec2(stoneToward.x,0.0):vec2(0.0,stoneToward.y);
         if(inner.x<corner&&inner.y<corner)nearest=stoneToward*normalize(max(corner-inner,1e-4));
         vec2 bevel=nearest*slope*(rustic?.7:.5);
         // Every stone shows a different patch of the granite scan, and its own tone.
         vec2 stoneUV=wallAt*${tile('rock')}+masonryHash2(stoneId)*5.0;
-        float tone=mix(1.0,mix(rustic?.8:.9,rustic?1.15:1.08,masonryHash(stoneId+41.0)),1.0-smoothstep(stoneSize*.08,stoneSize*.25,pixel));
-        vec3 stoneColor=${vec(SITE_GAIN.wall)}*siteLinear(texture2D(rockAlbedoSampler,stoneUV).rgb)*tone;
-        vec3 stoneBump=texture2D(rockNormalSampler,stoneUV).rgb*2.0-1.0;
+        float tone=mix(1.0,mix(rustic?.8:.9,rustic?1.15:1.08,masonryHash(stoneId+41.0)),1.0-smoothstep(stoneSize*.05,stoneSize*.18,pixel));
+        vec3 stoneColor=${vec(SITE_GAIN.wall)}*siteLinear(textureGrad(rockAlbedoSampler,stoneUV,wallDx*${tile('rock')},wallDy*${tile('rock')}).rgb)*tone;
+        vec3 stoneBump=textureGrad(rockNormalSampler,stoneUV,wallDx*${tile('rock')},wallDy*${tile('rock')}).rgb*2.0-1.0;
         // Mud mortar, recessed into shadow.
-        vec3 mortarColor=${vec(SITE_GAIN.earth)}*siteLinear(texture2D(mortarAlbedoSampler,wallAt*${tile('earth')}).rgb)*(rustic?.55:.35);
+        vec3 mortarColor=${vec(SITE_GAIN.earth)}*siteLinear(textureGrad(mortarAlbedoSampler,wallAt*${tile('earth')},wallDx*${tile('earth')},wallDy*${tile('earth')}).rgb)*(rustic?.55:.35);
         wallColor=mix(stoneColor,mortarColor,mortar);
         // The rounded arris turns away from the light: a shade line along every joint, kept (as its average)
         // when it is narrower than a pixel, so joints still read from across a court as they do on site.
         float arrisShade=1.0-.3*(1.0-smoothstep(joint,joint+arris,edgeDistance));
         float arrisMean=1.0-.3*clamp(arris*2.0/max(stoneSize,.1)*1.5,0.0,1.0);
-        wallColor*=mix(arrisShade,arrisMean,smoothstep(arris*.5,arris*2.0,pixel));
+        wallColor*=mix(arrisShade,arrisMean,smoothstep(arris*.3,arris*1.2,pixel));
         // Weathering at the scale of whole walls: lichen streaks run down from the tops, patches darken.
         float stoneStreak=texture2D(graniteGrainSampler,vec2(wallAt.x*.006,wallAt.y*.0007)+.11).r;
         float stonePatch=texture2D(graniteGrainSampler,wallAt*.0035+.63).r;

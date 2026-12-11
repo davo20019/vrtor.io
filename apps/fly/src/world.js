@@ -70,12 +70,13 @@ export function buildWorld(scene) {
   sun.position = TO_SUN.scale(40);
   sun.diffuse = Color3.FromHexString('#fff3e2');
   sun.intensity = 2.2;
-  const shadows = new ShadowGenerator(2048, sun);
+  const shadows = new ShadowGenerator(1024, sun);
   shadows.usePercentageCloserFiltering = true;
-  shadows.filteringQuality = ShadowGenerator.QUALITY_LOW;
+  shadows.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
   shadows.bias = 0.0015;
   shadows.normalBias = 0.015;
-  // Only the Flyer casts: the shadow map fits it wherever it is, so its wires stay crisp.
+  // Only the Flyer casts: the shadow map fits it wherever it is, and is soft enough
+  // that its wires' shadows don't crawl.
   sun.autoCalcShadowZBounds = true;
 
   const ground = terrain(scene);

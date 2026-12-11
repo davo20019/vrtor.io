@@ -75,10 +75,14 @@ attribute vec3 position;
 attribute vec4 color;
 uniform mat4 worldViewProjection;
 varying vec4 vColor;
+varying vec2 vSoft;
 void main() {
   vColor = color;
   gl_Position = worldViewProjection * vec4(position, 1.0);
-  gl_PointSize = 8.0 * color.a;
+  // A star smaller than a pixel would blink from pixel to pixel as your head moves: it is drawn over a few, and fainter.
+  float px = 8.0 * color.a;
+  gl_PointSize = max(px, 3.2);
+  vSoft = vec2(0.5 - min(0.5, 1.6 / gl_PointSize), pow(px / gl_PointSize, 0.65));
 }`;
 
 // ---------- the glow round each lit port and lamp: soft points, added on
@@ -108,8 +112,9 @@ void main() {
 Effect.ShadersStore.rmsStarsFragmentShader = `
 precision highp float;
 varying vec4 vColor;
+varying vec2 vSoft;
 void main() {
-  float a = smoothstep(0.5, 0.2, length(gl_PointCoord - 0.5));
+  float a = smoothstep(0.5, min(0.2, vSoft.x), length(gl_PointCoord - 0.5)) * vSoft.y;
   gl_FragColor = vec4(vColor.rgb * a, 1.0);
 }`;
 
