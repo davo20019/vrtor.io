@@ -2,7 +2,7 @@
 // few thousand triangles.
 //
 // Frame: metres, up +y, the viewer starting at +z looking at -z, the floor at y = 0.
-import { Color3, Mesh, MeshBuilder, StandardMaterial, Vector3, VertexBuffer } from '@babylonjs/core';
+import { Color3, DynamicTexture, Mesh, MeshBuilder, StandardMaterial, Texture, VertexBuffer, VertexData } from '@babylonjs/core';
 
 // Bigger than the furthest the orbit camera goes (main.js upperRadiusLimit), so it never ends up outside the room.
 const ROOM_R = 45;
@@ -48,6 +48,47 @@ function dome(scene) {
   return mesh;
 }
 
+/**
+ * The lit ring round a pad: a flat band on the floor, bright along its middle and fading to nothing at both edges, read
+ * from a mipmapped picture. (A thin glowing tube was a pixel or two high seen across the floor, and sparkled.)
+ */
+function band(scene, name, { x, z, r }, width = 0.05, n = 160) {
+  const positions = [], uvs = [], indices = [], normals = [];
+  for (let k = 0; k <= n; k++) {
+    const a = (k / n) * Math.PI * 2, c = Math.cos(a), q = Math.sin(a);
+    for (const [j, d] of [[0, -width / 2], [1, width / 2]]) {
+      positions.push(x + (r + d) * c, 0.012, z + (r + d) * q);
+      normals.push(0, 1, 0);
+      uvs.push(k / n * 64, j);
+    }
+    if (k < n) indices.push(2 * k, 2 * k + 2, 2 * k + 1, 2 * k + 1, 2 * k + 2, 2 * k + 3);
+  }
+  const mesh = new Mesh(name, scene);
+  Object.assign(new VertexData(), { positions, normals, uvs, indices }).applyToMesh(mesh);
+  return mesh;
+}
+
+let fadeTexture = null;
+/** Opaque along the middle, clear at both edges. */
+function fade(scene) {
+  if (fadeTexture) return fadeTexture;
+  const t = new DynamicTexture('ring-fade', { width: 4, height: 64 }, scene, true, Texture.TRILINEAR_SAMPLINGMODE);
+  const ctx = t.getContext();
+  const g = ctx.createLinearGradient(0, 0, 0, 64);
+  g.addColorStop(0, 'rgba(255,255,255,0)');
+  g.addColorStop(0.35, 'rgba(255,255,255,1)');
+  g.addColorStop(0.65, 'rgba(255,255,255,1)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.clearRect(0, 0, 4, 64);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 4, 64);
+  t.update();
+  t.hasAlpha = true;
+  t.wrapV = Texture.CLAMP_ADDRESSMODE;
+  fadeTexture = t;
+  return t;
+}
+
 /** `spots`: where each cell floats, { x, z, r } (the ring under it). */
 export function createRoom(scene, spots) {
   const walls = dome(scene);
@@ -62,10 +103,9 @@ export function createRoom(scene, spots) {
     pad.position.set(s.x, 0.004, s.z);
     pad.material = matte(scene, `pad-${i}`, '#16232e', 0.1);
     pad.isPickable = false;
-    const circle = [];
-    for (let k = 0; k <= 120; k++) circle.push(new Vector3(s.x + s.r * Math.cos((k / 120) * Math.PI * 2), 0.012, s.z + s.r * Math.sin((k / 120) * Math.PI * 2)));
-    const ring = MeshBuilder.CreateTube(`ring-${i}`, { path: circle, radius: 0.01, tessellation: 5 }, scene);
+    const ring = band(scene, `ring-${i}`, s);
     ring.material = glow(scene, `ring-${i}`, '#5fb3c9');
+    ring.material.opacityTexture = fade(scene);
     ring.isPickable = false;
     env.push(pad, ring);
   }

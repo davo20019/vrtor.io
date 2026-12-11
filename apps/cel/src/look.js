@@ -60,6 +60,13 @@ export const JELLY = { x: 0.9, z: 0, density: 0, color: Color3.FromHexString('#2
 /** The way to the main lamp (main.js's key light). */
 const KEY = 'vec3(-0.3304, 0.7553, 0.5665)';
 
+/**
+ * The milky edge fades where the surface turns faster than the pixels can follow: on the scan's small, crinkled parts it
+ * lit up a different sliver of each silhouette every frame as the head moved, the main sparkle close to the animal cell
+ * (4.6% of the view to 3.1%). Broad surfaces keep it.
+ */
+const FILM_STEADY = 'clamp(1.0 - 6.0 * length(fwidth(normalW)), 0.0, 1.0)';
+
 const LITE = `
 {
   vec2 uv = (vCellP.xy + vCellP.z * vec2(0.61, 0.37)) / cellLook.x;
@@ -71,7 +78,7 @@ const LITE = `
   vec3 g = vec3(slope, dot(slope, vec2(0.61, 0.37)));
   N = normalize(N - g + N * dot(N, g));
   float slant = 1.0 - clamp(dot(N, V), 0.0, 1.0);
-  alb = mix(alb, cellFilm.rgb, cellFilm.a * slant * slant);
+  alb = mix(alb, cellFilm.rgb, cellFilm.a * slant * slant * FILM_STEADY);
   float open = 1.0;
 #ifdef VERTEXCOLOR
   open = vColor.r;
@@ -84,7 +91,7 @@ const LITE = `
   surfaceAlbedo = alb * light * LITE_LEVEL + open * (0.16 * shine + 0.10 * edge * edge);
   float deep = (1.0 - exp(-max(0.0, cellJelly.y - vPositionW.z) * cellJelly.z)) * step(cellJelly.x, vPositionW.x);
   surfaceAlbedo = mix(surfaceAlbedo, cellJellyColor.rgb, deep);
-}`.replaceAll('LITE_LEVEL', '0.8');
+}`.replaceAll('LITE_LEVEL', '0.8').replaceAll('FILM_STEADY', FILM_STEADY);
 
 const FRAGMENT = `
 #ifdef CELL_LOOK
@@ -103,7 +110,7 @@ ${LITE}
   vec3 g = inv * 64.0 * (w.x * vec3(0.0, tx.b - 0.5, tx.g - 0.5) + w.y * vec3(ty.g - 0.5, 0.0, ty.b - 0.5) + w.z * vec3(tz.g - 0.5, tz.b - 0.5, 0.0));
   surfaceAlbedo *= (1.0 + cellLook.z * (h - 0.5) * 2.0) * (1.0 + cellLook.w * (blotch - 0.5) * 2.0);
   float slant = 1.0 - abs(dot(normalize(vEyePosition.xyz - vPositionW), normalW));
-  surfaceAlbedo = mix(surfaceAlbedo, cellFilm.rgb, cellFilm.a * slant * slant);
+  surfaceAlbedo = mix(surfaceAlbedo, cellFilm.rgb, cellFilm.a * slant * slant * FILM_STEADY);
 #ifdef NORMAL
   vec3 dWx = dFdx(vPositionW), dWy = dFdy(vPositionW);
   float hx = dot(g, dPx) * cellLook.y, hy = dot(g, dPy) * cellLook.y;
@@ -115,7 +122,7 @@ ${LITE}
 #endif
 }
 #endif
-#endif`;
+#endif`.replaceAll('FILM_STEADY', FILM_STEADY);
 
 const FRAGMENT_END = `
 #if defined(CELL_LOOK) && !defined(UNLIT)

@@ -3,7 +3,7 @@
 // ER's and the Golgi's cisternae, cristae) as "pillows"; filaments as tubes; flat caps where a cut goes through.
 //
 // Frame: metres, up +y. A cut-away cell is missing its quadrant x > 0, z > 0 (theta between 0 and 90 degrees).
-import { Matrix, Mesh, MeshBuilder, Quaternion, Vector3, VertexData } from '@babylonjs/core';
+import { MaterialPluginBase, Matrix, Mesh, MeshBuilder, Quaternion, Vector3, VertexData } from '@babylonjs/core';
 
 /** Metres per micrometre: the cells are 150,000 times life size. */
 export const UM = 0.15;
@@ -211,11 +211,62 @@ export function tubes(name, scene, paths, { radius, tessellation = 5, material =
   if (!list.length) return null;
   const m = Mesh.MergeMeshes(list, true, true);
   m.name = name;
-  if (material) m.material = material;
+  m.setVerticesData('rod', new Float32Array(m.getTotalVertices()).fill(radius), false, 1);
+  if (material) {
+    m.material = material;
+    if (!material.pluginManager?.getPlugin('Rod')) {
+      new Rod(material);
+      // Thin ones fade as they are widened, so they cover the same light as they would: they're drawn see-through.
+      if (radius <= 0.0045 && material.alpha === 1) {
+        material.transparencyMode = 2;   // alpha blend
+        material.forceDepthWrite = true;
+      }
+    }
+  }
   return m;
 }
 
-/** Copies of `template` at each matrix, as thin instances (one draw call). */
+/**
+ * Filaments, fibrils and strands are a pixel or two wide from a few metres off, and only three or four sided: drawn as
+ * they are, they break up and sparkle as the head moves. The vertex shader keeps each at least ROD_PX wide, pushing its
+ * skin out along the normal, and fades it by as much as it was widened; near to, nothing changes.
+ */
+const ROD_PX = '0.0012';   // radius, in radians from the eye: 3.5 pixels across on a Quest 3
+class Rod extends MaterialPluginBase {
+  constructor(material) {
+    super(material, 'Rod', 230, { ROD: false }, true, true);
+  }
+  getClassName() {
+    return 'Rod';
+  }
+  prepareDefines(defines, scene, mesh) {
+    defines.ROD = !!mesh?.isVerticesDataPresent?.('rod');
+  }
+  getAttributes(attributes, scene, mesh) {
+    if (mesh?.isVerticesDataPresent?.('rod')) attributes.push('rod');
+  }
+  getCustomCode(type) {
+    if (type === 'vertex') {
+      return {
+        CUSTOM_VERTEX_DEFINITIONS: '#ifdef ROD\nattribute float rod;\nvarying float vRod;\n#endif',
+        CUSTOM_VERTEX_UPDATE_WORLDPOS: `
+#ifdef ROD
+  {
+    vec3 nW = normalize(mat3(finalWorld) * normal);
+    float r = rod * length(finalWorld[0].xyz), want = ${ROD_PX} * distance(vEyePosition.xyz, worldPos.xyz);
+    worldPos.xyz += nW * max(0.0, want - r);
+    vRod = min(1.0, r / want);
+  }
+#endif`,
+      };
+    }
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: '#ifdef ROD\nvarying float vRod;\n#endif',
+      CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: '#ifdef ROD\nfinalColor.a *= vRod;\n#endif',
+    };
+  }
+}
+
 export function scatter(name, template, matrices, material = null) {
   const m = template;
   m.name = name;
