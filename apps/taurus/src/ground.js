@@ -153,8 +153,8 @@ void main() {
 const COMMON = ['viewProjection', 'world', 'sunDir', 'exposure', 'cameraPosition'];
 const LIT = ['shadowMatrix', 'shadowSize', 'shadowOn', 'limbA', 'limbB', 'visitorOn', 'stray'];
 
-/** Loads a stop's ground. `name`: its folder under public/. */
-export async function loadGround(scene, name) {
+/** Loads a stop's ground. `name`: its folder under public/; `objects`: what stands there (content.js), for those on pads. */
+export async function loadGround(scene, name, objects = []) {
   const base = `${import.meta.env.BASE_URL}${name}/`;
   const [site, buffer] = await Promise.all([
     fetch(`${base}site.json`).then((r) => r.json()),
@@ -196,6 +196,37 @@ export async function loadGround(scene, name) {
     const o = j * N + i;
     return (patch[o] * (1 - f) + patch[o + 1] * f) * (1 - g) + (patch[o + N] * (1 - f) + patch[o + N + 1] * f) * g;
   }
+
+  /**
+   * Stands a thing on its four pads, `o.pads` metres out: it leans with the slope through them, and the soil under each,
+   * whose lumps that size are made up anyway, comes up or down those few centimetres to meet it. The pads press in 4 cm.
+   */
+  const ease = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  function seat(o) {
+    const R = o.pads, yaw = (o.yaw * Math.PI) / 180;
+    const ways = [0, 1, 2, 3].map((k) => [Math.sin(yaw + (k * Math.PI) / 2), Math.cos(yaw + (k * Math.PI) / 2)]);
+    const pads = ways.map(([a, b]) => [o.x + a * R, o.z + b * R]);
+    const hs = pads.map(([x, z]) => height(x, z));
+    const y = (hs[0] + hs[1] + hs[2] + hs[3]) / 4;
+    const lean = (i) => ways.reduce((s, w, k) => s + w[i] * hs[k], 0) / (2 * R);
+    const gx = lean(0), gz = lean(1), up = new Vector3(-gx, 1, -gz).normalize();
+    for (let j = 0; j < N; j++) {
+      for (let i = 0; i < N; i++) {
+        const dx = (i + 0.5) * CELL - HALF - o.x, dz = HALF - (j + 0.5) * CELL - o.z;
+        if (Math.hypot(dx, dz) > R + 4.5) continue;
+        for (const [a, b] of ways) {
+          // Outward from the pad too, where its feeler lies bent along the ground.
+          const out = Math.max(0, Math.min(1.7, dx * a + dz * b - R));
+          const w = ease(2.6, 0.75, Math.hypot(dx - a * (R + out), dz - b * (R + out)));
+          if (!w) continue;
+          const press = 0.04 * ease(1.4, 0.7, Math.hypot(dx - a * R, dz - b * R));
+          patch[j * N + i] += (y + gx * dx + gz * dz + press - patch[j * N + i]) * w;
+        }
+      }
+    }
+    return { y, up, pads };
+  }
+  const stands = new Map(objects.filter((o) => o.pads).map((o) => [o, seat(o)]));
 
   // ---- materials
   const materials = [];
@@ -429,7 +460,7 @@ export async function loadGround(scene, name) {
   }
 
   return {
-    name, site, height, centre, materials, meshes, printMat, dentMat, textures,
+    name, site, height, stands, centre, materials, meshes, printMat, dentMat, textures,
     setEnabled(on) { for (const m of meshes) m.setEnabled(on); },
     dispose() {
       for (const m of meshes) m.dispose();

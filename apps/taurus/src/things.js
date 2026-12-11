@@ -281,7 +281,7 @@ function flagCloth() {
 
 /** Everything standing at one stop. `ground`: loadGround's. */
 export async function loadThings(scene, ground, { objects, shadow: extent }) {
-  const { site, height, name } = ground;
+  const { site, height, stands, name } = ground;
   const materials = [], meshes = [], casters = [], solids = [], parts = [], balls = [];
   const rockTex = new Texture(`${BASE}rock.webp`, scene, { invertY: false });
   rockTex.anisotropicFilteringLevel = 8;
@@ -361,8 +361,10 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
       return;
     }
     const data = await model(o.model);
-    const sits = o.legs ? o.legs.reduce((s, [dx, dz]) => s + height(o.x + dx, o.z + dz), 0) / o.legs.length : height(o.x, o.z);
-    let turn = null, y = sits;
+    const stand = stands.get(o);
+    let turn = null, y = stand?.y ?? height(o.x, o.z);
+    // Square to the slope its four pads stand on.
+    if (stand) turn = Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly, stand.up, new Quaternion()).multiply(Quaternion.RotationYawPitchRoll(o.yaw * DEG, 0, 0));
     if (o.model === 'rover') {
       // Four wheels on the ground, whatever its slope.
       const at = (dx, dz) => height(o.x + dx, o.z + dz), a = o.yaw * DEG, f = [Math.sin(a), Math.cos(a)], r = [f[1], -f[0]];
@@ -374,7 +376,7 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
     // Kept out of whole, until its own faces can be walked up to (`core`: what's certainly inside it).
     if (o.round) solids.push([o.x, o.z, o.round, o.core ?? (o.rock ? o.round * 0.5 : o.model === 'rover' ? 0.5 : o.round * 0.6)]);
     // Its feet, where they stand out past the rest.
-    for (const [dx, dz] of o.legs ?? []) if (o.round) solids.push([o.x + dx, o.z + dz, 0.5, 0.15]);
+    for (const [px, pz] of stand?.pads ?? []) solids.push([px, pz, 0.5, 0.15]);
   }));
 
   // ---- the stones strewn about: their shadows are baked into the ground

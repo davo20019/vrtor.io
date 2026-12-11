@@ -54,7 +54,7 @@ let here = null;
 function load(name) {
   if (!places.has(name)) {
     places.set(name, (async () => {
-      const ground = await loadGround(scene, name);
+      const ground = await loadGround(scene, name, PLACES[name].objects);
       ground.setEnabled(false);
       const things = await loadThings(scene, ground, PLACES[name]);
       things.setEnabled(false);

@@ -4,7 +4,7 @@ export const PLACES = {
   // Challenger's middle, 20.1909 N 30.7717 E. Evening walk of 11 December 1972, Houston time.
   lm: {
     name: 'Challenger', date: '11 Dec 1972', far: 'You are here', objects: [
-      { model: 'lm', x: 0, z: 0, yaw: 278, round: 3.6, core: 1.5, legs: [[4.2, 0.6], [-4.2, -0.6], [0.6, -4.2], [-0.6, 4.2]] },
+      { model: 'lm', x: 0, z: 0, yaw: 278, round: 3.6, core: 1.5, pads: 4.42 },
       { model: 'rover', x: -9.0, z: 9.6, yaw: 330, round: 1.7, lift: 0 },
       { kind: 'flag', x: -5.5, z: 18.3, yaw: 221 },
     ],

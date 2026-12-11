@@ -55,6 +55,8 @@ The view's exposure opens by up to 85 percent toward the Sun, as a photographer'
 - On the lunar module: where most of the cabin's panels join, fittings smaller than about 20 cm, the foil's creases, the stowage bay and the
   heap of blankets (simplified). Colours, the black shield with the flag and the cabin's outline on the right side are from AS17-134-20382,
   20481 and 20513; the left side is drawn to match.
+- How Challenger leans: square to the slope through its four pads, 2.2 degrees nose up, with the soil under each pad moved a few centimetres to
+  meet it (`seat` in ground.js). Cernan read about 5 degrees up and 2 left after landing; our ground there is not that steep.
 - The hop: leaves the ground at 1.27 m/s, rises half a metre, lasts 1.57 s in 1.62 m/s2. Crew in suits hopped lower.
 
 ## Rebuild
