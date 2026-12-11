@@ -1,19 +1,20 @@
 // The two skeletons from the University of Pisa's scans (CC BY-SA 4.0; scripts/prepare-orca.py),
 // each held up on steel rods over a low platform, with the orca's body ready to wrap around it
-// (body.js). Each tour stop gets a glowing marker on the bone it describes.
+// (models/orca-male.glb, scripts/prepare-orca-body.py). Each tour stop gets a glowing marker on the bone it describes.
 import {
   Color3,
   DracoDecoder,
   DynamicTexture,
   LoadAssetContainerAsync,
   MeshBuilder,
+  PBRMaterial,
   StandardMaterial,
+  Texture,
   TransformNode,
   Vector3,
 } from '@babylonjs/core';
 import { faceViewer } from '@vrtor/xr-shell';
 import '@babylonjs/loaders/glTF';
-import { buildBody } from './body.js';
 
 const BASE = import.meta.env.BASE_URL;
 DracoDecoder.DefaultConfiguration = {
@@ -41,8 +42,8 @@ export async function loadAnimals(scene, stopsData, { shadows, platform, onProgr
   const progress = { orca: 0, dolphin: 0 };
   const weights = { orca: 0.76, dolphin: 0.24 };
   const report = () => onProgress?.(progress.orca * weights.orca + progress.dolphin * weights.dolphin);
-  const [shape] = await Promise.all([
-    fetch(`${BASE}models/orca-shape.json`).then((r) => r.json()),
+  const [skin] = await Promise.all([
+    loadBody(scene),
     ...Object.keys(MOUNTS).map(async (name) => {
       const root = new TransformNode(name, scene);
       root.position.copyFrom(MOUNTS[name].position);
@@ -90,11 +91,10 @@ export async function loadAnimals(scene, stopsData, { shadows, platform, onProgr
   platform?.('dolphin-platform', MOUNTS.dolphin.position.x, MOUNTS.dolphin.position.z, 1.3, 3.2);
 
   // The orca's skin, hidden until asked for.
-  const skin = buildBody(scene, shape);
-  skin.parent = roots.orca;
-  shadows?.addShadowCaster(skin);
-  skin.setEnabled(false);
-  skin.visibility = 0;
+  skin.root.parent = roots.orca;
+  shadows?.addShadowCaster(skin.mesh);
+  skin.mesh.setEnabled(false);
+  skin.mesh.visibility = 0;
 
   // Stops: positions in each skeleton's glTF frame; the loader mirrors X into Babylon's frame.
   const local = (p) => new Vector3(-p[0], p[1], p[2]);
@@ -108,7 +108,7 @@ export async function loadAnimals(scene, stopsData, { shadows, platform, onProgr
     const look = data.look ? world(data.look) : at;
     let marker = null;
     if (data.marker !== false) {
-      marker = MeshBuilder.CreatePlane(`marker-${data.id}`, { size: 0.12 }, scene);
+      marker = MeshBuilder.CreatePlane(`marker-${data.id}`, { size: 0.085 }, scene);
       marker.parent = root;
       // Lifted a little toward the viewer, so the bone can't swallow it.
       const lift = eye.subtract(at).normalize().scale(0.05);
@@ -153,8 +153,8 @@ export async function loadAnimals(scene, stopsData, { shadows, platform, onProgr
   });
 
   function applySkin() {
-    skin.setEnabled(skinNow > 0);
-    skin.visibility = skinNow;
+    skin.mesh.setEnabled(skinNow > 0);
+    skin.mesh.visibility = skinNow;
     // Fully solid: the bones can't be seen, so skip drawing them.
     for (const m of roots.orca.metadata.meshes) m.setEnabled(skinNow < 1);
   }
@@ -162,7 +162,7 @@ export async function loadAnimals(scene, stopsData, { shadows, platform, onProgr
   return {
     roots,
     stops,
-    skin,
+    bones: roots.orca.metadata.meshes[0],
     stopFor(mesh) {
       const id = mesh?.metadata?.stop;
       return id ? stops.find((s) => s.id === id) ?? null : null;
@@ -184,6 +184,23 @@ export async function loadAnimals(scene, stopsData, { shadows, platform, onProgr
       if (skinNow === skinGoal) onSkinSettled?.();
     },
   };
+}
+
+/** The whole animal, in the skeleton's frame. */
+async function loadBody(scene) {
+  const c = await LoadAssetContainerAsync(`${BASE}models/orca-male.glb`, scene);
+  c.addAllToScene();
+  const mesh = c.meshes.find((m) => m.getTotalVertices());
+  const mat = new PBRMaterial('orca-skin', scene);
+  mat.albedoTexture = new Texture(`${BASE}models/orca-skin.webp`, scene, false, false);
+  mat.metallic = 0;
+  mat.roughness = 0.42;
+  mat.sideOrientation = mesh.material.sideOrientation;
+  // Seen through, it shows only its nearest surface over the bones.
+  mat.needDepthPrePass = true;
+  mesh.material = mat;
+  mesh.isPickable = false;
+  return { root: c.meshes[0], mesh };
 }
 
 function markerTexture(scene) {

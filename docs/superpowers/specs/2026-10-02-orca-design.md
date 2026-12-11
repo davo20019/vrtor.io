@@ -1,5 +1,8 @@
 # Orca (vrtor.io/orca): design
 
+> Since 2026-12-11 the page opens in the sea, among swimming orcas (`src/sea.js`), and the gallery below is its second
+> half, a dark hall. The living body is made by `scripts/prepare-orca-body.py`, in place of `src/body.js`.
+
 ## Intent
 
 A new free subject in Nature: the real skeleton of an adult male killer whale, at full size in a

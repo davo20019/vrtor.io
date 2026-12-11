@@ -19,12 +19,13 @@ has no stated unit, so we scaled it so its skull is about 1 m long and 0.6 m wid
 adult males; the skeleton comes out about 6.3 m long. These glb files are adaptations of the
 scans and are shared under the same license, CC BY-SA 4.0.
 
-`orca-shape.json` holds slices of the orca skeleton's outline, measured from the same scan.
+## The living orcas (`orca-male.glb`, `orca-female.glb`, `orca-skin.webp`)
 
-## The orca's body
-
-Drawn in code (`src/body.js`) around the skeleton's outline: an illustration of the animal, not
-a scan.
+Our own reconstruction (`scripts/prepare-orca-body.py`), not a scan: built round the orca skeleton above, so shared under
+CC BY-SA 4.0 too. Its side view and markings follow
+[Orca sexual dimorphism](https://commons.wikimedia.org/wiki/File:Orca_sexual_dimorphism.png) (CC0); its width along the
+body, NOAA's [photograph from above](https://commons.wikimedia.org/wiki/File:J-50_orca.jpg) (public domain). Both were checked
+against photographs of wild and captive orcas; none of those is included here.
 
 ## The recording (`../audio/glacier-bay-orcas.mp3`)
 
@@ -36,4 +37,4 @@ filtered below 120 Hz, levelled, and faded in and out.
 
 ## Everything else
 
-The gallery, the rods and the platforms are drawn in code (`src/world.js`).
+The sea (`src/sea.js`) and the hall, its rods and its platforms (`src/world.js`) are drawn in code.

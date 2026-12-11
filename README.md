@@ -31,7 +31,7 @@ visitors can see and talk to each other ([Visitors](docs/visitors.md)).
 | [`hole`](https://vrtor.io/hole) | Black hole | Light bent by Einstein's equations at every pixel, all the way in |
 | [`sol`](https://vrtor.io/sol) | The Solar System | The planets where they are today, held in your hands, at true size and true distance |
 | [`spc`](https://vrtor.io/spc) | Space | Perseverance on Mars |
-| [`orca`](https://vrtor.io/orca) | Orca | A killer whale skeleton, inside out |
+| [`orca`](https://vrtor.io/orca) | Orca | Swim with orcas, and see inside one |
 | [`bdy`](https://vrtor.io/bdy) | The human body | A life-size body of 3,273 anatomical parts, every one of which comes out in your hands |
 | [`hrt`](https://vrtor.io/hrt) | The heart | One real human heart, scanned whole, to hold and cut anywhere; and a working model, its valves opening and shutting |
 | [`cel`](https://vrtor.io/cel) | The cell | A real human cell from an electron microscope scan, and a plant cell, at 150,000x ([notes](docs/subjects/cel.md)) |

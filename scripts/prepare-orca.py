@@ -12,15 +12,15 @@ skeleton for the browser:
   size, which makes the skeleton about 6.3 m long;
 - reduces it to a triangle budget a Quest browser can draw (DECIMATE below);
 - colors the bone an aged ivory, darkened in crevices by baked ambient occlusion (vertex colors);
-- writes one Draco-compressed glb per animal to apps/orca/public/models/, plus orca-shape.json,
-  slices of the orca skeleton's outline that src/body.js wraps the whole animal around.
+- writes one Draco-compressed glb per animal to apps/orca/public/models/.
+
+The living animal is made round this skeleton by scripts/prepare-orca-body.py.
 
 Run: blender -b --python scripts/prepare-orca.py
 
 Sources: https://commons.wikimedia.org/wiki/File:Orcinus_orca_3d_scan_Natural_History_Museum_University_of_Pisa_C_301.stl
 https://commons.wikimedia.org/wiki/File:Tursiops_truncatus_3d_scan_Natural_History_Museum_University_of_Pisa_C_281.stl
 """
-import json
 import math
 import subprocess
 from pathlib import Path
@@ -50,7 +50,6 @@ ANIMALS = {
 }
 # sRGB: old, slightly yellowed bone, as mounted skeletons are.
 BONE = '#d9ccb0'
-SLICES = 64
 
 
 def fetch(animal):
@@ -153,27 +152,6 @@ def srgb_to_linear(c):
   return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
 
-def outline(obj):
-  """The skeleton's outline in SLICES slices along its length, in glTF axes (metres)."""
-  v = points(obj)
-  # Blender (x, y, z) is glTF (x, z, -y).
-  x, y, z = v[:, 0], v[:, 2], -v[:, 1]
-  edges = np.linspace(z.min(), z.max(), SLICES + 1)
-  slices = []
-  for i in range(SLICES):
-    m = (z >= edges[i]) & (z <= edges[i + 1])
-    if not m.any():
-      continue
-    slices.append({
-      'z': round(float((edges[i] + edges[i + 1]) / 2), 4),
-      'top': round(float(y[m].max()), 4),
-      'bottom': round(float(y[m].min()), 4),
-      'left': round(float(x[m].min()), 4),
-      'right': round(float(x[m].max()), 4),
-    })
-  return {'length': round(float(z.max() - z.min()), 4), 'height': round(float(y.max()), 4), 'slices': slices}
-
-
 def export(obj, name):
   OUT.mkdir(parents=True, exist_ok=True)
   bpy.ops.object.select_all(action='DESELECT')
@@ -210,10 +188,6 @@ def main():
     orient(obj, animal['scale'])
     decimate(obj, animal['triangles'])
     bake_bone(obj)
-    if name == 'orca':
-      shape = outline(obj)
-      (OUT / 'orca-shape.json').write_text(json.dumps(shape, separators=(',', ':')))
-      print('SHAPE', shape['length'], shape['height'])
     export(obj, name)
 
 

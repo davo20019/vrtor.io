@@ -78,3 +78,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
   .vr-cta-text strong { font-size: 22px; }
   .xr-ready .card { top: 64px; max-height: calc(100vh - var(--bar-top, 58px) - 172px); }
 }
+
+/* The dip to dark between the sea and the hall. */
+.veil { position: fixed; inset: 0; background: #04090c; opacity: 0; pointer-events: none; transition: opacity 0.35s; }
+.veil.on { opacity: 1; }

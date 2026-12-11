@@ -1,15 +1,64 @@
-// The tour. Positions are in each skeleton's own frame (metres, glTF axes: +Z toward the snout,
-// +Y up, the lowest bone at y = 0, -X is the visitors' side of the orca): `at` is what the stop
-// is about, `eye` where the viewer's eyes go, `look` where they look if not at `at`. `animal` is
-// the skeleton the positions belong to (the orca unless it says otherwise). `action` adds a
-// button: `skin` puts the orca's body back on, `listen` plays the recording.
+// The tour, first in the sea, then in the hall.
+// In the sea a stop says `who` comes close to you; `action`: `inside` shows the bones in the male, `sonar` the sound he
+// makes, `listen` adds the button for the calls.
+// In the hall, positions are in each skeleton's own frame (metres, glTF axes: +Z toward the snout, +Y up, the lowest
+// bone at y = 0, -X is the visitors' side of the orca): `at` is what the stop is about, `eye` where the viewer's eyes go,
+// `look` where they look if not at `at`. `animal` is the skeleton the positions belong to (the orca unless it says
+// otherwise). `action` adds a button: `skin` puts the orca's body back on.
 
 export const WELCOME = {
-  kicker: 'University of Pisa · Natural History Museum',
-  title: 'The orca, inside out',
-  body: 'This is the real skeleton of an adult male killer whale, scanned in 3D by the University of Pisa’s Natural History Museum and shown at full size. Walk around it, find out how a whale is built, put its skin back on, and hear orcas calling to each other.',
-  fact: 'Start the tour, or point at any glowing marker.',
+  kicker: 'Orcas, at full size',
+  title: 'Swim with wild orcas',
+  body: 'You are floating a few metres under the sea while a family of killer whales circles you: the big male, a mother with her calf, and others out in the blue. Watch them go by, look inside one as it swims, and hear wild orcas call.',
+  fact: 'Then walk round the real skeleton of one, scanned by the University of Pisa’s Natural History Museum.',
 };
+
+export const SEA_STOPS = [
+  {
+    id: 'family',
+    who: 'mother',
+    title: 'A family led by mothers',
+    body: 'Resident orcas of the North Pacific stay with their mother all their lives, grown sons included. A young calf swims close beside her, a little behind her fin, where the water she pushes aside helps carry it along.',
+    fact: 'An old female can lead a family of three or four generations.',
+  },
+  {
+    id: 'fin',
+    who: 'male',
+    title: 'A fin as tall as a person',
+    body: 'This is an adult male. You can tell from the fin on his back: up to 1.8 metres tall, and nearly straight. A female’s is half that and curved. His flippers are far bigger too, like two round paddles.',
+    fact: 'The grey patch behind the fin, the saddle, is different on every orca. Scientists tell them apart by it.',
+  },
+  {
+    id: 'eye',
+    who: 'male',
+    title: 'The white patch isn’t the eye',
+    body: 'Look at his head as he goes by. The big white oval is only a marking. The real eye is small and dark, just below its front end. Black above and white below make an orca hard to see: from above it fades into the deep, from below into the light.',
+    fact: 'Orcas see about as well in air as they do in water.',
+  },
+  {
+    id: 'stroke',
+    who: 'male',
+    title: 'Up and down, like a land animal',
+    body: 'Watch his tail. A fish beats its tail from side to side; an orca beats it up and down. Its ancestors ran on four legs, flexing their backs as a galloping dog does, and whales kept the motion.',
+    fact: 'An orca can reach about 50 km an hour in a short burst.',
+  },
+  {
+    id: 'sonar',
+    who: 'male',
+    action: 'sonar',
+    title: 'Seeing with sound',
+    body: 'He makes clicks in the passages of his nose, and a lump of fat in his forehead, the melon, gathers them into a beam. The echoes come back through his lower jaw and tell him where the fish are, even in dark water. The rings show the way the sound goes.',
+    fact: 'Orcas that live on salmon seem to tell one kind from another by its echo.',
+  },
+  {
+    id: 'inside',
+    who: 'male',
+    action: 'inside',
+    title: 'The bones inside',
+    body: 'These are the bones of a real orca, scanned in a museum, moving as they would have in life. There is nothing inside the tall fin or the tail’s flukes: no bone at all. But look in the flipper. There is a hand.',
+    fact: 'Next, stand beside that skeleton.',
+  },
+];
 
 export const STOPS = [
   {
