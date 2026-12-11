@@ -47,7 +47,7 @@ The view's exposure opens by up to 85 percent toward the Sun, as a photographer'
 ## Made up, or estimated
 - Every detail of the ground under about a metre: craterlets to the steady-state count N(>D) = 0.0794 / D^2 per square metre (Trask 1966),
   stones to a power law (slope -2.3), soil texture. Blocks and roughness inside Shorty, to the look of the photographs.
-- Boot prints and wheel tracks. The wheel tracks near Challenger follow no map.
+- Boot prints and wheel tracks: where they are. A print's tread and outline are after AS11-40-5878 (`prints.py`), its depth by eye. The wheel tracks near Challenger follow no map.
 - The exact shapes of the boulders at Station 6, Shorty's rock and Geophone Rock: sized and placed from photographs, shaped by eye
   (Tracy's Rock from AS17-140-21496 and 21497 on the side the crew photographed; its other sides, and the smaller pieces, are made up).
 - The shape and spread of the orange soil: about a metre wide band on the rim, from the photographs. The trench is placed by eye.
@@ -63,6 +63,7 @@ The view's exposure opens by up to 85 percent toward the Sun, as a photographer'
     python sky.py                              # sky.json
     python fetch.py RAW                        # LROC and SLDEM crops, about 1 GB; nothing is kept in the repository
     python terrain.py RAW ../../apps/taurus/public [lm alsep shorty st6]
+    python prints.py ../../apps/taurus/public [lm alsep shorty st6]    # after terrain.py: it needs each place's Sun
     blender -b --factory-startup -P lm.py -- ../../apps/taurus/public/models
     blender -b --factory-startup -P props.py -- ../../apps/taurus/public/models [names]
     python rocks.py WORK ../../apps/taurus/public [names]    # needs numpy, scipy, scikit-image, pillow; also writes rock.webp

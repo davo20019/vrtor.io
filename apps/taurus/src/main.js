@@ -39,10 +39,10 @@ camera.maxZ = 120000;
 camera.inputs.clear();
 
 const sky = createSky(scene);
-const prints = createPrints(scene);
+const prints = createPrints();
 const floor = createFloor(scene);
 const figure = createFigure();
-const dents = createDents(scene);
+const dents = createDents();
 const dust = createDust(scene);
 const sound = createSound();
 let rig = null, rocks = null, gloves = null;

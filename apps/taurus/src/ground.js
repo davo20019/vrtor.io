@@ -1,9 +1,10 @@
 // The ground of one stop: heights and baked sunlight made by assets-src/taurus/terrain.py. Near you a square of real
 // heights with invented fine detail; round it rings out to 700 m; past that the country to the horizon, painted with a
 // panorama of the light on it and drawn far to near, behind everything.
-import { Constants, Effect, Engine, Mesh, ShaderMaterial, Texture, Vector3, VertexData } from '@babylonjs/core';
+import { Constants, Effect, Mesh, ShaderMaterial, Texture, Vector3, VertexData } from '@babylonjs/core';
 import './light.js';
 import { LIMBS } from './light.js';
+import { CELLS, SIDE, SLOTS, TILE, TURNS, createMarks, loadTreads } from './marks.js';
 
 const HALF = 51.2, CELL = 0.2, N = 512;
 const FAR_LO = 700, FAR_HI = 95000, MID_LO = 44;
@@ -17,21 +18,11 @@ attribute vec3 normal;
 uniform mat4 viewProjection;
 varying vec3 vP;
 varying vec3 vN;
-#ifdef PRINT
-varying vec2 vUv;
-varying vec4 vAxes;
-#endif
 void main() {
   #include<instancesVertex>
   vec4 p = finalWorld * vec4(position, 1.0);
   vP = p.xyz;
-  #ifdef PRINT
-  vUv = position.xz;
-  vAxes = vec4(normalize(finalWorld[0].xz), normalize(finalWorld[2].xz));
-  vN = vec3(0.0, 1.0, 0.0);
-  #else
   vN = normal;
-  #endif
   gl_Position = viewProjection * p;
 }`;
 
@@ -43,10 +34,6 @@ Effect.ShadersStore.groundFragmentShader = `
 #endif
 varying vec3 vP;
 varying vec3 vN;
-#ifdef PRINT
-varying vec2 vUv;
-varying vec4 vAxes;
-#endif
 #ifdef FAR
 uniform sampler2D pano;
 uniform sampler2D t3;
@@ -64,23 +51,35 @@ uniform sampler2D soilMap;
 uniform vec3 soilAt;
 #endif
 vec2 spot(vec2 p, float half_) { return vec2(p.x, -p.y) / (2.0 * half_) + 0.5; }
-#ifdef DENT
-// Where a rock came down: a small round pit with a raised rim, 10 cm across.
-float tread(vec2 p) {
-  float q = length(p) / 0.05 * (1.0 + 0.05 * sin(p.x * 90.0) + 0.05 * sin(p.y * 70.0 + 1.0));
-  return q < 1.0 ? -0.013 + 0.018 * q * q : 0.005 * exp(-(q - 1.0) * 3.5);
-}
-#elif defined(PRINT)
-// A lunar overshoe's print, 34 cm long: the heights of the soil in and round it.
-float tread(vec2 p) {
-  float wd = 0.072 - 0.016 * clamp(-(p.y + 0.02) / 0.1, 0.0, 1.0) + 0.006 * clamp((p.y - 0.05) / 0.1, 0.0, 1.0);
-  vec2 k = vec2(p.x / wd, p.y / 0.168);
-  k *= k;
-  float q = sqrt(sqrt(k.x * k.x + pow(k.y, 3.2)));
-  float bars = smoothstep(-0.35, 0.35, sin(p.y * 6.2832 / 0.041)) * smoothstep(1.0, 0.86, q);
-  float floor_ = -0.010 + 0.0045 * bars;
-  float rim = 0.005 * exp(-max(q - 1.0, 0.0) * 6.0);
-  return mix(floor_, rim, smoothstep(0.88, 1.10, q));
+#ifdef NEAR
+precision highp sampler2DArray;
+uniform sampler2D marks;         // what's been pressed into each little square of ground (marks.js)
+uniform sampler2DArray treads;   // what a boot and a rock press, as this Sun lights it
+// How bright boots and rocks have left the soil here (1: as it was), and how much of it they've pressed flat. It is the
+// ground's own colour, from pictures with every size of themselves ready made, so it can't shimmer or sink in the ground.
+vec2 trodden(vec2 at, vec2 dx, vec2 dy) {
+  vec2 r = vec2(1.0, 0.0);
+  ivec2 c = clamp(ivec2(floor((at + 51.2) / SIDE)), 0, CELLS - 1);
+  for (int k = 0; k < SLOTS; k++) {
+    vec4 m = texelFetch(marks, ivec2(c.x * SLOTS + k, c.y), 0);
+    if (m.w == 0.0) break;
+    bool rock = m.w < 0.0;
+    float flip = m.w > 64.0 ? -1.0 : 1.0, size = rock ? -m.w : 1.0;
+    float s = sin(m.z), o = cos(m.z);
+    mat2 turn = mat2(o * flip, s, -s * flip, o);
+    vec2 p = turn * (at - m.xy) / size;
+    vec2 uv = vec2(0.5 + p.x / TILE, 0.5 - p.y / (2.0 * TILE));
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) continue;
+    vec2 k2 = vec2(1.0, -0.5) * SPREAD / (TILE * size);
+    float layer = rock ? float(TURNS) : mod(m.w - 1.0, 64.0);
+    float t = textureGrad(treads, vec3(uv, layer), turn * dx * k2, turn * dy * k2).r;
+    vec2 q = rock ? p / 0.05 : p / vec2(0.074, 0.168);
+    q *= q;
+    float on = smoothstep(1.35, 0.75, rock ? q.x + q.y : q.x * q.x + q.y * q.y);
+    // The last to tread here has wiped out what was there.
+    r = vec2(mix(r.x, 1.0, on) * 4.0 * t * t, max(r.y, on));
+  }
+  return r;
 }
 #endif
 void main() {
@@ -100,10 +99,6 @@ void main() {
   float m = max(abs(vP.x), abs(vP.z));
   float far = length(cameraPosition - vP);
   vec3 T;
-  #ifdef SOILMAP
-    T = soft(soilMap, vec2(vP.x - soilAt.x, soilAt.y - vP.z) / (2.0 * soilAt.z) + 0.5).rgb;
-    T *= T;
-  #else
   {
     #ifdef NEAR
     float w0 = smoothstep(50.6, 46.0, m);
@@ -118,10 +113,19 @@ void main() {
     #endif
     T = vec3(t);
   }
-  #endif
   // Finer than the baked light shows: the same kind of ground again, smaller.
   float d = 1.0;
   vec2 q = vP.xz * vec2(1.0, -1.0), dx = dFdx(q), dy = dFdy(q);
+  #ifdef SOILMAP
+  {
+    vec2 k = vec2(vP.x - soilAt.x, soilAt.y - vP.z) / (2.0 * soilAt.z);
+    float w = smoothstep(0.5, 0.47, max(abs(k.x), abs(k.y)));
+    if (w > 0.0) {
+      vec3 o = tiled(soilMap, k + 0.5, dx / (2.0 * soilAt.z), dy / (2.0 * soilAt.z)).rgb;
+      T = mix(T, o * o, w);
+    }
+  }
+  #endif
   #ifdef NEAR
     if (far < 22.0) d *= mix(1.0, tiled(grain, q / 1.63, dx / 1.63, dy / 1.63).r * 2.0, smoothstep(22.0, 5.0, far));
     d *= mix(1.0, tiled(grain, q / 6.7 + 0.37, dx / 6.7, dy / 6.7).r * 2.0, 0.8);
@@ -130,24 +134,22 @@ void main() {
   #ifndef NEAR
     if (far > 120.0) d *= mix(1.0, tiled(grain, q / 118.0 + 0.19, dx / 118.0, dy / 118.0).r * 2.0, 0.55 * smoothstep(120.0, 300.0, far));
   #endif
-  #ifdef PRINT
-    float e = 0.004, h = tread(vUv);
-    float hx = (tread(vUv + vec2(e, 0.0)) - h) / e, hz = (tread(vUv + vec2(0.0, e)) - h) / e;
-    vec2 g = vAxes.xy * hx + vAxes.zw * hz;
-    float s = (sunDir.y - dot(g, sunDir.xz)) / sqrt(1.0 + dot(g, g));
-    vec2 k = abs(vUv) / vec2(0.14, 0.24);
-    float inside = smoothstep(1.0, 0.75, max(k.x, k.y));
-    d = mix(d, mix(1.0, d, 0.6) * mix(1.0, clamp(s / sunDir.y, 0.0, 1.9), 0.75), inside);
+  #ifdef NEAR
+    if (far < 30.0) {
+      vec2 r = trodden(vP.xz, dx * vec2(1.0, -1.0), dy * vec2(1.0, -1.0));
+      d = mix(d, mix(1.0, d, 0.55), r.y) * mix(1.0, r.x, 0.94 * smoothstep(30.0, 22.0, far));
+    }
   #endif
   T *= d;
-  float lit = sunlit(vP + vec3(0.0, 0.004, 0.0), 0.0006) * visitor(vP);
+  // Far off, where a pixel takes in more of the ground than its nearest bit of shadow, the edges are averaged along it.
+  vec3 low = vP + vec3(0.0, 0.004, 0.0), along = dFdy(vP) * 0.33;
+  float lit = sunlit(low, 0.0006);
+  if (far > 6.0 && shadowOn > 0.5) lit = (lit + sunlit(low + along, 0.0006) + sunlit(low - along, 0.0006)) / 3.0;
+  lit *= visitor(vP);
   T *= lit;
   vec3 col = vec3(ground(T.r, n, v).r, ground(T.g, n, v).g, ground(T.b, n, v).b);
 #endif
   gl_FragColor = vec4(show(col), 1.0);
-#ifdef PRINT
-  gl_FragColor.a = inside;
-#endif
 }`;
 
 const COMMON = ['viewProjection', 'world', 'sunDir', 'exposure', 'cameraPosition'];
@@ -166,8 +168,9 @@ export async function loadGround(scene, name, objects = []) {
     t.anisotropicFilteringLevel = options.wrap ? 4 : 8;
   });
   const files = ['t0.webp', 't1.webp', 't2.webp', 'p0.webp', 'p1.webp', 'p2.webp', 'p3.webp', 't3.webp'].map((f) => bake(f));
-  const [t0, t1, t2, p0, p1, p2, p3, t3, grain, soilMap] = await Promise.all([...files, bake('grain.webp', { wrap: true }), site.soil ? bake('soil.webp', { color: true }) : null]);
-  const textures = [t0, t1, t2, t3, p0, p1, p2, p3, grain, soilMap].filter(Boolean);
+  const [t0, t1, t2, p0, p1, p2, p3, t3, grain, soilMap, treads] = await Promise.all([...files, bake('grain.webp', { wrap: true }), site.soil ? bake('soil.webp', { color: true }) : null, loadTreads(scene, `${base}prints.webp`)]);
+  const marks = createMarks(scene, site);
+  const textures = [t0, t1, t2, t3, p0, p1, p2, p3, grain, soilMap, treads, marks.texture].filter(Boolean);
 
   // ---- heights
   const patch = new Float32Array(N * N);
@@ -236,7 +239,6 @@ export async function loadGround(scene, name, objects = []) {
       uniforms: [...COMMON, ...(kind.startsWith('far') ? [] : LIT), ...uniforms],
       samplers: [...Object.keys(samplers), ...(kind.startsWith('far') ? [] : ['shadowMap'])],
       defines: defines.map((d) => `#define ${d}`),
-      needAlphaBlending: kind === 'print' || kind === 'dent',
     });
     for (const [k, t] of Object.entries(samplers)) m.setTexture(k, t);
     m.backFaceCulling = false;
@@ -244,20 +246,10 @@ export async function loadGround(scene, name, objects = []) {
     return m;
   }
   const base4 = { t0, t1, t2, grain };
-  const nearMat = material('near', ['NEAR'], base4);
+  const size = [`SIDE ${SIDE.toFixed(2)}`, `CELLS ${CELLS}`, `SLOTS ${SLOTS}`, `TILE ${TILE.toFixed(3)}`, `TURNS ${TURNS}`];
+  const nearMat = material('near', ['NEAR', ...size, ...(site.soil ? ['SOILMAP'] : [])], { ...base4, marks: marks.texture, treads, ...(site.soil ? { soilMap } : {}) }, ['soilAt']);
+  if (site.soil) nearMat.setVector3('soilAt', new Vector3(...site.soil));
   const midMat = material('mid', ['MID'], base4);
-  const printMat = material('print', ['NEAR', 'PRINT'], base4);
-  printMat.zOffset = -2;
-  printMat.zOffsetUnits = -2;
-  const dentMat = material('dent', ['NEAR', 'PRINT', 'DENT'], base4);
-  dentMat.zOffset = -2;
-  dentMat.zOffsetUnits = -2;
-  const soilMat = site.soil ? material('soil', ['NEAR', 'SOILMAP'], { ...base4, soilMap }, ['soilAt']) : null;
-  if (soilMat) {
-    soilMat.setVector3('soilAt', new Vector3(...site.soil));
-    soilMat.zOffset = -2;
-    soilMat.zOffsetUnits = -2;
-  }
 
   const meshes = [];
   function mesh(id, positions, normals, indices, mat, group = 1) {
@@ -441,26 +433,8 @@ export async function loadGround(scene, name, objects = []) {
   for (const m of meshes) if (m.name.includes('-far')) m.alphaIndex = 1;
   centre(0, 0);
 
-  // ---- the orange soil, laid over the ground
-  if (site.soil) {
-    const [cx, cz, half] = site.soil, n = Math.round((2 * half) / 0.2), side = n + 1;
-    const pos = [], nor = [], idx = [];
-    for (let j = 0; j < side; j++) {
-      for (let i = 0; i < side; i++) {
-        const x = cx - half + (i / n) * 2 * half, z = cz - half + (j / n) * 2 * half;
-        pos.push(x, height(x, z) + 0.012, z);
-        nor.push((height(x - 0.2, z) - height(x + 0.2, z)) / 0.4, 1, (height(x, z - 0.2) - height(x, z + 0.2)) / 0.4);
-        if (i < n && j < n) {
-          const a = j * side + i;
-          idx.push(a, a + side, a + 1, a + 1, a + side, a + side + 1);
-        }
-      }
-    }
-    mesh('soil', pos, nor, idx, soilMat);
-  }
-
   return {
-    name, site, height, stands, centre, materials, meshes, printMat, dentMat, textures,
+    name, site, height, stands, centre, materials, meshes, marks, textures,
     setEnabled(on) { for (const m of meshes) m.setEnabled(on); },
     dispose() {
       for (const m of meshes) m.dispose();

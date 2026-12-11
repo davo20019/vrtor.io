@@ -1,5 +1,5 @@
 // The visitor: the suited shadow they throw, the prints they leave, and the rocks they throw, with the dents those make.
-import { Matrix, Mesh, MeshBuilder, Quaternion, Vector3, VertexData } from '@babylonjs/core';
+import { Mesh, MeshBuilder, Quaternion, Vector3 } from '@babylonjs/core';
 import { LIMBS, STRAYS } from './light.js';
 import { R, carry, fly, knock } from './physics.js';
 
@@ -43,38 +43,13 @@ export function createFigure() {
   };
 }
 
-const PRINTS = 500;
-/** Boot prints: the crew's, near you, and your own as you walk. */
-export function createPrints(scene) {
-  const mesh = new Mesh('prints', scene);
-  const data = new VertexData();
-  data.positions = [-0.14, 0, -0.24, 0.14, 0, -0.24, 0.14, 0, 0.24, -0.14, 0, 0.24];
-  data.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
-  data.indices = [0, 2, 1, 0, 3, 2];
-  data.applyToMesh(mesh);
-  mesh.isPickable = false;
-  mesh.alwaysSelectAsActiveMesh = true;
-  const all = [];
-  const mats = new Float32Array(PRINTS * 16);
-  let ground = null, near = new Vector3(1e6, 0, 0), dirty = true, last = null, left = false;
-  const m = new Matrix();
-  function write(p, i) {
-    const [x, z, a] = p;
-    const n = new Vector3((ground.height(x - 0.15, z) - ground.height(x + 0.15, z)) / 0.3, 1, (ground.height(x, z - 0.15) - ground.height(x, z + 0.15)) / 0.3).normalize();
-    const f = new Vector3(Math.sin(a), 0, Math.cos(a));
-    const right = Vector3.Cross(n, f).normalize(), fwd = Vector3.Cross(right, n);
-    Matrix.FromValuesToRef(right.x, right.y, right.z, 0, n.x, n.y, n.z, 0, fwd.x, fwd.y, fwd.z, 0, x, ground.height(x, z) + 0.007, z, 1, m);
-    m.copyToArray(mats, i * 16);
-  }
+/** The prints you leave as you walk, among the crew's (marks.js). */
+export function createPrints() {
+  let ground = null, last = null, left = false;
   return {
-    mesh,
     use(g) {
       ground = g;
-      all.length = 0;
-      const soil = g.site.soil;
-      all.push(...g.site.prints.filter(([x, z]) => !soil || Math.hypot(x - soil[0], z - soil[1]) > 3));
-      mesh.material = g.printMat;
-      dirty = true;
+      g.marks.clear();
       last = null;
     },
     step(x, z, yaw, onGround) {
@@ -85,59 +60,22 @@ export function createPrints(scene) {
         const way = Math.atan2(x - last[0], z - last[1]), o = left ? -0.12 : 0.12;
         if (Math.hypot(x - last[0], z - last[1]) < 2) {
           trod = [x + Math.cos(way) * o, z - Math.sin(way) * o, way];
-          all.push([trod[0], trod[1], yaw + (left ? -0.1 : 0.1)]);
-          if (all.length > 2500) all.splice(ground.site.prints.length, 1);
-          dirty = true;
+          ground.marks.print(trod[0], trod[1], yaw + (left ? -0.1 : 0.1), left);
         }
         last = [x, z];
       } else if (!last || !onGround) last = [x, z];
-      if (dirty || Math.hypot(near.x - x, near.z - z) > 2.5) {
-        dirty = false;
-        near.set(x, 0, z);
-        // Only those close enough to see the tread of.
-        const list = all.filter((p) => Math.abs(p[0] - x) < 13 && Math.abs(p[1] - z) < 13).slice(-PRINTS);
-        list.forEach(write);
-        mesh.thinInstanceSetBuffer('matrix', mats, 16, false);
-        mesh.thinInstanceCount = list.length;
-        mesh.setEnabled(list.length > 0);
-      }
       return trod;
     },
   };
 }
 
-const DENTS = 64;
 /** The dents rocks leave where they come down. */
-export function createDents(scene) {
-  const mesh = new Mesh('dents', scene), data = new VertexData();
-  data.positions = [-0.13, 0, -0.13, 0.13, 0, -0.13, 0.13, 0, 0.13, -0.13, 0, 0.13];
-  data.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
-  data.indices = [0, 2, 1, 0, 3, 2];
-  data.applyToMesh(mesh);
-  mesh.isPickable = false;
-  mesh.alwaysSelectAsActiveMesh = true;
-  mesh.setEnabled(false);
-  const mats = new Float32Array(DENTS * 16), m = new Matrix();
-  let ground = null, count = 0;
+export function createDents() {
+  let ground = null;
   return {
-    mesh,
-    use(g) {
-      ground = g;
-      count = 0;
-      mesh.material = g.dentMat;
-      mesh.setEnabled(false);
-    },
+    use(g) { ground = g; },
     /** One at x, z, made by a rock of size r at `speed` (m/s). */
-    add(x, z, r, speed) {
-      const s = Math.min(1.5, (r / R) * (0.45 + 0.14 * speed)), a = Math.random() * 6.28, e = 0.12;
-      const n = new Vector3((ground.height(x - e, z) - ground.height(x + e, z)) / (2 * e), 1, (ground.height(x, z - e) - ground.height(x, z + e)) / (2 * e)).normalize();
-      const right = Vector3.Cross(n, new Vector3(Math.sin(a), 0, Math.cos(a))).normalize(), f = Vector3.Cross(right, n);
-      Matrix.FromValuesToRef(right.x * s, right.y * s, right.z * s, 0, n.x, n.y, n.z, 0, f.x * s, f.y * s, f.z * s, 0, x, ground.height(x, z) + 0.008, z, 1, m);
-      m.copyToArray(mats, (count++ % DENTS) * 16);
-      mesh.thinInstanceSetBuffer('matrix', mats, 16, false);
-      mesh.thinInstanceCount = Math.min(count, DENTS);
-      mesh.setEnabled(true);
-    },
+    add(x, z, r, speed) { ground?.marks.dent(x, z, Math.min(1.5, (r / R) * (0.45 + 0.14 * speed))); },
   };
 }
 
