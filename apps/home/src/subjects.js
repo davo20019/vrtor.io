@@ -69,6 +69,8 @@ const ISS = { name: 'Spacewalk', code: 'iss', service: 'ISS' };
 const ECL = { name: 'Total eclipse', code: 'ecl', service: 'ECL' };
 // The universe past the Solar System, from DESI's map of galaxies (apps/uni).
 const UNI = { name: 'The universe', code: 'uni', service: 'UNI' };
+// The floor of the deep sea: an octopus garden, a hot vent and a whale's skeleton (apps/deep).
+const DEEP = { name: 'Deep sea', code: 'deep', service: 'DEEP' };
 const SOUND_LAB = { name: 'Sound Lab', code: 'snd', service: 'SND' };
 const MECHANICS = { name: 'Mechanics' };
 const MATH = { name: 'Math' };
@@ -102,6 +104,13 @@ export const SUBJECTS = {
   galaxies: UNI,
   cosmos: UNI,
   desi: UNI,
+
+  deep: DEEP,
+  'deep-sea': DEEP,
+  deepsea: DEEP,
+  ocean: DEEP,
+  octopus: DEEP,
+  'whale-fall': DEEP,
 
   rms: RMS,
   titanic: RMS,
