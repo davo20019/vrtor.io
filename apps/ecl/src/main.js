@@ -384,7 +384,7 @@ function readout(now = false) {
 
 const HEAD = new Vector3();
 const across = [1, 0];
-let bandAt = 0;
+let bandAt = 0, bare = false;
 scene.onBeforeRenderObservable.add(() => {
   const dt = Math.min(0.1, engine.getDeltaTime() / 1000);
   if (state.playing && !jumping) {
@@ -395,7 +395,10 @@ scene.onBeforeRenderObservable.add(() => {
     if (state.t >= END) { state.t = END; state.playing = false; stage.render(); }
   }
   e = eclipse(state.t);
-  measure(e);
+  // In a headset the sky's light is worked out over eight frames, unless time has leapt.
+  measure(e, inXr() && !jumped ? 0.125 : 1);
+  // Through the glasses there's nothing but the Sun, so nothing else is drawn.
+  if (site && bare !== eased.glasses > 0.5) { bare = !bare; for (const m of site.seen) m.setEnabled(!bare); materials.refresh(); }
 
   const k = 1 - Math.exp(-dt * 4);
   eased.low += (state.low - eased.low) * k;

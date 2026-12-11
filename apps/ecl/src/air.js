@@ -120,17 +120,29 @@ const c = [0, 0, 0];
  * times a direction's x, y, z (rgb each); `rim` the same for the horizon (mean, east, north). `bright`: by a bright day's.
  */
 export const light = { sun: [0, 0, 0], sky: Array.from({ length: 4 }, () => [0, 0, 0]), rim: Array.from({ length: 3 }, () => [0, 0, 0]), bright: 1, up: [0, 0, 0] };
-export function measure(e) {
+const sky = Array.from({ length: 4 }, () => [0, 0, 0]), rim = Array.from({ length: 3 }, () => [0, 0, 0]);
+let next = 0;
+/** `share`: how much of it to work out this time; the answer changes when the whole of it has been. */
+export function measure(e, share = 1) {
   const { sun, axis } = e;
-  for (const a of light.sky) a.fill(0);
-  for (const a of light.rim) a.fill(0);
-  for (const { v, w, rim } of LOOKS) {
+  if (share >= 1) next = 0;
+  const stop = Math.min(LOOKS.length, next + Math.ceil(LOOKS.length * share));
+  if (!next) for (const a of [...sky, ...rim]) a.fill(0);
+  for (; next < stop; next++) {
+    const { v, w, rim: r } = LOOKS[next];
     ray(v, sun, axis, c);
     for (let k = 0; k < 3; k++) {
       const q = c[k] * w;
-      light.sky[0][k] += q * 0.5;
-      for (let m = 0; m < 3; m++) light.sky[m + 1][k] += q * v[m];
-      if (rim) { light.rim[0][k] += c[k] * rim; light.rim[1][k] += 2 * c[k] * v[0] * rim; light.rim[2][k] += 2 * c[k] * v[2] * rim; }
+      sky[0][k] += q * 0.5;
+      for (let m = 0; m < 3; m++) sky[m + 1][k] += q * v[m];
+      if (r) { rim[0][k] += c[k] * r; rim[1][k] += 2 * c[k] * v[0] * r; rim[2][k] += 2 * c[k] * v[2] * r; }
+    }
+  }
+  if (next === LOOKS.length) {
+    next = 0;
+    for (let k = 0; k < 3; k++) {
+      for (let m = 0; m < 4; m++) light.sky[m][k] = sky[m][k];
+      for (let m = 0; m < 3; m++) light.rim[m][k] = rim[m][k];
     }
   }
   const through = (k) => Math.exp(-(RAYLEIGH[k] * TALL + HAZE * LOW) / Math.max(0.15, sun[1]));

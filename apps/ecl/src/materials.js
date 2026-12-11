@@ -117,22 +117,26 @@ void main() {
   float ao = 1.0, alpha = 1.0, wrap = 0.0;
 #ifdef LAND
   vec2 uvN = vec2((vP.x + 4096.0) / 8192.0, (4096.0 - vP.z) / 8192.0);
-  vec2 uvF = vec2((vP.x + 28672.0) / 57344.0, (28672.0 - vP.z) / 57344.0);
-  vec3 sN = tile(near, clamp(uvN, 0.001, 0.999)).rgb, sF = tile(far, uvF).rgb;
   vec2 ed = smoothstep(0.5, 0.47, abs(uvN - 0.5));
-  vec3 s = mix(sF, sN, ed.x * ed.y);
+  // Every picture is read along the ground, and only where it shows.
+  vec2 gx = dFdx(vP.xz) * ${TEXTURE_SPREAD.toFixed(3)}, gy = dFdy(vP.xz) * ${TEXTURE_SPREAD.toFixed(3)};
+  float inner = ed.x * ed.y;
+  vec3 s = vec3(0.0);
+  if (inner > 0.0) s = textureGrad(near, clamp(uvN, 0.001, 0.999), gx * vec2(1.0, -1.0) / 8192.0, gy * vec2(1.0, -1.0) / 8192.0).rgb;
+  if (inner < 1.0) s = mix(textureGrad(far, vec2((vP.x + 28672.0) / 57344.0, (28672.0 - vP.z) / 57344.0), gx * vec2(1.0, -1.0) / 57344.0, gy * vec2(1.0, -1.0) / 57344.0).rgb, s, inner);
   albedo = s * s * 0.65;
-  // Nearer than the satellite can see: earth and stones, in its colours.
-  vec2 g1 = vP.xz / 2.9, g2 = vec2(vP.x * 0.8 + vP.z * 0.6, vP.z * 0.8 - vP.x * 0.6) / 11.0;
-  vec3 e = lin(tile(earth, g1).rgb), e2 = lin(tile(earth, g2).rgb);
-  vec3 mean = vec3(0.275, 0.156, 0.062);
-  float flat1 = smoothstep(0.86, 0.97, n.y);
-  vec3 detail = mix(vec3(dot(e / mean, vec3(0.333))), e / mean, 0.35) * mix(vec3(1.0), vec3(dot(e2 / mean, vec3(0.333))), 0.6);
-  float close = smoothstep(260.0, 40.0, dist);
   // The trodden ground round the statues: paler and dustier than the fields.
   float here = smoothstep(120.0, 45.0, length((vP.xz - vec2(6.0, -2.0)) * vec2(0.8, 1.0)));
-  albedo = mix(albedo, vec3(0.315, 0.245, 0.172) * (0.86 + 0.28 * noise(vP.xz * 0.09)), here * 0.85);
-  albedo *= mix(vec3(1.0), 0.12 + 0.88 * detail, mix(0.25, 1.0, close));
+  if (here > 0.0) albedo = mix(albedo, vec3(0.315, 0.245, 0.172) * (0.86 + 0.28 * noise(vP.xz * 0.09)), here * 0.85);
+  // Nearer than the satellite can see: earth and stones, in its colours.
+  vec2 g1 = vP.xz / 2.9;
+  if (dist < 500.0) {
+    mat2 turn = mat2(0.8, -0.6, 0.6, 0.8);
+    vec3 e = lin(textureGrad(earth, g1, gx / 2.9, gy / 2.9).rgb), e2 = lin(textureGrad(earth, turn * vP.xz / 11.0, turn * gx / 11.0, turn * gy / 11.0).rgb);
+    vec3 mean = vec3(0.275, 0.156, 0.062);
+    vec3 detail = mix(vec3(dot(e / mean, vec3(0.333))), e / mean, 0.35) * mix(vec3(1.0), vec3(dot(e2 / mean, vec3(0.333))), 0.6);
+    albedo *= mix(vec3(1.0), 0.12 + 0.88 * detail, mix(0.25, 1.0, smoothstep(260.0, 40.0, dist)) * smoothstep(500.0, 350.0, dist));
+  }
   // The hills: beds of limestone, and gullies down them.
   float hill = smoothstep(16.0, 60.0, vP.y) * (1.0 - smoothstep(9000.0, 14000.0, dist));
   float gul = 1.0;
@@ -147,7 +151,7 @@ void main() {
   albedo *= mix(vec3(1.0), vec3(1.0, 0.90, 0.84), hill);
   }
   if (dist < 70.0) {
-    vec2 m = (tile(earthN, g1).xy * 2.0 - 1.0) * smoothstep(70.0, 25.0, dist);
+    vec2 m = (textureGrad(earthN, g1, gx / 2.9, gy / 2.9).xy * 2.0 - 1.0) * smoothstep(70.0, 25.0, dist);
     n = normalize(n + vec3(m.x, 0.0, -m.y) * 0.8);
   } else if (hill > 0.0) {
     float q = 22.0;
@@ -161,9 +165,13 @@ void main() {
   albedo = lin(texture2D(map, vUV).rgb);
   albedo = mix(vec3(dot(albedo, vec3(0.3, 0.55, 0.15))), albedo, 0.80) * vec3(1.06, 1.0, 0.97);
   albedo = pow(albedo, vec3(0.86)) * 0.86;
-  vec2 gs = abs(n.y) > 0.7 ? vP.xz : vec2(dot(vP.xz, normalize(vec2(-n.z, n.x) + 1e-4)), vP.y);
-  float grain = dot(lin(tile(earth, gs / 1.1).rgb), vec3(1.0)) / 0.493;
-  albedo *= mix(1.0, 0.55 + 0.45 * grain, smoothstep(45.0, 12.0, dist) * 0.8);
+  if (dist < 45.0) {
+    bool top = abs(n.y) > 0.7;
+    vec2 along = normalize(vec2(-n.z, n.x) + 1e-4);
+    vec2 gs = top ? vP.xz : vec2(dot(vP.xz, along), vP.y);
+    float grain = dot(lin(tile(earth, gs / 1.1).rgb), vec3(1.0)) / 0.493;
+    albedo *= mix(1.0, 0.55 + 0.45 * grain, smoothstep(45.0, 12.0, dist) * 0.8);
+  }
   ao = vC.a;
 #endif
 #ifdef PLAIN
@@ -249,7 +257,7 @@ export function createMaterials(scene) {
   const shadowVP = Matrix.Identity();
   const tex = (url, wrap = true) => {
     const t = new Texture(BASE + url, scene, { invertY: false, samplingMode: Texture.TRILINEAR_SAMPLINGMODE });
-    t.anisotropicFilteringLevel = 8;
+    t.anisotropicFilteringLevel = HEADSET ? 4 : 8;
     t.wrapU = t.wrapV = wrap ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE;
     return t;
   };

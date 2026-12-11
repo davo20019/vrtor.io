@@ -370,7 +370,7 @@ export async function createSite(scene, materials, progress) {
   ]);
   for (const [m, n] of [[stoneS, 'south'], [stoneN, 'north']]) {
     const t = new Texture(`${BASE}models/${n}.ktx2`, scene, { invertY: false });
-    t.anisotropicFilteringLevel = 8;
+    t.anisotropicFilteringLevel = 4;
     m.setTexture('map', t);
     t.onLoadObservable.add(() => progress(n === 'south' ? 0.7 : 0.9));
   }
@@ -388,7 +388,7 @@ export async function createSite(scene, materials, progress) {
   unseen.disableColorWrite = unseen.disableDepthWrite = unseen.disableLighting = true;
   floor.material = unseen;
   floor.computeWorldMatrix(true);
-  return { ground, floor, south, north, green, built };
+  return { ground, floor, south, north, green, built, seen: [...ground.meshes, south, north, built, ...Object.values(green)] };
 }
 /** Whether you may stand here: round the rope, not over it. */
 export function free(x, z) {
