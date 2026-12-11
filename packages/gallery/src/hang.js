@@ -63,7 +63,7 @@ export async function hang(x, opts) {
     on: () => raking,
     run: () => { setRaking(!raking); if (raking) x.show('light'); else x.render(); },
   };
-  return { room, painting, lit, lamps, rakeTool, setRaking, get raking() { return raking; } };
+  return { room, painting, lit, lamps, meta, rakeTool, setRaking, get raking() { return raking; } };
 }
 
 /** A platform to stand on up in the air, for a view no visitor gets: hidden until it's used. */

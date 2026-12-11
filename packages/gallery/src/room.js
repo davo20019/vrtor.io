@@ -7,8 +7,9 @@ import { Color3, LoadAssetContainerAsync, Texture, TransformNode } from '@babylo
 import { MirrorOnly } from './plugins.js';
 
 /**
- * Loads `room.glb` and its lightmap. Returns { root, baked, floors, props, find(name), setLight(k) }: `baked` are the
- * lightmapped meshes, `floors` the ones you can walk on, `props` the rest; setLight scales the baked light (1 as baked).
+ * Loads `room.glb` and its lightmap. Returns { root, baked, floors, props, find(name), setLight(k), otherLight(url, scale) }: `baked` are the
+ * lightmapped meshes, `floors` the ones you can walk on, `props` the rest; setLight scales the baked light (1 as baked);
+ * otherLight loads a second bake and returns use(on), which swaps the two.
  */
 export async function loadRoom(scene, url, lightUrl, meta, onProgress) {
   const container = await LoadAssetContainerAsync(url, scene, { pluginOptions: { gltf: { onProgress } } });
@@ -52,5 +53,13 @@ export async function loadRoom(scene, url, lightUrl, meta, onProgress) {
     root, baked, floors, props,
     find: (name) => container.meshes.filter((m) => m.name === name || m.name.startsWith(`${name}_primitive`) || m.parent?.name === name),
     setLight(k) { light.level = meta.lightScale * k; },
+    async otherLight(url2, scale) {
+      const other = await new Promise((resolve, reject) => {
+        const t = new Texture(url2, scene, { invertY: false, gammaSpace: true, onLoad: () => resolve(t), onError: (_, e) => reject(e ?? new Error(url2)) });
+      });
+      other.coordinatesIndex = 1;
+      other.level = scale;
+      return (on) => { for (const m of done) m.lightmapTexture = on ? other : light; };
+    },
   };
 }

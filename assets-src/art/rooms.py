@@ -757,7 +757,7 @@ LOOKS = {                                      # (from, at, field of view): quic
 }
 
 
-def look(name):
+def look(name, looks):
     from mathutils import Vector
     gpu(64)
     sc = bpy.context.scene
@@ -765,8 +765,8 @@ def look(name):
     sc.cycles.use_denoising = True
     sc.view_settings.view_transform = 'AgX'
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam
-    cam.data.clip_start = .02
-    for k, (at, to, fov) in enumerate(LOOKS[name]):
+    cam.data.clip_start = .02; cam.data.clip_end = 600
+    for k, (at, to, fov) in enumerate(looks[name]):
         cam.location = at
         cam.rotation_euler = (Vector(to) - Vector(at)).to_track_quat('-Z', 'Y').to_euler()
         cam.data.angle = math.radians(fov)
@@ -774,13 +774,20 @@ def look(name):
         bpy.ops.render.render(write_still=True)
 
 
-if __name__ == '__main__':
+def run(rooms, looks, eyes=None, alts=None, how=None):
+    """What the command line asks for: rooms by name, their look renders (--look), a rough bake (--fast) or a full one."""
     args = sys.argv[sys.argv.index('--') + 1:]
     fast = '--fast' in args
     for n in [a for a in args if not a.startswith('--')]:
         reset()
-        globals()[n]()
+        rooms[n]()
         if '--look' in args:
-            look(n)
+            look(n, looks)
         else:
-            finish(n, 1024 if fast else 2048, 48 if fast else 700, .0015 if n == 'david' else .003, eyes=DAVID_EYES if n == 'david' else ())
+            e = (eyes or {}).get(n, ())
+            h = (how or {}).get(n, {})
+            finish(n, 1024 if fast else h.get('size', 2048), 48 if fast else h.get('samples', 700), h.get('margin', .0015 if e else .003), eyes=e, turn=h.get('turn', True), alt=(alts or {}).get(n))
+
+
+if __name__ == '__main__':
+    run(globals(), LOOKS, {'david': DAVID_EYES})

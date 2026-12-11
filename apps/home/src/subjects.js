@@ -51,6 +51,18 @@ const RMS = { name: 'Titanic', code: 'rms', service: 'RMS' };
 const HOLE = { name: 'Black hole', code: 'hole', service: 'HOLE' };
 const MOON = { name: 'Around the Moon', code: 'moon', service: 'MOON' };
 const SOL = { name: 'Solar System', code: 'sol', service: 'SOL' };
+// The whole Sistine Chapel, with a platform up to the ceiling (apps/sistine).
+const SISTINE = { name: 'The Sistine Chapel', code: 'sistine', service: 'SISTINE' };
+// All 68 metres of the Bayeux Tapestry, in its old gallery (apps/bayeux).
+const BAYEUX = { name: 'The Bayeux Tapestry', code: 'bayeux', service: 'BAYEUX' };
+// Goya's Saturn and six more Black Paintings, in the room he painted them in (apps/saturn).
+const SATURN = { name: "Goya's Saturn", code: 'saturn', service: 'SATURN' };
+// The Terracotta Army's Pit 1, from the walkway and from inside (apps/qin).
+const QIN = { name: 'The Terracotta Army', code: 'qin', service: 'QIN' };
+// Bosch's Garden of Earthly Delights, its wings on hinges (apps/bosch).
+const BOSCH = { name: 'The Garden of Earthly Delights', code: 'bosch', service: 'BOSCH' };
+// Vermeer's Girl with a Pearl Earring in the Mauritshuis (apps/pearl).
+const PEARL = { name: 'Girl with a Pearl Earring', code: 'pearl', service: 'PEARL' };
 const SOUND_LAB = { name: 'Sound Lab', code: 'snd', service: 'SND' };
 const MECHANICS = { name: 'Mechanics' };
 const MATH = { name: 'Math' };
@@ -223,6 +235,38 @@ export const SUBJECTS = {
   greatwall: WALL,
   muralla: WALL,
   'muralla-china': WALL,
+
+  sistine: SISTINE,
+  'sistine-chapel': SISTINE,
+  'the-sistine-chapel': SISTINE,
+  sixtina: SISTINE,
+  'capilla-sixtina': SISTINE,
+
+  bayeux: BAYEUX,
+  'bayeux-tapestry': BAYEUX,
+  tapestry: BAYEUX,
+
+  saturn: SATURN,
+  goya: SATURN,
+  saturno: SATURN,
+  'black-paintings': SATURN,
+
+  qin: QIN,
+  terracotta: QIN,
+  'terracotta-army': QIN,
+  'the-terracotta-army': QIN,
+  xian: QIN,
+
+  bosch: BOSCH,
+  garden: BOSCH,
+  'garden-of-earthly-delights': BOSCH,
+  'the-garden-of-earthly-delights': BOSCH,
+  'el-bosco': BOSCH,
+
+  pearl: PEARL,
+  vermeer: PEARL,
+  'girl-with-a-pearl-earring': PEARL,
+  'pearl-earring': PEARL,
 
   mec: MECHANICS,
   mechanics: MECHANICS,

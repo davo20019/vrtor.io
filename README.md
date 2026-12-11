@@ -40,6 +40,12 @@ visitors can see and talk to each other ([Visitors](docs/visitors.md)).
 | [`david`](https://vrtor.io/david) | Michelangelo's David | The statue at its real size in the Accademia, from a scan |
 | [`scream`](https://vrtor.io/scream) | The Scream | Munch's painting at its real size in Oslo's Munch room |
 | [`wave`](https://vrtor.io/wave) | The Great Wave | Hokusai's print as a sheet of paper: framed, in your hands, or seven times bigger |
+| [`sistine`](https://vrtor.io/sistine) | The Sistine Chapel | The whole chapel at its real size, and a platform up to Michelangelo's ceiling |
+| [`qin`](https://vrtor.io/qin) | The Terracotta Army | Pit 1 at its real size, from the walkway and from inside the ranks |
+| [`bayeux`](https://vrtor.io/bayeux) | The Bayeux Tapestry | All 68 metres of it, with every caption in English |
+| [`bosch`](https://vrtor.io/bosch) | The Garden of Earthly Delights | Bosch's triptych at its real size, its wings opening and closing |
+| [`pearl`](https://vrtor.io/pearl) | Girl with a Pearl Earring | Vermeer's painting at its real size in the Mauritshuis |
+| [`saturn`](https://vrtor.io/saturn) | Goya's Saturn | Seven Black Paintings in Goya's dining room, by daylight or candles |
 | [`jump`](https://vrtor.io/jump) | Parachute | A skydive over Interlaken from swisstopo terrain |
 | [`cyb`](https://vrtor.io/cyb) | Cybertruck | A full-size replica built from measurements, to walk round, sit in and take apart |
 | [`rds`](https://vrtor.io/rds) | Roadster | The second-generation Roadster, built the same way |

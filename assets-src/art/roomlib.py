@@ -51,13 +51,17 @@ def mat(name, color=None, image=None, normal=None, rough=0.8, metal=0.0, emit=0.
         b.inputs['Base Color'].default_value = (*lin(color), 1)
     if image:
         t = nt.nodes.new('ShaderNodeTexImage'); t.image = img(image)
-        nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
+        if emit:
+            nt.links.new(t.outputs['Color'], b.inputs['Emission Color']); b.inputs['Base Color'].default_value = (0, 0, 0, 1)
+        else:
+            nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
     if normal:
         t = nt.nodes.new('ShaderNodeTexImage'); t.image = img(normal, True)
         n = nt.nodes.new('ShaderNodeNormalMap'); n.inputs['Strength'].default_value = nstr
         nt.links.new(t.outputs['Color'], n.inputs['Color']); nt.links.new(n.outputs['Normal'], b.inputs['Normal'])
     if emit:
-        b.inputs['Emission Color'].default_value = (*lin(color), 1)
+        if color:
+            b.inputs['Emission Color'].default_value = (*lin(color), 1)
         b.inputs['Emission Strength'].default_value = emit
     MATS[name] = m; SCALE[name] = scale
     return name
@@ -171,6 +175,13 @@ def spot(x, y, z, look, watts, angle, blend=0.5, radius=0.05, color='#fff1de'):
     return o
 
 
+def point(x, y, z, watts, radius=0.02, color='#ffb46b'):
+    l = bpy.data.lights.new('p', 'POINT'); l.energy = watts; l.shadow_soft_size = radius; l.color = lin(color)
+    o = bpy.data.objects.new('p', l); bpy.context.collection.objects.link(o)
+    o.location = (x, y, z)
+    return o
+
+
 def gpu(samples):
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
@@ -251,8 +262,9 @@ def face_in(room, others, eyes=()):
     print(f'[room] turned {len(bad)} faces, then {len(wrong)} seen from behind')
 
 
-def finish(name, size=2048, samples=512, margin=0.003, extra=None, eyes=()):
-    """Joins, unwraps, bakes and writes work/<name>_light.npy and work/<name>.glb."""
+def finish(name, size=2048, samples=512, margin=0.003, extra=None, eyes=(), alt=None, turn=True):
+    """Joins, unwraps, bakes and writes work/<name>_light.npy and work/<name>.glb. alt(), if given, changes the
+    lights for a second bake (work/<name>_light2.npy)."""
     names = lambda o: [m.name for m in o.data.materials]
     objs = [o for o in bpy.data.objects if o.type == 'MESH']
     baked = [o for o in objs if names(o)[0].startswith('bk_')]
@@ -262,10 +274,11 @@ def finish(name, size=2048, samples=512, margin=0.003, extra=None, eyes=()):
     bpy.context.view_layer.objects.active = baked[0]
     bpy.ops.object.join()
     room = baked[0]; room.name = 'baked'
-    face_in(room, [o for o in objs if o not in baked and not o.name.startswith(('oc_', 'vc_'))], eyes)
+    if turn:
+        face_in(room, [o for o in objs if o not in baked and not o.name.startswith(('oc_', 'vc_'))], eyes)
     lm = room.data.uv_layers.new(name='Lightmap'); room.data.uv_layers.active = lm
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=margin, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=margin, area_weight=0.0, correct_aspect=False, scale_to_bounds=False)
     bpy.ops.object.mode_set(mode='OBJECT')
     image = bpy.data.images.new('light', size, size, float_buffer=True, alpha=False)
     nodes = []
@@ -285,6 +298,13 @@ def finish(name, size=2048, samples=512, margin=0.003, extra=None, eyes=()):
     bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=6, use_clear=True)
     px = np.empty(size * size * 4, np.float32); image.pixels.foreach_get(px)
     np.save(os.path.join(WORK, f'{name}_light.npy'), px.reshape(size, size, 4)[::-1, :, :3].astype(np.float16))
+    if alt:
+        undo = alt()
+        bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=6, use_clear=True)
+        image.pixels.foreach_get(px)
+        np.save(os.path.join(WORK, f'{name}_light2.npy'), px.reshape(size, size, 4)[::-1, :, :3].astype(np.float16))
+        if undo:
+            undo()
     # vc_*: statues, their light in their vertices (its square root, over 2: up to 4 times full light).
     vcs = [o for o in bpy.data.objects if o.name.startswith('vc_')]
     for o in vcs:

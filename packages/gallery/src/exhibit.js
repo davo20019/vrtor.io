@@ -26,7 +26,7 @@ const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
  * cfg: {
  *   code, base (import.meta.env.BASE_URL), hanging ('Hanging the painting…'),
  *   about: { intro, ... }, sources, aboutFor(meshName), tour: [{ id, kicker, title, text, fact, radius, ... }],
- *   view: { target, radius, min, max, beta?, yaw? (limit either side, rad), pitch? ([min, max] beta),
+ *   view: { target, radius, min, max, beta?, betaNarrow? (on a phone), yaw? (limit either side, rad), pitch? ([min, max] beta),
  *     inside? ([[x0, x1], [y0, y1], [z0, z1]], the room) },
  *   vr: { position, lookAt },
  *   tourLabel, stopView(stop) -> { target, radius, alpha?, beta? }, stopVr(stop) -> { position, lookAt, eyeHeight? },
@@ -63,9 +63,9 @@ export function createExhibit(cfg) {
   ip.exposure = cfg.exposure ?? 1;
 
   const narrow = () => innerWidth <= 640;
-  const startBeta = narrow() ? Math.PI / 2 : view.beta ?? Math.PI / 2;
+  const startBeta = narrow() ? view.betaNarrow ?? Math.PI / 2 : view.beta ?? Math.PI / 2;
   const camera = new ArcRotateCamera('orbit', -Math.PI / 2, startBeta, view.radius, view.target.clone(), scene);
-  camera.minZ = 0.02;
+  camera.minZ = cfg.minZ ?? 0.02;
   camera.maxZ = cfg.maxZ ?? 80;
   camera.fov = view.fov ?? 0.8;
   camera.wheelDeltaPercentage = 0.01;
@@ -146,6 +146,7 @@ export function createExhibit(cfg) {
   // matters sits in the clear part. (Looking up from below, aiming lower would run into the floor.)
   const aside = (target, alpha, radius, k = 0.2, beta = Math.PI / 2) => {
     if (!narrow()) return target.add(new Vector3(Math.sin(alpha), 0, -Math.cos(alpha)).scale(k * radius));
+    if (beta > 2.2) return target.add(new Vector3(-Math.cos(alpha), 0, -Math.sin(alpha)).scale(0.38 * radius)); // looking up at a ceiling
     return target.add(new Vector3(0, beta > 1.6 ? 0 : -(view.drop ?? 0.2) * Math.min(view.max, radius), 0));
   };
   const start0 = () => aside(view.target, -Math.PI / 2, fit(view.radius), view.aside);
@@ -374,7 +375,8 @@ export function createExhibit(cfg) {
       console.warn(`[${code}] VR unavailable`, err);
     }
     if (rig) {
-      rig.camera.minZ = 0.02;
+      rig.camera.minZ = camera.minZ;
+      rig.camera.maxZ = camera.maxZ; // its own would cut the far end off a big room
       ui.vr.hidden = false;
       document.body.classList.add('xr-ready');
       for (const panel of card.panels) rig.mirrorPanel(panel, { interactive: true });

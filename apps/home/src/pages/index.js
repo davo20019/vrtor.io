@@ -23,11 +23,17 @@ import cena from './cena.js';
 import david from './david.js';
 import scream from './scream.js';
 import wave from './wave.js';
+import sistine from './sistine.js';
+import bayeux from './bayeux.js';
+import qin from './qin.js';
+import bosch from './bosch.js';
+import pearl from './pearl.js';
+import saturn from './saturn.js';
 import cyb from './cyb.js';
 import rds from './rds.js';
 import aif from './aif.js';
 import snd from './snd.js';
 
 export const PAGES = Object.fromEntries(
-  [giza, wall, taj, mpc, rms, apo, moon, hole, sol, spc, fly, jump, orca, bdy, hrt, cel, mona, sacre, starry, cena, david, scream, wave, cyb, rds, aif, snd].map((p) => [p.code, p]),
+  [giza, wall, taj, mpc, rms, apo, moon, hole, sol, spc, fly, jump, orca, bdy, hrt, cel, mona, sacre, starry, cena, david, scream, wave, sistine, bayeux, qin, bosch, pearl, saturn, cyb, rds, aif, snd].map((p) => [p.code, p]),
 );

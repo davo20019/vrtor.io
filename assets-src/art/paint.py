@@ -32,6 +32,18 @@ JOBS = {
                  relief=[(1.6, 6.0, 0.45)], soften=0.9),
     'wave': dict(size_mm=(379, 257), grid=(1, 1), tile=(4096, 2752), lo=(1024, 688), normal=(2048, 1376), draft=1,
                  relief=[(0.1, 0.5, 0.02)], paper=True),
+    'pearl': dict(size_mm=(376, 445), grid=(2, 2), tile=(3456, 4096), lo=(864, 1024), normal=(1728, 2048), draft=1,
+                  relief=[(0.08, 0.4, 0.05), (0.4, 1.8, 0.05)]),
+    'saturn': dict(black=(0, 1.5, 10),        # this photograph's blacks are blue, which the Prado's own aren't
+                   size_mm=(814, 1435), grid=(1, 1), tile=(1660, 3048), lo=(832, 1528), normal=(1660, 3048), draft=1,
+                   relief=[(0.7, 3.0, 0.25), (3.0, 12.0, 0.4)]),
+    # The three panels, cut out of one photograph; crop in the photograph at 1/8.
+    'bosch_c': dict(src='bosch', crop=(901.8, 31, 2847.5, 2106), size_mm=(1725, 1858), grid=(3, 3), tile=(3072, 3312), lo=(512, 552), normal=(1024, 1104), draft=1,
+                    relief=[(0.4, 2.0, 0.05)]),
+    'bosch_l': dict(src='bosch', crop=(24.2, 31, 876, 2106), size_mm=(765, 1858), grid=(1, 3), tile=(4096, 3312), lo=(680, 552), normal=(1360, 1104), draft=1,
+                    relief=[(0.4, 2.0, 0.05)]),
+    'bosch_r': dict(src='bosch', crop=(2872.5, 31, 3725.5, 2106), size_mm=(765, 1858), grid=(1, 3), tile=(4096, 3312), lo=(680, 552), normal=(1360, 1104), draft=1,
+                    relief=[(0.4, 2.0, 0.05)]),
 }
 
 
@@ -136,7 +148,14 @@ def run(name):
     J = JOBS[name]
     out = WORK / name
     out.mkdir(parents=True, exist_ok=True)
-    img = load(name, J['draft'])
+    img = load(J.get('src', name), J['draft'])
+    if J.get('crop'):
+        k = 8 / J['draft']
+        x0, y0, x1, y1 = (round(v * k) for v in J['crop'])
+        img = img[y0:y1, x0:x1].copy()
+    if J.get('black'):
+        b = np.float32(J['black'])
+        img = np.clip((img - b) * 255 / (255 - b), 0, 255).astype(np.uint8)
     src = img.shape[:2]
     (cols, rows), (tw, th) = J['grid'], J['tile']
     W, H = cols * tw, rows * th

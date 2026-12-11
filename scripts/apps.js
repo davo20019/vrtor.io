@@ -32,6 +32,12 @@ export const SUBJECTS = [
   { code: 'hole', port: 8816 },
   { code: 'moon', port: 8817 },
   { code: 'sol', port: 8818 },
+  { code: 'sistine', port: 8819 },
+  { code: 'bayeux', port: 8820 },
+  { code: 'saturn', port: 8821 },
+  { code: 'qin', port: 8822 },
+  { code: 'bosch', port: 8823 },
+  { code: 'pearl', port: 8824 },
 ];
 
 export const HOME = { code: 'home', port: 8790 };

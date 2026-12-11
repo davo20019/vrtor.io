@@ -1,0 +1,34 @@
+// What the cards say. s: metres from the Tapestry's start; y: the height to look at. Sources: assets-src/art/spec.md.
+export const ABOUT = {
+  intro: {
+    kicker: 'England, about 1070',
+    title: 'The Bayeux Tapestry',
+    text: 'Sixty-eight metres of linen that tell how William of Normandy took England from Harold in 1066. It isn\'t woven like a tapestry: it is sewn, in wool, by people who may have known men who were there. Start here and walk to the right.',
+    fact: '626 people, 202 horses, 41 ships. Only a handful are women.',
+  },
+  cloth: {
+    kicker: 'Close up',
+    title: 'Wool on linen',
+    text: 'Lean in. Outlines are in stem stitch. Shapes are filled with wool laid side by side and tied down by more wool across it. Ten colours, from three plants: woad for blue, madder for red, weld for yellow. Colours are for contrast, so some horses are blue.',
+    fact: 'The big numbers along the top were inked on the backing about 1800.',
+  },
+};
+
+export const TOUR = [
+  { id: 'edward', s: 1.2, radius: 1.2, kicker: 'Spring 1064', title: 'The old king', text: 'Edward of England is old and has no children. He talks to Harold, his most powerful earl. Is he sending Harold to promise the crown to William, in Normandy? The Normans said so. The cloth doesn\'t.', fact: 'It was made for Normans, probably by English hands. It never quite says who was right.' },
+  { id: 'harrow', s: 10.5, y: 1.32, radius: 0.8, kicker: 'The lower border', title: 'Somebody had to plough', text: 'While dukes ride about above, small people get on with it below: ploughing, sowing, and scaring birds with a sling. The horse is pulling a harrow, to break up the soil.', fact: 'It is the oldest known picture of a horse at that work.' },
+  { id: 'aelfgyva', s: 15.7, radius: 1.0, kicker: 'A scandal', title: 'Ælfgyva and the cleric', text: 'A priest touches a woman\'s face. The words say only "Where a cleric and Ælfgyva". No verb. Everyone in 1070 knew the story. We have lost it. The naked man below suggests what kind it was.', fact: 'She is one of the very few women on it, and one of two who are named.' },
+  { id: 'quicksand', s: 17.6, radius: 1.1, kicker: 'Mont Saint-Michel', title: 'Harold the hero', text: 'Crossing the bay by the Mount, men sink in quicksand. Harold pulls out two at once, one of them on his back. For now he and William are friends.', fact: 'You can still visit the Mount, and people still get stuck.' },
+  { id: 'oath', s: 23.7, radius: 1.15, kicker: 'The hinge of the story', title: 'The oath', text: 'Harold stands between two boxes of saints\' bones, a hand on each, and swears to William. To what? The Normans said: to make him king. If he broke it, God would be on William\'s side.', fact: 'Look at William on his throne: he is pointing at the hand.' },
+  { id: 'funeral', s: 27.0, radius: 1.3, kicker: 'January 1066', title: 'Told backwards', text: 'Edward\'s funeral comes first, on the left. Then, to the right, upstairs, he is dying. It isn\'t a mistake: the burial looks back at the life, the deathbed looks on to the crown, which the very next men are holding out to Harold.', fact: 'A man is still putting up the weathercock on Westminster Abbey. It was consecrated days before.' },
+  { id: 'comet', s: 29.8, y: 1.62, radius: 0.85, kicker: 'April 1066', title: 'The hairy star', text: 'Harold is king, and six men point at the sky: "They marvel at the star." It is Halley\'s Comet. Under the new king\'s throne, ghost ships float: the fleet that is going to come.', fact: 'It is the first known picture of the comet. It comes back in 2061.' },
+  { id: 'trees', s: 32.7, radius: 1.1, kicker: 'Summer 1066', title: 'Building a fleet', text: 'William has no ships, so he cuts down a wood. Men fell trees, plane the planks and drill the pegs. One looks along a plank to see if it is straight, as a carpenter would today.', fact: 'It is one of our best pictures of how such ships were made.' },
+  { id: 'crossing', s: 38.0, radius: 1.5, kicker: 'September 1066', title: 'The crossing', text: 'You are at the bend. The fleet crosses at night, horses looking over the sides. The one with a lantern on its mast and a cross is William\'s ship, the Mora, a present from his wife.', fact: 'A replica of it is being built in Honfleur.' },
+  { id: 'feast', s: 44.0, radius: 1.1, kicker: 'Hastings', title: 'Bishop Odo says grace', text: 'They have landed, stolen some animals and cooked them. At the round table the man blessing the food is Odo, Bishop of Bayeux, William\'s half-brother. He turns up at every good moment, so he probably paid for all this.', fact: 'Below the spits: chickens on skewers, handed out on shields.' },
+  { id: 'house', s: 46.8, radius: 0.95, kicker: 'A quiet moment', title: 'Mother and child', text: 'Two men set fire to a house. A woman walks out holding a child by the hand. No one has looked at her for the whole story. Then somebody, sewing, did.', fact: 'She is bigger than the men. Whoever drew this wanted her seen.' },
+  { id: 'battle', s: 61.2, radius: 1.3, kicker: '14 October 1066', title: 'The battle', text: 'It lasted all day. Norman knights charge uphill, and horses crash on their heads. Below, where there were lions and fables, the border has filled with the dead, and men pulling the mail off them.', fact: 'The French horse with its nose on the ground has been copied ever since.' },
+  { id: 'alive', s: 63.6, radius: 1.0, kicker: 'A rumour', title: 'William is alive', text: 'Word went round that the duke was dead and his army began to run. So he turned in the saddle and pushed back his helmet, to show his face.', fact: 'His helmet\'s nose guard would have hidden it.' },
+  { id: 'death', s: 66.3, radius: 1.05, kicker: 'Late afternoon', title: 'Harold is killed', text: 'Under the words "Harold the king was killed" one man pulls at an arrow near his eye, and another is cut down by a horseman. Which is Harold? Maybe both. The arrow may have been added by restorers.', fact: 'A drawing made about 1729 shows a spear in its place.' },
+  { id: 'end', s: 67.7, radius: 1.1, kicker: 'The end', title: 'And then it stops', text: 'The English run away, and the cloth ends in mended rags. One or three metres are lost. Most people think the last scene was William, crowned, on Christmas Day, sitting as Edward sits at the start.', fact: 'It was nearly cut up as a wagon cover in the French Revolution.' },
+];
+export const SOURCES = 'The Tapestry: 2017 photographs (La Fabrique de patrimoines en Normandie; Ville de Bayeux, DRAC Normandie, Université de Caen, CNRS, Ensicaen), from Wikimedia Commons, public domain; its relief is guessed from them. Latin and English on the plates after Wikipedia, CC BY-SA 4.0. The gallery is rebuilt from photographs; its size is an estimate. In 2026 and 2027 the Tapestry is on show at the British Museum, London.';

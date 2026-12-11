@@ -23,7 +23,7 @@ overview.
 | The heart | the first card's text (`apps/hrt/src/anatomy.js`, `content.js`) and [assets-src/heart/spec.md](assets-src/heart/spec.md) |
 | Mona Lisa, Coronation, Great Pyramid | the About text in `apps/<code>/src/content.js` |
 | Great Wall | [apps/wall/public/CREDITS.md](apps/wall/public/CREDITS.md) |
-| Starry Night, Last Supper, David, The Scream, The Great Wave | [assets-src/art/SOURCES.md](assets-src/art/SOURCES.md) |
+| Starry Night, Last Supper, David, The Scream, The Great Wave, Sistine Chapel, Terracotta Army, Bayeux Tapestry, Garden of Earthly Delights, Girl with a Pearl Earring, Goya's Saturn | [assets-src/art/SOURCES.md](assets-src/art/SOURCES.md) |
 | Titanic | [apps/rms/public/CREDITS.md](apps/rms/public/CREDITS.md) |
 | Around the Moon | [apps/moon/public/CREDITS.md](apps/moon/public/CREDITS.md) |
 | Black hole | [apps/hole/public/CREDITS.md](apps/hole/public/CREDITS.md) |
@@ -37,7 +37,7 @@ overview.
 Smithsonian CC0 scans (Apollo 11 command module Columbia, 1903 Wright Flyer); NASA imagery and models
 (Perseverance, Moon, Earth, the planets, the Milky Way); Poly Haven and ambientCG textures; USGS terrain and NAIP imagery; Mapzen
 terrain tiles; the Mona Lisa (C2RMF scan) and the Coronation of Napoleon (photograph), both
-public-domain paintings; the Starry Night, Scream, Last Supper and Great Wave photographs, the paintings
+public-domain paintings; the Starry Night, Scream, Last Supper, Great Wave, Vermeer, Bosch, Goya and Bayeux Tapestry photographs and most of the Sistine Chapel's, the paintings
 and prints round them, and the Bearded Slave (a cast's scan, Statens Museum for Kunst); the US National Park Service orca recording.
 
 **MIT**: Microsoft Rocketbox avatars and animations.
@@ -46,12 +46,12 @@ and prints round them, and the Bearded Slave (a cast's scan, Statens Museum for 
 alongside).
 
 **CC BY 4.0**: reuse with attribution.
-HHMI Janelia's OpenOrganelle scan of a macrophage (the cell); BodyParts3D (human body, heart, the head in the Sound Lab); the Rodero et al. average-heart CT; the real heart (Human Organ Atlas, donor LADAF-2021-17, doi:10.15151/ESRF-DC-1634390196); Ministerio de Cultura Perú's
+The Terracotta Army's armoured body (th1ng) and face (pixelmitherer), both scans from Sketchfab; HHMI Janelia's OpenOrganelle scan of a macrophage (the cell); BodyParts3D (human body, heart, the head in the Sound Lab); the Rodero et al. average-heart CT; the real heart (Human Organ Atlas, donor LADAF-2021-17, doi:10.15151/ESRF-DC-1634390196); Ministerio de Cultura Perú's
 Machu Picchu model; the Taj Mahal model by Dinendra Neyo; "EC135" by NG; the Cafe-Misti and
 Keynote hall venues; Solar System Scope's Saturn, Venus, Neptune and cloud maps; Sentinel-2 cloudless 2016 imagery by EOX.
 
 **CC BY-SA 4.0**: attribution, and adaptations must use the same licence.
-Michelangelo's David (Scan the World); The University of Pisa orca and dolphin scans and the orca card image; Z-Anatomy and Wikipedia text
+Michelangelo's David (Scan the World); some of the Sistine Chapel's photographs (SZ Romtour and others); The University of Pisa orca and dolphin scans and the orca card image; Z-Anatomy and Wikipedia text
 in the human body.
 
 **CC BY 3.0**: the photograph of the gables over the Great Pyramid's entrance, by Olaf Tausch.

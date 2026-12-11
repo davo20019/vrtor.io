@@ -22,19 +22,23 @@ def srgb(a):
 
 
 # How much of the baked light's own tint is taken out: what a camera balanced for the room's lamps does.
-BALANCE = {'starry': .8, 'scream': .3, 'wave': .75, 'cena': .65, 'david': .75}
+BALANCE = {'starry': .8, 'scream': .3, 'wave': .75, 'cena': .65, 'david': .75, 'pearl': .3, 'bosch': .6, 'saturn': .35, 'bayeux': .5, 'qin': .4, 'sistine': .8}
+# How bright (a percentile) the lightmap goes before it is white: less in saturn, whose windows' reveals are in full daylight.
+TOP = {'saturn': 95}
 
 
-def light(n):
-    a = np.load(os.path.join(W, f'{n}_light.npy')).astype(np.float32)
+def light(n, which='_light'):
+    a = np.load(os.path.join(W, f'{n}{which}.npy')).astype(np.float32)
     used = a.max(2) > 0
     mean = a[used].mean(0)
-    a = a * (mean.mean() / mean) ** BALANCE[n]
+    a = a * (mean.mean() / mean) ** (.6 if which == '_light2' else BALANCE[n])
+    if which == '_light2':      # candles: golden, not green
+        a = a * np.float32([1.04, .93, 1.0])
     if n == 'wave':        # so dim that what bounces off the floor colours the dark: less of that, and a little more light
         y = a.mean(2, keepdims=True)
         a = (y + (a - y) * .3 + .02) * (a.max(2, keepdims=True) > 0)
     print(n, 'tint', mean / mean.mean())
-    top = float(np.percentile(a[used].max(1), 99.7))
+    top = float(np.percentile(a[used].max(1), 99.5 if which == '_light2' else TOP.get(n, 99.7)))
     a = np.clip(a / top, 0, 1)
     # What noise is left, off smooth plaster only: shadows' edges are kept by the filter's range.
     g = srgb(a).astype(np.float32)
@@ -44,12 +48,22 @@ def light(n):
     _, near = cv2.distanceTransformWithLabels((~used).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
     look = np.zeros((near.max() + 1, 3), np.float32); look[near[used]] = g[used]
     g = np.where(used[..., None], g, look[near])
+    return g, top, used
+
+
+def write(n):
     out = os.path.join(APPS, n, 'public', 'models')
     os.makedirs(out, exist_ok=True)
+    g, top, used = light(n)
+    meta = {'max': round(top, 4)}
     Image.fromarray((g * 255 + .5).astype(np.uint8)).save(os.path.join(out, 'light.jpg'), quality=93, subsampling=0)
-    json.dump({'max': round(top, 4)}, open(os.path.join(out, 'room.json'), 'w'))
+    if os.path.exists(os.path.join(W, f'{n}_light2.npy')):        # the room's other light (saturn's candles)
+        g, top2, _ = light(n, '_light2')
+        meta['max2'] = round(top2, 4)
+        Image.fromarray((g * 255 + .5).astype(np.uint8)).save(os.path.join(out, 'light2.jpg'), quality=93, subsampling=0)
+    json.dump(meta, open(os.path.join(out, 'room.json'), 'w'))
     shutil.copy(os.path.join(W, f'{n}.glb'), os.path.join(out, 'room.glb'))
-    print(n, 'max', top, 'median', float(np.median(a[used])) * top, 'used', used.mean(), {f: os.path.getsize(os.path.join(out, f)) // 1000 for f in os.listdir(out)})
+    print(n, 'max', top, 'used', used.mean(), {f: os.path.getsize(os.path.join(out, f)) // 1000 for f in os.listdir(out)})
 
 
 def david():
@@ -98,6 +112,6 @@ def david():
 
 
 for n in sys.argv[1:] or ['starry', 'scream', 'wave', 'cena', 'david']:
-    light(n)
+    write(n)
     if n == 'david':
         david()

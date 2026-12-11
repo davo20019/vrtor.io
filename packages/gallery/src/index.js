@@ -6,3 +6,4 @@ export { createPainting } from './paint.js';
 export { loadRoom } from './room.js';
 export { createPlatform, hang, lamp, sheet } from './hang.js';
 export { Marble, MirrorOnly } from './plugins.js';
+export { frameMeshes, paintMaterial } from './frames.js';
