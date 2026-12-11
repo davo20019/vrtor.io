@@ -86,6 +86,27 @@ Elbows, knees and feet are worked out from the head and hands (`apps/taurus/src/
   meet it (`seat` in ground.js). Cernan read about 5 degrees up and 2 left after landing; our ground there is not that steep.
 - The hop: leaves the ground at 1.27 m/s, rises half a metre, lasts 1.57 s in 1.62 m/s2. Crew in suits hopped lower.
 
+## Inside Challenger (`cabin/`, `agc/`)
+No scan of Challenger's cabin exists. It's NASSP's cockpit (GPL 2), whose walls are straight-sided and whose panels, switches and labels follow the flight
+drawings. Set into our outside by its front hatch: its middle is 4.33 m up and 0.445 m forward. Checked against Grumman's close-out photographs of LM-12.
+- **The computer**: yaAGC running Luminary 210, not a picture of it. The DSKY's keys and lights are wired to it. Nothing else aboard is, so it
+  knows no engine, radar or gyros; its clock is set to 118 h 32 min.
+- **The air**: 5.0 to 0.08 psi in 180 s through one dump valve, and filled in 2 min (handbook); both run six times as fast here. The hatch is
+  0.82 by 0.76 m and opens inward: at 4.8 psi the push on it is 20 kN, about two tonnes. The CABIN light goes out at 4.6 psi and comes on again at 4.0
+  (handbook: 4.40 to 5.0, and 3.7 to 4.45).
+- **The alarm**: 1 kHz (handbook); NASSP's recording is 3 kHz.
+- **Wired up**: DSKY, mission and event timers, master alarm, lamp and tone test, floodlights and dimmers, lettering lights, hatch, dump valve, repress
+  valve, cabin pressure gauge, suit fan and coolant pump with their breakers, and the breakers for the lights, timer and computer.
+  All the other switches, breakers and knobs move, and do nothing.
+- **Guesses**: where the floodlights are and how bright; the readings on the other gauges; which lamps each stop of the lamp test lights;
+  how bright the cabin looks beside the ground outside (your eye could see both; a screen can't).
+- **Not as it was**: one bag's picture comes from another mission's cabin; the hammocks, the hanging rock bag, the film camera over the right window and
+  the suits are left out; nothing is stowed on the floor. The walls behind the panels are smoother than they were. Your suit isn't drawn in here.
+    python cabin/msh.py NASSP WORK; python cabin/controls.py NASSP WORK; python cabin/textures.py WORK
+    blender -b --factory-startup --python cabin/cabin.py -- WORK ../../apps/taurus/public/cabin
+    basisu -ktx2 -etc1s -q 220 -mipmap -mip_clamp -comp_level 2 WORK/sheet{0,1,2}.png      # to public/cabin
+    agc/build.sh; node agc/test.mjs
+
 ## Rebuild
     python sky.py                              # sky.json
     python fetch.py RAW                        # LROC and SLDEM crops, about 1 GB; nothing is kept in the repository

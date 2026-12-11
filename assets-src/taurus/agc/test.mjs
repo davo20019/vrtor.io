@@ -1,0 +1,21 @@
+// The computer, tried without a page: node test.mjs. Types V35E (light every light) and V16N36E (the clock), and says what's shown.
+import { readFileSync } from 'node:fs';
+const dir = new URL('../../../apps/taurus/public/agc/', import.meta.url);
+const out = new Map(); const rows = {}; let ch11 = 0, ch163 = 0;
+const D = { 0: ' ', 21: '0', 3: '1', 25: '2', 27: '3', 15: '4', 30: '5', 28: '6', 19: '7', 29: '8', 31: '9' };
+const env = { out: (c, v) => { out.set(c, (out.get(c) ?? 0) + 1); if (c === 8) rows[(v >> 11) & 15] = v & 2047; if (c === 9) ch11 = v; if (c === 0o163) ch163 = v; } };
+const wasi = new Proxy({}, { get: () => () => 0 });
+const { instance } = await WebAssembly.instantiate(readFileSync(new URL('agc.wasm', dir)), { env, wasi_snapshot_preview1: wasi });
+const x = instance.exports;
+x._initialize?.();
+new Uint8Array(x.memory.buffer, x.rope(), x.size()).set(readFileSync(new URL('luminary210.bin', dir)));
+x.init();
+const run = (s) => x.run(Math.round(s * 85333));
+const say = (t) => { const d = (r) => [D[(r >> 5) & 31] ?? '?', D[r & 31] ?? '?']; const R = (n) => rows[n] ?? 0;
+  const r1 = [d(R(8))[1], ...d(R(7)), ...d(R(6))].join(''), r2 = [...d(R(5)), ...d(R(4)), d(R(3))[0]].join(''), r3 = [d(R(3))[1], ...d(R(2)), ...d(R(1))].join('');
+  console.log(t, `P${d(R(11)).join('')} V${d(R(10)).join('')} N${d(R(9)).join('')} | ${r1} | ${r2} | ${r3} | lights ${(R(12)).toString(2)} ch11 ${ch11.toString(8)} ch163 ${ch163.toString(8)}`); };
+const K = { V: 17, N: 31, E: 28, C: 30, K: 25, R: 18, '+': 26, '-': 27, 0: 16 };
+const type = (s) => { for (const k of s) { x.key(K[k] ?? +k); run(0.25); } };
+const t0 = performance.now(); run(5); console.log('5 s of computer in', Math.round(performance.now() - t0), 'ms'); say('start');
+type('R'); run(1); say('reset'); type('V36E'); run(3); say('V36E'); type('R'); run(1); type('V35E'); run(2); say('V35E'); run(8); say('after'); type('V16N65E'); run(3); say('V16N65'); run(2); say('V16N65');
+type('V37E06E'); run(4); say('P06?'); type('K'); type('V05N09E'); run(2); say('alarms'); console.log([...out].map(([k, v]) => k.toString(8) + ':' + v).join(' '));

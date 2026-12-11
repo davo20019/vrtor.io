@@ -145,6 +145,42 @@ export function createSound() {
     node.onended = () => { if (playing?.node === node) hush(); };
     listen?.(clip);
   }
+  // ---- aboard Challenger: its fans and pumps, heard through its air, so not at all until there is some
+  let cab = null;
+  const taken = new Map();
+  const sample = (f) => {
+    if (!taken.has(f)) taken.set(f, fetch(`${BASE}cabin/sound/${f}.mp3`).then((r) => { if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)).catch((err) => { console.warn('[taurus] no sound', err); return null; }));
+    return taken.get(f);
+  };
+  function cabinStart() {
+    if (cab || !ctx) return;
+    cab = { air: gain(0), fan: gain(0), pump: gain(0), flow: gain(0), tone: gain(0), p: 0 };
+    chain(cab.air, out);
+    chain(cab.fan, cab.air);
+    chain(cab.pump, cab.air);
+    for (const [f, g, v] of [['lmsuitfan', cab.fan, 0.5], ['cabin', cab.fan, 0.35], ['glycolpump', cab.pump, 0.4]]) {
+      sample(f).then((b) => {
+        if (!b) return;
+        const s = ctx.createBufferSource();
+        s.buffer = b;
+        s.loop = true;
+        // (Clear of the silence an mp3 starts and ends with.)
+        s.loopStart = 0.12;
+        s.loopEnd = b.duration - 0.12;
+        chain(s, gain(v), g);
+        s.start();
+      });
+    }
+    const rush = source();
+    chain(rush, filter('bandpass', 2600, 0.5), cab.flow, cab.air);
+    rush.start();
+    // The alarm comes over the headset, air or no air.
+    const o = ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.value = 1000;
+    chain(o, cab.tone, out);
+    o.start();
+  }
   document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend(); else ctx?.resume(); });
 
   return {
@@ -190,6 +226,34 @@ export function createSound() {
       motor.rough.gain.setTargetAtTime(Math.min(0.11, speed * 0.032), t, 0.15);
     },
     grab: () => knock(0.14, 85, 0.12, 0.8),
+    /** Aboard, each frame (null: not aboard). `p`: how much of its air Challenger has, 0 to 1. */
+    cabin(now) {
+      if (!ctx) return;
+      cabinStart();
+      const t = ctx.currentTime, set = (g, v) => g.gain.setTargetAtTime(v, t, 0.15);
+      const { p = 0, fan = false, pump = false, flow = 0, tone = false } = now ?? {};
+      cab.p = p;
+      set(cab.air, now ? p : 0);
+      set(cab.fan, fan ? 0.55 : 0);
+      set(cab.pump, pump ? 0.5 : 0);
+      // Air rushing in or out: what's left of it carries the sound.
+      set(cab.flow, flow * 0.55);
+      set(cab.tone, tone ? 0.06 : 0);
+    },
+    /** A switch, breaker or hatch: through the air, if there's any; and through your glove. */
+    work(f) {
+      if (!ctx || !on || ctx.state !== 'running') return;
+      const p = cab?.p ?? 0, big = f.startsWith('hatch');
+      knock(big ? 0.25 : 0.06, big ? 70 : 210, big ? 0.4 : 0.06, 0.4);
+      if (p < 0.03) return;
+      sample(f).then((b) => {
+        if (!b) return;
+        const s = ctx.createBufferSource();
+        s.buffer = b;
+        chain(s, gain(0.9 * Math.sqrt(p)), out);
+        s.start();
+      });
+    },
     /** Each frame: how hard you're working and how fast your arms go (both 0 to 1). */
     strain(dt, effort, arms) {
       work += (Math.max(0.1, effort) - work) * (1 - Math.exp(-dt / (effort > work ? 6 : 14)));

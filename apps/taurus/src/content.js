@@ -128,6 +128,6 @@ export const DRIVING = {
 export const ABOUT = {
   title: 'About this place',
   body: 'The hills, craters and positions are measured, from NASA\'s Lunar Reconnaissance Orbiter. The Sun and Earth stand where they stood. Drive past 50 m and the ground is measured to 2 m, with no loose stones. Anything on the ground smaller than about a metre is made up, to the sizes and numbers craters and stones really come in: so are the footprints, and the boulders\' exact shapes.',
-  fact: 'Challenger, the Rover and the experiments are our own models, from published sizes and the crew\'s photographs. The voices are NASA\'s recordings of the crew. The suit\'s sounds are ours: outside it, the Moon is silent.',
-  source: 'Terrain and pictures: NASA/GSFC/Arizona State University. Hills far off: LOLA and Kaguya teams. Positions: Haase et al. 2019. Earth: NASA GIBS. NASA does not endorse this site.',
+  fact: 'Challenger, the Rover and the experiments are our own models, from published sizes and the crew\'s photographs. Inside Challenger is the cockpit of NASSP, a simulator built by volunteers, and the computer runs the program that flew. The voices are NASA\'s recordings of the crew. The suit\'s sounds are ours: outside it, the Moon is silent.',
+  source: 'Terrain and pictures: NASA/GSFC/Arizona State University. Hills far off: LOLA and Kaguya teams. Positions: Haase et al. 2019. Cabin: NASSP. Computer: Virtual AGC. Earth: NASA GIBS. NASA does not endorse this site.',
 };

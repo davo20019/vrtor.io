@@ -2,6 +2,7 @@ import { Color4, Engine, FreeCamera, Quaternion, Scene, Vector3 } from '@babylon
 import { act, createStage } from '@vrtor/stage';
 import './style.css';
 import { ABOUT, DRIVING, PLACES, STOPS } from './content.js';
+import { createAboard } from './aboard.js';
 import { loadGround } from './ground.js';
 import { loadThings, model } from './things.js';
 import { createDents, createFigure, createFloor, createPrints, createRocks } from './body.js';
@@ -127,6 +128,7 @@ let going = false, seen = false;
 async function go(i) {
   if (going) return;
   going = true;
+  aboard.leave(true);
   sound.hush();
   state.step = i;
   state.card = 'tour';
@@ -158,6 +160,14 @@ async function go(i) {
 const view = { yaw: 0, pitch: 0, zoom: 1 };
 const keys = new Set(), pointers = new Map();
 let pinch = 0;
+
+// ---------------------------------------------------------------- aboard Challenger
+const bare = createBareHands();
+const aboard = createAboard({
+  scene, engine, camera, me, view, want, sound, inXr, bare, at: () => here, stage: () => stage, rig: () => rig, gloves: () => gloves,
+  buzz: (source, v, ms) => buzz(source, v, ms), outside: { get floor() { return floor.mesh; }, settle: () => settle(), home: () => lay(0, 0) },
+});
+
 for (const ev of ['pointerup', 'keydown', 'touchend']) addEventListener(ev, () => sound.start());
 canvas.addEventListener('pointerdown', (e) => { pointers.set(e.pointerId, e); canvas.setPointerCapture(e.pointerId); pinch = 0; });
 for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, (e) => pointers.delete(e.pointerId));
@@ -181,6 +191,11 @@ onPhoneTurn((yaw, pitch) => {
   view.yaw += yaw;
   view.pitch = clamp(view.pitch - pitch, -1.5, 1.5);
 });
+// A click, not a drag: what you point at aboard Challenger.
+let pressed = null;
+canvas.addEventListener('pointerdown', (e) => { pressed = [e.offsetX, e.offsetY]; });
+canvas.addEventListener('pointerup', (e) => { if (pressed && Math.hypot(e.offsetX - pressed[0], e.offsetY - pressed[1]) < 6) aboard.click(e.offsetX, e.offsetY); pressed = null; });
+canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !e.buttons) aboard.pointer(e.offsetX, e.offsetY); });
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoom = clamp(view.zoom * Math.exp(clamp(e.deltaY, -80, 80) * 0.002), 0.15, 1.3); }, { passive: false });
 const KEYS = { w: [0, 1], s: [0, -1], a: [-1, 0], d: [1, 0], arrowup: [0, 1], arrowdown: [0, -1], arrowleft: [-1, 0], arrowright: [1, 0] };
 addEventListener('keydown', (e) => {
@@ -203,7 +218,7 @@ $('[data-hop]').addEventListener('pointerdown', (e) => { e.preventDefault(); if 
 for (const ev of ['pointerup', 'pointercancel']) $('[data-hop]').addEventListener(ev, () => keys.delete(' '));
 
 function hop() {
-  if (me.up || going || !here || ride.on) return;
+  if (aboard.on || me.up || going || !here || ride.on) return;
   me.up = true;
   me.v = HOP;
   if (inXr()) { glide.x = me.vx; glide.z = me.vz; }
@@ -269,7 +284,6 @@ function bounding() {
 const hands = { left: null, right: null };
 const was = { left: [], right: [] }, turned = { left: [], right: [] }, shut = { left: false, right: false };
 let holding = null, grasp = null, against = false;
-const bare = createBareHands();
 /** Each glove: where what it touches lets it be, what that is, and how fast the hand goes (m/s). */
 const palms = { left: { p: new Vector3(), off: new Vector3(), what: null, speed: 0 }, right: { p: new Vector3(), off: new Vector3(), what: null, speed: 0 } };
 const PALM = 0.045;
@@ -281,7 +295,7 @@ function before() {
   return ahead.copyFrom(cam.globalPosition).addInPlace(f.scale(0.75)).addInPlace(x.scale(0.26)).addInPlace(u.scale(-0.2));
 }
 function rock() {
-  if (!rocks) return;
+  if (!rocks || aboard.on) return;
   if (!rocks.held) {
     rocks.take(here.things.pebble, hands.right ?? hands.left ?? before());
     holding = inXr() ? 'open' : 'flat';
@@ -315,12 +329,14 @@ function content() {
   if (state.card === 'about') {
     return { kicker: 'Apollo 17', ...ABOUT, actions: [act('Back to the tour', () => { state.card = 'tour'; stage.render(); }, { primary: true })] };
   }
+  if (aboard.on) return aboard.card();
   const stop = STOPS[state.step];
   return {
     kicker: `${state.step + 1} of ${STOPS.length} · ${stop.name}`,
     title: stop.title, body: stop.body,
     fact: sound.playing && stop.radio ? `On the radio, as recorded in 1972: ${stop.radio[1]}.` : rocks?.held ? HELD[inXr() ? 'xr' : 'flat'] : stop.how ? HOW[inXr() ? 'xr' : touch ? 'touch' : 'flat'] : stop.fact,
     actions: [
+      ...(STOPS[state.step].name === 'The lunar module' ? [act('Climb aboard', () => aboard.climb())] : []),
       ...(state.step > 0 ? [act('Back', () => go(state.step - 1))] : []),
       act('About', () => { state.card = 'about'; stage.render(); }),
       ...(stop.drive ? [act('Drive it', board)] : []),
@@ -329,9 +345,12 @@ function content() {
   };
 }
 const controls = () => [
+  ...(aboard.on ? aboard.buttons() : [
   act(ride.on ? 'Get out' : 'Drive the Rover', ride.on ? alight : board),
   ...(ride.on ? [] : [...(inXr() || !touch ? [act('Hop', hop)] : []),
-  act(rocks?.held ? (inXr() ? 'Drop the rock' : 'Throw the rock') : 'Pick up a rock', rock)]),
+  act(rocks?.held ? (inXr() ? 'Drop the rock' : 'Throw the rock') : 'Pick up a rock', rock),
+  ...(here?.name === 'lm' ? [act('Climb aboard', () => aboard.climb())] : [])]),
+  ]),
   act('Radio', () => { sound.start(); if (!sound.on) sound.set(true); if (sound.playing) sound.hush(); else sound.tune(STOPS[state.step].radio?.[0]); stage.render(); }, { pressed: !!sound.playing }),
   act('Sound', () => { sound.start(); sound.set(!sound.on); stage.render(); }, { pressed: sound.on }),
 ];
@@ -339,11 +358,11 @@ const stage = createStage({
   code: 'taurus', scene, engine, content,
   bar: () => [...(stage.isOpen ? [] : [act('Tour', () => stage.show(), { primary: true })]), ...controls()],
   tools: controls,
-  hint: () => (stage.isOpen || touch ? '' : ride.on ? 'Drag to look · WASD to drive · Space to brake' : 'Drag to look · WASD to walk · Space to hop'),
+  hint: () => (stage.isOpen || touch ? '' : aboard.inside ? 'Drag to look · WASD to move · Click a switch' : ride.on ? 'Drag to look · WASD to drive · Space to brake' : 'Drag to look · WASD to walk · Space to hop'),
   xr: () => ({ floorMeshes: [floor.mesh], near: false, ownHands: true, start: { position: new Vector3(me.x, me.floor, me.z), lookAt: new Vector3(STOPS[state.step].look[0], me.floor + EYE, STOPS[state.step].look[1]) } }),
   clip: { minZ: 0.06, maxZ: 120000 },
   onEnter: () => { arriving = 5; suit?.pose.reset(); sound.start(); },
-  onExit: () => { gloves?.hide(); suit?.pose.reset(); worn.left = worn.right = null; if (ride.on) { leave(); here.things.lrv.home(); } lay(0, 0); stand(STOPS[state.step]); holding = rocks?.held ? 'flat' : null; stage.render(); },
+  onExit: () => { aboard.leave(true); gloves?.hide(); suit?.pose.reset(); worn.left = worn.right = null; if (ride.on) { leave(); here.things.lrv.home(); } lay(0, 0); stand(STOPS[state.step]); holding = rocks?.held ? 'flat' : null; stage.render(); },
   onXrFrame: (r, dt) => xrFrame(r, dt),
   stats: () => ({ place: here?.name, step: state.step }),
 });
@@ -399,7 +418,11 @@ function xrFrame(r, dt) {
   rig = r;
   if (!here || going) return;
   const cam = rig.camera, p = cam.position;
-  if (arriving > 0 && --arriving === 0) { if (ride.on) seat(); else settle(); }
+  if (arriving > 0 && --arriving === 0) { if (aboard.on) { aboard.enter(); return; } if (ride.on) seat(); else settle(); }
+  if (!ride.on) {
+    striding();
+    if (!me.up && aboard.xr(r, dt, want)) return;
+  }
   if (ride.on) carried(cam, dt);
   else walked(cam, p, dt);
   grasped(dt);
@@ -408,7 +431,6 @@ function xrFrame(r, dt) {
 function walked(cam, p, dt) {
   const jumped = Math.hypot(p.x - me.x, p.z - me.z) > 0.6;
   if (jumped) glide.x = glide.z = 0;
-  striding();
   if (me.up) {
     // The speed you left the ground with is the speed you keep.
     p.x += glide.x * dt;
@@ -804,13 +826,15 @@ scene.onBeforeRenderObservable.add(() => {
       const speed = l > 0 && !going ? (keys.has('shift') ? 3 : 1.5) / l : 0, y = camera.rotation.y;
       want.x = (Math.sin(y) * dz + Math.cos(y) * dx) * speed;
       want.z = (Math.cos(y) * dz - Math.sin(y) * dx) * speed;
-      if (!me.up) {
+      if (aboard.on) me.vx = me.vz = 0;
+      else if (!me.up) {
         // You weigh little, so your boots grip little: it takes a step or two to get going, and as many to stop.
         const ax = want.x - me.vx, az = want.z - me.vz;
         const a = Math.hypot(ax, az), most = PUSH * dt, k2 = a > most ? most / a : 1;
         me.vx += ax * k2;
         me.vz += az * k2;
       }
+      if (!aboard.flat(dt)) {
       const fromX = me.x, fromZ = me.z;
       me.x += me.vx * dt;
       me.z += me.vz * dt;
@@ -823,8 +847,9 @@ scene.onBeforeRenderObservable.add(() => {
       else me.floor += (ground - me.floor) * (Math.abs(ground - me.floor) > 0.8 ? 1 : 1 - Math.exp(-dt * 9));
       camera.position.set(me.x, me.floor + EYE, me.z);
       here.ground.centre(me.x, me.z);
+      }
     }
-    if (rocks?.held) rocks.carry(before(), here.ground.height, here.things.hard);
+    if (rocks?.held && !aboard.on) rocks.carry(before(), here.ground.height, here.things.hard);
   }
   // The machines' surfaces are got ready a little each frame, or at once when a rock is picked up.
   here.things.hard.more(rocks?.held ? 12000 : 3000);
@@ -836,8 +861,9 @@ scene.onBeforeRenderObservable.add(() => {
   const yaw = Math.atan2(forward.x, forward.z);
   figure.pose(head, me.floor, yaw, inXr() ? hands : null, moving, dt);
   const pace = Math.hypot(me.vx, me.vz);
-  dress(dt, pace);
-  const trod = suit ? suit.pose.trod && prints.land(suit.pose.trod) : prints.step(head.x, head.z, yaw, !me.up && !ride.on);
+  // (Inside Challenger there's no room to look down past your suit: only your gloves are drawn.)
+  if (aboard.on) { suit?.hide(); if (!inXr()) gloves?.hide(); } else dress(dt, pace);
+  const trod = aboard.on ? null : suit ? suit.pose.trod && prints.land(suit.pose.trod) : prints.step(head.x, head.z, yaw, !me.up && !ride.on);
   sound.strain(dt, clamp(pace / 2.4 + (me.up ? 0.35 : 0), 0, 1), inXr() ? clamp((palms.left.speed + palms.right.speed) / 3, 0, 1) : 0);
   if (trod) tread(trod, pace);
   if (trod) dust.puff(trod[0] + Math.sin(trod[2]) * 0.14, here.ground.height(trod[0], trod[1]) + 0.02, trod[1] + Math.cos(trod[2]) * 0.14, 1.5, [Math.sin(trod[2]) * 2, Math.cos(trod[2]) * 2], 8);
@@ -849,7 +875,7 @@ scene.onBeforeRenderObservable.add(() => {
   state.exposure += (open - state.exposure) * (1 - Math.exp(-dt * 2.2));
   dust.step(dt, state.exposure);
   if (gloves) {
-    gloves.material.setFloat('exposure', state.exposure);
+    gloves.material.setFloat('exposure', aboard.inside ? 9 : state.exposure);
     if (suit) gloves.shade(figure.a, figure.b);
     gloves.dim(0.8);
   }
@@ -859,7 +885,7 @@ scene.onBeforeRenderObservable.add(() => {
     if (m.name.includes('-far')) continue;
     m.setArray4('limbA', figure.a);
     m.setArray4('limbB', figure.b);
-    m.setFloat('visitorOn', 1);
+    m.setFloat('visitorOn', aboard.on ? 0 : 1);
     if (strays) m.setArray4('stray', strays);
   }
   things.eyes.exposure = state.exposure;
@@ -868,9 +894,10 @@ scene.onBeforeRenderObservable.add(() => {
     if (m !== things.rock && m !== things.pebble) continue;
     m.setArray4('limbA', figure.a);
     m.setArray4('limbB', figure.b);
-    m.setFloat('visitorOn', 1);
+    m.setFloat('visitorOn', aboard.on ? 0 : 1);
     if (strays) m.setArray4('stray', strays);
   }
+  aboard.step(dt);
   sky.update(head, state.exposure);
   document.body.classList.toggle('card-open', stage.isOpen);
 });
@@ -901,7 +928,7 @@ stage.start(begin()).then(() => {
 });
 
 window.__vr = {
-  scene, engine, stage, state, camera, view, me, ride, board, alight, keys, yard, EYES, sky, places, go, hop, rock, dust, sound, palms, glide, want, dents,
+  aboard, scene, engine, stage, state, camera, view, me, ride, board, alight, keys, yard, EYES, sky, places, go, hop, rock, dust, sound, palms, glide, want, dents,
   get gloves() { return gloves; },
   get suit() { return suit; },
   get rocks() { return rocks; },
