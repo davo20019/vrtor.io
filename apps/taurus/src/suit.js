@@ -90,8 +90,10 @@ void main() {
   vec3 c = col * (max(ndl, 0.0) * lit + bounce * 2.1);
   if (kind > 0.5) {
     vec3 h = normalize(sunDir + v);
-    float m = kind > 1.5 ? 1.0 : 0.0;
-    c += mix(vec3(0.9), col * 1.6, m) * lit * max(ndl, 0.0) * pow(max(dot(n, h), 0.0), mix(60.0, 40.0, m)) * mix(0.35, 1.4, m);
+    // Wider where it turns a lot within a pixel, or its edges would glint on and off.
+    vec3 nx = dFdx(n), ny = dFdy(n);
+    float m = kind > 1.5 ? 1.0 : 0.0, gloss = mix(60.0, 40.0, m), vary = min(0.5 * (dot(nx, nx) + dot(ny, ny)), 0.2);
+    c += mix(vec3(0.9), col * 1.6, m) * lit * max(ndl, 0.0) * pow(max(dot(n, h), 0.0), gloss / (1.0 + gloss * vary)) * mix(0.35, 1.4, m);
     // Bare metal shows the ground below it and the black sky above.
     vec3 r = reflect(-v, n);
     c += col * m * SOIL * 0.10 * smoothstep(0.15, -0.3, r.y) * vOpen;

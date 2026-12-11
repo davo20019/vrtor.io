@@ -67,8 +67,16 @@ vec3 show(vec3 c) {
 }
 void main() {
   vec4 t = textureGrad(sheet, vUv, dFdx(vUv) * SPREAD, dFdy(vUv) * SPREAD);
+  float there = 1.0;
   #ifdef NET
-  if (t.a < 0.5) discard;
+  // Cut out softly (drawn with alpha to coverage): a hard edge to fine threads sparkles.
+  there = clamp((t.a - 0.5) * 1.3 + 0.5, 0.0, 1.0);
+  if (there < 0.06) discard;
+  #endif
+  #ifdef ETCHED
+  there = t.r;
+  if (there < 0.004) discard;
+  t = vec4(1.0);
   #endif
   vec3 a = pow(t.rgb, vec3(2.2)) * vTint;
   vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
@@ -86,11 +94,78 @@ void main() {
   #ifdef PANEL
   // Lettering lit from behind.
   float lum = max(t.r, max(t.g, t.b));
-  c += lettering * smoothstep(0.45, 0.75, lum) * vec3(0.10, 0.17, 0.13);
+  // (Without a hard edge of its own, which would undo the texture's smoothing.)
+  c += lettering * smoothstep(0.38, 0.95, lum) * vec3(0.10, 0.17, 0.13);
   #endif
   c += vGlow.rgb * vGlow.w * (0.35 + 0.65 * max(t.r, max(t.g, t.b)));
-  gl_FragColor = vec4(show(c), 1.0);
+  gl_FragColor = vec4(show(c), there);
 }`;
+
+/**
+ * The scales etched on the windows, as pictures: their lines are finer than a pixel, so as the shapes they come as they'd
+ * break up and sparkle, where a picture has every size of itself ready made. Takes them out of a mesh's triangles.
+ */
+const ETCH = (17 << 11) | (25 << 5) | 2, PANES = [new Vector3(-0.699, -0.320, 0.640), new Vector3(0.497, -0.868, 0)], WIDE = 1024, HIGH = 2048;
+function etched(scene, { P, C, X }, own) {
+  const panes = new Map(), rest = [], p = [0, 1, 2].map(() => new Vector3()), n = new Vector3();
+  for (let i = 0; i < own.length; i += 3) {
+    const t = [own[i], own[i + 1], own[i + 2]];
+    if (!t.every((k) => X[k * 2 + 1] === ETCH)) { rest.push(...t); continue; }
+    t.forEach((k, j) => p[j].set(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]));
+    Vector3.CrossToRef(p[1].subtract(p[0]), p[2].subtract(p[0]), n);
+    n.normalize();
+    // Which window, and which of its two panes of glass.
+    const w = PANES.findIndex((N) => Math.abs(Vector3.Dot(N, n)) > 0.93);
+    if (w < 0) continue;
+    const d = p.map((q) => Vector3.Dot(PANES[w], q)), far = (d[0] + d[1] + d[2]) / 3;
+    const key = [...panes.keys()].find((k) => k.w === w && Math.abs(k.d - far) < 0.005) ?? { w, d: far };
+    if (!panes.has(key)) panes.set(key, []);
+    panes.get(key).push(t);
+  }
+  const g = Object.assign(document.createElement('canvas'), { width: WIDE, height: HIGH }).getContext('2d', { willReadFrequently: true });
+  const made = [];
+  for (const [{ w }, tris] of panes) {
+    if (tris.length < 100) continue;
+    const at = (k) => new Vector3(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]), all = [...new Set(tris.flat())];
+    const mid = all.reduce((s, k) => s.addInPlace(at(k)), new Vector3()).scaleInPlace(1 / all.length);
+    const unit = PANES[w].clone().normalize();
+    // Its long way up the picture.
+    const a = Vector3.Cross(unit, Math.abs(unit.y) > 0.8 ? Vector3.Forward() : Vector3.Up()).normalize(), b = Vector3.Cross(a, unit);
+    let xx = 0, xy = 0, yy = 0;
+    for (const k of all) { const q = at(k).subtractInPlace(mid), x = Vector3.Dot(q, a), y = Vector3.Dot(q, b); xx += x * x; xy += x * y; yy += y * y; }
+    const turn = 0.5 * Math.atan2(2 * xy, xx - yy), up = a.scale(Math.cos(turn)).add(b.scale(Math.sin(turn))), across = Vector3.Cross(up, unit);
+    const flat = new Map(all.map((k) => { const q = at(k).subtractInPlace(mid); return [k, [Vector3.Dot(q, across), Vector3.Dot(q, up)]]; }));
+    const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+    for (const q of flat.values()) for (const j of [0, 1]) { lo[j] = Math.min(lo[j], q[j] - 0.01); hi[j] = Math.max(hi[j], q[j] + 0.01); }
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, WIDE, HIGH);
+    g.fillStyle = '#fff';
+    g.beginPath();
+    for (const t of tris) {
+      const q = t.map((k) => [((flat.get(k)[0] - lo[0]) / (hi[0] - lo[0])) * WIDE, ((flat.get(k)[1] - lo[1]) / (hi[1] - lo[1])) * HIGH]);
+      if ((q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) < (q[1][1] - q[0][1]) * (q[2][0] - q[0][0])) q.reverse();
+      q.forEach(([x, y], j) => (j ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.closePath();
+    }
+    g.fill();
+    const px = g.getImageData(0, 0, WIDE, HIGH).data, ink = new Uint8Array(WIDE * HIGH);
+    for (let k = 0; k < ink.length; k++) ink[k] = px[k * 4];
+    const sheet = new RawTexture(ink, WIDE, HIGH, Constants.TEXTUREFORMAT_R, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+    sheet.wrapU = sheet.wrapV = Texture.CLAMP_ADDRESSMODE;
+    sheet.anisotropicFilteringLevel = 8;
+    const light = [0, 1, 2].map((j) => Math.sqrt(all.reduce((s, k) => s + C[k * 4 + j] ** 2, 0) / all.length));
+    const mesh = new Mesh(`cabin-etched-${made.length}`, scene), data = new VertexData(), corners = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    data.positions = corners.flatMap(([u, v]) => mid.add(across.scale(lo[0] + (hi[0] - lo[0]) * u)).add(up.scale(lo[1] + (hi[1] - lo[1]) * v)).asArray());
+    data.normals = corners.flatMap(() => unit.asArray());
+    data.uvs = corners.flat();
+    data.colors = corners.flatMap(() => [...light, 1]);
+    data.indices = [0, 1, 2, 0, 2, 3];
+    data.applyToMesh(mesh);
+    mesh.setVerticesData('extra', corners.flatMap(() => [0, ETCH]), false, 2);
+    made.push({ mesh, sheet });
+  }
+  return { rest: Uint32Array.from(rest), made };
+}
 
 const unzip = async (r) => new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 
@@ -141,7 +216,7 @@ export async function loadCabin(scene, spread) {
     dirty = true;
   }
 
-  const meshes = [], materials = [];
+  const meshes = [], materials = [], etchings = [];
   let from = 0, at = 0;
   for (let k = 0; k < 3; k++) {
     const n = counts[k], own = indices.subarray(at, at + n);
@@ -162,8 +237,14 @@ export async function loadCabin(scene, spread) {
       X[i * 2] = view.getUint16(o + 24, true);
       X[i * 2 + 1] = view.getUint16(o + 26, true);
     }
+    let faces = own.map((i) => i - lo);
+    if (k === 2) {
+      const { rest, made } = etched(scene, { P, C, X }, faces);
+      faces = rest;
+      etchings.push(...made);
+    }
     const m = new Mesh(`cabin-${k}`, scene), data = new VertexData();
-    Object.assign(data, { positions: P, normals: N, uvs: U, colors: C, indices: own.map((i) => i - lo) });
+    Object.assign(data, { positions: P, normals: N, uvs: U, colors: C, indices: faces });
     data.applyToMesh(m, false);
     m.setVerticesData('extra', X, false, 2);
     const mat = new ShaderMaterial(`cabin-${k}`, scene, { vertex: 'cabin', fragment: 'cabin' }, {
@@ -178,9 +259,30 @@ export async function loadCabin(scene, spread) {
     m.isPickable = false;
     m.renderingGroupId = 1;
     m.alwaysSelectAsActiveMesh = true;
+    if (k === 2) {
+      const gl = scene.getEngine()._gl;
+      m.onBeforeRenderObservable.add(() => gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE));
+      m.onAfterRenderObservable.add(() => gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE));
+    }
     meshes.push(m);
     materials.push(mat);
     from = hi + 1;
+  }
+
+  for (const { mesh, sheet: ink } of etchings) {
+    const mat = new ShaderMaterial(mesh.name, scene, { vertex: 'cabin', fragment: 'cabin' }, {
+      attributes: ['position', 'normal', 'uv', 'color', 'extra'], uniforms: ['world', 'viewProjection', 'lamps', 'lettering', 'cameraPosition'], samplers: ['sheet', 'table'],
+      defines: ['#define ETCHED', `#define SPREAD ${spread.toFixed(3)}`], needAlphaBlending: true,
+    });
+    mat.backFaceCulling = false;
+    mat.setTexture('sheet', ink);
+    mat.setTexture('table', tex);
+    mesh.material = mat;
+    mesh.parent = root;
+    mesh.isPickable = false;
+    mesh.renderingGroupId = 1;
+    meshes.push(mesh);
+    materials.push(mat);
   }
 
   // ---- the lit numbers
@@ -253,6 +355,6 @@ export async function loadCabin(scene, spread) {
       return best;
     },
     step() { if (dirty) { dirty = false; tex.update(table); } },
-    dispose() { for (const m of meshes) m.dispose(); for (const m of [...materials, nm]) m.dispose(); for (const t of [...sheets, tex, numbers]) t.dispose(); root.dispose(); },
+    dispose() { for (const m of meshes) m.dispose(); for (const m of [...materials, nm]) m.dispose(); for (const t of [...sheets, tex, numbers, ...etchings.map((e) => e.sheet)]) t.dispose(); root.dispose(); },
   };
 }

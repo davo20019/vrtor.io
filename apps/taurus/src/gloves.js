@@ -44,6 +44,11 @@ float soft(vec3 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y), mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
+// The same at so many to the metre, fading to its middle where they'd be finer than a pixel.
+float weave(vec3 many) {
+  vec3 p = vO * many, w = fwidth(p);
+  return mix(soft(p), 0.5, smoothstep(0.4, 1.1, max(w.x, max(w.y, w.z))));
+}
 void main() {
   vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
   // The fingers point along the model's -z.
@@ -52,12 +57,12 @@ void main() {
   if (along < -0.075) discard;
   bool inside = along < -0.085 && dot(vM.xy, vO.xy) < 0.25 * length(vO.xy) + 0.006;
   if (dot(n, v) < 0.0) n = -n;
-  float crease = soft(vO * vec3(90.0, 120.0, 260.0)) * 0.6 + soft(vO * 420.0) * 0.4;
+  float crease = weave(vec3(90.0, 120.0, 260.0)) * 0.6 + weave(vec3(420.0)) * 0.4;
   float hand = smoothstep(-0.014, -0.004, along), tips = smoothstep(0.112, 0.118, along);
   vec3 col = mix(vec3(0.70, 0.69, 0.66), vec3(0.27, 0.26, 0.235), hand) * (0.80 + 0.24 * crease);
-  col = mix(col, vec3(0.085, 0.125, 0.20) * (0.85 + 0.3 * soft(vO * 900.0)), tips);
+  col = mix(col, vec3(0.085, 0.125, 0.20) * (0.85 + 0.3 * weave(vec3(900.0))), tips);
   // Dust: most where you handle things.
-  float dirt = smoothstep(0.35, 0.75, soft(vO * 46.0) * 0.6 + soft(vO * 130.0) * 0.4) * (0.25 + 0.55 * (1.0 - smoothstep(-0.04, 0.02, vO.y))) * smoothstep(-0.12, 0.06, along);
+  float dirt = smoothstep(0.35, 0.75, weave(vec3(46.0)) * 0.6 + weave(vec3(130.0)) * 0.4) * (0.25 + 0.55 * (1.0 - smoothstep(-0.04, 0.02, vO.y))) * smoothstep(-0.12, 0.06, along);
   col = mix(col, vec3(0.19, 0.182, 0.17), dirt);
   if (inside) col = vec3(0.02);
   float ndl = dot(n, sunDir);
@@ -67,7 +72,7 @@ void main() {
   vec3 h = normalize(sunDir + v);
   vec3 c = col * (max(ndl, 0.0) * lit + bounce * 1.2);
   // Metal threads catch the Sun; so, softly, does rubber.
-  c += vec3(1.0, 0.98, 0.93) * lit * max(ndl, 0.0) * pow(max(dot(n, h), 0.0), 22.0) * (0.10 * hand * (0.4 + soft(vO * 1500.0)) + 0.06 * tips);
+  c += vec3(1.0, 0.98, 0.93) * lit * max(ndl, 0.0) * pow(max(dot(n, h), 0.0), 22.0) * (0.10 * hand * (0.4 + weave(vec3(1500.0))) + 0.06 * tips);
   gl_FragColor = vec4(show(c * 0.62), 1.0);
 }`;
 

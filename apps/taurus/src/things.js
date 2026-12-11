@@ -89,7 +89,9 @@ varying float vS;
 #ifdef ROCK
 uniform sampler2D rock;
 vec3 rough(vec3 p, vec3 w, out float tone) {
-  vec4 a = tiled(rock, p.zy), b = tiled(rock, p.xz), c = tiled(rock, p.xy);
+  // (Softer than most: low Sun makes the most of every bump.)
+  vec3 x_ = dFdx(p) * 1.35, y_ = dFdy(p) * 1.35;
+  vec4 a = tiled(rock, p.zy, x_.zy, y_.zy), b = tiled(rock, p.xz, x_.xz, y_.xz), c = tiled(rock, p.xy, x_.xy, y_.xy);
   tone = a.b * w.x + b.b * w.y + c.b * w.z;
   vec2 x = a.rg - 0.5, y = b.rg - 0.5, z = c.rg - 0.5;
   return vec3(0.0, x.y, x.x) * w.x + vec3(y.x, 0.0, y.y) * w.y + vec3(z.x, z.y, 0.0) * w.z;
@@ -169,7 +171,7 @@ void main() {
   col *= col;
   float ao = 1.0, kind = 0.1;
   #elif defined(DASH)
-  vec3 col = texture2D(cloth, vUv).rgb;
+  vec3 col = tiled(cloth, vUv).rgb;
   col *= col;
   vec3 print_ = col;
   float ao = 0.8, kind = 0.1;
