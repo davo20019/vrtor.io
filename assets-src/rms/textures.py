@@ -333,9 +333,9 @@ iy, ix = np.unravel_index(np.argmax(cv2.GaussianBlur(sky.sum(2), (0, 0), 3)), sk
 print('sun at u %.4f, up %.2f deg' % (ix / sky.shape[1], 90 - 180 * iy / sky.shape[0]))
 sky = np.clip(sky[:hh], 0, 30)
 print('sky mean', sky.reshape(-1, 3).mean(0))
-x = sky * .95
+x = sky * .95 * np.array([1.0, 1.0, .93])
 x = x / (1 + x * .42)
-save('sky', cv2.resize(np.clip(x, 0, 1) ** (1 / 2.2) * 255, (4096, 1024), interpolation=cv2.INTER_AREA), 80)
+save('sky', cv2.resize(np.clip(x, 0, 1) ** (1 / 2.2) * 255, (4096, 1024), interpolation=cv2.INTER_AREA), 94)
 
 f_ = np.tile(np.clip(even(p2('green_metal_rust')), .7, 1.3) ** .2, (1, 2))
 # ---- hull plating: 9 m x 3.6 m, two strakes, in-and-out laps, rivets

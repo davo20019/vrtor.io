@@ -14,12 +14,12 @@ const MATS = {
   white: { color: '#f4f1e9', ...PAINT, rough: 0.42 },
   deck: { tex: 'deck', size: 1, bump: 'deck_n', level: 0.6, rough: 0.8 },
   roof: { color: '#b9b3a4', ...PAINT, rough: 0.85 },
-  black: { color: '#1d1e22', ...PLATE, level: 1.4, rough: 0.36 },
+  black: { color: '#17181b', ...PLATE, level: 1.4, rough: 0.36 },
   red: { color: '#6d2c22', ...PLATE, rough: 0.75 },
   gold: { color: '#d8ab4a', rough: 0.45 },
-  buff: { color: '#cf9a56', ...PLATE, rough: 0.55 },
+  buff: { color: '#c4975c', ...PLATE, rough: 0.55 },
   funnelblack: { color: '#191919', ...PLATE, rough: 0.6 },
-  mast: { color: '#b98a50', ...PAINT, rough: 0.6 },
+  mast: { color: '#b8935f', ...PAINT, rough: 0.6 },
   teak: { tex: 'oak', size: 0.8, color: '#a98d72', bump: 'oak_n', level: 0.4, rough: 0.5 },
   boat: { color: '#efeae0', ...PAINT, rough: 0.5 },
   canvas: { color: '#cfc8b6', rough: 0.95 },
@@ -28,12 +28,14 @@ const MATS = {
   brass: { color: '#b98d45', rough: 0.35, metal: 0.5 },
   bronze: { color: '#a77a40', rough: 0.3, metal: 0.7 },
   dark: { color: '#050505', rough: 1 },
-  cowlred: { color: '#8e2f22', rough: 0.6, two: true },
+  cowlred: { color: '#b9b2a2', rough: 0.6, two: true },
+  shade: { color: '#1c1d20', rough: 0.9 },
   buoy: { color: '#efeae0', rough: 0.6 },
   dial: { color: '#f2eee2', rough: 0.4 },
   glass: { color: '#3a4046', tex: 'cabin', rough: 0.08 },
   lit: { color: '#3a4046', tex: 'cabin', emitTex: 'cabin', rough: 0.08, glow: ['#ffd79a', 2.0] },
   promglass: { color: '#1a2026', rough: 0.10, glow: ['#ff9d4a', 0.22] },
+  skyglass: { color: '#20262a', rough: 0.15, glow: ['#ffc488', 0.42] },
   domeglass: { color: '#9fa7a8', rough: 0.2, glow: ['#ffd69a', 1.0] },
   lampglow: { color: '#f4efe0', rough: 0.4, glow: ['#ffd9a0', 6] },
   greenlight: { color: '#0c3a22', rough: 0.2, glow: ['#26ff86', 3] },
@@ -157,7 +159,7 @@ void main() {
   w += (texture2D(waves, p.yx / 9.7 - vec2(time * 0.032, time * 0.017)).xy - 0.5) * 1.3;
   w += (texture2D(waves, p / 131.0 + vec2(-time * 0.004, time * 0.003)).xy - 0.5) * 2.0;
   float far = 1.0 / (1.0 + dist * 0.0032);
-  vec2 sl = w * mix(0.055, 0.34, day) * far;
+  vec2 sl = w * mix(0.055, 0.22, day) * far;
   sl.x += 0.010 * cos(p.x * 0.07 + p.y * 0.04 + time * 0.3) * far;
   sl.y += 0.012 * cos(p.y * 0.06 - p.x * 0.03 + time * 0.33) * far;
   vec3 n = normalize(vec3(sl.x, 1.0, sl.y));
@@ -174,13 +176,17 @@ void main() {
   vec3 col = mix(deep, sky, fr);
   if (mirrored > 0.5) {
     vec2 uv = gl_FragCoord.xy / size;
-    float k = clamp(26.0 / dist, 0.04, 0.6);
+    float k = clamp(26.0 / dist, 0.05, 0.6);
     vec4 m = vec4(0.0);
-    for (int i = 0; i < 5; i++) {
-      float q = float(i) - 1.0;
-      m += texture2D(mirror, clamp(uv + vec2(sl.x * 0.35, -abs(sl.y) * 0.5 * q - sl.y * 0.7) * k * (1.0 + 0.5 * q), 0.001, 0.999));
+    float wt = 0.0;
+    // a wave's face smears what it mirrors up and down far more than sideways
+    for (int i = 0; i < 9; i++) {
+      float q = (float(i) - 3.0) / 4.0;
+      float g = exp(-q * q * 1.6);
+      m += g * texture2D(mirror, clamp(uv + vec2(sl.x * 0.30, sl.y * 0.45 - q * mix(0.020, 0.055, day)) * k * 1.6, 0.001, 0.999));
+      wt += g;
     }
-    m *= 0.2;
+    m /= wt;
     float b = mix(0.16 + 0.75 * fr, fr * 1.15 + 0.04, day);
     col = mix(col, mix(deep, m.rgb / max(m.a, 0.02), clamp(b, 0.0, 1.0)), m.a);
   } else {
@@ -199,7 +205,7 @@ void main() {
   col += (1.0 - day) * vec3(0.055, 0.036, 0.018) * exp(-max(abs(p.x) - 14.0, 0.0) / 8.0) * smoothstep(110.0, 70.0, abs(p.y));
   // out to the horizon it becomes the sky
   vec3 hor = rmsSky(normalize(vec3(v.x, 0.012, v.z)), day);
-  col = mix(col, hor, 1.0 - exp(-dist * mix(0.00022, 0.00030, day)));
+  col = mix(col, hor, 1.0 - exp(-dist * mix(0.00022, 0.00009, day)));
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -329,7 +335,7 @@ export function createShip(scene, { inXr = () => false } = {}) {
               for (let q = 0; q < 3; q++) night[j + q] = c[i + q] * c[i + q];
               // a little starlight on what the lamps don't reach
               const ao = k > 3 ? c[i + 3] : 1;
-              night[j] += 0.020 * ao; night[j + 1] += 0.026 * ao; night[j + 2] += 0.038 * ao;
+              night[j] += 0.030 * ao; night[j + 1] += 0.039 * ao; night[j + 2] += 0.056 * ao;
               day[j] = day[j + 1] = day[j + 2] = 0.25 + 0.75 * ao;
             }
             m.metadata.night = night;
@@ -428,6 +434,12 @@ export function createShip(scene, { inXr = () => false } = {}) {
       const e = scene.getEngine();
       place.seaMat.setVector2('size', new Vector2(e.getRenderWidth(), e.getRenderHeight()));
       place.glow.mat.setFloat('height', e.getRenderHeight() * 0.9);
+      // from out on the water the eye has only the dark to go by: it opens wider
+      if (!place.day) {
+        const out = Math.max(Math.abs(eye.x) - 16, Math.abs(eye.z) - 138, eye.y - 60) / 60;
+        const ex = 1.5 + 1.3 * Math.max(0, Math.min(1, out));
+        if (Math.abs(ex - scene.imageProcessingConfiguration.exposure) > 0.01) scene.imageProcessingConfiguration.exposure = ex;
+      }
       const use = MIRROR && !inXr() && eye.y < 400;
       place.seaMat.setFloat('mirrored', use ? 1 : 0);
       const at = scene.customRenderTargets.indexOf(place.mirror);

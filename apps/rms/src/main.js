@@ -86,8 +86,21 @@ const inXr = () => stage.inXr();
 let moving = false;
 
 /** Goes to a place: to stand somewhere in it ({ stand, at }), or to look round it from outside ({ orbit }). */
+/** Looks at something from outside. On a tall screen, from further off, with the thing above the card. */
+function frame({ target: [x, y, z], alpha, beta, radius }) {
+  const tall = innerWidth < innerHeight;
+  orbit.setTarget(V(x, tall ? y - radius * 0.36 : y, z));
+  orbit.alpha = alpha;
+  orbit.beta = beta;
+  orbit.radius = radius * (tall ? 2.3 : 1);
+}
+
+let queued = null;      // asked for while on the way somewhere else: gone to next
 async function go(id, spot) {
-  if (moving) return;
+  if (moving) {
+    queued = [id, spot];
+    return;
+  }
   moving = true;
   try {
     if (inXr()) {
@@ -110,17 +123,16 @@ async function go(id, spot) {
       walker.setTarget(V(...spot.at));
     } else {
       use(orbit);
-      const o = spot.orbit;
-      orbit.setTarget(V(...o.target));
-      orbit.alpha = o.alpha;
-      orbit.beta = o.beta;
-      orbit.radius = o.radius * (innerWidth < innerHeight ? 1.5 : 1);
+      frame(spot.orbit);
     }
     glide = null;
     await new Promise((r) => scene.onAfterRenderObservable.addOnce(r));
   } finally {
-    veil.classList.remove('on');
     moving = false;
+    const q = queued;
+    queued = null;
+    if (q) go(...q);
+    else veil.classList.remove('on');
     stage.render();
   }
 }
@@ -324,11 +336,7 @@ stage.start((async () => {
   const id = new URLSearchParams(location.search).get('at') ?? 'ship';
   await places.ship.load((f) => stage.progress(`${Math.round(f * 100)}%`));
   switchTo('ship');
-  const o = ABOUT.start.orbit;
-  orbit.setTarget(V(...o.target));
-  orbit.alpha = o.alpha;
-  orbit.beta = o.beta;
-  orbit.radius = o.radius * (innerWidth < innerHeight ? 1.5 : 1);
+  frame(ABOUT.start.orbit);
   if (id !== 'ship' && ABOUT[id]) roam(id);
 })()).then(() => {
   // The rest comes while the visitor looks at the ship.
@@ -345,6 +353,8 @@ if (import.meta.env.DEV) {
     stop: (i) => travel(i),
     roam, overview,
     hideCard: () => stage.close(),
+    /** Hides everything but the picture, for screenshots. */
+    bare: () => document.head.insertAdjacentHTML('beforeend', '<style>body > *:not(canvas):not(:has(canvas)) { display: none !important }</style>'),
     stats: () => ({ meshes: scene.getActiveMeshes().length, tris: Math.round(scene.getActiveIndices() / 3), draws: engine._drawCalls?.current }),
   };
 }

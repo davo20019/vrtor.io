@@ -17,7 +17,7 @@ const MATS = {
   iron: { color: '#2a241d', rough: 0.4 },
   gilt: { color: '#f0bb55', metal: 0.3, rough: 0.36, two: true },
   medal: { tex: 'medal', metal: 0.1, rough: 0.4 },
-  dome: { color: '#000000', emit: '#ffffff', emitTex: 'dome', power: 1.25, rough: 1, spec: 0 },
+  dome: { color: '#000000', emit: '#fff3df', emitTex: 'dome', power: 1.12, rough: 1, spec: 0 },
   window: { tex: 'window', rough: 0.2, emit: '#ffffff', emitTex: 'window', power: 0.12 },
   window2: { tex: 'window2', rough: 0.2, emit: '#ffffff', emitTex: 'window2', power: 0.12 },
   beads: { tex: 'beads', size: [1, 0.02], color: '#8a7a5c', emit: '#ffdca8', emitTex: 'beads', power: 2.6, rough: 0.2 },

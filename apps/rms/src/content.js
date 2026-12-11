@@ -8,9 +8,9 @@ export const SOURCES = 'Built by VRtor from the 1911 builders’ plans, photogra
 
 /** Where the ship is seen from, and in a headset: out on the water off her starboard bow. */
 const WHOLE = { orbit: { target: [0, 14, 8], alpha: 0.72, beta: 1.47, radius: 235 }, vr: { stand: [105, 0.2, 118], at: [0, 20, 15] } };
-const DECK = { stand: boat(9.1, 61), at: [8.2, 22.2, 10] };
+const DECK = { stand: boat(9.0, 55.6), at: [8.2, 22.2, 10] };
 const STAIR = { stand: [1.5, 0, -8.6], at: [-0.1, 2.3, 0] };
-const WRECK = { stand: [-7.6, 7, 142.6], at: [0.6, 12.2, 131] };
+const WRECK = { stand: [-3.4, 14.9, 138.8], at: [0.0, 15.3, 130] };
 
 export const ABOUT = {
   intro: {
@@ -46,7 +46,7 @@ export const STOPS = [
     fact: 'Length 882 ft 9 in, beam 92 ft 6 in, 46,328 gross tons.', source: 'Harland & Wolff; Board of Trade register, 1912',
   },
   {
-    place: 'ship', stand: boat(2.6, 73), at: [0, 20.2, 110], kicker: 'Boat deck', title: 'The bridge',
+    place: 'ship', stand: boat(1.2, 71.2), at: [-2.0, 20.6, 78], kicker: 'Boat deck', title: 'The bridge',
     text: 'First Officer William Murdoch had the watch, and Quartermaster Robert Hichens the wheel. Titanic was making about 22 knots. Other ships had been warning of ice all day.',
     fact: 'In tests with Olympic, about 37 seconds passed between the helm order and a turn just wide enough to have hit.', source: 'British Wreck Commissioner’s Inquiry, 1912',
   },
@@ -72,8 +72,8 @@ export const STOPS = [
   },
   {
     place: 'stair', stand: [-0.75, 1.83, -1.35], at: [0, 4.0, 0], kicker: 'Grand Staircase', title: 'Honour and Glory Crowning Time',
-    text: 'Two carved figures set a wreath over the clock. Olympic’s panel survives, in the SeaCity Museum in Southampton. The relief here is taken from a photograph of it.',
-    fact: 'One of the carvers later said Titanic’s clock was not ready when she sailed, and a mirror stood in its place.', source: 'SeaCity Museum, Southampton',
+    text: 'Two carved figures hold a palm over the clock, and a laurel wreath lies at its foot. Olympic’s panel survives, in the SeaCity Museum in Southampton. The relief here is worked from a photograph of 1911.',
+    fact: 'One of the carvers is said to have recalled that Titanic’s clock was not ready when she left Belfast.', source: 'Library of Congress; SeaCity Museum, Southampton',
   },
   {
     place: 'stair', stand: [-1.9, 0, -7.3], at: [0.05, 1.75, -5.6], kicker: 'Grand Staircase, A Deck', title: 'The cherub’s lamp',
@@ -86,7 +86,7 @@ export const STOPS = [
     source: 'Survivors’ accounts, 1912',
   },
   {
-    place: 'ship', stand: fore(3.4, -111), at: [0, 16, -121], kicker: 'Stern', title: 'The poop',
+    place: 'ship', stand: fore(-1.6, -110.5), at: [0, 16, -121], kicker: 'Stern', title: 'The poop',
     text: 'This deck, over the propellers, was third class’s open air. It was the last part of the ship above water, at 2:20 am, two hours and forty minutes after the ice.',
     fact: 'About six in ten of first class survived, four in ten of second, one in four of third, and fewer than one in four of the crew.', source: 'British Wreck Commissioner’s Inquiry, 1912',
   },
@@ -101,12 +101,12 @@ export const STOPS = [
     fact: 'A 4.5 m length of the port rail fell some time before the 2024 dive found it on the mud.', source: 'RMS Titanic, Inc., 2024; Halomonas titanicae, 2010',
   },
   {
-    place: 'wreck', stand: boat(-2.0, 70.8), at: [0.2, 20.2, 73], kicker: 'The wreck', title: 'The bridge',
+    place: 'wreck', stand: boat(-1.3, 64.4), at: [0.1, 20.5, 67], kicker: 'The wreck', title: 'The bridge',
     text: 'The wooden wheelhouse is gone. The bronze telemotor that carried the ship’s wheel still stands, and the foremast lies back against the deck.',
     source: 'WHOI and NOAA dives, 1986 to 2004',
   },
   {
-    place: 'wreck', stand: boat(-4.2, 38.6), at: [0.8, 12, 32], kicker: 'The wreck', title: 'Where the staircase was',
+    place: 'wreck', stand: boat(-2.6, 38.8), at: [0.4, 15.6, 31], kicker: 'The wreck', title: 'Where the staircase was',
     text: 'You stood under the dome here. The wood is gone, and only the shaft is left, dropping through the decks. Small robots have gone down it to see the rooms inside.',
     source: 'NOAA; Ghosts of the Abyss dives, 2001',
   },

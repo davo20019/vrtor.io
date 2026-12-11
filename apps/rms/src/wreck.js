@@ -29,7 +29,7 @@ class Deep extends MaterialPluginBase {
     return {
       CUSTOM_FRAGMENT_BEFORE_FOG: `
   float deepD = length(vEyePosition.xyz - vPositionW);
-  finalColor.rgb = finalColor.rgb * exp(-deepD * vec3(0.078, 0.034, 0.028)) + vec3(0.0018, 0.0090, 0.0140) * (1.0 - exp(-deepD * 0.06));
+  finalColor.rgb = finalColor.rgb * exp(-deepD * vec3(0.056, 0.032, 0.028)) + vec3(0.0018, 0.0090, 0.0140) * (1.0 - exp(-deepD * 0.06));
 `,
     };
   }
@@ -159,7 +159,7 @@ export function createWreck(scene) {
         lamp.diffuse = new Color3(1, 0.97, 0.9);
         lamp.specular = new Color3(0.35, 0.35, 0.33);
         lamp.range = 40;
-        lamp.intensity = 6;
+        lamp.intensity = 9;
         place.lamp = lamp;
         place.snow = buildSnow(scene);
         Object.assign(place, { root, floors: walk, meshes, mats });

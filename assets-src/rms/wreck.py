@@ -22,17 +22,12 @@ rng = np.random.default_rng(3800)
 HOLE = (-3.5, 3.5, 29.2, 37.8)                # the staircase's opening: x0, x1, z0, z1
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
 
-_w = [(rng.normal(size=3), rng.uniform(0, 6.28)) for _ in range(40)]
-
-
 def noise(P, scale):
-    """Smooth noise about 0, near +-1: some lumps `scale` metres across, some half, some a quarter that."""
+    """Smooth noise about 0, near +-1: lumps `scale` metres across, with smaller ones on them."""
+    from mathutils import noise as mn
     P = np.asarray(P, float)
-    out = np.zeros(P.shape[:-1])
-    for i, (d, ph) in enumerate(_w):
-        o = i % 4
-        out = out + np.sin((P @ unit(d)) * 2 * math.pi / scale * 1.9 ** o * (.8 + .02 * i) + ph) * .62 ** o
-    return out / 5.2
+    Q = (P.reshape(-1, 3) / scale * 1.6 + 17.3).tolist()
+    return np.array([mn.fractal(q, .9, 2.1, 3) for q in Q]).reshape(P.shape[:-1]) * 1.35
 
 
 def mud(x, z):
@@ -66,15 +61,23 @@ def warp(V):
 # ---------------------------------------------------------------- rusticles
 
 def rusticle(p, L, r, lean=None, n=5):
-    """One icicle of rust hanging from p: lumpy, thinning, splitting a little at its foot."""
-    k = max(3, min(7, int(L / .22) + 3))
+    """One icicle of rust hanging from p: grown out of the plate at its head, lumpy, thinning to its foot."""
+    k = max(3, min(6, int(L / .35) + 3 if L > .3 else 3))
     t = np.linspace(0, 1, k)
-    P = np.stack([rng.normal(0, .02 + .02 * L, k).cumsum() * .4, -t * L, rng.normal(0, .02 + .02 * L, k).cumsum() * .4], 1)
+    w = .010 + .022 * L
+    P = np.stack([rng.normal(0, w, k).cumsum() * .5, .06 * (L > .5) * (1 - t) - t * L, rng.normal(0, w, k).cumsum() * .5], 1)
+    P -= P[0] * A(1, 0, 1)
     if lean is not None:
-        P += np.asarray(lean) * (t ** 2)[:, None] * L * .12
-    rr = r * (1 - t ** 1.4 * .93) * rng.uniform(.7, 1.35, k)
-    rr[0] *= 1.25
+        P += np.asarray(lean) * (np.sin(t * 2.2) * .05)[:, None]
+    rr = r * np.interp(t, [0, .12, .35, .7, 1], [.30 if L > .5 else .9, .95, 1 if L > .5 else .8, .62, .06]) * rng.uniform(.72, 1.3, k)
     K.tube('rusticle', np.asarray(p) + P, rr, n)
+
+
+def curtain(c, n, L):
+    """A stain's worth of them, side by side, as they run down from a seam or a port."""
+    n = unit(A(*n)); u = unit(np.cross(UP, n))
+    for i in range(rng.integers(4, 8)):
+        rusticle(c + u * rng.normal(0, .16) - UP * rng.uniform(0, .3) + n * .005, max(.12, L * rng.uniform(.2, 1.0)), rng.uniform(.014, .038), n * .2, 3)
 
 
 def fringe(path, per_m, mean, out=None, rmax=.075, p_long=.06):
@@ -88,7 +91,10 @@ def fringe(path, per_m, mean, out=None, rmax=.075, p_long=.06):
         if noise(p[None], 3.5)[0] < -.25:
             continue
         L = min(3.2, rng.gamma(2.2, mean / 2.2) * (3.2 if rng.random() < p_long else 1))
-        rusticle(p + rng.normal(0, .03, 3), L, min(rmax, .016 + .035 * L ** .7), out)
+        r = min(rmax, .012 + .026 * L ** .6)
+        rusticle(p + rng.normal(0, .02, 3), L, r, out, 4)
+        for _ in range(rng.integers(1, 3)):      # its smaller neighbours, run together with it at the head
+            rusticle(p + rng.normal(0, 1, 3) * A(r * 1.6, .02, r * 1.6), L * rng.uniform(.25, .75), r * rng.uniform(.5, .9), out, 3)
 
 
 # ---------------------------------------------------------------- what is kept of the ship
@@ -107,7 +113,7 @@ def keep_bow():
         win0(c, n, w, h, False, frame, 0, round_top)
     R.port, R.wall_window = port, window
     R.hull(); R.ports(); R.sides(); R.ends()
-    gone = {'teak', 'rope', 'wire', 'gold', 'lampglow', 'greenlight', 'redlight', 'promglass', 'domeglass', 'canvas', 'mast', 'buoy', 'dial', 'black_', 'red'}
+    gone = {'teak', 'rope', 'wire', 'gold', 'lampglow', 'greenlight', 'redlight', 'promglass', 'skyglass', 'domeglass', 'canvas', 'mast', 'buoy', 'dial', 'black_', 'red'}
     as_ = {'white': 'rust', 'black': 'rust', 'roof': 'rust', 'cowlred': 'rust', 'glass': 'dark', 'lit': 'dark', 'deck': 'silt', 'brass': 'rust', 'buff': 'rust', 'boat': 'rust', 'dark': 'dark', 'bronze': 'bronze'}
     parts = {}
     for (g, m), ps in K.parts.items():
@@ -121,6 +127,8 @@ def keep_bow():
                 ok &= (big.max(1) < 1.35) | (c[:, 1] > float(CD))
             # the rail that fell in 2024: 4.5 m on the port side
             ok &= ~((c[:, 0] < -1.2) & (c[:, 2] > 124.0) & (c[:, 2] < 128.6) & (c[:, 1] > BD + sheer(c[:, 2]) + .12) & (np.abs(c[:, 0]) > half(c[:, 2], 15) - .5))
+            if m == 'deck':           # the decks amidships are laid again, with what has gone through them
+                ok &= (c[:, 2] > FOC - 17) & (c[:, 1] < BD + 4) & ((c[:, 1] < AD - .5) | (c[:, 2] > FOC))
             if ok.any():
                 parts.setdefault(('bow', as_.get(m, 'rust')), []).append((V, F[ok], np.zeros((len(V), 2))))
     K.parts.clear()
@@ -147,7 +155,7 @@ def plating():
                 K.sweep('rust', [(side * (float(half(z, BLACK(z) - dy)) + .01), float(BLACK(z) - dy), z) for z in zz], [(-.02, -.05), (.03, -.04), (.03, .04), (-.02, .05)], caps=False)
 
 
-def deck_with_holes(y, x1, z0, z1, hole, step=.6, rot=.78, wid=None):
+def deck_with_holes(y, x1, z0, z1, hole, step=.6, rot=.95, wid=None):
     """A deck's plating, rusted through in places."""
     xs = np.arange(-x1, x1 + .01, step)
     zs = np.arange(z0, z1 + .01, step)
@@ -193,8 +201,7 @@ def decks():
     deck_with_holes(y(BOAT), 13.7, 8, 75.6, [h, casing, (-2.2, 2.2, 18, 24)], wid=wside)
     h2 = (HOLE[0] + .3, HOLE[1] - .3, HOLE[2] + .3, HOLE[3] - .2)
     for d, st in ((AD, 1.0), (BD, 1.2), (CD, 1.4)):
-        deck_with_holes(y(d), 12.5, 12, 70, [h2, casing], st, .85)
-    deck_with_holes(y(7.4), 9, 24, 44, [(-2.2, 2.2, 31, 36)], 1.4, .9)
+        deck_with_holes(y(d), 12.5, 12, 70, [h2, casing], st, 1.0)
     # the shaft: beams under each deck's edge, stanchions, what is left of the lamps
     x0, x1, z0, z1 = HOLE
     for d in (BOAT, AD, BD, CD):
@@ -219,11 +226,15 @@ def decks():
     za, zb = BP(2745), BP(2850)
     for p, q in (((-4.4, za), (4.4, za)), ((4.4, za), (4.4, zb)), ((4.4, zb), (-4.4, zb)), ((-4.4, zb), (-4.4, za))):
         K.sweep('rust', resample([(p[0], yb + .04, p[1]), (q[0], yb + .04, q[1])], .5), [(-.06, 0), (.06, 0), (.05, .17), (-.05, .16)])
-    R.wheel(0, yb, za + 1.7)
-    for m in ('teak',):
-        K.parts.pop((K.group, m), None)
-    ps = K.parts.pop((K.group, 'brass'), [])
-    K.parts.setdefault((K.group, 'telemotor'), []).extend(ps)
+    zt = za + 1.7
+    K.lathe('telemotor', [(.36, yb), (.36, yb + .05), (.33, yb + .07), (.30, yb + .09), (.20, yb + .20), (.16, yb + .30), (.15, yb + .62), (.18, yb + .66), (.18, yb + .70), (.15, yb + .73), (.16, yb + .84), (.22, yb + .90), (.23, yb + .95), (.10, yb + .98), (0, yb + .99)], (0, 0, zt), 28, 40)
+    K.lathe('telemotor', [(0, -.30), (.13, -.30), (.15, -.27), (.15, -.20), (.19, -.18), (.19, .16), (.16, .19), (.10, .26), (0, .27)], (0, yb + 1.10, zt), 26, 40, axis='z')
+    K.lathe('telemotor', [(0, -.60), (.035, -.60), (.035, -.46), (.085, -.45), (.095, -.40), (.085, -.35), (.045, -.34), (.045, -.28)], (0, yb + 1.10, zt), 18, 40, axis='z')
+    for s in (1, -1):
+        K.lathe('telemotor', [(.0, -.06), (.055, -.06), (.06, -.02), (.06, .04), (.04, .07), (0, .07)], (s * .20, yb + 1.12, zt + .02), 14, 40, axis='x')
+        K.rod('telemotor', (s * .24, yb + .10, zt + .1), (s * .24, yb + 1.05, zt + .1), .022, 6)
+    for a_ in np.linspace(0, 2 * math.pi, 9)[:-1]:
+        K.blob('telemotor', (.33 * math.cos(a_), yb + .075, zt + .33 * math.sin(a_)), (.025, .02, .025), 6, 3)
     # the stub of the bridge's breast, bent
     xs = np.linspace(-6.4, 6.4, 22)
     F = lambda x: R.BRK - .25 - 1.1 * (x / 6.4) ** 2
@@ -272,20 +283,23 @@ def rusts(openings):
     B, C = deck_y(BD), deck_y(CD)
     for s in (1, -1):
         edge = [(s * (float(half(z, B(z))) + .05), float(B(z)) + .02, z) for z in np.linspace(FOC, 133.6, 80)]
-        fringe(edge, 5.0, .60, (s * .5, 0, 0), p_long=.10)
-        fringe(edge[44:], 5.0, 1.0, (s * .5, 0, 0), p_long=.16)
+        fringe(edge, 5.0, .42, (s * .3, 0, 0), p_long=.08)
+        fringe(edge[44:], 7.0, .55, (s * .3, 0, 0), p_long=.14)
         well = [(s * (float(half(z, C(z))) + .05), float(C(z)) + 1.1, z) for z in np.linspace(HFRONT, FOC, 30)]
         fringe(well, 4, .6, (s * .5, 0, 0))
         # from the rails
         for h in (1.07, .75, .45):
-            fringe([(s * max(.05, float(half(z, B(z))) - .13), float(B(z)) + h, z) for z in np.linspace(FOC, 133.4, 60)], 2.2, .20, rmax=.03)
+            run = [np.array([(s * max(.05, float(half(z, B(z))) - .13), float(B(z)) + h, z) for z in np.linspace(a, b, max(4, int((b - a) / .35)))]) for a, b in (((FOC, 124), (128.6, 133.4)) if s < 0 else ((FOC, 133.4),))]
+            for q in run:       # the rod itself, grown thick and lumpy
+                K.tube('rusticle', q + rng.normal(0, .006, q.shape), np.abs(.020 + .018 * noise(q, .7) + rng.normal(0, .005, len(q))).clip(.012), 4)
+                fringe(q, 6.5 if h > 1 else 4.5, .17, rmax=.024)
         # in streaks down her side
-        for _ in range(760):
+        for _ in range(230):
             z = 64 + 69 * rng.random() ** .7
             y = rng.uniform(mud(s * half(z, 9), z) + 1.2, float(BLACK(z)))
             c, n = skin(z, y, s, .02)
-            if noise(c[None], 6)[0] > -.15:
-                rusticle(c, min(4, rng.gamma(2, .6)), rng.uniform(.035, .10), n * .5, 4)
+            if noise(c[None], 6)[0] > -.2:
+                curtain(c, n, min(3.6, rng.gamma(2, .55)))
         # round the hawse pipe and the anchor
         c, n = skin(S(11.2), 10.9, s, .25)
         fringe([c + A(0, .1, -.9), c + A(0, .9, 0), c + A(0, .1, .9)], 10, .8, n, p_long=.2)
@@ -293,8 +307,7 @@ def rusts(openings):
     for c, n in openings:
         if n[1] > .5:
             continue
-        for _ in range(rng.integers(1, 4)):
-            rusticle(c + n * .05 - UP * (.14 + rng.uniform(0, .1)) + np.cross(UP, n) * rng.normal(0, .14), rng.gamma(1.8, .28), rng.uniform(.018, .04), n * .5)
+        curtain(c - UP * .10, n, rng.gamma(1.8, .4))
     # the stem
     ys = np.linspace(9.5, 15.6, 30)
     fringe([(0, y, float(R.stem(y)) + .04) for y in ys], 9, .5, (0, 0, .4))
@@ -311,13 +324,13 @@ def floor():
     X, Z = np.meshgrid(xs, zs)
     P = np.stack([X, mud(X, Z), Z], -1)
     K.add('mud', P, gridfaces(*X.shape), np.stack([X / 2.6, Z / 2.6], -1), flip=False)
-    for i in range(420):       # clinker, coal and lumps of clay
+    for i in range(300):       # clinker, coal and lumps of clay
         a = rng.uniform(0, 2 * math.pi)
         r = rng.gamma(2, 9)
         x, z = math.cos(a) * r * 1.2, 134 + math.sin(a) * r
         if abs(x) < float(half(min(z, 133), 7)) + .5 and z < 134.5:
             continue
-        k = rng.gamma(1.5, .05) + .03
+        k = min(.16, rng.gamma(1.5, .035) + .02)
         K.blob('clay' if rng.random() < .7 else 'rust', (x, float(mud(x, z)) + k * .2, z), (k * rng.uniform(.8, 1.8), k * .7, k * rng.uniform(.8, 1.8)), 6, 4)
     # the fallen length of rail, on the mud under the port bow
     xr, zr = -9.5, 127
@@ -364,6 +377,7 @@ def walks():
                 if all(ok(x + a, z + b) for a in (0, res) for b in (0, res)):
                     K.add('walk', [(x + a, float(y(x + a, z + b)), z + b) for a, b in ((0, 0), (0, res), (res, res), (res, 0))], [[0, 1, 2, 3]])
     patch(-22, 22, 108, 154, lambda x, z: abs(x) > float(half(min(z, 133.9), 8)) + 1.0 or z > 135.2, lambda x, z: mud(x, z) + .05, 1.0)
+    patch(-8, 3, 136, 143, lambda x, z: True, lambda x, z: np.full(np.shape(x), 14.9), 1.0)      # level with her rail, off the bow
     B, D = deck_y(BD), deck_y(BOAT)
     patch(-11, 11, FOC + .5, 131, lambda x, z: abs(x) < float(half(z, 15)) - .9 and not (abs(x) < 1.0 and S(9.5) - 1 < z < S(9.5) + 8) and not (abs(x) < 2.2 and S(30.3) < z < S(24)), lambda x, z: B(z) + .05)
     patch(-12, 12, 60, 75, lambda x, z: not (abs(x) < .6 and BP(2745) + 1.0 < z < BP(2745) + 2.4) and z < R.BRK - 1.6 - 1.1 * (x / 6.4) ** 2, lambda x, z: D(z) + .06)
@@ -372,7 +386,7 @@ def walks():
     K.group = 'bow'
 
 
-COL = {k: A(*v) for k, v in dict(rust=(.190, .092, .050), orange=(.36, .150, .052), ochre=(.36, .215, .095), dark=(.070, .046, .034), pale=(.36, .325, .265), mud=(.33, .30, .245), clay=(.27, .245, .20), life=(.70, .62, .54), bronze=(.17, .115, .05), verd=(.10, .13, .085)).items()}
+COL = {k: A(*v) for k, v in dict(rust=(.240, .092, .044), orange=(.44, .160, .050), ochre=(.40, .215, .085), dark=(.070, .046, .034), pale=(.36, .325, .265), mud=(.33, .30, .245), clay=(.27, .245, .20), life=(.42, .35, .30), bronze=(.17, .115, .05), verd=(.10, .13, .085)).items()}
 
 
 def paint(mat, V, N):
@@ -389,12 +403,13 @@ def paint(mat, V, N):
     if mat == 'dark':
         return np.full((n, 3), .004)
     # rust: blotches, and streaks that run down
-    st = noise(V * A(1, .10, 1), 1.5)
-    c = mix(np.tile(COL['rust'], (n, 1)), COL['orange'], .5 + .9 * noise(V, 4) + .4 * st)
-    c = mix(c, COL['ochre'], .6 * ss(.35, 1.0, noise(V[:, [1, 2, 0]], 2.6) + .4 * st))
+    st = noise(V * A(1, .16, 1), 1.1)
+    c = mix(np.tile(COL['rust'], (n, 1)), COL['orange'], .35 + .8 * noise(V, 4) + .35 * st)
+    c = mix(c, COL['ochre'], .35 * ss(.35, 1.0, noise(V[:, [1, 2, 0]], 2.6) + .4 * st))
     c = mix(c, COL['dark'], 1.0 * ss(.15, .9, noise(V[:, [2, 0, 1]] * A(1, 1, .3), 5) - .3 * st))
-    if mat == 'rusticle':
-        c = mix(c, COL['ochre'], .35) * 1.15
+    if mat == 'rusticle':     # redder than the plate, and darker here and there
+        c = mix(np.tile(COL['orange'], (n, 1)), COL['rust'], .45 + .6 * noise(V, .5))
+        c = mix(c, COL['dark'], .55 * ss(.2, .9, noise(V + 9, .35)))
     else:     # marine snow lies on whatever faces up
         c = mix(c, COL['pale'], ss(.35, .95, N[:, 1]) * (.72 + .45 * noise(V, 2.2) + .2 * noise(V, .9)))
     return c
@@ -437,7 +452,7 @@ def main():
     import bpy
     objs = to_blender(K, {m: dict(color=(.2, .15, .1)) for m in tot})
     # the lamps of the submersibles that lit it: pools of light with the dark between
-    lamps = [((-13, 19, 150), (-1, 12, 130), 46000, .9), ((14, 12, 146), (3, 11, 131), 30000, .7), ((-17, 11, 138), (-4, 11, 124), 26000, .8), ((-14, 24, 116), (-8, 14, 118), 14000, .9), ((5, 25, 122), (0, 14.5, 112), 16000, .7), ((-8, 27, 100), (-1, 14, 92), 16000, .8),
+    lamps = [((-9, 20, 146), (-1, 13, 130), 46000, .9), ((14, 12, 146), (3, 11, 131), 30000, .7), ((-17, 11, 138), (-4, 11, 124), 26000, .8), ((-14, 24, 116), (-8, 14, 118), 14000, .9), ((5, 25, 122), (0, 14.5, 112), 16000, .7), ((-8, 27, 100), (-1, 14, 92), 16000, .8),
              ((7, 28, 82), (0, 19, 70), 16000, .8), ((-9, 27, 60), (0, 19, 56), 9000, .9), ((1.5, 29, 34), (0, 12, 33.5), 22000, .8), ((-30, 14, 118), (-9, 10, 108), 26000, .8), ((30, 12, 100), (11, 9, 94), 20000, .8)]
     from mathutils import Vector
     for p, t, e, ang in lamps:

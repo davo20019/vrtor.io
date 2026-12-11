@@ -178,7 +178,7 @@ def ports():
                 if z > stem(y) - 4 or z < stern(y) + 3:
                     continue
                 c, n = skin(z, y, side, .02)
-                port(c, n, .17, rng.random() < p, rim=y > 8)
+                port(c, n, .17, rng.random() < p, rim=False)
     # forecastle and poop: a row in the white
     for a, b in ((FOC + 2, 122), (-128, POOP - 2)):
         for z in np.arange(a, b, 2.3):
@@ -193,7 +193,7 @@ def wall_window(c, n, w, h, lit, frame='white', bars=0, round_top=False):
     n = unit(A(*n)); u = unit(np.cross(UP, n))
     o = A(*c) + n * .02
     if round_top:
-        t = np.linspace(0, math.pi, 7)
+        t = np.linspace(0, math.pi, 11)
         pts = [(-w / 2, 0), (w / 2, 0)] + [(w / 2 * math.cos(a), h - w / 2 + w / 2 * math.sin(a)) for a in t]
     else:
         pts = [(-w / 2, 0), (w / 2, 0), (w / 2, h), (-w / 2, h)]
@@ -265,7 +265,7 @@ def house(x0, x1, z0, z1, h, y=None, win=None, doors=(), roof=True, mat='white',
                 if kind == 'port':
                     port(p + n * .03, n, ww, rng.random() < .55)
                 else:
-                    wall_window(p, n, ww, wh, rng.random() < .6, 'white' if kind != 'teak' else 'teak', 1 if ww > .7 else 0, kind == 'arch')
+                    wall_window(p, n, ww, wh, rng.random() < (.8 if kind == 'arch' else .6), 'white' if kind != 'teak' else 'teak', 1 if ww > .7 else 0, kind == 'arch')
         for kk, d in doors:
             if kk == k:
                 door(o + u * d + UP * .33, n)
@@ -584,7 +584,7 @@ def skylight(x0, x1, z0, z1, y, h=.9):
     K.box('white', (x0, y, z0), (x1, y + h * .5, z1), skip='y-')
     xm = (x0 + x1) / 2
     for s, x in ((1, x1), (-1, x0)):
-        K.add('lit', [(x, y + h * .5, z0), (x, y + h * .5, z1), (xm, y + h, z1), (xm, y + h, z0)], [[0, 1, 2, 3]], None, flip=s > 0)
+        K.add('skyglass', [(x, y + h * .5, z0), (x, y + h * .5, z1), (xm, y + h, z1), (xm, y + h, z0)], [[0, 1, 2, 3]], None, flip=s > 0)
         for z in np.linspace(z0, z1, max(3, int((z1 - z0) / .6))):
             K.rod('white', (x, y + h * .5 + .02, z), (xm, y + h + .02, z), .035, 4)
     for z, f in ((z0, -1), (z1, 1)):
@@ -607,6 +607,7 @@ def sides():
         P = np.array([[(side * wside(z), d + float(sheer(z)), z) for d in (BD, BD + .35, BD + 1.4, AD - .4, AD - .05)] for z in zz])
         K.sheet('white', P, flip=side > 0)
         z = HFRONT - 2
+        z = 69.5
         while z > AFT_B + 2:
             # pairs and singles, as the cabins behind them fall
             w, g = [(.62, .95), (.75, 1.5), (.62, 1.2)][rng.integers(0, 3)]
@@ -646,6 +647,19 @@ def sides():
         for d in (BD, AD, BOAT - .15):
             zz = np.linspace(AFT_B if d < AD else AFT_A, HFRONT - (0 if d < AD else 1), 60)
             K.sweep('white', [(side * wside(z), d + float(sheer(z)), z) for z in zz], [(-.02, -.06), (.05, -.06), (.05, .06), (-.02, .06)])
+    # the forward ends of the two decks' sides stand open, seen dark from outside
+    for side in (1, -1):
+        for d, za, zb, lo_, hi_ in ((BD, 71.0, 77.2, 1.12, 2.35), (AD, 69.5, 75.6, 1.12, 2.40)):
+            zz = np.linspace(za, zb, 12)
+            t_ = np.linspace(0, math.pi / 2, 5)
+            rows = []
+            for z in zz:
+                top_ = hi_ - .55 * max(0, 1 - (z - za) / .55) ** 2
+                low_ = lo_ + .45 * max(0, 1 - (z - za) / .55) ** 2
+                rows.append([(side * (wside(z) + .02), d + float(sheer(z)) + v, z) for v in (low_, top_)])
+            K.sheet('shade', np.array(rows), flip=side > 0)
+            for z in (za + 2.1, za + 4.2):
+                K.box('white', (side * (wside(z) - .05), d + float(sheer(z)) + lo_, z - .05), (side * (wside(z) + .05), d + float(sheer(z)) + hi_, z + .05))
     # fronts, a little bowed
     xs = np.linspace(-1, 1, 25)
     for d0, d1, z, w in ((BD, AD, HFRONT, 13.9), (AD, BOAT, HFRONT - 1.1, 13.9)):
@@ -709,7 +723,6 @@ def boat_deck():
     xs = np.linspace(-6.4, 6.4, 17)
     P = np.array([[(x, yb + h, F(x)) for h in (-.1, 1.15)] for x in xs]); K.sheet('white', P); K.sheet('teak', P - A(0, 0, .06), flip=True)
     P = np.array([[(x, yb + h, F(x)) for h in (2.15, 2.55)] for x in xs]); K.sheet('white', P); K.sheet('white', P - A(0, 0, .06), flip=True)
-    P = np.array([[(x, yb + h, F(x) - .03) for h in (1.15, 2.15)] for x in xs]); K.sheet('glass', P); K.sheet('glass', P, flip=True)
     for x in np.linspace(-6.4, 6.4, 12):
         K.box('white', (x - .07, yb + 1.1, F(x) - .09), (x + .07, yb + 2.2, F(x) + .02))
     K.sweep('teak', [(x, yb + 1.15, F(x) - .06) for x in xs], [(-.12, 0), (.05, 0), (.05, .05), (-.12, .05)])
@@ -1044,6 +1057,9 @@ def ends():
         for zz in (z0 + .1, z1 - .1):
             K.rod('white', (x, y(z0), zz), (x, yd, zz), .06, 6)
     rails([(-w, yd + .1, z0), (w, yd + .1, z0), (w, yd + .1, z1), (-w, yd + .1, z1), (-w, yd + .1, z0)], 1.07, 4)
+    for x in (-6, 0, 6):
+        K.blob('lampglow', (x, yd - .12, z1 - .1), (.07, .06, .07), 6, 4)
+        GLOW.append((x, yd - .12, z1 - .05, 1.2))
     for x in (-3, 3):
         telegraph(x, yd + .1, (z0 + z1) / 2)
     wheel(0, yd + .1, z0 + 1.6)
@@ -1080,7 +1096,7 @@ def rig():
     m = mast(zm, ym, 59.5, .44)
     # the crow's nest
     c = f(27.3) + A(0, 0, .75)
-    K.lathe('mast', [(.55, -.35), (.80, 0), (.85, 1.15), (.90, 1.18), (.90, 1.24), (.80, 1.22), (.78, .06), (0, .05)], c, 16, 40)
+    K.lathe('white', [(.55, -.35), (.80, 0), (.85, 1.15), (.90, 1.18), (.90, 1.24), (.80, 1.22), (.78, .06), (0, .05)], c, 16, 40)
     K.lathe('brass', [(0, 0), (.02, .05), (.10, .12), (.12, .22), (.2, .30)], f(29.4) + A(0, 0, .42), 10)   # the bell
     K.blob('lampglow', f(33.5) + A(0, 0, .5), (.16, .22, .16), 8, 5)
     GLOW.append((*(f(33.5) + A(0, 0, .7)), 2.6))
@@ -1245,7 +1261,7 @@ MATS = {
     'white': dict(color=(.75, .74, .70)), 'deck': dict(color=(.5, .4, .28)), 'black': dict(color=(.02, .02, .022)), 'red': dict(color=(.25, .05, .03)), 'roof': dict(color=(.55, .54, .5)),
     'buff': dict(color=(.6, .36, .12)), 'teak': dict(color=(.25, .13, .06)), 'boat': dict(color=(.75, .74, .7)), 'canvas': dict(color=(.55, .52, .45)),
     'lit': dict(color=(.5, .4, .2)), 'lampglow': dict(color=(1, .9, .7), emit=(1, .74, .42, 120)), 'domeglass': dict(color=(.8, .8, .7), emit=(1, .85, .6, 1.2)),
-    'promglass': dict(color=(.4, .3, .2)), 'greenlight': dict(color=(0, 1, .3), emit=(.05, 1, .35, 6)), 'redlight': dict(color=(1, 0, 0), emit=(1, .06, .03, 6)),
+    'promglass': dict(color=(.4, .3, .2)), 'skyglass': dict(color=(.4, .35, .3)), 'greenlight': dict(color=(0, 1, .3), emit=(.05, 1, .35, 6)), 'redlight': dict(color=(1, 0, 0), emit=(1, .06, .03, 6)),
 }
 
 
@@ -1289,11 +1305,17 @@ def main():
     for ob in objs:
         ob.data.color_attributes.remove(ob.data.color_attributes['AO'])
     hid = covered(objs)
+    for ob in objs:     # a deckhouse's foot runs down through the deck: what is under it is no shade
+        co = np.zeros(len(ob.data.vertices) * 3); ob.data.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+        x, y, z = -co[:, 0], co[:, 2], -co[:, 1]
+        if ob.name.split('.')[1] in ('white', 'teak'):
+            dk = BOAT + sheer(z)
+            hid[ob.name] |= (np.abs(x) < 9.9) & (y > dk - .6) & (y < dk + .03) & (z < BRK) & (z > BP(40))
     k = np.percentile(np.concatenate([v.mean(1) for n, v in lampcol.items() if n.split('.')[1] in ('deck', 'white')]), 96)
     print('lamp light, 96%%: %.3f' % k)
     for ob in objs:
         c = smooth_colors(ob, fill_buried(ob, lampcol[ob.name], 0, hid[ob.name]), 1) / k
-        c = np.sqrt(np.clip(c / (1 + .35 * c), 0, 1))
+        c = np.sqrt(np.clip((c / (1 + .35 * c)).clip(0) ** .78, 0, 1))      # lifted a little: the eye on deck is used to the dark
         a = smooth_colors(ob, fill_buried(ob, ao[ob.name], .16, hid[ob.name]), 1).mean(1)
         set_colors(ob, np.column_stack([c, np.clip(a, 0, 1)]))
     for (g, m), ps in walk.items():
