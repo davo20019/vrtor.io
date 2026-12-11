@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { HEADSET } from '../src/flat.js';
 import { PAGES } from '../src/pages/index.js';
 import { SUBJECTS } from '../src/subjects.js';
 import { pageResponse, renderPage, sitemapResponse, wantsPage } from '../src/page.js';
@@ -66,6 +67,15 @@ test('titles, descriptions and headings are each their own', () => {
   for (const k of ['title', 'description', 'h1']) assert.equal(new Set(pages.map((p) => p[k])).size, pages.length, k);
 });
 
+test('the headset catalog and destination routes recognize the same browsers', () => {
+  const home = readFileSync(pub('/index.html'), 'utf8');
+  assert.ok(home.includes(HEADSET.toString() + '.test(navigator.userAgent)'));
+  assert.equal(HEADSET.test('python-requests/2.32'), false);
+  const groups = [...home.matchAll(/class="group" aria-labelledby="([^"]+)"/g)].map(m => m[1]);
+  const filters = [...home.matchAll(/data-group="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(filters, ['all', ...groups]);
+});
+
 test('who gets the page, and who goes straight into the 3D', () => {
   const ask = (path, ua = 'Mozilla/5.0 (Macintosh) Chrome/143', method = 'GET') =>
     wantsPage(new Request(`https://vrtor.io${path}`, { method, headers: { 'User-Agent': ua } }), new URL(`https://vrtor.io${path}`), 'giza');
@@ -78,6 +88,9 @@ test('who gets the page, and who goes straight into the 3D', () => {
   assert.equal(ask('/giza/?xrdebug&utm_source=x'), false);
   assert.equal(ask('/giza/assets/index.js'), false);
   assert.equal(ask('/giza/', 'Mozilla/5.0 (X11; Linux x86_64; Quest 3) OculusBrowser/41.0 Chrome/140 VR Safari/537.36'), false);
+  for (const ua of ['Android XR', 'Mobile VR', 'PicoBrowser', 'Wolvic']) {
+    assert.equal(ask('/giza/', ua), false, ua);
+  }
   assert.equal(ask('/giza/', undefined, 'POST'), false);
 });
 

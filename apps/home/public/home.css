@@ -50,8 +50,6 @@ h1 { font-size: clamp(2.1rem, 4.5vw, 4.1rem); font-weight: 700; line-height: 1.0
 .step-in:hover { background: #2441e0; }
 .step-in:active { transform: translateY(1px); }
 .step-in:focus-visible { outline-color: var(--ink); border-radius: 14px; }
-.in-headset { display: none; margin: 14px 0 0; font-weight: 700; }
-.headset .in-headset { display: block; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 26px; }
 .chip { appearance: none; border: 0; background: none; cursor: pointer; padding: 10px 0 8px; font: 400 1rem/1.2 var(--body); color: var(--muted); border-bottom: 3px solid transparent; }
 .chip:hover { color: var(--ink); }
@@ -124,3 +122,55 @@ h1 { font-size: clamp(2.1rem, 4.5vw, 4.1rem); font-weight: 700; line-height: 1.0
 }
 @media (max-width: 420px) { .place-line { font-size: 0.975rem; } .place-name { font-size: 0.975rem; overflow-wrap: anywhere; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .hero-words, .top, .gate-canvas { transition: none !important; } }
+
+/* Headset browser, before entering an immersive session. */
+.vr-only { display: none; }
+html.headset { scroll-behavior: auto; }
+.headset body { background: #0b1425; color: #f7faff; font-size: 1.25rem; }
+.headset :is(.hero, .top nav, #open, .place-address) { display: none; }
+.headset .top { position: static; padding-block: 18px; }
+.headset .wordmark { padding-block: 16px; font-size: 1.5rem; }
+.headset .wordmark span, .headset .notify { color: #93bcff; }
+.headset .standard, .headset .categories button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 60px;
+  padding: 0 22px; background: #192942; color: inherit; border: 1px solid #425570;
+  border-radius: 16px; font: 700 1.25rem/1.2 var(--body); text-decoration: none; cursor: pointer;
+}
+.headset .catalog { background: transparent; padding-block: 16px 56px; }
+.headset .intro { display: block; }
+.headset h1 { font-size: clamp(2rem, 3.6vw, 3.4rem); }
+.headset .intro p { margin: 14px 0 6px; color: #cedcf1; font-size: 1.4rem; }
+.headset .intro strong { color: #fff; }
+.headset .categories {
+  display: flex; gap: 12px; flex-wrap: wrap; padding-block: 20px;
+  background: #0b1425; z-index: 2;
+}
+@media (min-width: 900px) and (min-height: 650px) {
+  .headset .categories { position: sticky; top: 0; }
+  .headset .place { scroll-margin-top: 180px; }
+}
+.headset .categories [aria-pressed="true"] { background: #4562ff; border-color: #708dff; }
+.headset :is(#places-title, .group h3) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.headset .group[hidden] { display: none; }
+.headset .group { display: block; padding-top: 4px; margin-bottom: 20px; }
+.headset .group .places { grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 24px; }
+.headset .group .places li { grid-column: auto; }
+.headset .place { height: 100%; background: #192942; border-radius: 22px; overflow: hidden; }
+.headset .place img { aspect-ratio: 16 / 9; border-radius: 0; }
+.headset .place-name { margin: 20px 20px 0; font-size: 1.3rem; overflow-wrap: anywhere; }
+.headset .place-line { margin: 8px 20px 0; padding-bottom: 22px; color: #cedcf1; font-size: 1.2rem; }
+.headset .place:is(:hover, :focus-visible) .place-name { color: white; text-decoration: none; }
+.headset :is(a, button, input):is(:hover, :focus-visible) { outline: 4px solid #8ee3ff; outline-offset: 3px; }
+.headset .waitlist { background: #192942; }
+.headset .waitlist .pro, .headset .foot { color: #cedcf1; }
+.headset .wl-form > :is(button, input[type=email]) { min-height: 60px; font-size: 1.25rem; }
+
+@media (max-width: 1100px) {
+  .headset .categories button { padding-inline: 14px; }
+}
+@media (max-width: 600px) {
+  .headset .categories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .headset .categories button { padding-inline: 6px; }
+  .headset .categories button:first-child { grid-column: 1 / -1; }
+  .headset .top { flex-wrap: wrap; }
+}

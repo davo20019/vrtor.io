@@ -40,6 +40,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet" />
+  <script>
+    // Mirror flat.js. A desktop with a connected headset still gets the standard homepage.
+    const layout = new URLSearchParams(location.search).get('headset');
+    if (layout === '1' || (layout !== '0' && /OculusBrowser|\bQuest|\bPico|Wolvic|Android XR|\bVR\b/i.test(navigator.userAgent))) {
+      document.documentElement.classList.add('headset');
+    }
+  </script>
   <link rel="stylesheet" href="/home.css" />
 </head>
 <body>
@@ -51,6 +58,7 @@
       <a href="#subjects">All places</a>
       <a href="#open">In a headset</a>
     </nav>
+    <a class="vr-only standard" href="/?headset=0">Standard view</a>
   </header>
 
   <main id="main">
@@ -64,7 +72,6 @@
         <h1 id="hero-title">The gate to where you can't go.</h1>
         <p class="lede">Climb the Great Pyramid. Float above the Moon. Take a human heart apart. It's free, with nothing to install.</p>
         <a class="step-in" href="/wall/?enter" data-enter aria-label="Step inside: The Great Wall">Step inside</a>
-        <p class="in-headset">You're in a headset already. Step inside, then press Enter VR.</p>
         <div class="chips" role="group" aria-label="Where the gate leads">
             <button type="button" class="chip" data-gate="wall" data-name="The Great Wall" aria-pressed="true">Great Wall</button>
             <button type="button" class="chip" data-gate="iss" data-name="Spacewalk" aria-pressed="false">Spacewalk</button>
@@ -78,6 +85,19 @@
     </section>
 
     <section id="subjects" class="catalog" aria-labelledby="places-title">
+      <div class="vr-only intro">
+        <h1>Where do you want to go?</h1>
+        <p>Choose a place, then select <strong>Enter VR</strong> when it opens.</p>
+      </div>
+      <div class="vr-only categories" role="group" aria-label="Filter places">
+        <button type="button" data-group="all" aria-pressed="true">All places</button>
+        <button type="button" data-group="g-far">Wonders</button>
+        <button type="button" data-group="g-art">Art</button>
+        <button type="button" data-group="g-small">Life</button>
+        <button type="button" data-group="g-gone">Space &amp; history</button>
+        <button type="button" data-group="g-risky">Adventure</button>
+        <button type="button" data-group="g-practice">Skills</button>
+      </div>
       <h2 id="places-title">Where do you want to go?</h2>
       <section class="group" aria-labelledby="g-far">
         <h3 id="g-far">Too far away</h3>
@@ -392,12 +412,29 @@
     <span>Built by <a href="https://davidloor.com" target="_blank" rel="noopener">David Loor</a></span>
   </footer>
 
-  <script>
-    // A headset's browser is already in the room: say what to press there.
-    if (/OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent)) document.documentElement.classList.add('headset');
-  </script>
   <script src="/app.js" defer></script>
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
-  <script type="module" src="/gate.js"></script>
+  <script type="module">
+    if (document.documentElement.classList.contains('headset')) {
+      const buttons = document.querySelectorAll('[data-group]');
+      const groups = document.querySelectorAll('.group');
+      const select = (id) => {
+        for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.group === id));
+        for (const group of groups) group.hidden = id !== 'all' && group.getAttribute('aria-labelledby') !== id;
+      };
+      for (const button of buttons) {
+        button.onclick = () => {
+          const id = button.dataset.group;
+          select(id);
+          history.replaceState({ group: id }, '');
+          window.scrollTo(0, 0);
+        };
+      }
+      if (history.state?.group) select(history.state.group);
+      for (const link of document.querySelectorAll('.place[href$="/"]')) link.search = '?enter';
+    } else {
+      import('/gate.js');
+    }
+  </script>
 </body>
 </html>

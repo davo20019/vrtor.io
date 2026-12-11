@@ -4,7 +4,7 @@
 import { PAGES } from './pages/index.js';
 
 /** Headsets' own browsers, by their User-Agent. */
-export const HEADSET = /OculusBrowser|Quest|Pico|Wolvic|Android XR|\bVR\b/i;
+export const HEADSET = /OculusBrowser|\bQuest|\bPico|Wolvic|Android XR|\bVR\b/i;
 
 /** Whether this request is for a subject's 3D page, from something that isn't a headset. */
 export function wantsFlat(request, url, code) {

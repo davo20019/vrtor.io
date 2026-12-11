@@ -3,10 +3,11 @@
 //   - A headset's browser skips the page and goes straight into the 3D, so a typed address is still quick.
 //   - "Step inside" goes to /<code>/?enter, and so does any address with a query the 3D app understands
 //     (?vr=1 from another room, ?lesson=..., ?xrdebug).
+import { HEADSET } from './flat.js';
 import { PAGES } from './pages/index.js';
 
 const SITE = 'https://vrtor.io';
-const HEADSET = /OculusBrowser|Quest|Pico|Wolvic/i;
+
 // Queries that only say where a visitor came from: the page is still what they should see.
 const TRACKING = /^(utm_\w+|gclid|gbraid|wbraid|fbclid|msclkid|igshid|ttclid|li_fat_id|twclid|mc_[ce]id|_gl|ref|source)$/;
 
