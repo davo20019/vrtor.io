@@ -44,6 +44,7 @@ export const SUBJECTS = [
   { code: 'deep', port: 8826 },
   { code: 'dino', port: 8828 },
   { code: 'taurus', port: 8827 },
+  { code: 'peak', port: 8829 },
 ];
 
 export const HOME = { code: 'home', port: 8790 };

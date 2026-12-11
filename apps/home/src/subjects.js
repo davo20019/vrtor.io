@@ -75,6 +75,8 @@ const DEEP = { name: 'Deep sea', code: 'deep', service: 'DEEP' };
 const DINO = { name: 'Dinosaurs', code: 'dino', service: 'DINO' };
 // Apollo 17's landing site on the Moon, at real size (apps/taurus).
 const TAURUS = { name: 'Apollo 17', code: 'taurus', service: 'TAURUS' };
+// The summit of Everest (apps/peak).
+const PEAK = { name: 'Everest', code: 'peak', service: 'PEAK' };
 const SOUND_LAB = { name: 'Sound Lab', code: 'snd', service: 'SND' };
 const MECHANICS = { name: 'Mechanics' };
 const MATH = { name: 'Math' };
@@ -128,6 +130,11 @@ export const SUBJECTS = {
   moonwalk: TAURUS,
   'moon-walk': TAURUS,
   'taurus-littrow': TAURUS,
+
+  peak: PEAK,
+  everest: PEAK,
+  'mount-everest': PEAK,
+  'mt-everest': PEAK,
 
   rms: RMS,
   titanic: RMS,

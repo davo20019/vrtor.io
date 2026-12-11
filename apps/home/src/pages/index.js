@@ -8,6 +8,7 @@ import rms from './rms.js';
 import apo from './apo.js';
 import spc from './spc.js';
 import iss from './iss.js';
+import peak from './peak.js';
 import taurus from './taurus.js';
 import dino from './dino.js';
 import deep from './deep.js';
@@ -41,5 +42,5 @@ import aif from './aif.js';
 import snd from './snd.js';
 
 export const PAGES = Object.fromEntries(
-  [giza, wall, taj, mpc, rms, apo, iss, moon, hole, sol, spc, fly, jump, orca, bdy, hrt, cel, mona, sacre, starry, cena, david, scream, wave, sistine, bayeux, qin, bosch, pearl, saturn, cyb, rds, ecl, uni, deep, dino, taurus, aif, snd].map((p) => [p.code, p]),
+  [giza, wall, taj, mpc, rms, apo, iss, moon, hole, sol, spc, fly, jump, orca, bdy, hrt, cel, mona, sacre, starry, cena, david, scream, wave, sistine, bayeux, qin, bosch, pearl, saturn, cyb, rds, ecl, uni, deep, dino, taurus, peak, aif, snd].map((p) => [p.code, p]),
 );
