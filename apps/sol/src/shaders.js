@@ -335,7 +335,7 @@ void main() {
   vec3 p = normalize(vP);
   vec2 uv = vec2(atan(p.z, p.x) / 6.2831853 + 0.5, 0.5 - asin(clamp(p.y, -1.0, 1.0)) / 3.14159265);
   vec3 c = textureLod(map, uv, 0.0).rgb;
-  gl_FragColor = vec4(c * (0.16 + 0.5 * c), 1.0);
+  gl_FragColor = vec4(c * 0.8, 1.0);
 }`;
 
 Effect.ShadersStore.solPointsVertexShader = `

@@ -326,6 +326,9 @@ if want('sky'):
   px = ((0.5 - ra / (2 * np.pi)) % 1) * mw.shape[1]
   py = (0.5 - dec / np.pi) * mw.shape[0]
   a = cv2.remap(cv2.GaussianBlur(mw, (0, 0), 0.8), px.astype(np.float32), py.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
-  a = np.clip(a * 3.2, 0, 1) ** 0.75
+  # As an eye sees it: the glow of faint stars taken off, the bright middle rolled off rather than clipped, little colour.
+  L = a.mean(-1, keepdims=True)
+  tone = 0.5 * (1 - np.exp(-5 * np.clip(L - 0.018, 0, None))) ** 0.85
+  a = np.clip(tone * (1 + 0.5 * (a / np.maximum(L, 1e-6) - 1)), 0, 1)
   Image.fromarray((a * 255).astype(np.uint8)).save(pub / 'sky/milkyway.jpg', quality=84, optimize=True)
   print('milkyway', (pub / 'sky/milkyway.jpg').stat().st_size // 1000, 'kB')
