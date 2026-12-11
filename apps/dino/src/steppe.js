@@ -3,7 +3,7 @@ import { Color3, DynamicTexture, Mesh, MeshBuilder, PBRMaterial, StandardMateria
 import { BASE, model, tex } from './assets.js';
 import { covered } from './plugins.js';
 import { ORDER } from './headset.js';
-import { createBase, createPerson, layGround, plant, plantMaterial } from './world.js';
+import { bladeSides, createBase, createPerson, layGround, plant, plantMaterial } from './world.js';
 
 export const SUN = [-0.87, 0.36, 0.10];
 
@@ -81,12 +81,13 @@ export function createSteppe(scene, sway) {
     m.meshes.hills.useVertexColors = true;
     m.meshes.hills.alphaIndex = ORDER.water;
     m.meshes.hills.freezeWorldMatrix();
-    const leaf = plantMaterial(scene, 'steppe-plants', 'steppe_plants.webp', sway, 0.12);
+    const leaf = plantMaterial(scene, 'steppe-plants', 'steppe_plants.webp', sway, 0.12, true);
     for (const [n, list] of Object.entries(rows)) {
       const mesh = m.meshes[n];
       const lo = m.meshes[`${n}_lo`];
       for (const one of lo ? [mesh, lo] : [mesh]) {
         one.material = leaf;
+        bladeSides(one);
         covered(one);
       }
       plant(mesh, list, lo);

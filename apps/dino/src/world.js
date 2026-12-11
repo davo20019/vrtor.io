@@ -118,7 +118,7 @@ export function layGround(scene, meshes, name, o) {
   return make(meshes.ground, false);
 }
 
-export function plantMaterial(scene, name, file, sway, reach) {
+export function plantMaterial(scene, name, file, sway, reach, blades = false) {
   const m = new PBRMaterial(name, scene);
   m.albedoTexture = tex(scene, file, { aniso: 4 });
   m.albedoTexture.hasAlpha = true;
@@ -131,8 +131,30 @@ export function plantMaterial(scene, name, file, sway, reach) {
   m.backFaceCulling = false;
   m.twoSidedLighting = false;
   m.maxSimultaneousLights = 2;
-  new Soft(m, sway, reach, 'clamp(worldPos.y * 0.35, 0.0, 1.0)');
+  new Soft(m, sway, reach, 'clamp(worldPos.y * 0.35, 0.0, 1.0)', blades);
   return m;
+}
+
+/**
+ * For `Soft` with blades: each vertex's offset (x, z) from the middle of its blade, so a blade can be widened about it, and
+ * y = 1 on a blade. A blade of the steppe's grass is five vertices: a tip, then two pairs, each across the blade. Anything
+ * else (the shrubs) gets nothing and is drawn as it was.
+ */
+export function bladeSides(mesh) {
+  const p = mesh.getVerticesData('position'), n = p.length / 3, out = new Float32Array(n * 3);
+  const idx = mesh.getIndices();
+  const blade = n % 5 === 0 && idx[0] === 0 && idx[1] === 1 && idx[2] === 2 && idx[5] === 3;
+  for (let b = 0; blade && b < n; b += 5) {
+    for (let v = b; v < b + 5; v++) out[v * 3 + 1] = 1;
+    for (const [i, j] of [[b + 1, b + 2], [b + 3, b + 4]]) {
+      for (let k = 0; k < 3; k++) {
+        const h = (p[i * 3 + k] - p[j * 3 + k]) / 2;
+        if (k !== 1) { out[i * 3 + k] = h; out[j * 3 + k] = -h; }
+      }
+    }
+  }
+  mesh.setVerticesData('blade', out, false, 3);
+  return blade;
 }
 
 /** Sets out one plant many times. `rows`: [x, y, z, turn, size, tint], in the animal's frame. In a headset only every
