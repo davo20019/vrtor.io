@@ -60,6 +60,13 @@ uniform sampler2D grain;
 uniform sampler2D soilMap;
 uniform vec3 soilAt;
 #endif
+// How much of a picture a pixel takes in, 'k' of the way to far off. Seen nearly edge on, it's a long thin sliver, which
+// picks up every little pit as it passes: widened, at most three times as long as it's wide, they melt together.
+void widen(inout vec2 dx, inout vec2 dy, float k) {
+  float x = max(length(dx), 1e-7), y = max(length(dy), 1e-7), least = max(x, y) * 0.36 * k;
+  dx *= max(1.0, least / x) * (1.0 + 0.5 * k);
+  dy *= max(1.0, least / y) * (1.0 + 0.5 * k);
+}
 vec2 spot(vec2 p, float half_) { return vec2(p.x, -p.y) / (2.0 * half_) + 0.5; }
 #ifdef NEAR
 precision highp sampler2DArray;
@@ -125,25 +132,26 @@ void main() {
   vec3 col = ground(t * 0.84, n, v);
 #else
   float m = max(abs(vP.x), abs(vP.z));
-  float far = length(cameraPosition - vP);
+  float far = length(cameraPosition - vP), off = smoothstep(5.0, 28.0, far);
+  vec2 q = vP.xz * vec2(1.0, -1.0), dx = dFdx(q), dy = dFdy(q);
+  widen(dx, dy, off);
   vec3 T;
   {
     #ifdef NEAR
     float w0 = smoothstep(50.6, 46.0, m);
-    float t = soft(t0, spot(vP.xz, 51.2)).r;
+    float t = tiled(t0, spot(vP.xz, 51.2), dx / 102.4, dy / 102.4).r;
     t *= t;
-    if (w0 < 1.0) { float u = soft(t1, spot(vP.xz, 204.8)).r; t = mix(u * u, t, w0); }
+    if (w0 < 1.0) { float u = tiled(t1, spot(vP.xz, 204.8), dx / 409.6, dy / 409.6).r; t = mix(u * u, t, w0); }
     #else
     float w1 = smoothstep(203.0, 180.0, m);
-    float t = soft(t2, spot(vP.xz, 819.2)).r;
-    float u = soft(t1, spot(vP.xz, 204.8)).r;
+    float t = tiled(t2, spot(vP.xz, 819.2), dx / 1638.4, dy / 1638.4).r;
+    float u = tiled(t1, spot(vP.xz, 204.8), dx / 409.6, dy / 409.6).r;
     t = mix(t * t, u * u, w1);
     #endif
     T = vec3(t);
   }
   // Finer than the baked light shows: the same kind of ground again, smaller.
   float d = 1.0;
-  vec2 q = vP.xz * vec2(1.0, -1.0), dx = dFdx(q), dy = dFdy(q);
   #ifdef SOILMAP
   {
     vec2 k = vec2(vP.x - soilAt.x, soilAt.y - vP.z) / (2.0 * soilAt.z);

@@ -17,11 +17,11 @@ attribute vec4 color;
 attribute vec2 uv;
 #ifdef SKIN
 attribute vec4 tangent;   // place on its skin, which skin, how thin
-uniform vec3 cameraPosition;
 varying vec3 vT;
 #endif
 #include<instancesDeclaration>
 uniform mat4 viewProjection;
+uniform vec3 cameraPosition;
 #ifdef PARTS
 attribute float part;
 uniform mat4 parts[PARTS];   // where each of the Rover's has got to
@@ -45,6 +45,10 @@ void main() {
   #else
   vec4 p = finalWorld * vec4(position, 1.0);
   vec3 turned = normal;
+  #endif
+  #ifdef PEBBLE
+  // A stone sinks into the ground as it gets too small to draw: less than a few pixels, it would only sparkle.
+  p.xyz = mix(finalWorld[3].xyz, p.xyz, smoothstep(0.0022, 0.0060, length(finalWorld[0].xyz) / distance(cameraPosition, finalWorld[3].xyz)));
   #endif
   vP = p.xyz;
   vN = normalize(mat3(finalWorld) * turned);
@@ -161,7 +165,7 @@ void main() {
   vec3 n = normalize(vN);
   #ifdef CLOTH
   if (dot(n, v) < 0.0) n = -n;
-  vec3 col = texture2D(cloth, vUv).rgb;
+  vec3 col = tiled(cloth, vUv).rgb;
   col *= col;
   float ao = 1.0, kind = 0.1;
   #elif defined(DASH)
@@ -422,7 +426,7 @@ export async function loadThings(scene, ground, { objects, shadow: extent, from 
   const skins = await loadSkins(scene);
   const made = material('made', ['GAIN 0.62', 'SKIN'], { foil: foilTex, skins });
   const rock = material('rock', ['ROCK 1.6', 'GAIN 1.12', 'VISITOR_NEAR 0.2'], { rock: rockTex });
-  const pebble = material('pebble', ['ROCK 1.5', 'GAIN 1.2', 'VISITOR_NEAR 0.2'], { rock: rockTex });
+  const pebble = material('pebble', ['ROCK 1.5', 'GAIN 1.2', 'VISITOR_NEAR 0.2', 'PEBBLE'], { rock: rockTex });
   let clothMat = null, clothTex = null, flag = null, lrv = null;
 
   function put(data, id, mat, { x = 0, z = 0, y = null, yaw = 0, pitch = 0, roll = 0, scale = 1, cast = true, turn = null }) {
@@ -603,6 +607,11 @@ export async function loadThings(scene, ground, { objects, shadow: extent, from 
   const afar = [createAfar(scene, `${name}-rover`, { meshes: lrv.meshes, centre: (ref) => ref.set(lrv.s.x, lrv.s.y + 1.2, lrv.s.z), half: 2.3, pull: 1.9, near: 9, far: 12, exposure })];
   const lm = meshes.find((m) => m.name === `${name}-lm`);
   if (lm) afar.push(createAfar(scene, `${name}-lm`, { meshes: [lm], centre: (ref) => ref.copyFrom(lm.getBoundingInfo().boundingSphere.centerWorld), half: 6.9, pull: 5.5, near: 28, far: 36, exposure }));
+  const cloth = meshes.find((m) => m.name === `${name}-cloth`);
+  if (cloth) {
+    const middle = new Vector3(0.76, 1.1, 0).applyRotationQuaternion(cloth.rotationQuaternion).addInPlace(cloth.position);
+    afar.push(createAfar(scene, `${name}-flag`, { meshes: [cloth, meshes.find((m) => m.name === `${name}-pole`)], centre: (ref) => ref.copyFrom(middle), half: 1.3, pull: 0.7, near: 6, far: 8, exposure, stirred: () => { const [a, b] = flag.sway; return a * 31 + b * 17; } }));
+  }
   for (const a of afar) meshes.push(a.quad);
   return {
     meshes, materials, solids, lrv, afar, eyes, rock, pebble, map, cam, shade, hard, loose,

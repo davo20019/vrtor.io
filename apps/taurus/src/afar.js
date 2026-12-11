@@ -38,9 +38,9 @@ void main() {
 
 /**
  * `meshes`: what's drawn; `centre()`: its middle now; `half`: half the side of the square it fits in (m); `pull`: how far its
- * near side stands out from its middle; `exposure()`: how open your eyes are.
+ * near side stands out from its middle; `exposure()`: how open your eyes are; `stirred()`: a number that changes as it moves.
  */
-export function createAfar(scene, name, { meshes, centre, half, pull, near, far, exposure }) {
+export function createAfar(scene, name, { meshes, centre, half, pull, near, far, exposure, stirred = () => 0 }) {
   const quad = new Mesh(`${name}-afar`, scene), data = new VertexData();
   data.positions = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0];
   data.indices = [0, 1, 2, 0, 2, 3];
@@ -73,12 +73,13 @@ export function createAfar(scene, name, { meshes, centre, half, pull, near, far,
     mat.setTexture('picture', map);
   }
   const eye = new Vector3(), c = new Vector3(), way = new Vector3(), across = new Vector3(), upward = new Vector3();
-  const was = { way: new Vector3(), c: new Vector3(), d: 0, e: 0 };
+  const was = { way: new Vector3(), c: new Vector3(), d: 0, e: 0, s: 0 };
   function take(d, e) {
     was.way.copyFrom(way);
     was.c.copyFrom(c);
     was.d = d;
     was.e = e;
+    was.s = stirred();
     cam.position.copyFrom(eye);
     cam.minZ = Math.max(0.5, d - half * 2);
     cam.maxZ = d + half * 2;
@@ -111,7 +112,7 @@ export function createAfar(scene, name, { meshes, centre, half, pull, near, far,
       else {
         // Taken again when you've moved enough to tell, if you're looking its way.
         const e = exposure();
-        const old = takes < 3 || Math.abs(d / was.d - 1) > 0.004 || Vector3.Dot(way, was.way) < 1 - 8e-7 || Vector3.DistanceSquared(c, was.c) > 1e-6 || Math.abs(e / was.e - 1) > 0.006;
+        const old = takes < 3 || Math.abs(d / was.d - 1) > 0.004 || Vector3.Dot(way, was.way) < 1 - 8e-7 || Vector3.DistanceSquared(c, was.c) > 1e-6 || Math.abs(e / was.e - 1) > 0.006 || Math.abs(stirred() - was.s) > 0.02;
         if (old && (takes < 3 || Vector3.Dot(way, view.getDirection(Vector3.Forward())) > 0.2)) take(d, e);
         if (!mat.isReady(quad)) t = 0;
       }
