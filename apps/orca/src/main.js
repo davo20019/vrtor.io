@@ -4,7 +4,7 @@
 // Flat screens: an orbit camera and an HTML card. Headset: walk and teleport around the gallery,
 // a floating card, the tour moves you.
 import { ArcRotateCamera, Engine, PointerEventTypes, Vector3 } from '@babylonjs/core';
-import { createCard, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, continueInVr, xrPose, xrSupported } from '@vrtor/xr-shell';
+import { beside, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, continueInVr, xrPose, xrSupported } from '@vrtor/xr-shell';
 import { buildWorld, createScene, HALL } from './world.js';
 import { loadAnimals } from './animals.js';
 import { STOPS, WELCOME } from './stops.js';
@@ -203,7 +203,7 @@ function render() {
     card.setContent({ ...data, tools: tools() });
     const head = rig.headPosition();
     const stop = animals.stops[index];
-    let forward = rig.headForward();
+    let forward = beside(rig.headForward());
     if (stop) {
       const to = stop.look.subtract(head);
       to.y = 0;

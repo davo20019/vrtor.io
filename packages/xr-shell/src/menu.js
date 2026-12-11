@@ -1,10 +1,10 @@
 // The headset card as a menu you can always get back: A, X or the left menu button (the palm
 // pinch with tracked hands) opens it in front of you, and closes it when it's already there. While
 // it's closed, a small "A · Menu" label rides on each controller so nobody has to know the button.
-// While it's open it stays in view: turn away or walk off and it glides back in front of you.
+// While it's open it stays where it is. Walk off and it closes; a tour that moves you brings it along.
 //
-// It can be moved: point at it and squeeze the grip, and it follows the ray, turned to face you, and stays
-// where you let go (it no longer follows you). The menu button brings it back in front of you.
+// It can be moved: point at it and squeeze the grip, or take the handle along its top with the trigger or a pinch.
+// It follows the ray, turned to face you, and stays where you let go. The menu button brings it back in front of you.
 //
 // Every place's card gets two more tools under it: "All places" (rooms.js) and "Sit or lie down" (comfort.js), whose pages
 // show on the card in place of the place's own words. Holding the menu button sets the view to how you are now, sitting or
@@ -14,11 +14,14 @@ import { placesCard } from './rooms.js';
 
 /** Each button and its label (the menu button is a hand's palm pinch when nothing else is there). */
 const BUTTONS = { 'a-button': 'A · Menu', 'x-button': 'X · Menu', menu: 'Pinch palm · Menu' };
-/** Out of view: further than this off where you're facing (rad), or this far away (m)... */
+/** Out of view: further than this off where you're facing (rad), or this far away (m). */
 const OUT_ANGLE = (55 * Math.PI) / 180;
 const OUT_DISTANCE = 2.6;
-/** ...for this long (s), and it comes back. */
-const OUT_SECONDS = 0.6;
+/** Walked off from: this far away (m) for this long (s), and it closes. */
+const LEFT_DISTANCE = 3.2;
+const LEFT_SECONDS = 0.8;
+/** A trigger's pull can slip the ray off the handle: it still takes it this soon after (ms). */
+const HANDLE_GRACE = 180;
 /**
  * How quickly a card being moved catches up with the ray (1/s). The card hangs a metre or so down the ray,
  * where the hand's own tremor is magnified: following it at once made the card shake. ~50 ms to catch up
@@ -32,7 +35,7 @@ const LIE_SECONDS = 4;
 
 /**
  * `card` is the subject's createCard(); `open()` shows it in front of the viewer (the subject's
- * render, with its card open), `close()` hides it. `follow: false` leaves an open card where it is.
+ * render, with its card open), `close()` hides it. `follow: false` leaves an open card open when you walk off.
  */
 export function createMenuControls(scene, rig, card, { open, close, follow = true }) {
   const head = () => rig.camera.globalPosition;
@@ -87,28 +90,41 @@ export function createMenuControls(scene, rig, card, { open, close, follow = tru
     pulse(drag?.mc, 0.2, 20);
     drag = null;
   };
+  const meshAt = (source) => rig.xr.pointerSelection?.getMeshUnderPointer(source.uniqueId);
+  const onHandle = new Map();   // source -> when its ray was last on the handle
+  /** Takes the card by the point `source`'s ray is on, or by its handle when the ray has just slipped off it. */
+  const startDrag = (source, mc) => {
+    source.getWorldPointerRayToRef(ray);
+    const mesh = meshAt(source);
+    const hit = card.isCard(mesh) ? ray.intersectsMesh(mesh) : null;
+    const local = hit?.hit
+      ? Vector3.TransformCoordinates(hit.pickedPoint, card.mesh.computeWorldMatrix(true).clone().invert())
+      : new Vector3(0, card.handleY, 0);
+    const at = hit?.hit ? hit.distance : Vector3.Distance(ray.origin, card.mesh.getAbsolutePosition());
+    local.z = 0;
+    local.multiplyInPlace(card.mesh.scaling);
+    drag = { source, mc, distance: at, local, pos: null, f: null };
+    pulse(mc, 0.3, 30);
+  };
+  const dragWith = (component, source, mc, mayTake) => component?.onButtonStateChangedObservable.add((c) => {
+    if (!c.changes.pressed) return;
+    if (!c.pressed) {
+      if (drag?.source === source && drag.component === component) endDrag();
+      return;
+    }
+    if (drag || !card.visible || !mayTake()) return;
+    startDrag(source, mc);
+    drag.component = component;
+  });
   rig.xr.input.onControllerAddedObservable.add((source) => {
     source.onMotionControllerInitObservable.add((mc) => {
-      mc.getComponent('xr-standard-squeeze')?.onButtonStateChangedObservable.add((c) => {
-        if (!c.changes.pressed) return;
-        if (!c.pressed) {
-          if (drag?.source === source) endDrag();
-          return;
-        }
-        if (drag || !card.visible || !aimedAt(source)) return;
-        source.getWorldPointerRayToRef(ray);
-        const mesh = rig.xr.pointerSelection.getMeshUnderPointer(source.uniqueId);
-        const hit = ray.intersectsMesh(mesh);
-        if (!hit.hit) return;
-        const local = Vector3.TransformCoordinates(hit.pickedPoint, card.mesh.computeWorldMatrix(true).clone().invert());
-        local.z = 0;
-        drag = { source, mc, distance: hit.distance, local, pos: null, f: null };
-        pulse(mc, 0.3, 30);
-      });
+      dragWith(mc.getComponent('xr-standard-squeeze'), source, mc, () => aimedAt(source));
+      dragWith(mc.getMainComponent(), source, mc, () => performance.now() - (onHandle.get(source) ?? -1e9) < HANDLE_GRACE);
     });
   });
   const facing = new Quaternion(), offset = new Vector3();
   scene.onBeforeRenderObservable.add(() => {
+    if (card.visible) for (const source of rig.xr.input.controllers) if (card.isHandle(meshAt(source))) onHandle.set(source, performance.now());
     if (drag && (!card.visible || !rig.inXr())) drag = null;
     if (drag) {
       drag.source.getWorldPointerRayToRef(ray);
@@ -139,6 +155,7 @@ export function createMenuControls(scene, rig, card, { open, close, follow = tru
 
   rig.xr.input.onControllerRemovedObservable.add((source) => {
     if (drag?.source === source) drag = null;
+    onHandle.delete(source);
     held = null;
     const i = labels.findIndex((l) => l.source === source);
     if (i < 0) return;
@@ -146,7 +163,12 @@ export function createMenuControls(scene, rig, card, { open, close, follow = tru
     labels.splice(i, 1);
   });
 
-  let outFor = 0;
+  // Moved by a tour: the card comes too, if it's left behind.
+  rig.onMoved?.(() => {
+    card.unpin();
+    setTimeout(() => { if (rig.inXr() && card.visible && !inView()) pages.again(); }, 400);
+  });
+  let leftFor = 0;
   scene.onBeforeRenderObservable.add(() => {
     if (held && performance.now() - held.since > HOLD_SECONDS * 1000) {
       held = null;
@@ -154,15 +176,15 @@ export function createMenuControls(scene, rig, card, { open, close, follow = tru
     }
     const showing = rig.inXr() && card.visible;
     for (const l of labels) l.mesh.setEnabled(rig.inXr() && !showing);
-    // Put somewhere by hand, it stays there.
-    if (!follow || !showing || card.pinned) {
-      outFor = 0;
+    // Walked off from it: done with it. (Put somewhere by hand, it stays there.)
+    if (!follow || !showing || drag || card.pinned || offBy().distance < LEFT_DISTANCE) {
+      leftFor = 0;
       return;
     }
-    outFor = inView() ? 0 : outFor + scene.getEngine().getDeltaTime() / 1000;
-    if (outFor > OUT_SECONDS) {
-      outFor = 0;
-      pages.again();
+    leftFor += scene.getEngine().getDeltaTime() / 1000;
+    if (leftFor > LEFT_SECONDS) {
+      leftFor = 0;
+      close();
     }
   });
 

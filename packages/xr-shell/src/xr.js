@@ -19,6 +19,7 @@
 //     that is fixed.
 import { Color3, MeshBuilder, Ray, StandardMaterial, Vector3, WebXRFeatureName, WebXRState } from '@babylonjs/core';
 import { WebXRWebGLLayerWrapper } from '@babylonjs/core/XR/webXRWebGLLayer.js';
+import { cardParts } from './card.js';
 import { FrameRateGovernor } from './frameRate.js';
 import { createPanelLayers, quadLayersSupported } from './layers.js';
 import { PressAim } from './pressAim.js';
@@ -109,8 +110,13 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
     outputCanvasOptions: { canvasOptions },
     // Both hands point and click. Otherwise a press with the other controller only switches to it.
     pointerSelectionOptions: { enablePointerSelectionOnAllControllers: true },
+    // The rays and their dots are drawn with the cards (group 2), which would otherwise cover them; the controllers and
+    // teleport's ring stay in the world.
+    renderingGroupId: 2,
+    inputOptions: { controllerOptions: { renderingGroupId: 0 } },
     // Teleport and snap turn on the right stick; the left one walks (walk.js).
     teleportationOptions: {
+      renderingGroupId: 0,
       forceHandedness: walk ? 'right' : undefined,
       defaultTargetMeshOptions: { teleportationFillColor: ACCENT, teleportationBorderColor: '#ffffff' },
     },
@@ -162,6 +168,18 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
       scene.pointerMovePredicate = pagePredicate;
     }
   });
+
+  // A card is drawn over whatever is in front of it, so a ray takes it first as well: against a wall its buttons
+  // would otherwise be behind the wall.
+  const pickWithRay = scene.pickWithRay.bind(scene);
+  scene.pickWithRay = (ray, predicate, ...rest) => {
+    if (base.state === WebXRState.IN_XR && predicate && predicate === scene.pointerMovePredicate) {
+      const cards = cardParts(scene);
+      const hit = cards.some((m) => m.isEnabled()) && pickWithRay(ray, (m) => cards.includes(m) && predicate(m), ...rest);
+      if (hit?.hit) return hit;
+    }
+    return pickWithRay(ray, predicate, ...rest);
+  };
 
   // With no hands in view a Quest can still report them, every joint at one point, and Babylon draws the hand stretched
   // over it: great shards across the view. A hand that isn't hand-shaped isn't drawn.
@@ -285,10 +303,15 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
     }
   });
 
+  const movedListeners = new Set();
   return {
     xr,
     camera,
     inXr,
+    /** Fires when moveTo has put the viewer somewhere else, before the picture comes back. */
+    onMoved(callback) {
+      movedListeners.add(callback);
+    },
     comfort,
     /** Fires with true on entering the headset and false on leaving. */
     onChange(callback) {
@@ -337,6 +360,7 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
         camera.position.x = position.x;
         camera.position.z = position.z;
         camera.setTarget(lookAt);
+        movedListeners.forEach((f) => f());
         governor.hold(0.5);
         resolution?.hold(0.5);
       } finally {

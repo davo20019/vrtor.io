@@ -25,7 +25,7 @@ import {
   Vector3,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';      // the headset's hands are a glTF model
-import { continueInVr, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, xrPose, xrSupported } from '@vrtor/xr-shell';
+import { beside, continueInVr, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, xrPose, xrSupported } from '@vrtor/xr-shell';
 import { VIEW, buildCells } from './cells.js';
 import { CELL_NOTES, PARTS, SCALE_NOTE, SCAN_NOTE, about } from './content.js';
 import { createLabels } from './labels.js';
@@ -875,7 +875,7 @@ function render() {
     if (!cardOpen) return card.hide();
     card.setContent({ ...data, tools: tools() });
     const head = rig.headPosition();
-    let forward = rig.headForward();
+    let forward = beside(rig.headForward());
     const target = picked !== null ? parts.centreOf(picked) : null;
     if (target) {
       const to = target.subtract(head);
@@ -1048,7 +1048,7 @@ function xrPointer(info) {
   if (info.type !== PointerEventTypes.POINTERDOWN) return;
   const controller = rig?.xr.pointerSelection?.getXRControllerByPointerId(info.event.pointerId);
   if (controller && holds.has(controller.uniqueId)) return;
-  if (info.pickInfo?.pickedMesh && card.panels.some((p) => p.mesh === info.pickInfo.pickedMesh)) return;
+  if (info.pickInfo?.pickedMesh && card.isCard(info.pickInfo.pickedMesh)) return;
   let id = null;
   if (controller) {
     const ray = new Ray(Vector3.Zero(), Vector3.Forward(), 30);

@@ -4,7 +4,7 @@
 // isn't visible in VR (play the flight, put the skin on, change the light). On flat screens the
 // subjects show the same content as an HTML card instead (crisper, and it
 // doesn't block the view).
-import { Color3, Matrix, MeshBuilder, Quaternion, StandardMaterial, Vector3 } from '@babylonjs/core';
+import { Color3, Matrix, MeshBuilder, Quaternion, Ray, StandardMaterial, Vector3 } from '@babylonjs/core';
 import { headsetNote } from './headsetLog.js';
 import { createSoftLines } from './softLines.js';
 import { AdvancedDynamicTexture, Button, Control, Rectangle, StackPanel, TextBlock } from '@babylonjs/gui';
@@ -38,11 +38,32 @@ const ROW = 104;
 /** The tallest a card grows to fit what it says (m); past that its foot overlaps the text. */
 const MAX_HEIGHT = 1.25;
 /** The handle along the card's top edge: its size and its gap above the card (m). */
-const HANDLE_WIDTH = 0.16;
-const HANDLE_HEIGHT = 0.014;
+const HANDLE_WIDTH = 0.2;
+const HANDLE_HEIGHT = 0.018;
 const HANDLE_GAP = 0.02;
+/** What takes the handle: a larger, unseen area round it (m), big enough for a pinch from a metre off. */
+const GRAB_WIDTH = 0.44;
+const GRAB_HEIGHT = 0.075;
+/** An open card within this of where you face (rad) and this near (m) stays where it is when it's placed again. */
+const KEEP_ANGLE = (50 * Math.PI) / 180;
+const KEEP_DISTANCE = 2.6;
+/** ...unless it stands before the thing it's now about: within this of it (rad). */
+const CLEAR_ANGLE = (24 * Math.PI) / 180;
 /** How long the card takes to glide to a new place when it's already showing (s). */
 const GLIDE_SECONDS = 0.35;
+
+/** Nearer than this (m), a card doesn't come, however close the wall behind it. */
+const NEAREST = 0.42;
+
+/** Every card's meshes, by scene. They draw over the world, so the rays must find them before what's in front of them (xr.js). */
+const parts = new WeakMap();
+export const cardParts = (scene) => parts.get(scene) ?? [];
+
+/** The direction `forward` (horizontal) turned `by` to the left (rad): where a card goes so it doesn't cover what you're looking at. */
+export function beside(forward, by = 0.5) {
+  const c = Math.cos(by), s = Math.sin(by);
+  return new Vector3(forward.x * c - forward.z * s, 0, forward.x * s + forward.z * c);
+}
 
 /** A rounded button that acts on release, and only for a press that began on it. */
 function makeButton(id, { label, primary, onClick }, width, fontSize = 34) {
@@ -222,9 +243,10 @@ export function createCard(scene, { width = 0.8, height = 0.56, name = 'card' } 
   const placeBar = () => {
     bar.position.y = -(cardHeight / 2 + BAR_GAP + barHeight / 2);
     handle.position.y = cardHeight / 2 + HANDLE_GAP + HANDLE_HEIGHT / 2;
+    grab.position.y = cardHeight / 2 + GRAB_HEIGHT / 2;
   };
-  // A handle along the top edge, as on a window: the card can be taken anywhere with the grip
-  // (menu.js), and this says so. It lights up while pointed at or held.
+  // A handle along the top edge, as on a window: taken with the trigger or a pinch (menu.js). The grip takes
+  // the card anywhere. It lights up while pointed at or held.
   const handle = MeshBuilder.CreatePlane(`${name}-handle`, { width: HANDLE_WIDTH, height: HANDLE_HEIGHT }, scene);
   handle.renderingGroupId = 2;
   handle.parent = plane;
@@ -234,7 +256,12 @@ export function createCard(scene, { width = 0.8, height = 0.56, name = 'card' } 
   handleMat.alpha = 0.55;
   handleMat.backFaceCulling = false;
   handle.material = handleMat;
+  const grab = MeshBuilder.CreatePlane(`${name}-grab`, { width: GRAB_WIDTH, height: GRAB_HEIGHT }, scene);
+  grab.renderingGroupId = 2;
+  grab.parent = plane;
+  grab.visibility = 0;
   placeBar();
+  parts.set(scene, [...cardParts(scene), plane, bar, handle, grab]);
   let handleLit = false;
   const litHandle = (on) => {
     if (on === handleLit) return;
@@ -314,6 +341,40 @@ export function createCard(scene, { width = 0.8, height = 0.56, name = 'card' } 
   let lineTarget = null;
   /** Moved by hand (moveTo): it stays there, whatever place() asks, until unpinned or hidden. */
   let pinned = false;
+  /** The viewer was moved, or asked for the card: the next place() puts it in front of them wherever it was. */
+  let stale = false;
+  let askedScale = 1;
+  const sight = new Ray(Vector3.Zero(), Vector3.Forward());
+  /**
+   * How far off the card can hang towards `f` without being in a wall: drawn over a wall it would sit inside, it's
+   * hard to look at. Tried at its middle and both sides.
+   */
+  const clear = (head, f, distance, scale) => {
+    const mine = cardParts(scene);
+    const solid = (m) => m.isPickable && m.isVisible && m.isEnabled() && !mine.includes(m);
+    const half = Math.atan((width * scale) / 2 / distance);
+    let d = distance;
+    for (const a of [0, -half, half]) {
+      sight.origin.copyFrom(head);
+      sight.direction.copyFrom(a ? beside(f, a) : f);
+      sight.length = distance * 1.3;
+      const hit = scene.pickWithRay(sight, solid);
+      // At a side, the card is as near as the wall is along the way to its middle.
+      if (hit?.hit) d = Math.min(d, hit.distance * Math.cos(a) * 0.94);
+    }
+    return Math.max(Math.min(distance, NEAREST), d);
+  };
+  const across = (a, b) => Math.acos(Math.max(-1, Math.min(1, Vector3.Dot(a, b) / (Math.hypot(a.x, a.y, a.z) * Math.hypot(b.x, b.y, b.z) || 1))));
+  /** Whether an open card may stay where it is: in sight, near, and not before what it's about. */
+  const mayStay = (head, target) => {
+    if (!plane.isEnabled() || stale) return false;
+    const to = plane.getAbsolutePosition().subtract(head);
+    if (to.length() > KEEP_DISTANCE) return false;
+    const eye = scene.activeCamera;
+    if (eye && across(to, eye.getDirection(Vector3.Forward())) > KEEP_ANGLE) return false;
+    if (!target || (lineTarget && Vector3.DistanceSquared(target, lineTarget) < 1e-4)) return true;
+    return across(to, target.subtract(head)) > CLEAR_ANGLE;
+  };
   /** A world position and a facing (a horizontal direction away from the viewer) into the parent's frame. */
   const toLocal = (pos, f) => {
     const rot = Quaternion.RotationYawPitchRoll(Math.atan2(f.x, f.z), 0, 0);
@@ -376,22 +437,28 @@ export function createCard(scene, { width = 0.8, height = 0.56, name = 'card' } 
     /**
      * Puts the card `distance` metres in front of the head along `forward`
      * (flattened), a little below the eyes, turned to face the viewer, with its
-     * line to `target` (or none). A card already showing glides there unless `glide` is false.
+     * line to `target` (or none). A card already in sight stays where it is, so a button isn't pulled from under
+     * the hand pressing it; one that isn't glides there unless `glide` is false. `scale` makes it smaller, for close to.
      * Positions are in the world; a card with a parent stays in the parent's frame.
      */
-    place(head, forward, target = null, { distance = 1.15, drop = 0.18, glide: smooth = true } = {}) {
-      // Put somewhere by hand: it stays, and only its line follows what it now describes.
-      if (pinned && plane.isEnabled()) {
+    place(head, forward, target = null, { distance = 1.15, drop = 0.18, glide: smooth = true, scale = 1 } = {}) {
+      const resized = scale !== askedScale;
+      // Put somewhere by hand, or in sight: it stays, and only its line follows what it now describes.
+      if (plane.isEnabled() && (pinned || (!resized && mayStay(head, target)))) {
         lineTarget = target;
         drawLine(target);
         return;
       }
-      pinned = false;
+      pinned = stale = false;
+      askedScale = scale;
       const f = new Vector3(forward.x, 0, forward.z);
       if (f.lengthSquared() < 1e-6) f.set(0, 0, 1);
       f.normalize();
-      const pos = head.add(f.scale(distance));
-      pos.y = head.y - drop;
+      // Against a wall it comes nearer and is smaller by as much, so it looks the same.
+      const near = clear(head, f, distance, scale) / distance;
+      plane.scaling.setAll(scale * near);
+      const pos = head.add(f.scale(distance * near));
+      pos.y = head.y - drop * near;
       // A plane shows its front to -Z: point +Z away from the viewer.
       const rot = Quaternion.RotationYawPitchRoll(Math.atan2(f.x, f.z), 0, 0);
       if (plane.parent) {
@@ -423,21 +490,30 @@ export function createCard(scene, { width = 0.8, height = 0.56, name = 'card' } 
       plane.computeWorldMatrix(true);
       drawLine(lineTarget);
     },
-    /** Back to being placed by place() (the menu button brings it back in front). */
+    /** Back to being placed by place(): the next one puts it in front (the menu button; the viewer was moved). */
     unpin() {
       pinned = false;
+      stale = true;
     },
     get pinned() {
       return pinned;
     },
     /** Whether `mesh` is part of this card (the card, its tool strip or its handle): what a grip on it takes. */
     isCard(mesh) {
-      return !!mesh && (mesh === plane || mesh === bar || mesh === handle);
+      return !!mesh && (mesh === plane || mesh === bar || mesh === handle || mesh === grab);
+    },
+    /** Whether `mesh` is the handle along its top, or the area round it: what a trigger or a pinch takes. */
+    isHandle(mesh) {
+      return !!mesh && (mesh === handle || mesh === grab);
+    },
+    /** The handle's height over the card's middle (m). */
+    get handleY() {
+      return handle.position.y;
     },
     /** Lights the handle (pointed at, or held). */
     lightHandle: litHandle,
     hide() {
-      pinned = false;
+      pinned = stale = false;
       glide = null;
       plane.setEnabled(false);
       line?.mesh.setEnabled(false);

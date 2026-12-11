@@ -26,7 +26,7 @@ import {
   Vector3,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
-import { continueInVr, createCard, createMenuControls, createXr, headsetNote, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
+import { beside, continueInVr, createCard, createMenuControls, createXr, headsetNote, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
 import { PHASES, RR, at, ecg } from './cycle.js';
 import { ABOUT, GROUP_NAME, SOURCES } from './content.js';
 import { createRoom } from './room.js';
@@ -367,10 +367,8 @@ function render() {
     ui.card.hidden = true;
     if (!cardOpen) return card.hide();
     card.setContent({ ...data, tools: tools() });
-    // beside the real heart, not before it
-    const f = rig.headForward();
-    const beside = mode === 'real' ? Vector3.TransformNormal(f, Matrix.RotationY(-0.6)) : f;
-    card.place(rig.headPosition(), beside, null, mode === 'real' ? { distance: 1 } : {});
+    // beside the heart, not before it
+    card.place(rig.headPosition(), beside(rig.headForward(), 0.6), null, mode === 'real' ? { distance: 1 } : {});
     return;
   }
   card.hide();
@@ -509,7 +507,7 @@ scene.onPointerObservable.add((info) => {
 const holds = new Map();
 function xrPointer(info) {
   if (info.type !== PointerEventTypes.POINTERDOWN) return;
-  if (info.pickInfo?.pickedMesh && card.panels.some((p) => p.mesh === info.pickInfo.pickedMesh)) return;
+  if (info.pickInfo?.pickedMesh && card.isCard(info.pickInfo.pickedMesh)) return;
   if (mode === 'real') return void (real?.cutting() || real?.point(info.pickInfo?.ray ?? new Ray(rig.headPosition(), rig.headForward()), info.pickInfo?.pickedMesh));
   const m = info.pickInfo?.pickedMesh;
   if (m && parts.has(m.name.replace(/_primitive\d+$/, ''))) pickMesh(m);

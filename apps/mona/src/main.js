@@ -28,7 +28,7 @@ import {
   Vector3,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
-import { continueInVr, createCard, createMenuControls, createXr, headsetNote, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
+import { beside, continueInVr, createCard, createMenuControls, createXr, headsetNote, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
 import { ABOUT, SOURCES, aboutFor } from './content.js';
 import { HANG, createRoom } from './room.js';
 import './style.css';
@@ -358,7 +358,7 @@ function render() {
     ui.card.hidden = true;
     if (!cardOpen) return card.hide();
     card.setContent({ ...data, tools: tools() });
-    card.place(rig.headPosition(), rig.headForward(), null);
+    card.place(rig.headPosition(), beside(rig.headForward()), null);
     return;
   }
   card.hide();

@@ -4,7 +4,7 @@
 // Flat screens: orbit camera and an HTML card. Headset: teleport, a floating
 // card, and the tour moves you to each part.
 import { ArcRotateCamera, Engine, PointerEventTypes, Vector3 } from '@babylonjs/core';
-import { createCard, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, continueInVr, xrPose, xrSupported } from '@vrtor/xr-shell';
+import { beside, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, continueInVr, xrPose, xrSupported } from '@vrtor/xr-shell';
 import { createMarsScene, buildMars, freezeShadows } from './mars.js';
 import { loadRover } from './rover.js';
 import { PARTS, WELCOME } from './parts.js';
@@ -176,7 +176,7 @@ function render() {
     card.setContent({ ...data, tools: tools() });
     const head = rig.headPosition();
     const stop = rover.stops[index];
-    let forward = rig.headForward();
+    let forward = beside(rig.headForward());
     if (stop) {
       const toPart = stop.at.subtract(head);
       toPart.y = 0;

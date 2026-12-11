@@ -3,7 +3,7 @@
 // (content, bar, tools) and calls render() when that changes; the same words and buttons appear in both places.
 // Tracked hands are drawn from a .glb: without its loader the headset throws when hands are used.
 import '@babylonjs/loaders/glTF/index.js';
-import { continueInVr, createCard, createMenuControls, createXr, headsetNote, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
+import { beside, continueInVr, createCard, createMenuControls, createXr, headsetNote, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -67,7 +67,7 @@ export function createStage({ code, scene, engine, content, bar = () => [], tool
         tools: tools().filter((a) => !a.disabled),
         onClose: close,
       });
-      panel.place(rig.headPosition(), rig.headForward(), d.target ?? null);
+      panel.place(rig.headPosition(), beside(rig.headForward()), d.target ?? null);
       return;
     }
     panel.hide();

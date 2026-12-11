@@ -4,7 +4,7 @@
 // Flat screens: an orbit camera (at the pilot's place and the camera spot, it turns in place) and
 // an HTML card. Headset: walk and teleport on the sand, a floating card, the tour moves you.
 import { ArcRotateCamera, Engine, PointerEventTypes, Vector3 } from '@babylonjs/core';
-import { createCard, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, continueInVr, xrPose, xrSupported } from '@vrtor/xr-shell';
+import { beside, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, continueInVr, xrPose, xrSupported } from '@vrtor/xr-shell';
 import { buildWorld, createScene } from './world.js';
 import { loadFlyer } from './flyer.js';
 import { createOutfit } from './outfit.js';
@@ -197,7 +197,7 @@ function render() {
     card.setContent({ ...data, tools: tools() });
     const head = rig.headPosition();
     const stop = flyer.stops[index];
-    let forward = rig.headForward();
+    let forward = beside(rig.headForward());
     if (stop) {
       const to = stop.look.subtract(head);
       to.y = 0;

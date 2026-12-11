@@ -4,7 +4,7 @@
 // Flat screens: an orbit camera (inside, it turns in place) and an HTML card. Headset: you float
 // (no floor in orbit), a floating card, and the tour moves you to each stop.
 import { ArcRotateCamera, Engine, PointerEventTypes, Vector3 } from '@babylonjs/core';
-import { createCard, createMenuControls, createPresence, createXr, mountPresenceControls, presenceCard, continueInVr, xrPose, xrSupported } from '@vrtor/xr-shell';
+import { beside, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, presenceCard, continueInVr, xrPose, xrSupported } from '@vrtor/xr-shell';
 import { EARTH_DIR, buildSpace, createSpaceScene } from './space.js';
 import { loadCapsule } from './capsule.js';
 import { attachFloat } from './float.js';
@@ -174,7 +174,7 @@ function render() {
     card.setContent({ ...data, tools: tools() });
     const head = rig.headPosition();
     const stop = capsule.stops[index];
-    let forward = rig.headForward();
+    let forward = beside(rig.headForward());
     if (stop) {
       const to = lookAt(stop).subtract(head);
       to.y = 0;

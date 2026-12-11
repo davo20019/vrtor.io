@@ -1661,7 +1661,7 @@ function placeCard() {
   const plane = card.panels[0].mesh;
   const parent = ride.world === 'bigsur' && seat !== 'outside' ? pose : null;
   if (plane.parent !== parent) plane.setParent(parent);
-  card.place(rig.headPosition(), rig.headForward(), null, seat !== 'outside' ? { distance: 0.62, drop: 0.12 } : undefined);
+  card.place(rig.headPosition(), rig.headForward(), null, seat !== 'outside' ? { distance: 0.8, drop: 0.16, scale: 0.72 } : undefined);
 }
 
 function open() {
