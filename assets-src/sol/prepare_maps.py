@@ -148,16 +148,25 @@ if want('moon'):
   slopes(d, 1737.4, 'moon', 0.6, 4096)
 if want('mars'):
   a = load('mars.png')
-  l = lum(a)[..., 0]
-  l0 = l
-  l = np.clip(l + np.minimum(l - cv2.GaussianBlur(l, (0, 0), 220), 0.02) * 0.7, 0, 0.8)
-  ice = np.clip((lum(a)[..., 0] - 0.66) * 5, 0, 1) * np.clip((np.abs(np.linspace(90, -90, 2048))[:, None] - 60) / 12, 0, 1)
-  # The mosaic's colours pushed toward what rovers and Mars Express see: butterscotch dust, dark brown-grey basalt.
-  dust = ramp(l, [(0.0, '#1c120c'), (0.2, '#4c3222'), (0.36, '#86583a'), (0.5, '#b87f55'), (0.65, '#d6a67a'), (0.85, '#ecd2b0'), (1, '#f6ead8')])
-  mix = a * 0.3 * np.array([1.05, 0.97, 0.85]) + dust * 0.7
-  save((mix * (1 - ice[..., None]) + np.array([0.95, 0.93, 0.9]) * ice[..., None] * (0.75 + 0.25 * l0[..., None])).astype(np.float32), 'mars', q=80)
-  h = np.fromfile(src / 'marsdem.img', '>i2').reshape(2880, 5760).astype(np.float32) / 1000
-  slopes(np.roll(h, 2880, 1), 3389.5, 'mars', 0.3, 4096)
+  # Viking's mosaic prints the dark regions blue; what tells them from dust is how little red they send back, which
+  # the Thermal Emission Spectrometer measured (albedo 0.1 for basalt to 0.3 for dust).
+  tes = np.array(Image.open(src / 'tes.tif'), np.float32)
+  tes = np.where((tes > 0.03) & (tes < 0.7), tes, 0.2)
+  tes = cv2.resize(tes, (4096, 2048), interpolation=cv2.INTER_CUBIC)
+  r = a[..., 0]
+  north = np.linspace(90, -90, 2048)[:, None]
+  blue = np.clip((a[..., 2] - r * 0.93) * 6, 0, 1)
+  ice = np.clip((a.min(-1) - 0.62) * 6, 0, 1) * np.clip((np.maximum(north - 70, -north - 79)) / 4, 0, 1)
+  # The caps that last all summer: the mosaic shows them in strips, so they are filled in.
+  ice = np.maximum(ice, np.clip(np.maximum(north - 79.5 + (r - 0.5) * 9, -north - 85.5 + (r - 0.5) * 5) / 1.5, 0, 1))
+  fine = (r - cv2.GaussianBlur(r, (0, 0), 40)) * np.where(np.abs(north) > 72, 0.45, 1)
+  l = np.clip((tes - 0.085) / 0.22, 0, 1) * 0.62 + 0.14 + fine * 1.1
+  l = l - 0.06 * blue * (np.abs(north) < 60)
+  dust = ramp(l, [(0.0, '#150f0c'), (0.15, '#3a2c24'), (0.3, '#67472f'), (0.45, '#9c603a'), (0.6, '#c27e4c'), (0.78, '#dca06c'), (1, '#f0d8b4')])
+  save((dust * (1 - ice[..., None]) + np.array([0.97, 0.96, 0.95]) * ice[..., None] * (0.8 + 0.2 * a.min(-1)[..., None])).astype(np.float32), 'mars', q=82)
+  if (src / 'marsdem.img').exists():
+    h = np.fromfile(src / 'marsdem.img', '>i2').reshape(2880, 5760).astype(np.float32) / 1000
+    slopes(np.roll(h, 2880, 1), 3389.5, 'mars', 0.3, 4096)
 if want('jupiter'):
   a = load('pia07782.jpg')
   # The published map leans blue: Jupiter's zones are cream to the eye. Sharpened a little after enlarging.
@@ -214,9 +223,10 @@ if want('ceres'):
   save((np.clip(l, 0, 1) ** 0.9 * 0.85)[..., None] * np.array([1.0, 0.98, 0.95]), 'ceres', 2048)
   dem_slopes('ceres', 469.7, 0.8)
 if want('io'):
-  a = load('io.png')
+  a = np.array(load('io.tif'))
+  a = a + (a - cv2.GaussianBlur(a, (0, 0), 1.6)) * 0.9
   # Less green than the mosaic's infrared-tinged colours: pale yellow, as Galileo saw it in true colour.
-  save(sat(a, 0.75) * np.array([1.2, 1.1, 0.96]), 'io', q=82)
+  save(sat(a, 0.75) * np.array([1.2, 1.1, 0.96]), 'io', q=85)
   guess_slopes('io', lum(a)[..., 0], 3)
 if want('europa'):
   l = load('europa.png')[..., 0]
@@ -252,6 +262,39 @@ if want('triton'):
   f = np.clip(f, 0, 1) ** 0.8
   k = cv2.GaussianBlur(hole.astype(np.float32), (0, 0), 20)[..., None]
   save((f * (1 - k) + (f * 0.5 + 0.28) * k).astype(np.float32), 'triton')
+
+if want('sun'):
+  # Two days of the Sun's visible face (SDO's HMI, its darkening to the edge taken out), one for each side. Rows: the
+  # side of longitude 0 over the other; each 180 degrees wide and 35 degrees of latitude either way. Red: brightness
+  # (quiet Sun 1), green: the bright veins (faculae), seen only towards the edge.
+  W, H = 4096, 1024
+  out = []
+  for name, b0 in (('sun_front', -6.7), ('sun_back', 1.0)):
+    im = np.asarray(Image.open(src / f'{name}.jpg').convert('RGB'), np.float32) / 255
+    l = im @ np.array([0.3, 0.45, 0.25], np.float32)
+    l[3900:, :1400] = 0   # the caption
+    cols, rows = np.where(l.max(0) > 0.3)[0], np.where(l.max(1) > 0.3)[0]
+    cx, cy, R = (cols[0] + cols[-1]) / 2, (rows[0] + rows[-1]) / 2, (cols[-1] - cols[0] + 1) / 2
+    lon = (np.arange(W) + 0.5) / W * np.pi - np.pi / 2
+    lat = np.radians(35 - (np.arange(H) + 0.5) / H * 70)
+    lon, lat = np.meshgrid(lon, lat)
+    b = np.radians(b0)
+    x = np.cos(lat) * np.sin(lon)
+    y = np.sin(lat) * np.cos(b) - np.cos(lat) * np.cos(lon) * np.sin(b)
+    z = np.sin(lat) * np.sin(b) + np.cos(lat) * np.cos(lon) * np.cos(b)
+    v = cv2.remap(l, (cx + R * x).astype(np.float32), (cy - R * y).astype(np.float32), cv2.INTER_CUBIC)
+    quiet = np.median(l[l > 0.3])
+    v = cv2.GaussianBlur(v, (0, 0), 1.0) / quiet
+    k = np.clip((z - 0.2) / 0.12, 0, 1) * np.clip((np.radians(34) - np.abs(lat)) / np.radians(3), 0, 1)
+    # The colours it is published in: black under, orange in the fringe. Half way is about four fifths as bright.
+    dark = 1 - (1 - np.interp(v, [0, 0.12, 0.5, 0.72, 0.9, 1], [0.1, 0.16, 0.6, 0.82, 0.985, 1])) * k
+    vein = np.clip((cv2.GaussianBlur(v, (0, 0), 2) - 1.035) * 6, 0, 1) * k
+    out.append(np.stack([dark, vein, np.zeros_like(dark)], -1))
+    print(name, cx, cy, R, quiet, (dark < 0.5).sum())
+  o = Image.fromarray((np.clip(np.concatenate(out), 0, 1) * 255 + 0.5).astype(np.uint8))
+  o.save(pub / 'hi/sun.jpg', quality=88, subsampling=0, optimize=True, progressive=True)
+  o.resize((1024, 512), Image.LANCZOS).save(pub / 'maps/sun.jpg', quality=84, subsampling=0, optimize=True)
+  print('sun', (pub / 'maps/sun.jpg').stat().st_size, (pub / 'hi/sun.jpg').stat().st_size)
 
 if want('rings'):
   t = np.genfromtxt(src / 'rings.tab', delimiter=',')

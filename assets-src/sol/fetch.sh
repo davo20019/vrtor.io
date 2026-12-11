@@ -11,7 +11,6 @@ wms mercury_bw mercury/mercury MESSENGER_v8
 wms mercury_bw2 mercury/mercury MESSENGER
 wms venus venus/venus MAGELLAN_color
 wms mars mars/mars MDIM21_color
-wms io jupiter/io SSI_VGR_color
 wms europa jupiter/europa GALILEO_VOYAGER
 wms ganymede jupiter/ganymede GALILEO_VOYAGER
 wms callisto jupiter/callisto GALILEO_VOYAGER
@@ -21,6 +20,10 @@ wms ceres asteroid_belt/ceres Ceres_FC_global
 pj() { curl -sL -m 200 -o "pia$1.jpg" "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia${1:0:2}/pia$1/PIA$1.jpg"; }
 for id in 07782 11707 18435 22770; do pj $id; done
 while read -r u f; do curl -sL -m 300 -o "$f" "$u"; sleep 1; done <<'L'
+https://planetarymaps.usgs.gov/mosaic/Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif io.tif
+https://planetarymaps.usgs.gov/mosaic/Mars_MGS_TES_Albedo_mosaic_global_7410m.tif tes.tif
+https://sdo.gsfc.nasa.gov/assets/img/browse/2022/03/30/20220330_000000_4096_HMIIF.jpg sun_front.jpg
+https://sdo.gsfc.nasa.gov/assets/img/browse/2022/06/15/20220615_000000_4096_HMIIF.jpg sun_back.jpg
 https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_poles_8k.tif moon.tif
 https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/ldem_16.tif moondem.tif
 https://svs.gsfc.nasa.gov/vis/a000000/a004800/a004851/milkyway_2020_4k.exr mw.exr

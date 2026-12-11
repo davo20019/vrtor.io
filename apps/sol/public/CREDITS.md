@@ -3,6 +3,8 @@
 ## Public domain (NASA, USGS, JPL; no endorsement implied)
 
 - Mercury (MESSENGER), Venus radar (Magellan, colour added), Mars (Viking MDIM 2.1), Io, Europa, Ganymede, Callisto (Galileo and Voyager), Charon (New Horizons), Ceres (Dawn), Triton (Voyager 2): USGS Astrogeology Science Center map services.
+- The Sun's spots: NASA/SDO and the AIA, EVE and HMI science teams.
+- Mars's dark regions: Thermal Emission Spectrometer, Mars Global Surveyor, NASA/JPL/ASU, by USGS Astrogeology.
 - Jupiter (Cassini, PIA07782), Pluto (New Horizons, PIA11707), Enceladus (Cassini, PIA18435), Titan's ground (Cassini infrared, PIA22770): NASA/JPL Photojournal. NASA, JPL-Caltech, Space Science Institute, JHUAPL, SwRI, LPI, University of Arizona, University of Nantes.
 - The Moon's colour (LRO camera) and heights (LOLA): NASA Scientific Visualization Studio, CGI Moon Kit (4720).
 - Earth by day (Blue Marble Next Generation, July 2004) and its lights by night (Black Marble 2016): NASA Earth Observatory.

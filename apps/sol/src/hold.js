@@ -38,7 +38,7 @@ export function createHold(scene, worlds) {
       w.setDetail('fine');
       w.setAxis('shown');
       w.glow?.setEnabled(true);
-      if (id === 'sun') w.mat.setFloat('fine', 8);
+      if (id === 'sun') w.mat.setFloat('fine', 20);
       else w.mat.setFloat('ambient', 0.0015);
       this.reset();
       // Start on a face worth seeing: the map's middle, or the one given, towards you.
@@ -80,7 +80,7 @@ export function createHold(scene, worlds) {
       w.sun.copyFrom(LIGHTS[light][1]).normalize();
       if (!grabbed) {
         const s = BODIES[id].spin;
-        w.spin += dt * Math.sign(s) * (Math.abs(s) > 2000 ? 0.02 : 0.07);
+        w.spin += dt * Math.sign(s) * (id === 'sun' ? 0.012 : Math.abs(s) > 2000 ? 0.02 : 0.07);
       }
       w.drift = -time * 0.0006;
       const r = w.root.scaling.x;

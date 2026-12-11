@@ -8,7 +8,7 @@ export const C_KM_S = 299792.458;
 
 export const BODIES = {
   sun: {
-    name: 'Sun', kind: 'Star', R: 695700, f: 1, spin: 609, tilt: 7.25, pole: [286.13, 63.87], g: 274, color: '#ffd89a',
+    name: 'Sun', kind: 'Star', R: 695700, f: 1, spin: 609, tilt: 7.25, pole: [286.13, 63.87], g: 274, map: 'sun', face: 4,
     day: '25 Earth days at its equator', temp: '5,500 °C at the surface',
     text: 'Almost everything there is: 99.8% of the mass of the whole Solar System. The grain on its face is gas boiling up and sinking back, each grain wider than France. The dark spots are cooler patches held down by magnetism.',
     note: 'Shown far dimmer than it is. Never look at the real one.',
@@ -35,9 +35,9 @@ export const BODIES = {
     text: 'It always shows us the same face. Turn it round: the far side, which nobody saw until 1959, has almost none of the dark seas of old lava.',
   },
   mars: {
-    name: 'Mars', kind: 'Planet', R: 3396.2, f: 0.99411, spin: 24.6, tilt: 25.2, pole: [317.68, 52.89], g: 3.7, map: 'mars', gain: 1.45, face: -78, lean: 55, slope: ['mars', 0.3], shade: 'rock', air: { tau: [0.05, 0.055, 0.06], color: [0.95, 0.86, 0.76], hug: 0.35, height: 0.007, lift: 2.2 },
+    name: 'Mars', kind: 'Planet', R: 3396.2, f: 0.99411, spin: 24.6, tilt: 25.2, pole: [317.68, 52.89], g: 3.7, map: 'mars', gain: 1.15, warm: 1.12, face: -22, lean: 50, slope: ['mars', 0.3], shade: 'rock', air: { tau: [0.03, 0.032, 0.034], color: [0.62, 0.55, 0.48], hug: 0.35, height: 0.008, lift: 1.4 },
     day: '24 hours 40 minutes', year: '687 Earth days', temp: '−65 °C on average',
-    text: 'A cold desert coloured by rust. Find Olympus Mons, a volcano two and a half times as high as Everest, and Valles Marineris, a canyon as long as the United States is wide.',
+    text: 'A cold desert coloured by rust. Turn it to find Olympus Mons, a volcano two and a half times as high as Everest, and Valles Marineris, a canyon as long as the United States is wide.',
   },
   ceres: {
     name: 'Ceres', kind: 'Dwarf planet', R: 469.7, f: 0.95, spin: 9.07, tilt: 4, pole: [291.4, 66.8], g: 0.28, map: 'ceres', slope: ['ceres', 0.8], gain: 1.35, shade: 'rock',
@@ -50,7 +50,7 @@ export const BODIES = {
     text: 'Heavier than all the other planets together, with no ground to stand on. It spins so fast that it bulges. The Great Red Spot is a storm wider than the Earth that has blown for well over 150 years.',
   },
   io: {
-    name: 'Io', kind: 'Moon of Jupiter', R: 1821.6, f: 1, spin: 42.46, tilt: 0, g: 1.8, map: 'io', slope: ['io', 0.05], gain: 1.5, warm: 0.97, shade: 'rock', of: 'jupiter',
+    name: 'Io', kind: 'Moon of Jupiter', R: 1821.6, f: 1, spin: 42.46, tilt: 0, g: 1.8, map: 'io', slope: ['io', 0.04], face: -150, gain: 1.4, warm: 0.97, shade: 'rock', of: 'jupiter',
     day: '42 hours', year: '1.8 days round Jupiter', temp: '−130 °C, lava at 1,600 °C',
     text: 'The most volcanic place known. Jupiter squeezes it like a rubber ball, and the heat drives hundreds of volcanoes that paint it with sulphur. The red ring is fresh fallout round the volcano Pele.',
   },
@@ -129,12 +129,9 @@ const km = (n) => `${Math.round(n).toLocaleString('en-US')} km`;
 
 export function bodyCard(id) {
   const b = BODIES[id];
-  const w = b.g / 9.8;
-  const pull = id === 'sun' ? 'You would weigh 28 times as much'
-    : Math.abs(w - 1) < 0.02 ? 'You weigh what you weigh'
-      : w > 1.05 ? `You would weigh ${w.toFixed(1)} times as much`
-        : w > 0.85 ? `You would weigh ${Math.round(w * 100)}% of what you do now`
-          : `A 70 kg person would feel like ${w * 70 < 10 ? (w * 70).toFixed(1) : Math.round(w * 70)} kg`;
+  const w = b.g / BODIES.earth.g;
+  const pc = w * 100;
+  const pull = `You would weigh ${pc < 10 ? pc.toFixed(1) : (pc > 1000 ? Math.round(pc / 100) * 100 : Math.round(pc)).toLocaleString('en-US')}% of what you do now`;
   return {
     kicker: `${b.kind} · ${km(b.R * 2)} across`,
     title: b.name,
@@ -144,7 +141,7 @@ export function bodyCard(id) {
   };
 }
 
-export const SOURCES = 'Maps: NASA, JPL, USGS, SwRI, ASU, SSI spacecraft images, with Venus\'s and the Earth\'s clouds, Saturn and Neptune\'s detail from Solar System Scope (CC BY 4.0), some recoloured. Rings: Cassini UVIS. Orbits: JPL. Stars: Yale Bright Star Catalogue; Milky Way: NASA/GSFC SVS. Figures: NASA fact sheets.';
+export const SOURCES = 'Maps: NASA, JPL, USGS, SDO, SwRI, ASU, SSI spacecraft images, with Venus\'s and the Earth\'s clouds, Saturn and Neptune\'s detail from Solar System Scope (CC BY 4.0), some recoloured. Rings: Cassini UVIS. Orbits: JPL. Stars: Yale Bright Star Catalogue; Milky Way: NASA/GSFC SVS. Figures: NASA fact sheets.';
 
 export const TOUR = [
   { mode: 'orrery', title: 'Our neighbourhood, now', body: 'This is where the planets really are today. They all go round the same way, nearly on one flat sheet, because they all formed from one spinning disc of gas and dust.', fact: 'Sizes and distances are squeezed to fit the room. You will see the true ones.' },

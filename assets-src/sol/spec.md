@@ -18,10 +18,12 @@
 - Jupiter and Saturn, closer than their pictures are sharp (0.1 degrees): wisps made up, following the clouds there.
 - Colour added to black and white mosaics: Europa, Ganymede, Callisto, Triton, Charon (its red pole placed by hand), Venus's radar.
 - Filled in, never seen: Pluto's and Charon's south, Triton's north, parts of Ganymede and Callisto.
+- Mars: brightness from the Thermal Emission Spectrometer's albedo, detail from Viking's mosaic, colour by ours; the summer ice caps are filled in where the mosaic shows strips.
+- Io: USGS's 1 km colour mosaic. The side facing away from Jupiter is the sharp one, and is shown first.
 - Some maps are brightened to be seen (`gain` in bodies.js). Titan is a plain ball of haze; the colour is ours.
 - Uranus and Neptune: Irwin et al. 2024. Uranus's rings are left out. Neptune's bands are a little stronger than real; its spot and clouds come from an artist's map after Voyager.
 - Saturn's rings: opacity measured by Cassini; the lit side uses single scattering, the dark side what comes through. By night the lit face of the rings faintly lights the globe (by eye).
-- The Sun is worked out, not photographed: grain, spots in two belts, a darker edge, a corona and flames drawn after eclipse pictures. Far dimmer than real, so it is comfortable to look at.
+- The Sun: spots and faculae photographed by SDO's HMI on 30 March 2022 (one side) and 15 June 2022 (the other), within 35 degrees of the equator. The granules are made up, and larger than real; so is the darkening to the edge (by eye), the corona and the flames. Far dimmer than real, so it is comfortable to look at.
 
 ## Scales
 

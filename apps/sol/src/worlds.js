@@ -1,5 +1,5 @@
 // Each world: a ball of any size, lit from any side, spinning on its own axis, with its rings, air and glow.
-import { Color3, Matrix, Mesh, MeshBuilder, Quaternion, Texture, TransformNode, Vector3, Vector4, VertexData } from '@babylonjs/core';
+import { Color3, Matrix, Mesh, MeshBuilder, Quaternion, RawTexture, Texture, TransformNode, Vector3, Vector4, VertexData } from '@babylonjs/core';
 import { faceViewer } from '@vrtor/xr-shell';
 import { BODIES } from './bodies.js';
 import { airMaterial, bodyMaterial, glowMaterial, grain, ringMaterial, sunMaterial } from './shaders.js';
@@ -53,6 +53,63 @@ export function createWorlds(scene) {
   const lowMap = (name) => {
     if (!low.has(name)) low.set(name, texture(`${BASE}maps/${name}.jpg`));
     return low.get(name);
+  };
+  /**
+   * A sharp map, without a hitch: decoded off the main thread, then handed to the graphics chip a strip a frame. Until
+   * then the caller keeps the small one on.
+   */
+  const ROWS = 128;
+  let line = Promise.resolve();
+  const strips = (bmp, t) => new Promise((res, rej) => {
+    const engine = scene.getEngine(), gl = engine._gl, inner = t.getInternalTexture();
+    let y = 0;
+    const seen = scene.onAfterRenderObservable.add(() => {
+      try {
+        const n = Math.min(ROWS, bmp.height - y);
+        engine._bindTextureDirectly(gl.TEXTURE_2D, inner, true);
+        engine._unpackFlipY(false);
+        if (n > 0) {
+          gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, bmp.width, n, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+          gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+          y += n;
+        } else {
+          // A frame of its own for the smaller copies.
+          gl.generateMipmap(gl.TEXTURE_2D);
+          scene.onAfterRenderObservable.remove(seen);
+          res();
+        }
+        engine._bindTextureDirectly(gl.TEXTURE_2D, null);
+      } catch (err) {
+        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+        scene.onAfterRenderObservable.remove(seen);
+        rej(err);
+      }
+    });
+  });
+  const sharpMap = async (url) => {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`${r.status} ${url}`);
+    const bmp = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const turn = line.catch(() => {});
+    let done;
+    line = new Promise((res) => (done = res));
+    await turn;
+    let t = null;
+    try {
+      t = RawTexture.CreateRGBATexture(null, bmp.width, bmp.height, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+      t.wrapU = Texture.WRAP_ADDRESSMODE;
+      t.wrapV = Texture.CLAMP_ADDRESSMODE;
+      t.anisotropicFilteringLevel = anis;
+      await strips(bmp, t);
+      return t;
+    } catch (err) {
+      t?.dispose();
+      throw err;
+    } finally {
+      bmp.close();
+      done();
+    }
   };
   let ringTex = null;
   const ringMap = () => {
@@ -126,6 +183,8 @@ export function createWorlds(scene) {
     if (id === 'sun') {
       w.mat = bind(sunMaterial(scene));
       w.mat.setFloat('fine', 1.6);
+      w.mat.setTexture('spots', lowMap(b.map));
+      w.spin = -Math.PI / 2;
       const glow = MeshBuilder.CreatePlane('sun-glow', { size: 8 }, scene);
       faceViewer(glow);
       glow.parent = root;
@@ -235,48 +294,52 @@ export function createWorlds(scene) {
       ball.material = m;
       if (old !== m) old.dispose(false, false);
     }
-    const loaded = (t) => new Promise((res, rej) => {
-      if (t.isReady()) res(t);
-      t.onLoadObservable.addOnce(() => res(t));
-      t.errorTexture?.onLoadObservable.addOnce(rej);
-      setTimeout(() => rej(new Error(`${t.name} took too long`)), 60000);
-    });
-    /** Fetches the sharp maps and puts them on. */
+    /** Fetches the sharp maps and puts them on once they are all ready. */
     w.sharpen = async () => {
-      if (id === 'sun' || w.hi) return;
+      if (w.hi) return;
       const mapName = w.alt ? b.switchTo.map : b.map;
       if (!mapName) return;
-      const hi = (w.hi = [texture(`${BASE}hi/${mapName}.jpg`)]);
-      if (b.extra && !w.alt) hi.push(texture(`${BASE}hi/${b.extra}.jpg`));
-      if (b.slope) hi.push(texture(`${BASE}hi/${b.slope[0]}-slope.jpg`));
-      try {
-        await Promise.all(hi.map(loaded));
-      } catch (err) {
-        if (w.hi === hi) console.warn('[sol] no sharp map', id, err.message);
-        return;
+      const names = [mapName];
+      if (b.extra && !w.alt) names.push(b.extra);
+      if (b.slope) names.push(`${b.slope[0]}-slope`);
+      const mine = (w.hi = []);
+      const got = await Promise.allSettled(names.map((n) => sharpMap(`${BASE}hi/${n}.jpg`)));
+      const maps = got.map((g) => g.value);
+      const drop = () => {
+        for (const t of maps) t?.dispose();
+      };
+      const bad = got.find((g) => g.reason);
+      if (bad || w.hi !== mine) {
+        if (bad) console.warn('[sol] no sharp map', id, bad.reason.message);
+        if (w.hi === mine) w.hi = null;
+        return drop();
       }
-      if (w.hi !== hi) return;
       if (b.slope) {
         const m = w.build();
-        m.setTexture('slopeMap', hi[hi.length - 1]);
-        m.setTexture('map', hi[0]);
+        m.setTexture('slopeMap', maps[maps.length - 1]);
+        m.setTexture('map', maps[0]);
         // Keep the old one on until the new one has compiled.
         await m.forceCompilationAsync(ball).catch(() => {});
-        if (w.hi !== hi) return m.dispose();
+        if (w.hi !== mine) {
+          m.dispose();
+          return drop();
+        }
+        mine.push(...maps);
         useMaterial(m);
       } else {
-        w.mat.setTexture('map', hi[0]);
-        if (b.extra && !w.alt) w.mat.setTexture('extraMap', hi[1]);
+        mine.push(...maps);
+        w.mat.setTexture(id === 'sun' ? 'spots' : 'map', maps[0]);
+        if (b.extra && !w.alt) w.mat.setTexture('extraMap', maps[1]);
       }
     };
     /** Lets the sharp maps go (they're big). */
     w.soften = () => {
       const hi = w.hi;
       w.hi = null;
-      if (!hi) return;
+      if (!hi?.length) return;
       if (b.slope && w.mat.options.defines.includes('#define SLOPE')) useMaterial(w.build(true));
       else {
-        w.mat.setTexture('map', lowMap((w.alt ? b.switchTo.map : b.map) ?? b.switchTo?.map));
+        w.mat.setTexture(id === 'sun' ? 'spots' : 'map', lowMap((w.alt ? b.switchTo.map : b.map) ?? b.switchTo?.map));
         if (b.extra) w.mat.setTexture('extraMap', lowMap(b.extra));
       }
       for (const t of hi) t.dispose();

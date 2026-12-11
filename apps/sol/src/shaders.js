@@ -236,58 +236,50 @@ Effect.ShadersStore.solSunFragmentShader = `
 #extension GL_OES_standard_derivatives : enable
 ${COMMON}
 uniform sampler2D grain;
+uniform sampler2D spots;
 uniform float time;
 uniform float fine;
-/** Groups of spots: where (longitude, latitude), and how big. */
-const vec3 SPOTS[7] = vec3[7](vec3(-1.95, 0.27, 0.052), vec3(-1.80, 0.24, 0.034), vec3(-1.1, -0.21, 0.066), vec3(-0.93, -0.25, 0.03), vec3(-0.3, 0.2, 0.028), vec3(1.5, -0.3, 0.045), vec3(2.7, 0.2, 0.06));
+uniform float spin;
 float tri(vec3 p, vec3 w, float s, vec2 o, float ch) {
   vec4 t = texture2D(grain, p.yz * s + o) * w.x + texture2D(grain, p.zx * s + o) * w.y + texture2D(grain, p.xy * s + o) * w.z;
   return mix(t.r, t.g, ch);
 }
+/** Two sheets of cells, one swelling as the other sinks, at unlike scales so no pattern repeats. */
+float cells(vec3 p, vec3 w, float s) {
+  float k = 0.5 + 0.5 * sin(time * 0.4);
+  return mix(tri(p, w, s, vec2(0.0, time * 0.001), 0.0), tri(p, w, s * 0.83, vec2(0.37, -time * 0.001), 0.0), k) - 0.5;
+}
 void main() {
-  vec3 p = normalize(vP);
+  vec3 n = normalize(vP);
+  float mu = max(dot(n, normalize(eye - n)), 0.0);
+  float lon = atan(n.z, n.x) - spin;
+  float lat = asin(clamp(n.y, -1.0, 1.0));
+  // Turned with the Sun, so the grain goes round with its spots.
+  float cs = cos(spin), sn = sin(spin);
+  vec3 p = vec3(n.x * cs + n.z * sn, n.y, n.z * cs - n.x * sn);
   vec3 w = pow(abs(p), vec3(6.0));
   w /= w.x + w.y + w.z;
-  float mu = max(dot(p, normalize(eye - p)), 0.0);
-  // Two sheets of cells, one swelling as the other sinks, at unlike scales so no pattern repeats.
-  float k = 0.5 + 0.5 * sin(time * 0.4);
-  float cells = mix(tri(p, w, fine, vec2(0.0, time * 0.001), 0.0), tri(p, w, fine * 0.83, vec2(0.37, -time * 0.001), 0.0), k);
-  float net = tri(p, w, 1.9, vec2(0.13, 0.4), 1.0);
-  float wide = tri(p, w, 0.55, vec2(0.6, 0.2), 1.0);
-  float pen = 0.0, umb = 0.0, plage = 0.0;
-  for (int i = 0; i < 7; i++) {
-    vec3 q = vec3(cos(SPOTS[i].y) * cos(SPOTS[i].x), sin(SPOTS[i].y), cos(SPOTS[i].y) * sin(SPOTS[i].x));
-    vec3 d = p - q;
-    float r = length(d) / SPOTS[i].z;
-    if (r > 6.0) continue;
-    vec3 e = normalize(cross(vec3(0.0, 1.0, 0.0), q)), no = cross(q, e);
-    vec2 v = vec2(dot(d, e), dot(d, no));
-    float ang = atan(v.y, v.x);
-    float rag = textureLod(grain, v / SPOTS[i].z * 0.09 + float(i) * 0.17, 0.0).g - 0.5;
-    float rr = r * (1.0 + rag * 0.55);
-    // Threads run out from the dark middle through the paler fringe.
-    float thread = textureLod(grain, vec2(ang * 1.4 + float(i), r * 0.06), 0.0).r - 0.5;
-    float inFringe = smoothstep(1.08, 0.86, rr + thread * 0.09);
-    pen = max(pen, inFringe * (0.85 + 0.45 * thread));
-    umb = max(umb, smoothstep(0.54, 0.38, rr + thread * 0.1));
-    // Pores trailing behind.
-    vec2 m = v - vec2(SPOTS[i].z * 1.9, -SPOTS[i].z * 0.35);
-    float pore = length(m) / SPOTS[i].z * (1.0 + rag * 2.2);
-    umb = max(umb, smoothstep(0.3, 0.2, pore) * 0.85);
-    pen = max(pen, smoothstep(0.55, 0.36, pore) * 0.8);
-    plage = max(plage, smoothstep(4.0, 1.2, r * (1.0 + rag * 1.4)));
-  }
-  // The edge is dimmer and redder: there you see only the cooler gas higher up.
+  // The photographs: two rows, a side of the Sun each, 35 degrees either way of the equator.
+  float u = lon / (2.0 * PI) + 0.75;
+  vec2 du = vec2(dFdx(u), dFdy(u));
+  du -= floor(du + 0.5);
+  u = fract(u) * 2.0 - 1.0;
+  float row = step(u, 0.0);
+  vec2 uv = vec2(u + row, (clamp(0.5 - lat / 1.2217, 0.004, 0.996) + row) * 0.5);
+  float dv = 0.5 / 1.2217;
+  vec4 s = textureGrad(spots, uv, vec2(du.x * 2.0, -dFdx(lat) * dv), vec2(du.y * 2.0, -dFdy(lat) * dv));
   float inv = 1.0 - mu;
-  vec3 limb = vec3(1.0) - vec3(0.50, 0.66, 0.84) * inv - vec3(0.10, 0.12, 0.10) * inv * inv;
-  vec3 col = vec3(1.0, 0.74, 0.39) * max(limb, 0.0);
-  float soft = 1.0 - smoothstep(0.1, 0.9, fwidth(p.x * fine * 22.0) + fwidth(p.y * fine * 22.0));
-  col *= 0.8 + 0.3 * (cells - 0.5) * soft + 0.24 * (net - 0.5) + 0.2 * (wide - 0.5);
-  // Bright veins show round the spots, best near the edge.
-  col *= 1.0 + plage * (0.1 + 0.55 * inv) * smoothstep(0.42, 0.62, net);
-  col *= mix(vec3(1.0), vec3(0.6, 0.48, 0.36), pen);
-  col *= mix(vec3(1.0), vec3(0.12, 0.07, 0.04), umb);
-  gl_FragColor = vec4(pow(clamp(film(col * 1.06), 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+  // White in the middle, dimmer and redder to the edge: there you see only the cooler gas higher up.
+  vec3 limb = 1.0 - vec3(0.34, 0.50, 0.66) * inv - vec3(0.20, 0.28, 0.28) * inv * inv;
+  vec3 col = vec3(1.04, 0.93, 0.68) * max(limb, 0.0);
+  // Granules as fine as you are close, over ones a few times coarser.
+  float g = cells(p, w, fine) * 0.30 + cells(p, w, fine * 0.36) * 0.16;
+  float net = tri(p, w, 1.9, vec2(0.13, 0.4), 1.0) - 0.5;
+  col *= 0.95 + g * smoothstep(0.1, 0.5, mu) * s.r + 0.05 * net;
+  col *= 1.0 + s.g * (0.06 + 0.75 * inv * inv);
+  // A spot's fringe is browner than its surroundings, its middle nearly black.
+  col *= pow(vec3(max(s.r, 0.02)), vec3(1.5, 2.3, 3.2));
+  gl_FragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
 }`;
 
 Effect.ShadersStore.solUvVertexShader = `
@@ -329,7 +321,7 @@ void main() {
   float wisp = n1(a, 22.0, 0.2 + x * 1.6);
   float flame = smoothstep(stand, stand * 0.35, x) * step(0.004, stand) * smoothstep(0.25, 0.6, wisp);
   float rimline = exp(-x / 0.008);
-  col += vec3(1.0, 0.24, 0.16) * (flame * 0.75 + rimline * 0.35);
+  col += vec3(1.0, 0.24, 0.16) * (flame * 0.75 + rimline * 0.12);
   // Under the disc's edge it is hidden anyway; keep it from doubling there.
   col *= smoothstep(0.95, 1.0, r);
   gl_FragColor = vec4(col * strength, 1.0);
@@ -407,7 +399,8 @@ export function airMaterial(scene, name) {
 }
 
 export function sunMaterial(scene) {
-  const m = new ShaderMaterial('sun', scene, { vertex: 'sol', fragment: 'solSun' }, { attributes: ['position'], uniforms: [...WORLD, 'time', 'fine'], samplers: ['grain'] });
+  const m = new ShaderMaterial('sun', scene, { vertex: 'sol', fragment: 'solSun' }, { attributes: ['position'], uniforms: [...WORLD, 'time', 'fine', 'spin'], samplers: ['grain', 'spots'] });
+  m.setFloat('spin', -Math.PI / 2);
   m.setTexture('grain', grain(scene));
   return m;
 }
@@ -479,7 +472,7 @@ function grainTexture(scene) {
         }
       }
       const o = (y * N + x) * 4;
-      data[o] = 255 * Math.min(1, Math.max(0, 0.1 + Math.min(1, (d2 - d1) * 2.6) * (0.55 + 0.35 * v)));
+      data[o] = 255 * Math.min(1, Math.max(0, 0.12 + ease(Math.min(1, (d2 - d1) * 1.7)) * (0.5 + 0.4 * v)));
       data[o + 1] = 255 * blotch(x, y);
       data[o + 3] = 255;
     }

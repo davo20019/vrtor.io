@@ -22,7 +22,7 @@ const put = (v) => {
 };
 
 export function createOrrery(scene, worlds, { changed }) {
-  let jd = julian(new Date()), rate = NOW, playing = true, on = false;
+  let jd = julian(new Date()), rate = NOW, playing = false, live = true, on = false;
   let lines = null, belts = null, labels = null;
   const ids = ['sun', ...PLANETS];
 
@@ -87,9 +87,13 @@ export function createOrrery(scene, worlds, { changed }) {
     },
     update(dt, eye) {
       if (!on) return;
-      if (playing) jd += RATES[rate] * dt;
-      belts[0].mesh.rotation.y -= dt * 0.012;
-      belts[1].mesh.rotation.y -= dt * 0.002;
+      // Until you start the clock, it keeps real time.
+      if (live) jd = julian(new Date());
+      if (playing) {
+        jd += RATES[rate] * dt;
+        belts[0].mesh.rotation.y -= dt * 0.012;
+        belts[1].mesh.rotation.y -= dt * 0.002;
+      }
       const at = new Vector3();
       for (const id of ids) {
         const w = worlds.get(id);
@@ -113,25 +117,31 @@ export function createOrrery(scene, worlds, { changed }) {
       }
     },
     get jd() { return jd; },
-    set jd(v) { jd = v; },
+    set jd(v) { jd = v; live = false; },
     get playing() { return playing; },
+    get live() { return live; },
     toggle() {
       playing = !playing;
+      live = false;
       changed();
     },
     faster(step) {
+      // The first press starts it, a day a second.
+      rate = live ? (step > 0 ? NOW : NOW - 1) : Math.max(0, Math.min(RATES.length - 1, rate + step));
       playing = true;
-      rate = Math.max(0, Math.min(RATES.length - 1, rate + step));
+      live = false;
       changed();
     },
     today() {
       jd = julian(new Date());
       rate = NOW;
-      playing = true;
+      playing = false;
+      live = true;
       changed();
     },
     /** "365 days a second" */
     speed() {
+      if (live) return 'Right now';
       if (!playing) return 'Paused';
       const r = RATES[rate], n = Math.abs(r);
       const unit = n >= 3650 ? '10 years' : n >= 365 ? 'A year' : n >= 30 ? 'A month' : n === 1 ? 'A day' : `${n} days`;

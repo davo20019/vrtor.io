@@ -181,11 +181,13 @@ function tourTo(i) {
   if (i < 0 || i >= TOUR.length) {
     tour = -1;
     page = 'welcome';
+    orrery.today();
     return go('orrery');
   }
   tour = i;
   page = 'mode';
   const t = TOUR[i];
+  if (t.mode === 'orrery') orrery.today();
   return go(t.mode, t.id, t.light);
 }
 
@@ -250,12 +252,12 @@ function content() {
     return {
       kicker: 'Today',
       title: t?.title ?? 'The planets, now',
-      body: t?.body ?? 'Each planet in its true direction from the Sun. Run the clock and watch: the inner ones race, the outer ones hardly move.',
+      body: t?.body ?? 'Each planet in its true direction from the Sun, right now. Start the clock and watch: the inner ones race, the outer ones hardly move.',
       fact: t?.fact ?? 'Distances and sizes are squeezed to fit. The dots are the asteroid belt and, far out, the Kuiper belt.',
       choices: [
-        act('Slower, back', () => orrery.faster(-1)),
+        act(orrery.live ? 'Run it back' : 'Slower, back', () => orrery.faster(-1)),
         act('Faster', () => orrery.faster(1)),
-        act(orrery.playing ? 'Pause' : 'Play', () => orrery.toggle()),
+        act(orrery.playing ? 'Pause' : orrery.live ? 'Start the clock' : 'Play', () => orrery.toggle()),
         act('Today', () => orrery.today()),
       ],
       actions: steps ?? [act('Sources', () => goPage('about')), act('Take the tour', () => tourTo(0)), act('Pick a world', () => goPage('worlds'), { primary: true })],
@@ -360,7 +362,7 @@ scene.onBeforeRenderObservable.add(() => {
   worlds.all.sun?.glow.material.setFloat('time', time);
   walk(dt);
   if ((tick = (tick + 1) % 12) === 0) {
-    const lines = mode === 'orrery' ? [fromJulian(orrery.jd).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }), orrery.speed()] : mode === 'distance' ? distance.readout() : null;
+    const lines = mode === 'orrery' ? [fromJulian(orrery.jd).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', ...(orrery.live ? {} : { timeZone: 'UTC' }) }), orrery.speed()] : mode === 'distance' ? distance.readout() : null;
     readout.set(lines, inXr());
     readout.plate.position.set(0, mode === 'orrery' ? 0.72 : 0.95, mode === 'orrery' ? 0.85 : 0.75);
   }
