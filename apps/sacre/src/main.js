@@ -28,7 +28,7 @@ import {
   Vector3,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
-import { beside, continueInVr, createCard, createMenuControls, createXr, headsetNote, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
+import { beside, continueInVr, createCard, createMenuControls, createSign, createXr, headsetNote, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
 import { ABOUT, SOURCES, TOUR, aboutFor } from './content.js';
 import { HANG, ROOM, SIGHT, createRoom } from './room.js';
 import './style.css';
@@ -485,16 +485,22 @@ async function start() {
     ui.vr.hidden = false;
     document.body.classList.add('xr-ready');
     for (const panel of card.panels) rig.mirrorPanel(panel, { interactive: true });
+    // In the headset, the words about it are on a panel beside you, so nothing hangs before the painting.
+    const about = ABOUT.intro;
+    const sign = createSign(scene, { name: 'sacre-label', width: 0.5, stand: true, content: { kicker: about.kicker, title: about.title, body: about.text, fact: about.fact, actions: [act('Take the tour', () => goTo(0))] } });
+    sign.root.position.set(-0.8, 0, 4.9);
+    sign.root.rotation.y = Math.PI + 0.62;
     let framesSinceEnter = -1;
     rig.onChange((entered) => {
       document.body.classList.toggle('in-xr', entered);
       framesSinceEnter = entered ? 0 : -1;
+      sign.setEnabled(entered);
       if (!entered) render();
     });
     rig.xr.baseExperience.sessionManager.onXRFrameObservable.add(() => {
       if (framesSinceEnter < 0 || ++framesSinceEnter < 6) return;
       framesSinceEnter = -1;
-      cardOpen = true;
+      cardOpen = picked !== 'intro';
       render();
     });
     createMenuControls(scene, rig, card, { open: () => { cardOpen = true; render(); }, close });

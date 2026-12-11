@@ -45,9 +45,8 @@ export function createSign(scene, { name = 'sign', width = 0.55, stand = false, 
   const face = new TransformNode(`${name}-face`, scene);
   face.parent = root;
   const dark = new StandardMaterial(`${name}-edge`, scene);
-  dark.diffuseColor = Color3.FromHexString('#2a2724');
-  dark.specularColor = Color3.FromHexString('#1a1a1a');
-  dark.emissiveColor = Color3.FromHexString('#0c0b0a');
+  dark.disableLighting = true; // a room's lamps are often far brighter than its own baked light
+  dark.emissiveColor = Color3.FromHexString('#1a1816');
   if (stand) {
     face.position.y = 1.06;
     face.rotation.x = 0.62;
