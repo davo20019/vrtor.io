@@ -352,7 +352,7 @@ export function createCard(scene, { width = 0.8, height = 0.56, name = 'card' } 
    */
   const clear = (head, f, distance, scale) => {
     const mine = cardParts(scene);
-    const solid = (m) => (m.isPickable || m.cardStops) && m.isVisible && m.isEnabled() && !mine.includes(m);
+    const solid = (m) => (m.isPickable || m.cardStops) && m.isVisible && m.visibility > 0 && m.isEnabled() && !mine.includes(m);
     const half = Math.atan((width * scale) / 2 / distance);
     let d = distance;
     for (const a of [0, -half, half]) {
