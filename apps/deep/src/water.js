@@ -123,7 +123,7 @@ export function seaMaterial(scene, name, { vertex, fragment, attributes, uniform
 /** The water where there is nothing: what's behind everything else. */
 export function createDome(scene) {
   const mat = seaMaterial(scene, 'deepDome', {
-    haze: 5, attributes: ['position'], uniforms: ['sunlit'],
+    haze: 3, attributes: ['position'], uniforms: ['sunlit'],
     vertex: `
 attribute vec3 position;
 uniform mat4 world;
@@ -186,5 +186,7 @@ void main() {
   dome.material = mat;
   dome.isPickable = false;
   dome.alwaysSelectAsActiveMesh = true;
+  // After everything solid, so it's only worked out where it shows.
+  scene.setRenderingOrder(0, (a, b) => (a.getMesh() === dome) - (b.getMesh() === dome));
   return { mesh: dome, mat };
 }
