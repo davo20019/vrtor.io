@@ -217,9 +217,10 @@ export async function createRealMode(page) {
     n.computeWorldMatrix(true);
     return { p: n.getAbsolutePosition().clone(), q: n.absoluteRotationQuaternion.clone() };
   };
+  /** Whether a hand is close enough to take hold of it, or cut it. */
+  const near = (source) => Vector3.Distance(pose(source).p, stand.getAbsolutePosition()) < REACH * Math.max(1, stand.scaling.x * 0.8);
   const holds = [];            // { source, mc, offP, offQ } the first one carries it
   function setUpHands(rig) {
-    const near = (source) => Vector3.Distance(pose(source).p, stand.getAbsolutePosition()) < REACH * Math.max(1, stand.scaling.x * 0.8);
     const aimed = (source) => {
       const ray = new Ray(Vector3.Zero(), Vector3.Forward(), 3);
       source.getWorldPointerRayToRef(ray);
