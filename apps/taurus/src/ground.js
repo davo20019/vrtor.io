@@ -145,7 +145,7 @@ void main() {
 }`;
 
 const COMMON = ['viewProjection', 'world', 'sunDir', 'exposure', 'cameraPosition'];
-const LIT = ['shadowMatrix', 'shadowSize', 'shadowOn', 'limbA', 'limbB', 'visitorOn'];
+const LIT = ['shadowMatrix', 'shadowSize', 'shadowOn', 'limbA', 'limbB', 'visitorOn', 'stray'];
 
 /** Loads a stop's ground. `name`: its folder under public/. */
 export async function loadGround(scene, name) {

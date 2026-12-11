@@ -1,8 +1,7 @@
-// The visitor: the suited shadow they throw, the prints they leave, the hop, and the rocks they throw.
+// The visitor: the suited shadow they throw, the prints they leave, and the rocks they throw.
 import { Matrix, Mesh, MeshBuilder, Quaternion, Vector3, VertexData } from '@babylonjs/core';
-import { LIMBS } from './light.js';
-
-export const G = 1.62;
+import { LIMBS, STRAYS } from './light.js';
+import { R, carry, fly, knock } from './physics.js';
 
 /** The shadow's capsules, for a head at `head`, the ground at `floor` under it and a body facing `yaw`. */
 export function createFigure() {
@@ -79,17 +78,19 @@ export function createPrints(scene) {
       last = null;
     },
     step(x, z, yaw, onGround) {
-      if (!ground) return;
+      if (!ground) return null;
+      let trod = null;
       if (last && onGround && Math.hypot(x - last[0], z - last[1]) > 0.55) {
         left = !left;
         const way = Math.atan2(x - last[0], z - last[1]), o = left ? -0.12 : 0.12;
         if (Math.hypot(x - last[0], z - last[1]) < 2) {
-          all.push([x + Math.cos(way) * o, z - Math.sin(way) * o, yaw + (left ? -0.1 : 0.1)]);
+          trod = [x + Math.cos(way) * o, z - Math.sin(way) * o, way];
+          all.push([trod[0], trod[1], yaw + (left ? -0.1 : 0.1)]);
           if (all.length > 2500) all.splice(ground.site.prints.length, 1);
           dirty = true;
         }
         last = [x, z];
-      } else if (!last) last = [x, z];
+      } else if (!last || !onGround) last = [x, z];
       if (dirty || Math.hypot(near.x - x, near.z - z) > 2.5) {
         dirty = false;
         near.set(x, 0, z);
@@ -100,52 +101,77 @@ export function createPrints(scene) {
         mesh.thinInstanceCount = list.length;
         mesh.setEnabled(list.length > 0);
       }
+      return trod;
     },
   };
 }
 
-/** Rocks in flight: one sixth of the Earth's pull, and no air to slow them. */
-export function createRocks(scene, shape) {
-  const rocks = [];
-  let held = null;
+const MOST = 24;
+/** The rocks you pick up and throw (physics.js moves them). `onHit(rock, speed, soil)` hears each knock. */
+export function createRocks(scene, shape, onHit) {
+  const rocks = [], shade = new Float32Array(STRAYS * 4), q = new Quaternion();
+  let held = null, made = 0;
+  // The last few to move have shadows.
+  const recent = (r) => { rocks.splice(rocks.indexOf(r), 1); rocks.push(r); };
   return {
     get held() { return held; },
     rocks,
-    take(material) {
+    /** x, y, z and size of those that throw a shadow on the ground. */
+    get shade() {
+      shade.fill(0);
+      rocks.slice(-STRAYS).forEach((r, i) => shade.set([r.p.x, r.p.y, r.p.z, R], i * 4));
+      return shade;
+    },
+    /** A new one, in the hand at `at`. */
+    take(material, at) {
       const mesh = new Mesh('rock', scene);
-      shape[rocks.length % shape.length].applyToMesh(mesh, false);
+      shape[made++ % shape.length].applyToMesh(mesh, false);
       mesh.material = material;
       mesh.isPickable = false;
       mesh.scaling.set(0.12, 0.095, 0.11);
       mesh.rotationQuaternion = Quaternion.RotationYawPitchRoll(1, 2, 0.5);
-      held = { mesh, v: new Vector3(), spin: new Vector3(), still: false };
+      mesh.position.copyFrom(at);
+      held = { mesh, p: mesh.position, v: new Vector3(), w: new Vector3(), still: true, calm: 0 };
       rocks.push(held);
-      if (rocks.length > 12) rocks.shift().mesh.dispose();
+      if (rocks.length > MOST) rocks.shift().mesh.dispose();
       return held;
     },
-    throw(v) {
+    /** Takes up again one that's lying (or flying) within `reach` of `at`. */
+    again(at, reach) {
+      let best = null, near = reach;
+      for (const r of rocks) {
+        const d = Vector3.Distance(r.p, at);
+        if (r !== held && d < near) { best = r; near = d; }
+      }
+      if (!best || held) return null;
+      held = best;
+      recent(best);
+      best.v.setAll(0);
+      best.w.setAll(0);
+      return best;
+    },
+    /** The one in the hand, moved to `to`; true where something's in its way. */
+    carry(to, height, hard) { return carry(held.p, to, height, hard); },
+    /** Lets go, at v (m/s) and turning w (rad/s). */
+    throw(v, w = null) {
       if (!held) return;
       held.v.copyFrom(v);
-      held.spin.set(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 6 - 3);
-      held.flying = true;
+      if (w) held.w.copyFrom(w);
+      else held.w.set(Math.random() * 4 - 2, Math.random() * 4 - 2, Math.random() * 4 - 2);
+      held.still = false;
+      held.calm = 0;
       held = null;
     },
-    step(dt, height) {
+    step(dt, height, hard) {
       for (const r of rocks) {
-        if (r === held || r.still || !r.flying) continue;
-        r.v.y -= G * dt;
-        const p = r.mesh.position;
-        p.addInPlace(r.v.scale(dt));
-        const l = r.spin.length();
-        if (l > 0.01) r.mesh.rotationQuaternion = Quaternion.RotationAxis(r.spin.scale(1 / l), l * dt).multiply(r.mesh.rotationQuaternion);
-        const floor = height(p.x, p.z) + 0.03;
-        if (p.y < floor) {
-          p.y = floor;
-          // The soil takes most of it: a small bounce, a roll, and it lies where it stops.
-          r.v.y = Math.abs(r.v.y) > 0.4 ? -r.v.y * 0.22 : 0;
-          r.v.x *= 0.5; r.v.z *= 0.5;
-          r.spin.scaleInPlace(0.5);
-          if (r.v.lengthSquared() < 0.01) r.still = true;
+        if (r === held || r.still) continue;
+        fly(r, dt, height, hard, (speed, soil) => onHit?.(r, speed, soil));
+        for (const o of rocks) if (o !== r && o !== held) knock(r, o);
+        const l = r.w.length();
+        if (l > 0.01) {
+          Quaternion.RotationAxisToRef(r.w.scale(1 / l), l * dt, q);
+          q.multiplyToRef(r.mesh.rotationQuaternion, r.mesh.rotationQuaternion);
+          r.mesh.rotationQuaternion.normalize();
         }
       }
     },

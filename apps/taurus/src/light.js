@@ -5,6 +5,8 @@ import { TEXTURE_SPREAD } from '@vrtor/xr-shell';
 
 /** Capsules in the visitor's shadow. */
 export const LIMBS = 9;
+/** Thrown rocks with a shadow. */
+export const STRAYS = 4;
 
 Effect.IncludesShadersStore.lunarLight = `
 precision highp float;
@@ -59,11 +61,12 @@ Effect.IncludesShadersStore.lunarVisitor = `
 uniform vec4 limbA[${LIMBS}];
 uniform vec4 limbB[${LIMBS}];
 uniform float visitorOn;
+uniform vec4 stray[${STRAYS}];
 // What you hold isn't shaded by the hand that holds it.
 #ifndef VISITOR_NEAR
 #define VISITOR_NEAR 0.0
 #endif
-float visitor(vec3 p) {
+float body(vec3 p) {
   if (visitorOn < 0.5) return 1.0;
   vec3 mid = limbA[0].xyz;
   vec3 w = mid - p;
@@ -81,6 +84,17 @@ float visitor(vec3 p) {
     float far = length(r + sunDir * t - d2 * u);
     float soft = 0.004 + 0.0047 * t;
     if (t > VISITOR_NEAR) open = min(open, smoothstep(limbA[k].w - soft, limbA[k].w + soft, far));
+  }
+  return open;
+}
+float visitor(vec3 p) {
+  float open = body(p);
+  for (int k = 0; k < ${STRAYS}; k++) {
+    vec3 r = stray[k].xyz - p;
+    float t = dot(r, sunDir);
+    if (t < 0.01 || stray[k].w == 0.0) continue;
+    float soft = 0.004 + 0.0047 * t;
+    open = min(open, smoothstep(stray[k].w - soft, stray[k].w + soft, length(r - sunDir * t)));
   }
   return open;
 }

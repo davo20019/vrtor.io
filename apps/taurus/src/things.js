@@ -2,6 +2,7 @@
 // Sun alone and by what the ground throws back. Models are made by assets-src/taurus (lm.py, props.py).
 import { Constants, DynamicTexture, Effect, FreeCamera, Camera, Matrix, Mesh, Quaternion, RenderTargetTexture, ShaderMaterial, Texture, Vector3, VertexData, Color4 } from '@babylonjs/core';
 import './light.js';
+import { createHard } from './physics.js';
 
 const BASE = import.meta.env.BASE_URL;
 const DEG = Math.PI / 180;
@@ -273,13 +274,13 @@ function flagCloth() {
 /** Everything standing at one stop. `ground`: loadGround's. */
 export async function loadThings(scene, ground, { objects, shadow: extent }) {
   const { site, height, name } = ground;
-  const materials = [], meshes = [], casters = [], solids = [];
+  const materials = [], meshes = [], casters = [], solids = [], parts = [], balls = [];
   const rockTex = new Texture(`${BASE}rock.webp`, scene, { invertY: false });
   rockTex.anisotropicFilteringLevel = 8;
   function material(kind, defines, samplers = {}) {
     const m = new ShaderMaterial(`${name}-${kind}`, scene, { vertex: 'thing', fragment: 'thing' }, {
       attributes: ['position', 'normal', 'color', 'uv'],
-      uniforms: ['viewProjection', 'world', 'sunDir', 'exposure', 'cameraPosition', 'shadowMatrix', 'shadowSize', 'shadowOn', 'limbA', 'limbB', 'visitorOn'],
+      uniforms: ['viewProjection', 'world', 'sunDir', 'exposure', 'cameraPosition', 'shadowMatrix', 'shadowSize', 'shadowOn', 'limbA', 'limbB', 'visitorOn', 'stray'],
       samplers: ['shadowMap', ...Object.keys(samplers)],
       defines: defines.map((d) => `#define ${d}`),
     });
@@ -305,6 +306,8 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
     m.freezeWorldMatrix();
     meshes.push(m);
     if (cast) casters.push(m);
+    // What rocks can hit, if one could be thrown that far.
+    if (cast && Math.hypot(x, z) < 130) parts.push({ positions: data.positions, indices: data.indices, world: m.getWorldMatrix().m, stone: mat === rock });
     return m;
   }
   await Promise.all(objects.map(async (o) => {
@@ -351,6 +354,8 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
     }
     put(data, o.model, o.rock ? rock : made, { ...o, turn, y: y + (o.lift ?? 0) });
     if (o.round) solids.push([o.x, o.z, o.round]);
+    // Its feet, where they stand out past the rest.
+    for (const [dx, dz] of o.legs ?? []) if (o.round) solids.push([o.x + dx, o.z + dz, 0.5]);
   }));
 
   // ---- the stones strewn about: their shadows are baked into the ground
@@ -360,6 +365,7 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
     const rng = (i, k) => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
     site.stones.forEach(([e, n, d], i) => {
       const look = near(e, n, d);
+      if (d > 0.1) balls.push([e, height(e, n) + d * 0.12, n, d * 0.43]);
       if (look < 0.0075 && d < 0.2) return;
       const lod = look > 0.2 && d > 0.3 ? 'a' : look > 0.04 ? 'b' : 'c';
       (sizes[lod][i % 6] ??= []).push([e, n, d, i]);
@@ -416,16 +422,17 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
     scene.customRenderTargets.push(map);
   });
   const matrix = cam.getViewMatrix(true).multiply(cam.getProjectionMatrix(true));
-  for (const m of [...materials, ...ground.materials]) {
-    if (m.name.includes('-far')) continue;
+  /** Gives a material this place's shadows. */
+  function shade(m) {
     m.setTexture('shadowMap', map);
     m.setMatrix('shadowMatrix', matrix);
     m.setVector2('shadowSize', { x: size[0], y: size[1] });
     m.setFloat('shadowOn', 1);
   }
+  for (const m of [...materials, ...ground.materials]) if (!m.name.includes('-far')) shade(m);
 
   return {
-    meshes, materials, solids, rock, pebble, map, cam,
+    meshes, materials, solids, rock, pebble, map, cam, shade, hard: createHard(parts, balls),
     add(mesh) { meshes.push(mesh); },
     setEnabled(on) { for (const m of meshes) m.setEnabled(on); },
     dispose() {
