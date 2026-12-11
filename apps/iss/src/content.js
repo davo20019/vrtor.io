@@ -27,15 +27,15 @@ export const STOPS = [
     fact: 'It bends at seven joints, as your arm does. It couldn\'t hold up its own weight on Earth.',
   },
   {
-    name: 'The truss', t: 2700, at: [10, 5.5, 4], look: [26, 0.5, 0],
+    name: 'The truss', t: 1250, at: [10, 5.5, 4], look: [26, 0.5, 0],
     title: 'The backbone',
     body: 'The truss runs 109 m (358 ft) from tip to tip, about a football field with its end zones. It carries the solar arrays, the radiators that shed the station\'s heat as infrared, and the rails of a little train that carries the arm.',
     fact: 'It went up in eleven pieces between 2000 and 2009.',
   },
   {
-    name: 'Solar arrays', t: 2760, at: [38, 4.5, 10.5], look: [38, 0, 22],
+    name: 'Solar arrays', t: 1900, at: [30.6, 12.2, -3.5], look: [33.5, 0.4, -24],
     title: 'Wings of glass',
-    body: 'Each of the eight big wings is 34 m (112 ft) long, longer than an airliner\'s wing, and thin enough to have flown up folded in a box. The smaller, newer arrays in front of some of them were unrolled like carpets.',
+    body: 'Each of the eight big wings is 34 m (112 ft) long, longer than an airliner\'s wing, and thin enough to have flown up folded in a box. The smaller, newer arrays in front of some of them were unrolled like carpets. They all turn to follow the Sun, once round every lap.',
     fact: 'Work out here waits until the panels are safe: they make electricity whenever the Sun is on them, and it can\'t be switched off.',
   },
   {

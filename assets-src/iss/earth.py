@@ -12,7 +12,7 @@ WORK, OUT = sys.argv[1:3]
 os.makedirs(WORK + '/t', exist_ok=True); os.makedirs(OUT, exist_ok=True)
 DAY = '2026-09-18'
 U0, LON0 = np.radians(-115), np.radians(-25) + 7.2921159e-5 * np.radians(115) / N   # t = 0; the rising node comes at 25 W
-LAYERS = {'day': (f'VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/{DAY}/250m', 'jpg'), 'night': ('VIIRS_Black_Marble/default/2016-01-01/500m', 'png')}
+LAYERS = {'sea': ('MODIS_Water_Mask/default/250m', 'png'), 'day': (f'VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/{DAY}/250m', 'jpg'), 'night': ('VIIRS_Black_Marble/default/2016-01-01/500m', 'png')}
 
 def tile(layer, z, r, c):
     path, ext = LAYERS[layer]
@@ -104,7 +104,23 @@ def strip(kind, layer, z, km, across, u_from, u_to, flags):
         print(kind, i + 1, 'of', n, flush=True)
 strip('day', 'day', 7, 614, 2, -108, 112, ['-q', '200'])
 strip('night', 'night', 6, 1228, 1, 92, 248, ['-q', '160'])
-json.dump(dict(u0=float(U0), lon0=float(LON0), tiles=rows), open(f'{OUT}/earth.json', 'w'), separators=(',', ':'))
+def storms():
+    """Where the night side has great bright clouds in the day's picture, within sight of the track: some get lightning."""
+    H = 256
+    lat, lon = np.meshgrid(90 - (np.arange(H) + 0.5) * 180 / H, -180 + (np.arange(2 * H) + 0.5) * 360 / (2 * H), indexing='ij')
+    white = np.asarray(Image.fromarray(sample('day', 2, lat, lon).min(-1).astype(np.uint8)).resize((2 * H, H)), float)
+    cl, sl, co, so = np.cos(np.radians(lat)), np.sin(np.radians(lat)), np.cos(np.radians(lon)), np.sin(np.radians(lon))
+    places = np.stack([cl * co, cl * so, sl], -1)
+    u = np.radians(np.arange(100, 262, 1.5))
+    track, _ = frame((u - U0) / N, U0, LON0)
+    snow = (lon > 72) & (lon < 104) & (lat > 26)
+    ok = (white > 165) & ~snow & (np.abs(lat) < 38) & ((places @ track.T).max(-1) > np.cos(np.radians(13)))
+    found = places[ok]; order = np.argsort(-white[ok]); keep = []
+    for i in order:
+        if all(found[i] @ k < np.cos(np.radians(1.6)) for k in keep): keep.append(found[i])
+        if len(keep) == 60: break
+    return [[round(float(x), 4) for x in k] for k in keep]
+json.dump(dict(u0=float(U0), lon0=float(LON0), tiles=rows, storms=storms()), open(f'{OUT}/earth.json', 'w'), separators=(',', ':'))
 
 if what == 'all':
     H = 4096
@@ -121,3 +137,12 @@ if what == 'all':
         if layer == 'night':
             img = img.resize((4096, 2048), Image.LANCZOS)
         ktx(img, name, '-q', q)
+
+if what in ('all', 'sea'):
+    # Where there is sea (NASA's MODIS water mask), for the Sun's glint on it.
+    H = 2048
+    lat, lon = np.meshgrid(90 - (np.arange(H) + 0.5) * 180 / H, -180 + (np.arange(2 * H) + 0.5) * 360 / (2 * H), indexing='ij')
+    im = np.concatenate([sample('sea', 4, lat[k:k + 256], lon[k:k + 256]) for k in range(0, H, 256)])
+    print('sea', [np.percentile(im[..., k], (5, 30, 60, 95)) for k in range(3)], im[H // 2, 600], im[int(H * 0.36), int(2 * H * 0.53)])
+    sea = im[..., 2] > im[..., 0] + 8
+    Image.fromarray((sea * 255).astype(np.uint8)).resize((H, H // 2), Image.BOX).quantize(16).save(f'{OUT}/sea.png', optimize=True)

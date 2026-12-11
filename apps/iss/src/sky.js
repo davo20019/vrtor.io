@@ -16,6 +16,8 @@ KhronosTextureContainer2.URLConfig = {
 };
 /** A kilometre is drawn as a metre: the ground 420 m down is far enough that both eyes agree on it. */
 const FAR = 6000;
+/** How fast the ground goes by below (km/s). */
+const KMS = 7.03;
 const mat3 = (rows) => new Float32Array([rows[0][0], rows[1][0], rows[2][0], rows[0][1], rows[1][1], rows[2][1], rows[0][2], rows[1][2], rows[2][2]]);
 const transpose = (m) => [0, 1, 2].map((i) => [m[0][i], m[1][i], m[2][i]]);
 
@@ -29,11 +31,14 @@ uniform mat4 viewProjection;
 uniform mat3 toStation;
 uniform mat3 toEarth;
 uniform vec3 sun;
+uniform vec2 span;
+uniform float since;
 varying vec3 vUp;
 varying vec3 vEarth;
 varying vec3 vAdds;
 varying vec3 vLets;
 varying vec2 vUv;
+varying vec4 vShift;
 #define STEPS 10
 ${AIR}
 void main() {
@@ -44,6 +49,16 @@ void main() {
   air(vec3(0.0, ${R.toFixed(1)}, 0.0), at / far, sun, far, vAdds, vLets);
   vUp = up;
   vUv = uv;
+  ${tile ? `// How far off, across the picture, the top of a tall cloud is seen (9 km up, and carried by the wind since or until it
+  // is straight below); and how far off the cloud is that the Sun shines through to get here.
+  vec3 right = normalize(vec3(1.0, 0.0, 0.0) - up * up.x), ahead = cross(right, up);
+  vec3 eye = -at / far, east = toStation * normalize(cross(vec3(0.0, 0.0, 1.0), position));
+  float wind = mix(-0.007, 0.018, smoothstep(0.25, 0.65, abs(position.z)));
+  vec3 seen = (eye - up * dot(eye, up)) / max(dot(eye, up), 0.05), lit = (sun - up * dot(sun, up)) / max(dot(sun, up), 0.12);
+  seen *= 8.0 * min(1.0, 2.0 / max(length(seen), 1e-3));
+  seen -= east * wind * since;
+  lit *= 6.0 * min(1.0, 4.0 / max(length(lit), 1e-3));
+  vShift = vec4(dot(seen, right) / span.x, -dot(seen, ahead) / span.y, dot(lit, right) / span.x, -dot(lit, ahead) / span.y);` : 'vShift = vec4(0.0);'}
   gl_Position = viewProjection * (world * vec4(at, 1.0));
 }`;
 const GROUND_FRAGMENT = (tile) => `
@@ -53,14 +68,18 @@ varying vec3 vEarth;
 varying vec3 vAdds;
 varying vec3 vLets;
 varying vec2 vUv;
+varying vec4 vShift;
+uniform vec4 flash[3];
 uniform sampler2D dayMap;
 uniform sampler2D nightMap;
+uniform sampler2D seaMap;
 ${tile ? 'uniform sampler2D tileMap;\nuniform float night;\nuniform float alpha;\nuniform vec4 feather;' : ''}
 uniform vec3 sun;
 uniform float exposure;
 #define STEPS 2
 ${AIR}
 ${TONE}
+float whiteness(vec3 c) { return smoothstep(0.32, 0.72, min(c.r, min(c.g, c.b))); }
 void main() {
   vec3 up = normalize(vUp);
   ${tile ? `if (up.y < ${Math.cos(EDGE).toFixed(6)}) discard;` : ''}
@@ -70,7 +89,7 @@ void main() {
   vec2 uv = vec2(fwidth(ua) <= fwidth(ub) + 1e-4 ? ua : ub, 0.5 - asin(clamp(e.z, -1.0, 1.0)) / 3.14159265);
   vec3 day = texture2D(dayMap, uv).rgb;
   vec3 lights = texture2D(nightMap, uv).rgb;
-  ${tile ? 'vec3 sharp = texture2D(tileMap, vUv).rgb;\n  if (night > 0.5) lights = sharp; else day = sharp;' : ''}
+  ${tile ? 'float shadow = 0.0;\n  if (night > 0.5) lights = texture2D(tileMap, vUv).rgb;\n  else {\n    vec3 soft = texture2DLodEXT(tileMap, vUv, 5.0).rgb;\n    vec2 near = min(vUv, 1.0 - vUv);\n    float k = smoothstep(0.0, 0.09, min(near.x, near.y));\n    vec2 at = vUv + vShift.xy * k * whiteness(soft);\n    day = texture2D(tileMap, at).rgb;\n    shadow = k * max(0.0, whiteness(texture2D(tileMap, at + vShift.zw, 1.5).rgb) - whiteness(day));\n  }' : 'float shadow = 0.0;'}
   float low = min(day.r, min(day.g, day.b));
   float cloud = smoothstep(0.32, 0.72, low);
   vec3 albedo = pow(day, vec3(2.35)) * 0.86;
@@ -83,14 +102,20 @@ void main() {
   vec3 skylight = vec3(0.05, 0.075, 0.12) * smoothstep(-0.12, 0.3, mu);
   // The Sun on the sea.
   vec3 toEye = normalize(vec3(0.0, ${R.toFixed(1)}, 0.0) - up * ${RE.toFixed(1)});
-  float sea = smoothstep(0.02, 0.10, day.b - day.r) * (1.0 - smoothstep(0.10, 0.34, day.r)) * (1.0 - smoothstep(0.0, 0.05, day.g - day.b));
-  float spec = pow(max(dot(normalize(toEye + sun), up), 0.0), 260.0);
+  float sea = texture2D(seaMap, uv).r * (1.0 - smoothstep(0.25, 0.62, low));
+  float spec = pow(max(dot(normalize(toEye + sun), up), 0.0), 150.0);
   float fres = 0.03 + 0.97 * pow(1.0 - max(dot(toEye, up), 0.0), 5.0);
-  vec3 c = albedo * (sunlight + skylight) + sunAt(0.5, mu) * sea * spec * fres * 16.0 * step(0.0, mu);
+  sunlight *= 1.0 - 0.55 * shadow;
+  vec3 c = albedo * (sunlight + skylight) + sunAt(0.5, mu) * sea * spec * fres * 4.5 * step(0.0, mu);
   // The cities, dim through cloud; and everything by a little starlight.
   float dark = 1.0 - smoothstep(-0.20, -0.06, mu);
   lights = pow(lights, vec3(1.7)) * vec3(1.15, 0.92, 0.66);
   c += dark * (lights * (1.0 - 0.8 * cloud) * 0.17 + day * day * vec3(0.0014, 0.0018, 0.0028));
+  // Lightning, lighting its cloud from inside.
+  if (dark > 0.0) for (int i = 0; i < 3; i++) {
+    vec3 d = e - flash[i].xyz;
+    c += flash[i].w * dark * (0.15 + 0.85 * cloud) * vec3(0.78, 0.86, 1.0) * exp(-dot(d, d) * 180000.0);
+  }
   c = c * lets + vAdds;
   ${tile ? `vec2 edge = smoothstep(vec2(0.0), vec2(0.10), vUv) * mix(vec2(1.0), vec2(1.0), vUv);
   float a = alpha;
@@ -313,7 +338,7 @@ export function createSky(scene) {
   const glare = use(square('glare'), glareMat, 100000, 1);
 
   // The ground you can see: rings round the point below, closer together towards the edge.
-  const groundMat = shader('ground', 'ground', 'ground', ['toEarth', 'sun', 'exposure'], ['dayMap', 'nightMap', 'sunTable']);
+  const groundMat = shader('ground', 'ground', 'ground', ['toEarth', 'sun', 'exposure', 'flash'], ['dayMap', 'nightMap', 'seaMap', 'sunTable']);
   {
     const rows = 84, cols = 193, p = [];
     for (let i = 0; i < rows; i++) {
@@ -357,11 +382,13 @@ export function createSky(scene) {
       p.push(...ground(def.s0 + (1 - t) * (def.s1 - def.s0), def.a0 + x * (def.a1 - def.a0), up));
       uv.push(x, t);
     }
-    const mat = shader('tile', 'groundTile', 'groundTile', ['toStation', 'toEarth', 'sun', 'exposure', 'alpha', 'night', 'feather'], ['dayMap', 'nightMap', 'tileMap', 'sunTable']);
+    const mat = shader('tile', 'groundTile', 'groundTile', ['toStation', 'toEarth', 'sun', 'exposure', 'alpha', 'night', 'feather', 'span', 'since', 'flash'], ['dayMap', 'nightMap', 'seaMap', 'tileMap', 'sunTable']);
     mat.setFloat('night', def.kind === 'night' ? 1 : 0);
+    mat.setVector2('span', { x: (def.a1 - def.a0) * RE, y: (def.s1 - def.s0) * KMS });
     mat.setVector4('feather', { x: def.left, y: def.right, z: def.first, w: def.last });
     mat.setTexture('dayMap', maps[0]);
     mat.setTexture('nightMap', maps[1]);
+    mat.setTexture('seaMap', maps[2]);
     const mesh = use(made(`tile-${def.name}`, p, grid(n, n), uv), mat, def.kind === 'night' ? 13 : 12);
     const tile = { mesh, mat, alpha: 0, tex: null, gone: false };
     mesh.setEnabled(false);
@@ -396,7 +423,36 @@ export function createSky(scene) {
       if (!tile?.tex) continue;
       tile.alpha = Math.min(1, tile.alpha + dt * 1.2);
       tile.mat.setFloat('alpha', tile.alpha);
+      tile.mat.setFloat('since', -off);
     }
+  }
+
+  // ---- lightning: storms where the day's picture has great bright clouds, on the dark side; each flickers now and then
+  let storms = [];
+  const flashes = [0, 1, 2].map(() => ({ at: null, left: 0.5, strokes: 0, power: 0 })), flashed = new Float32Array(12);
+  function thunder(o, dt) {
+    const above = o.axes[1], sun = [0, 1, 2].map((k) => o.axes[0][k] * o.sun[0] + o.axes[1][k] * o.sun[1] + o.axes[2][k] * o.sun[2]);
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let seen = null;
+    flashes.forEach((f, i) => {
+      f.left -= dt;
+      f.power *= Math.exp(-dt * 16);
+      if (f.left <= 0) {
+        if (f.strokes > 0) {
+          f.strokes--;
+          f.power = 0.25 + Math.random() * 0.9;
+          f.left = f.strokes ? 0.04 + Math.random() * 0.13 : 0.5 + Math.random() * Math.random() * 6;
+        } else {
+          seen ??= storms.filter((s) => dot(s, above) > 0.955 && dot(s, sun) < -0.16);
+          const s = seen.length ? seen[Math.floor(Math.random() * seen.length)] : null;
+          f.at = s && s.map((x) => x + (Math.random() - 0.5) * 0.012);
+          f.strokes = s ? 1 + Math.floor(Math.random() * 4) : 0;
+          f.left = s ? 0 : 1;
+        }
+      }
+      if (f.at) flashed.set(f.at, i * 4);
+      flashed[i * 4 + 3] = f.at ? f.power * 0.35 : 0;
+    });
   }
 
   let maps = [];
@@ -404,11 +460,12 @@ export function createSky(scene) {
     root,
     async load(upAt) {
       up = upAt;
-      const [day, night, sky, buf, earth] = await Promise.all([
-        texture('earth/day.ktx2', { wrap: true }), texture('earth/night.ktx2', { wrap: true }), texture('maps/sky.jpg', { wrap: true }),
+      const [day, night, sea, sky, buf, earth] = await Promise.all([
+        texture('earth/day.ktx2', { wrap: true }), texture('earth/night.ktx2', { wrap: true }), texture('earth/sea.png', { wrap: true }), texture('maps/sky.jpg', { wrap: true }),
         fetch(`${BASE}maps/stars.bin`).then((r) => r.arrayBuffer()), fetch(`${BASE}earth/earth.json`).then((r) => r.json()),
       ]);
-      maps = [day, night];
+      maps = [day, night, sea];
+      groundMat.setTexture('seaMap', sea);
       groundMat.setTexture('dayMap', day);
       groundMat.setTexture('nightMap', night);
       milkyMat.setTexture('map', sky);
@@ -431,8 +488,10 @@ export function createSky(scene) {
         for (const x of of) Object.assign(x, { left: x.a0 <= -across + 1e-4 ? 1 : 0, right: x.a1 >= across - 1e-4 ? 1 : 0, first: x.s0 <= first + 0.1 ? 1 : 0, last: x.s1 >= last - 0.1 ? 1 : 0 });
       }
       plan = earth.tiles;
+      storms = earth.storms ?? [];
     },
     get tiles() { return tiles.size; },
+    get lightning() { return Math.max(flashed[3], flashed[7], flashed[11]); },
     /** `o`: orbit(t); `shows`: how much of the Sun your eye can see past the station, 0 to 1; `exposure`; `night`: 0 to 1, how far your eyes have opened to the dark. */
     update(o, { dt, head, turn, exposure, night, shows, points, lap }) {
       root.position.copyFrom(head);
@@ -442,8 +501,11 @@ export function createSky(scene) {
       groundMat.setMatrix3x3('toEarth', toEarth);
       for (const m of [groundMat, limbMat]) { m.setVector3('sun', sun); m.setFloat('exposure', exposure); }
       stream(o.t, lap, dt);
+      thunder(o, dt);
+      groundMat.setArray4('flash', flashed);
       for (const { mat } of tiles.values()) {
         mat.setMatrix3x3('toStation', toStation);
+        mat.setArray4('flash', flashed);
         mat.setVector3('sun', sun);
         mat.setFloat('exposure', exposure);
       }

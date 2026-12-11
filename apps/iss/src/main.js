@@ -1,8 +1,9 @@
-import { Color3, Color4, Engine, FreeCamera, Mesh, MeshBuilder, Quaternion, Scene, StandardMaterial, Vector3 } from '@babylonjs/core';
+import { Color4, Engine, FreeCamera, Mesh, MeshBuilder, Quaternion, Scene, StandardMaterial, Vector3 } from '@babylonjs/core';
 import { act, createStage } from '@vrtor/stage';
 import './style.css';
 import { STOPS } from './content.js';
 import { createGloves } from './gloves.js';
+import { createBareHands, createPinchFlying } from './hands.js';
 import { createMover } from './move.js';
 import { sunThrough } from './air.js';
 import { ALT, LAP, orbit, untilSun } from './orbit.js';
@@ -53,6 +54,7 @@ async function go(i) {
     state.t = stop.t;
     state.rate = 1;
     state.jumped = true;
+    station.parts.aim(v3(orbit(stop.t).sun), 0, true, orbit(stop.t).sun[1] > -0.345);
     stand(stop);
   };
   try {
@@ -129,17 +131,19 @@ for (const b of document.querySelectorAll('[data-jet]')) {
 
 // ---------------------------------------------------------------- words and buttons
 const HOW = {
-  xr: 'Reach for a handrail and squeeze the grip to hold it, then pull yourself along. Let go while you move and you drift. Left stick: the jetpack. Right stick: turn, rise and sink. With bare hands, make a fist.',
+  xr: 'Reach for a handrail and squeeze the grip to hold it, then pull yourself along. Let go while you move and you drift. Left stick: the jetpack. Right stick: turn, rise and sink.',
+  bare: 'Reach for a handrail and make a fist to hold it, then pull yourself along. Open your hand while you move and you drift. To fly, point away from this card, pinch finger and thumb, and push that hand the way you want to go. Pinch with both, and turn them, to turn.',
   flat: 'Drag to look round. W, A, S, D or the arrow keys fly the jetpack; E and Q go up and down.',
   touch: 'Drag to look round. Close this card for the jetpack\'s buttons.',
 };
+const handsOnly = () => rig.xr.input.controllers.some((c) => c.inputSource.hand);
 const touch = matchMedia('(pointer: coarse)').matches;
 function content() {
   const stop = STOPS[state.step];
   return {
     kicker: `${state.step + 1} of ${STOPS.length} · ${stop.name}`,
     title: stop.title,
-    body: stop.how ? `${stop.body} ${inXr() ? HOW.xr : ''}`.trim() : stop.body,
+    body: stop.how ? `${stop.body} ${inXr() ? (handsOnly() ? HOW.bare : HOW.xr) : ''}`.trim() : stop.body,
     fact: stop.how && !inXr() ? HOW[touch ? 'touch' : 'flat'] : stop.fact,
     actions: [
       ...(state.step > 0 ? [act('Back', () => go(state.step - 1))] : []),
@@ -169,7 +173,7 @@ const stage = createStage({
   bar: () => [...(stage.isOpen ? [] : [act('Tour', () => stage.show(), { primary: true })]), ...controls()],
   tools: controls,
   hint: () => (stage.isOpen || touch ? '' : 'Drag to look · WASD to fly · E, Q up and down'),
-  xr: { floorMeshes: [], walk: false, near: false, handColors: { base: new Color3(0.82, 0.81, 0.78), fresnel: new Color3(0.4, 0.4, 0.42), fingerColor: new Color3(0.7, 0.7, 0.7), tipFresnel: new Color3(0.4, 0.4, 0.4) } },
+  xr: { floorMeshes: [], walk: false, near: false, ownHands: true },
   clip: { minZ: 0.05, maxZ: 12000 },
   onEnter: () => { arriving = 5; sound.start(); },
   onExit: () => {
@@ -185,24 +189,17 @@ let arriving = 0;
 // ---------------------------------------------------------------- in the headset: hands, and the sticks
 const hold = { left: null, right: null };
 const palms = { left: null, right: null };
-let turned = false;
+let turned = false, wasBare = false;
 const stickOf = (mc) => mc?.getComponent('xr-standard-thumbstick')?.axes ?? { x: 0, y: 0 };
 const pulse = (source, k, ms) => source?.motionController?.pulse?.(k, ms)?.catch?.(() => undefined);
-function fist(source) {
-  const hands = rig.xr.baseExperience.featuresManager.getEnabledFeature('xr-hand-tracking');
-  const hand = source.inputSource.hand && hands?.getHandByControllerId(source.uniqueId);
-  if (!hand) return null;
-  const at = (j) => hand.getJointMesh(j).absolutePosition ?? hand.getJointMesh(j).position;
-  const wrist = at('wrist'), palm = at('middle-finger-metacarpal'), knuckle = at('middle-finger-phalanx-proximal');
-  if (Vector3.Distance(wrist, at('middle-finger-tip')) < 0.02) return null;
-  const size = Math.max(0.05, Vector3.Distance(wrist, knuckle));
-  const curl = ['middle-finger-tip', 'ring-finger-tip', 'pinky-finger-tip'].reduce((s, j) => s + Vector3.Distance(wrist, at(j)), 0) / 3 / size;
-  const squeezed = clamp((1.65 - curl) / 0.45, 0, 1);
-  return { pos: Vector3.Lerp(palm, knuckle, 0.6), closed: squeezed };
-}
+const bare = createBareHands(), pinchFlying = createPinchFlying();
 function xrFrame(r, dt) {
   rig = r;
   if (!mover) return;
+  if (handsOnly() !== wasBare) {
+    wasBare = handsOnly();
+    stage.render();
+  }
   if (arriving > 0 && --arriving === 0) {
     rig.xr.teleportation?.detach?.();
     stand(STOPS[state.step]);
@@ -210,42 +207,54 @@ function xrFrame(r, dt) {
   const at = rig.camera.globalPosition;
   palms.left = palms.right = null;
   let push = null, spin = 0, rise = 0;
-  const seen = { left: false, right: false };
+  // Someone with one hand pushes and turns with the same stick.
+  const one = rig.comfort?.oneHand?.() ?? null;
+  const tracked = rig.xr.baseExperience.featuresManager.getEnabledFeature('xr-hand-tracking');
+  const using = { left: null, right: null }, pinches = { left: null, right: null };
   for (const source of rig.xr.input.controllers) {
     const side = source.inputSource.handedness;
-    if (side !== 'left' && side !== 'right') continue;
-    const mc = source.motionController;
-    const bare = source.inputSource.hand ? fist(source) : null;
-    const grip = source.grip ?? source.pointer;
-    let pos, closed;
-    if (source.inputSource.hand) {
-      if (!bare) continue;
-      pos = bare.pos;
-      closed = bare.closed;
+    if (side === 'left' || side === 'right') using[side] = source;
+  }
+  for (const side of ['left', 'right']) {
+    const source = using[side], mc = source?.motionController;
+    let pos = null, closed = 0;
+    if (!source || source.inputSource.hand) {
+      const h = bare.read(side, source ? tracked?.getHandByControllerId(source.uniqueId) : null, dt);
+      if (h) {
+        pos = h.at;
+        closed = h.closed;
+        if (h.pinched) pinches[side] = h.pinch;
+        gloves?.wear(side, { at: h.wrist, q: h.q }, Math.max(closed, hold[side]?.what ? 1 : 0), dt);
+      } else gloves?.wear(side, null);
     } else {
+      const grip = source.grip ?? source.pointer;
       pos = grip.getAbsolutePosition().clone();
       closed = mc?.getComponent('xr-standard-squeeze')?.value ?? 0;
       if (mc?.rootMesh) mc.rootMesh.setEnabled(false);
-      gloves?.wear(side, grip, source.pointer, Math.max(closed, hold[side] ? 1 : 0), dt);
-      seen[side] = true;
+      gloves?.wear(side, { grip, pointer: source.pointer }, Math.max(closed, hold[side] ? 1 : 0), dt);
       const s = stickOf(mc);
-      if (side === 'left' && Math.hypot(s.x, s.y) > 0.15) {
+      if (side === (one ?? 'left') && Math.hypot(one ? 0 : s.x, s.y) > 0.15) {
         const f = rig.camera.getDirection(Vector3.Forward()), x = rig.camera.getDirection(Vector3.Right());
-        push = f.scale(-s.y).add(x.scale(s.x));
+        push = f.scale(-s.y).add(x.scale(one ? 0 : s.x));
       }
-      if (side === 'right') {
+      if (side === (one ?? 'right')) {
         if (Math.abs(s.x) > 0.7 && Math.abs(s.x) > Math.abs(s.y)) {
-          if (!turned) spin = Math.sign(s.x);
+          if (!turned) spin = Math.sign(s.x) * 30 * DEG;
           turned = true;
         } else if (Math.abs(s.x) < 0.3) turned = false;
-        if (Math.abs(s.y) > 0.2 && Math.abs(s.y) > Math.abs(s.x)) rise = -s.y;
+        if (!one && Math.abs(s.y) > 0.2 && Math.abs(s.y) > Math.abs(s.x)) rise = -s.y;
       }
     }
     palms[side] = pos;
+    if (!pos) {
+      if (hold[side]) mover.release(side);
+      hold[side] = null;
+      continue;
+    }
     const was = hold[side];
     if (!was && closed > 0.6) {
       const what = mover.grab(side, pos);
-      hold[side] = what ? { what } : { what: null };
+      hold[side] = { what };
       if (what) {
         sound.grab();
         pulse(source, 0.6, 45);
@@ -260,15 +269,11 @@ function xrFrame(r, dt) {
       near[side] = can;
     }
   }
-  for (const side of ['left', 'right']) {
-    if (!seen[side]) gloves?.wear(side, null);
-    if (!palms[side] && hold[side]) {
-      mover.release(side);
-      hold[side] = null;
-    }
-  }
+  const flown = pinchFlying.step(pinches, (side) => !hold[side] && !near[side] && !rig.xr.pointerSelection?.getMeshUnderPointer(using[side]?.uniqueId));
+  if (flown.push) push = (push ?? new Vector3()).add(flown.push);
   if (rise) push = (push ?? new Vector3()).add(new Vector3(0, rise, 0));
-  if (spin) mover.spin(Vector3.Up(), spin * 30 * DEG);
+  spin += flown.spin;
+  if (spin) mover.spin(Vector3.Up(), spin);
   step(dt, at, palms, push);
 }
 const near = { left: false, right: false };
@@ -346,6 +351,8 @@ scene.onBeforeRenderObservable.add(() => {
   const dt = Math.min(0.1, engine.getDeltaTime() / 1000);
   state.t = (state.t + state.rate * dt) % LAP;
   o = orbit(state.t);
+  sunS.set(...o.sun);
+  station.parts?.aim(sunS, state.rate * dt, state.jumped, inDay());
   const cam = scene.activeCamera ?? camera;
   if (!inXr()) {
     const tall = engine.getRenderHeight() > engine.getRenderWidth();
@@ -370,7 +377,6 @@ scene.onBeforeRenderObservable.add(() => {
   station.root.computeWorldMatrix(true);
   const eye = mover.toStation(head);
 
-  sunS.set(...o.sun);
   sunS.applyRotationQuaternionToRef(mover.turn, sunR);
   downR.set(0, -1, 0).applyRotationQuaternionInPlace(mover.turn);
   // How much of the Sun you can see past the station: looked up a few times a second, eased.
@@ -422,11 +428,12 @@ async function load() {
   await Promise.all([
     sky.load((s) => orbit(s).axes[1]),
     station.load((text) => stage.progress(text)),
-    loadSolid().then((s) => { solid = s; }),
+    loadSolid(() => station.parts).then((s) => { solid = s; }),
     createGloves(scene, `${import.meta.env.BASE_URL}models/glove.glb`).then((g) => { gloves = g; }).catch((err) => console.warn('[iss] no gloves', err)),
   ]);
-  mover = createMover(solid, await rails);
+  mover = createMover(solid, await rails, station.parts);
   mover.step(0, { at: camera.globalPosition, positions: {}, thrust: null });
+  station.parts.aim(v3(o.sun), 0, true, true);
   stand(STOPS[0]);
   state.seen = true;
 }
@@ -438,7 +445,7 @@ stage.start(load()).then(() => {
 
 if (import.meta.env.DEV) {
   window.__iss = {
-    state, view, scene, engine, station, sky, STOPS, camera, sound,
+    state, view, scene, engine, station, sky, STOPS, camera, sound, sunS, bareHands: bare, pinchFlying, get rig() { return rig; },
     get mover() { return mover; }, get gloves() { return gloves; }, get exposure() { return exposure; }, get solid() { return solid; },
     go,
     /** Stands at `at` looking to `look` (station axes), `t` seconds into the lap. */
@@ -447,6 +454,7 @@ if (import.meta.env.DEV) {
       state.rate = rate;
       state.jumped = true;
       stage.close();
+      station.parts.aim(v3(orbit(state.t).sun), 0, true, orbit(state.t).sun[1] > -0.345);
       stand({ at, look });
     },
     bare() { for (const s of ['.card', '.bar', '.flight', '.top']) $(s).style.display = 'none'; },

@@ -17,11 +17,39 @@ d = np.load(out + '/raw.npz'); info = json.load(open(out + '/raw.json'))
 P = d['P'].reshape(-1, 3, 3).astype(np.float64); N = d['N'].reshape(-1, 3, 3).copy(); U = d['U'].reshape(-1, 3, 2).astype(np.float64); M = d['M']; O = d['O']
 objs, mats = info['objects'], info['materials']
 
+# ---- what turns: the outer trusses about x (SARJ), each wing about its own mast (BGA), the big radiators about z (TRRJ).
+# Part 0 is the rest. Everything is kept as NASA posed it; the app turns it (apps/iss/src/parts.js).
+WING = re.compile(r'(?:([SP][46])_(?:Array_)?(\d[AB])|IROSA.*_([SP][46])(\d[AB]))')
+parts, part = [dict(name='station')], np.zeros(len(objs), np.int16)
+for side in 'SP':
+    parts.append(dict(name=side, kind='truss'))
+for i, n in enumerate(objs):
+    w = WING.match(n)
+    if w:
+        key = (w[1] or w[3]) + (w[2] or w[4])
+        if key not in [p['name'] for p in parts]:
+            parts.append(dict(name=key, kind='wing', parent='SP'.index(key[0]) + 1, face=-1 if key[0] == 'S' else 1))   # its cells face the middle
+        part[i] = [p['name'] for p in parts].index(key)
+    elif re.match(r'Truss_[SP][456]', n) or n.startswith('P6_'):
+        part[i] = 1 if re.match(r'Truss_S', n) else 2
+    elif re.match(r'[SP]1_Radiator', n):
+        key = 'R' + n[0]
+        if key not in [p['name'] for p in parts]:
+            parts.append(dict(name=key, kind='radiator', at=[14.68 if key == 'RS' else -14.68, 0]))
+        part[i] = [p['name'] for p in parts].index(key)
+G = part[O]
+for i, p in enumerate(parts):
+    if p.get('kind') == 'wing':          # its mast
+        q = P[(G == i) & np.isin(O, [k for k, n in enumerate(objs) if n.endswith('Misc')])].mean(1)
+        q = q[(abs(q[:, 2]) > 10) & (abs(q[:, 2]) < 30)]
+        p['at'] = ((q[:, :2].min(0) + q[:, :2].max(0)) / 2).round(3).tolist()
+print(parts)
+
 # every triangle wound the way its normals face
 g = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
 area = np.linalg.norm(g, axis=1) / 2
 keep = area > 1e-9
-P, N, U, M, O, g, area = (x[keep] for x in (P, N, U, M, O, g, area))
+P, N, U, M, O, G, g, area = (x[keep] for x in (P, N, U, M, O, G, g, area))
 flip = (g * N.sum(1)).sum(1) < 0
 for x in (P, N, U):
     x[flip] = x[flip][:, [0, 2, 1]]
@@ -87,28 +115,45 @@ S[pick] = len(sets) - 1
 V[pick] = np.stack([(d2 % 16 + 0.5) / 16, (d2 // 16 + 0.5) / 16], 1)[:, None]
 print('one-colour triangles', len(pick), 'off by', np.abs(col[pick] - centre[d2]).mean().round(1))
 
-# ---- the big radiators' own picture coordinates are broken (a row of dots, pulled out lengthways): white paint instead,
-# with the faint lines of the tubes the ammonia runs through, a quarter of a metre apart
+# ---- the big radiators' own picture coordinates are broken (a row of dots, pulled out lengthways). As photographed
+# (NASA GRC-2000-C-00287, iss038e024901): plain white paint, a dotted row of fasteners along each long edge.
 rad = np.isin(O, [i for i, x in enumerate(objs) if x in ('S1_Radiator', 'P1_Radiator')]) & ((area > 0.2) | (np.ptp(U, axis=1).min(1) < 0.002))
-line = np.full((256, 256, 3), (196, 197, 195), np.uint8)
-for i in range(4):
-    line[:, i * 64:i * 64 + 2] = (168, 169, 168)
-line[:3] = (160, 161, 160)
-Image.fromarray(line).save(f'{out}/tex/radiator_c.png')
+W = 512
+white = np.full((W, W, 3), (214, 214, 210), np.float32)
+white += ndimage.gaussian_filter(rng.normal(size=(W, W)), 14)[..., None] * 60
+white[:, :3] = white[:, -3:] = (150, 150, 148)
+for e in (14, W - 15):
+    for y in range(6, W, 12):
+        white[y:y + 3, e - 1:e + 2] = (176, 176, 173)
+Image.fromarray(np.clip(white, 0, 255).astype(np.uint8)).save(f'{out}/tex/radiator_c.png')
 sets.append(dict(key=('radiator',), name='radiator', diffuse='radiator_c', normal=None, orm=None, cut=False))
 S[rad] = len(sets) - 1
-w = P[rad][..., [0, 2]]
-V[rad] = w - np.floor(w.min(1, keepdims=True))
-print('radiator triangles', rad.sum())
+# one picture to a panel: 3.59 m across (x), and along the way it unfolds
+ids = np.flatnonzero(rad)
+q, inv = np.unique(np.round(P[ids].reshape(-1, 3) / 0.01).astype(int), axis=0, return_inverse=True)
+inv = inv.reshape(-1, 3)
+_, lb = connected_components(coo_matrix((np.ones(len(ids) * 2), (np.r_[inv[:, 0], inv[:, 1]], np.r_[inv[:, 1], inv[:, 2]])), (len(q), len(q))), directed=False)
+for l in np.unique(lb[inv[:, 0]]):
+    t = ids[lb[inv[:, 0]] == l]
+    for ax in range(3):                  # its faces, each laid flat
+        f = t[np.abs(gn[t]).argmax(1) == ax]
+        if len(f):
+            uv = P[f][..., [1 if ax == 0 else 0, 1 if ax == 2 else 2]]
+            lo_, hi_ = uv.reshape(-1, 2).min(0), uv.reshape(-1, 2).max(0)
+            V[f] = (uv - lo_) / np.maximum(hi_ - lo_, 1e-3)
+print('radiator triangles', rad.sum(), 'panels', len(np.unique(lb[inv[:, 0]])))
 
 # ---- cells
 C = 9.0
 c = P.mean(1)
 ix, iz = np.floor((c[:, 0] + C / 2) / C).astype(int), np.floor((c[:, 2] + C / 2) / C).astype(int)
-cells, cell = np.unique(np.stack([ix, iz], 1), axis=0, return_inverse=True)
+# A wing, or a radiator, is a single piece.
+whole = np.isin(G, [i for i, p in enumerate(parts) if p.get('kind') in ('wing', 'radiator')])
+ix[whole] = iz[whole] = 0
+cells, cell = np.unique(np.stack([G, ix, iz], 1), axis=0, return_inverse=True)
 cell = cell.ravel()
 order = np.lexsort((S, cell))
-P, N, V, S, O, cell, area, gn = (x[order] for x in (P, N, V, S, O, cell, area, gn))
+P, N, V, S, O, G, cell, area, gn = (x[order] for x in (P, N, V, S, O, G, cell, area, gn))
 runs = []
 edge = np.flatnonzero(np.r_[True, (np.diff(cell) != 0) | (np.diff(S) != 0), True])
 for s, e in zip(edge[:-1], edge[1:]):
@@ -116,11 +161,11 @@ for s, e in zip(edge[:-1], edge[1:]):
 with open(out + '/soup.bin', 'wb') as f:
     for x in (P, N, V):
         f.write(x.reshape(len(x), -1).astype(np.float32).tobytes())
-json.dump(dict(tris=len(P), runs=runs, cells=cells.tolist(), sets=[{k: v for k, v in s.items() if k != 'key'} for s in sets]), open(out + '/soup.json', 'w'))
+json.dump(dict(tris=len(P), parts=parts, runs=runs, cells=cells.tolist(), sets=[{k: v for k, v in s.items() if k != 'key'} for s in sets]), open(out + '/soup.json', 'w'))
 print('tris', len(P), 'cells', len(cells), 'runs', len(runs), 'sets', len(sets))
 
 # ---- where there is anything
-def points(step):
+def points(step, P, area):
     n = np.maximum(1, np.ceil(np.sqrt(2 * area) / step)).astype(int)
     e = np.linalg.norm(np.stack([P[:, 1] - P[:, 0], P[:, 2] - P[:, 1], P[:, 0] - P[:, 2]]), axis=2).max(0)
     n = np.maximum(n, np.ceil(e / step).astype(int))
@@ -132,28 +177,31 @@ def points(step):
         for s in range(0, len(t), max(1, 4000000 // len(u))):
             p = t[s:s + max(1, 4000000 // len(u))]
             yield (p[:, None, 0] + u[None, :, None] * (p[:, None, 1] - p[:, None, 0]) + v[None, :, None] * (p[:, None, 2] - p[:, None, 0])).reshape(-1, 3)
-lo = np.floor(P.reshape(-1, 3).min(0)) - 3
-hi = np.ceil(P.reshape(-1, 3).max(0)) + 3
-def grid(h):
-    n = np.ceil((hi - lo) / h).astype(int)
-    G = np.zeros(n, bool)
-    for p in points(h * 0.6):
+def grid(h, k):
+    lo = np.floor(P[k].reshape(-1, 3).min(0)) - 3
+    hi = np.ceil(P[k].reshape(-1, 3).max(0)) + 3
+    B = np.zeros(np.ceil((hi - lo) / h).astype(int), bool)
+    for p in points(h * 0.6, P[k], area[k]):
         q = ((p - lo) / h).astype(int)
-        G[q[:, 0], q[:, 1], q[:, 2]] = True
-    return G
-G = grid(0.15)
-G.astype(np.uint8).tofile(out + '/voxels.bin')
+        B[q[:, 0], q[:, 1], q[:, 2]] = True
+    return lo, B
+lo, B = grid(0.15, slice(None))
+B.astype(np.uint8).tofile(out + '/voxels.bin')
+box = dict(lo=lo.tolist(), voxel=0.15, voxels=list(B.shape))
+# how far the nearest solid is: the station that stays still, then each part that turns, as it lies at rest
 H = 0.25
-B = grid(H)
-D = ndimage.distance_transform_edt(~B, sampling=H)
-lab, _ = ndimage.label(D > 0.30)
-inside = (lab != lab[0, 0, 0]) & ~B & (D > 0.30)
-D = ndimage.distance_transform_edt(~(B | inside), sampling=H)
-D = np.maximum(0, D - H / 2)
-sdf = np.minimum(255, np.round(D * 100)).astype(np.uint8)
-open(out + '/sdf.bin', 'wb').write(gzip.compress(sdf.transpose(2, 1, 0).tobytes(), 9))
-json.dump(dict(lo=lo.tolist(), voxel=0.15, voxels=list(G.shape), sdfStep=H, sdf=list(sdf.shape)), open(out + '/grid.json', 'w'))
-print('voxels', G.shape, G.sum(), 'sdf', sdf.shape, 'inside', inside.sum(), 'gz', len(open(out + '/sdf.bin', 'rb').read()))
+raw, solids = b'', []
+for i in range(len(parts)):
+    lo, B = grid(H, G == i)
+    D = ndimage.distance_transform_edt(~B, sampling=H)
+    lab, _ = ndimage.label(D > 0.30)
+    inside = (lab != lab[0, 0, 0]) & ~B & (D > 0.30)
+    D = np.maximum(0, ndimage.distance_transform_edt(~(B | inside), sampling=H) - H / 2)
+    solids.append(dict(part=i, lo=lo.tolist(), size=list(D.shape), at=len(raw)))
+    raw += np.minimum(255, np.round(D * 100)).astype(np.uint8).transpose(2, 1, 0).tobytes()
+open(out + '/sdf.bin', 'wb').write(gzip.compress(raw, 9))
+json.dump(dict(**box, step=H, solids=solids), open(out + '/grid.json', 'w'))
+print('solids', [x['size'] for x in solids], len(raw))
 
 # ---- handrails
 rails = []
@@ -177,7 +225,7 @@ boxes = np.array([np.r_[v.min(0) - 0.02, v.max(0) + 0.02] for v, _ in rails])
 n = len(rails)
 hit = (boxes[:, None, :3] <= boxes[None, :, 3:]).all(2) & (boxes[None, :, :3] <= boxes[:, None, 3:]).all(2)
 _, lb = connected_components(coo_matrix(hit), directed=False)
-R = []
+R, whose = [], []
 for l in range(lb.max() + 1):
     ids = np.flatnonzero(lb == l)
     # a chain of rails that only touch end to end stays several rails
@@ -189,8 +237,10 @@ for l in range(lb.max() + 1):
         if np.ptp(s) < 0.12:
             continue
         mid = ctr
+        whose.append(int(part[objs.index(rails[gp[0]][1])]))
         R.append([*(mid + E[:, 2] * (s.min() + 0.03)), *(mid + E[:, 2] * (s.max() - 0.03))])
 R = np.round(np.array(R), 3)
+whose = np.array(whose)
 L = np.linalg.norm(R[:, 3:] - R[:, :3], axis=1)
 print('rails', len(R), 'length', np.percentile(L, [0, 25, 50, 75, 100]).round(2), 'total m', L.sum().round())
-json.dump(R.tolist(), open(out + '/rails.json', 'w'), separators=(',', ':'))
+json.dump([[*r, int(w)] for r, w in zip(R.tolist(), whose)], open(out + '/rails.json', 'w'), separators=(',', ':'))

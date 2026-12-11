@@ -80,7 +80,7 @@ const put = (buf) => { const at = bytes; chunks.push(Buffer.from(buf)); bytes +=
 const clamp8 = (x) => Math.max(0, Math.min(255, Math.round(x * 255)));
 const s16 = (x) => Math.max(-32767, Math.min(32767, Math.round((x / SCALE) * 32767)));
 let lightCount = 0;
-function pack(m, idx, uvScale) {
+function pack(m, idx, uvScale, turns) {
   if (!idx.length) return null;
   idx = new Uint32Array(idx);
   const [remap, count] = MeshoptEncoder.reorderMesh(idx, true, true);
@@ -95,7 +95,7 @@ function pack(m, idx, uvScale) {
     v.setUint16(o + 14, Math.max(0, Math.min(65535, Math.round(m.uv[i * 2 + 1] * uvScale))), true);
     const [e, a] = light(p, n);
     lightCount++;
-    v.setUint8(o + 16, clamp8(e)); v.setUint8(o + 17, clamp8(a)); v.setUint8(o + 18, m.ids[i]); v.setUint8(o + 19, 255);
+    v.setUint8(o + 16, clamp8(e)); v.setUint8(o + 17, clamp8(a)); v.setUint8(o + 18, m.ids[i]); v.setUint8(o + 19, turns ? 0 : 255);      // what turns has its light from the Earth worked out as it goes
   }
   const vb = MeshoptEncoder.encodeVertexBuffer(new Uint8Array(v.buffer), count, 20);
   const ib = MeshoptEncoder.encodeIndexBuffer(new Uint8Array(idx.buffer), idx.length, 4);
@@ -119,9 +119,9 @@ const onSheet = (setOf) => (t, u, v) => {
   return [((s % TILE) + inset(u)) / TILE, (((s / TILE) | 0) + inset(v)) / TILE, s];
 };
 const LEVELS = [{ error: 0.006 }, { error: 0.02, uv: 5 }, { error: 0.07, uv: 8 }];
-const index = { scale: SCALE, sets: meta.sets, cells: [] };
+const index = { scale: SCALE, sets: meta.sets, parts: meta.parts, cells: [] };
 const files = {};
-const perCell = meta.cells.map(() => ({ near: [], mid: null, far: null }));
+const perCell = meta.cells.map(([part]) => ({ part, near: [], mid: null, far: null }));
 const total = [0, 0, 0];
 const flush = (name) => { const b = Buffer.concat(chunks); const z = zlib.gzipSync(b, { level: 9 }); fs.writeFileSync(`${dest}/${name}.bin`, z); files[name] = z.length; console.log(name, (z.length / 1e6).toFixed(2), 'MB'); chunks.length = 0; bytes = 0; };
 for (const [level, name] of [[2, 'far'], [1, 'mid']]) {
@@ -130,7 +130,7 @@ for (const [level, name] of [[2, 'far'], [1, 'mid']]) {
     const setOf = (t) => runs.find((r) => t >= r.start && t < r.start + r.count).set;
     const m = weld(tris, onSheet(setOf));
     const idx = simplify(m, LEVELS[level].error, LEVELS[level].uv, level);
-    perCell[c][name] = pack(m, idx, 65535);
+    perCell[c][name] = pack(m, idx, 65535, meta.cells[c][0] > 0);
     perCell[c].box ??= box(tris);
     total[level] += idx.length / 3;
   });
@@ -140,7 +140,7 @@ meta.cells.forEach((_, c) => {
   for (const r of meta.runs.filter((x) => x.cell === c)) {
     const m = weld(range([r]), (t, u, v) => [u, v, r.set]);
     const idx = simplify(m, LEVELS[0].error, 0.3, 0);
-    const g = pack(m, idx, 16384);
+    const g = pack(m, idx, 16384, meta.cells[c][0] > 0);
     if (g) perCell[c].near.push({ set: r.set, ...g });
     total[0] += idx.length / 3;
   }

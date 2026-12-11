@@ -18,9 +18,9 @@ Packed files end in `.bin` though they are gzip, so that no server unpacks them 
 ## Known estimates
 
 - The model is the station as NASA drew it, not as it stands on any one day: visiting ships come and go, and the Pirs module it names left in 2021.
-- The large radiators' picture coordinates in NASA's file are broken, so their white and its lines are ours.
-- The solar arrays and radiators don't turn to follow the Sun.
-- Clouds are one day's, and don't move. Outside the strip under the track the ground is less sharp.
+- The large radiators' picture coordinates in NASA's file are broken. Their surface is drawn from NASA's photographs GRC-2000-C-00287 and iss038e024901: plain white, with rows of fasteners.
+- The outer trusses and wings point exactly at the Sun; the real ones are often set a little off it, for drag or a visiting ship. The radiators turn edge-on to the Sun by day and face the Earth by night. The Russian arrays stay still.
+- Clouds are one day's. They stand up to 8 km off the ground, throw shadows, and drift with an average wind for their latitude, which in real time is too slow to see; they don't form or fade. The lightning's storms are where that day's clouds were tallest, not from lightning records. Outside the strip under the track the ground is less sharp.
 - The air: single scattering, with more added at dusk for the rest. The airglow's brightness, the gloves' cloth and the Sun's glare were set by eye.
 - The jetpack is easier to fly than SAFER, and it never runs out. You don't tumble unless you turn yourself by holding on with both hands.
 - The orbit is a circle, and the Sun's direction is one day's.

@@ -83,9 +83,9 @@ function viewportScalingSupported() {
  * edge softening. `walk: false` leaves the left stick to teleport as well (no thumbstick walking).
  * `near: false` turns off touching things with a fingertip, for a subject with thousands of meshes and none that can be
  * touched: Babylon tests them all, every frame, for each hand. `handColors` recolours the tracked hands
- * ({ base, fresnel, fingerColor, tipFresnel }, Babylon's customColors). For comparing on the headset: `?fov=0..1`, `?res=1..1.5` pins the resolution.
+ * ({ base, fresnel, fingerColor, tipFresnel }, Babylon's customColors); `ownHands: true` draws none, for a subject that draws its own. For comparing on the headset: `?fov=0..1`, `?res=1..1.5` pins the resolution.
  */
-export async function createXr(scene, { floorMeshes = [], start = null, maxResolution = MAX_RESOLUTION_SCALE, foveation = FOVEATION, walk = true, near = true, handColors = null } = {}) {
+export async function createXr(scene, { floorMeshes = [], start = null, maxResolution = MAX_RESOLUTION_SCALE, foveation = FOVEATION, walk = true, near = true, handColors = null, ownHands = false } = {}) {
   if (!(await xrSupported())) return null;
   steadyPicture(scene);
 
@@ -103,7 +103,8 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
     floorMeshes,
     optionalFeatures: true,
     disableNearInteraction: !near,
-    ...(handColors ? { handSupportOptions: { handMeshes: { customColors: handColors } } } : {}),
+    ...(ownHands ? { handSupportOptions: { handMeshes: { disableDefaultMeshes: true }, jointMeshes: { invisible: true } } }
+      : handColors ? { handSupportOptions: { handMeshes: { customColors: handColors } } } : {}),
     outputCanvasOptions: { canvasOptions },
     // Both hands point and click. Otherwise a press with the other controller only switches to it.
     pointerSelectionOptions: { enablePointerSelectionOnAllControllers: true },

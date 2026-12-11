@@ -12,7 +12,7 @@ export default {
   shots: [
     { file: 'sunrise', alt: 'The Sun coming up over the dark curve of the Earth, which is edged in orange and blue, behind the outline of the station\'s robot arm', caption: 'Sunrise, seen past the robot arm' },
     { file: 'night', alt: 'The Earth at night from orbit: golden city lights under stars, with a thin green line of glowing air along the horizon', caption: 'China at night. The green line is the air itself, glowing' },
-    { file: 'arrays', alt: 'Looking out between the station\'s golden solar arrays at the coast of Italy and the Adriatic Sea', caption: 'Between the solar arrays, over the Adriatic' },
+    { file: 'arrays', alt: 'Looking along the station\'s dark solar arrays, ruled with gold lines, with the blue Atlantic and the curve of the Earth beyond', caption: 'The solar arrays, over the Atlantic' },
     { file: 'arm', alt: 'The white robot arm folded under the station\'s modules, over the coast of the Sahara', caption: 'Canadarm2, over the edge of the Sahara' },
   ],
   do: [
@@ -36,12 +36,12 @@ export default {
   ],
   madeTitle: 'How exact is it?',
   made: [
-    'The station is NASA\'s 3D model, at its real size, with its handrails where they are on the real one. Its shadows are cast by the Sun from where the Sun would be.',
+    'The station is NASA\'s 3D model, at its real size, with its handrails where they are on the real one. Its solar arrays turn to follow the Sun all the way round, and its shadows fall from where the Sun would be.',
     'The ground is satellite pictures from NASA, taken on 18 September 2026, and the night lights are NASA\'s Black Marble. You cross it along a track tilted 51.6 degrees like the station\'s, at the real speed. The colours of the air, the red of sunrise and the blue edge of the day, are worked out from how air scatters light.',
-    'Some things are simpler than life. The arrays don\'t turn to follow the Sun, the clouds don\'t move, and the jetpack is easier to fly than the real one, which is only for emergencies. NASA\'s model isn\'t the station on any one day: ships come and go.',
+    'Some things are simpler than life. The clouds are one day\'s and never change shape, the lightning is ours, and the jetpack is easier to fly than the real one, which is only for emergencies. NASA\'s model isn\'t the station on any one day: ships come and go.',
   ],
   faq: [
-    { q: 'Can you do a spacewalk in VR?', a: 'Yes. Open vrtor.io/iss in a VR headset\'s browser and press Enter VR. You can hold the handrails and pull yourself along the outside of the International Space Station, or fly with a jetpack. It is free, and works on a computer or phone too.' },
+    { q: 'Can you do a spacewalk in VR?', a: 'Yes. Open vrtor.io/iss in a VR headset\'s browser and press Enter VR. You can hold the handrails and pull yourself along the outside of the International Space Station, or fly with a jetpack, with controllers or your bare hands. It is free, and works on a computer or phone too.' },
     { q: 'Will it make me feel sick?', a: 'Some people are uneasy floating freely in VR. Moving by the handrails is the gentlest way, because your own hands do the moving. The Next button on the tour takes you from place to place in a blink, with no flying at all. You can sit down.' },
     { q: 'How fast does the Space Station move?', a: 'About 27,600 km/h (17,100 mph), which takes it once round the Earth in 93 minutes. You don\'t feel it, because you and the station are falling round the Earth together.' },
     { q: 'Why can\'t you see stars in the daytime?', a: 'Sunlight on the station and the Earth is so bright that your eyes, like a camera, close up and lose the faint stars. Wait for the night side and they come out.' },

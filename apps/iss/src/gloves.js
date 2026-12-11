@@ -15,6 +15,7 @@ uniform mat4 viewProjection;
 varying vec3 vN;
 varying vec3 vP;
 varying vec3 vO;
+varying vec3 vM;
 void main() {
   vec3 positionUpdated = position;
   vec3 normalUpdated = normal;
@@ -24,6 +25,7 @@ void main() {
   vN = mat3(world) * normalUpdated;
   vP = w.xyz;
   vO = position;
+  vM = normalUpdated;
   gl_Position = viewProjection * w;
 }`;
 Effect.ShadersStore.gloveFragmentShader = `
@@ -31,6 +33,7 @@ precision highp float;
 varying vec3 vN;
 varying vec3 vP;
 varying vec3 vO;
+varying vec3 vM;
 uniform vec3 sunRoom;
 uniform vec3 downRoom;
 uniform vec3 sunColor;
@@ -50,6 +53,8 @@ float soft(vec3 p) {
 void main() {
   vec3 N = normalize(vN);
   vec3 V = normalize(head - vP);
+  // Down the open end of the sleeve: dark.
+  bool inside = vO.z * reach < -0.085 && dot(vM.xy, vO.xy) < 0.25 * length(vO.xy);
   if (dot(N, V) < 0.0) N = -N;
   // White woven cloth, creased; grey rubber on the palm side of the fingers; a red stripe and a metal ring at the wrist.
   float crease = soft(vO * vec3(90.0, 120.0, 260.0)) * 0.6 + soft(vO * 420.0) * 0.4;
@@ -62,6 +67,7 @@ void main() {
   float ring = smoothstep(0.004, 0.002, abs(along + 0.012)) ;
   albedo = mix(albedo, vec3(0.42, 0.43, 0.45), ring);
   albedo = mix(albedo, vec3(0.50, 0.055, 0.045), smoothstep(0.0075, 0.0065, abs(along + 0.105)));
+  if (inside) albedo = vec3(0.03);
   float nl = max(dot(N, sunRoom), 0.0);
   float below = 0.5 + 0.5 * dot(N, downRoom);
   vec3 c = albedo * (sunColor * nl * shade + earthColor * below * below * 0.9 + (sunColor * 0.02 + earthColor * 0.03));
@@ -122,18 +128,28 @@ export async function createGloves(scene, url) {
   const ROLL = { left: Quaternion.RotationAxis(Vector3.Forward(), 1.1), right: Quaternion.RotationAxis(Vector3.Forward(), -1.1) };
   return {
     hands, mat,
-    /** Puts a glove where a hand is: `grip` the controller's node in it, `pointer` the way it points; `closed`: 0 to 1. */
-    wear(side, grip, pointer, closed, dt) {
+    /**
+     * Puts a glove where a hand is: round a controller (`grip` its node, `pointer` the way it points), or over a bare
+     * hand (`at` its wrist, `q` the way its fingers point, the back of the hand up); `closed`: 0 to 1. null takes it off.
+     */
+    wear(side, hand, closed = 0, dt = 0) {
       const h = hands[side];
-      if (!grip) {
+      if (!hand) {
         h.node.setEnabled(false);
         return;
       }
       h.node.setEnabled(true);
-      h.node.position.copyFrom(grip.getAbsolutePosition());
-      pointer.getWorldMatrix().decompose(undefined, rot, pos);
-      h.node.rotationQuaternion.copyFrom(rot.multiply(ROLL[side]));
-      h.holder.position.set(0, 0.02, -0.075);
+      if (hand.grip) {
+        h.node.position.copyFrom(hand.grip.getAbsolutePosition());
+        hand.pointer.getWorldMatrix().decompose(undefined, rot, pos);
+        h.node.rotationQuaternion.copyFrom(rot.multiply(ROLL[side]));
+        h.holder.position.set(0, 0.02, -0.075);
+      } else {
+        h.node.position.copyFrom(hand.at);
+        h.node.rotationQuaternion.copyFrom(hand.q);
+        h.holder.position.set(0, -0.008, 0.005);
+      }
+      if (side === 'left') plane.position.copyFrom(h.holder.position).addInPlaceFromFloats(0, 0.059, -0.07);
       h.closed += (closed - h.closed) * (1 - Math.exp(-dt * 16));
       for (const mm of h.morphs) for (let i = 0; i < mm.numTargets; i++) mm.getTarget(i).influence = h.closed;
     },

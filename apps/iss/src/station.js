@@ -3,6 +3,7 @@
 // by the Earth below, and by the lamps on your helmet.
 import { BoundingInfo, Constants, Effect, Matrix, Mesh, RenderTargetTexture, ShaderMaterial, Texture, TransformNode, Vector3, VertexBuffer, Buffer, Quaternion } from '@babylonjs/core';
 import { MeshoptDecoder } from 'meshoptimizer';
+import { createParts } from './parts.js';
 import { TONE } from './tone.js';
 
 const BASE = `${import.meta.env.BASE_URL}station/`;
@@ -26,6 +27,7 @@ attribute vec2 uv;
 attribute vec4 color;
 uniform mat4 world;
 uniform mat4 viewProjection;
+uniform mat4 toStation;
 uniform float size;
 uniform mat4 shadowMatrix;
 uniform vec3 sun;
@@ -35,14 +37,17 @@ varying vec2 vUv;
 varying vec2 vLight;
 varying vec3 vShadow;
 void main() {
-  vec3 p = position * size;
+  // In the station's axes: some parts turn.
+  vec4 w = world * vec4(position * size, 1.0);
+  vec3 p = (toStation * w).xyz, n = mat3(toStation) * (mat3(world) * normal);
   vP = p;
-  vN = normal;
+  vN = n;
   vUv = uv * UVS;
-  vLight = color.rg;
-  vec4 s = shadowMatrix * vec4(p + sun * 0.11 + normal * 0.02, 1.0);
+  // On a part that turns, how much of the Earth a face sees is by which way it faces now.
+  vLight = vec2(color.a > 0.5 ? color.r : color.g * 0.88 * pow(max(0.0, (0.94 - n.y) / 1.94), 1.6), color.g);
+  vec4 s = shadowMatrix * vec4(p + sun * 0.11 + n * 0.02, 1.0);
   vShadow = s.xyz * 0.5 + 0.5;
-  gl_Position = viewProjection * (world * vec4(p, 1.0));
+  gl_Position = viewProjection * w;
 }`;
 export const LIGHT = `
 uniform highp sampler2DShadow shadowMap;
@@ -147,8 +152,10 @@ Effect.ShadersStore.stationDepthVertexShader = `
 precision highp float;
 attribute vec3 position;
 uniform float size;
+uniform mat4 world;
+uniform mat4 toStation;
 uniform mat4 shadowMatrix;
-void main() { gl_Position = shadowMatrix * vec4(position * size, 1.0); }`;
+void main() { gl_Position = shadowMatrix * (toStation * (world * vec4(position * size, 1.0))); }`;
 Effect.ShadersStore.stationDepthFragmentShader = `
 precision highp float;
 void main() { gl_FragColor = vec4(1.0); }`;
@@ -162,7 +169,8 @@ export function createStation(scene) {
   root.rotationQuaternion = Quaternion.Identity();
   const aniso = Math.min(8, engine.getCaps().maxAnisotropy || 4);
   const mats = new Set();
-  let index, surfaces, SIZE = 52;
+  let index, surfaces, parts = null, SIZE = 52;
+  const toStation = Matrix.Identity();
 
   // ---- the shadow map
   const shadow = new RenderTargetTexture('station-shadow', SHADOW, scene, { generateMipMaps: false, doNotChangeAspectRatio: true, generateDepthBuffer: true, noColorAttachment: true });
@@ -170,7 +178,7 @@ export function createStation(scene) {
   shadow.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
   shadow.renderList = [];
   shadow.ignoreCameraViewport = true;
-  const depthMat = new ShaderMaterial('station-depth', scene, { vertex: 'stationDepth', fragment: 'stationDepth' }, { attributes: ['position'], uniforms: ['size', 'shadowMatrix'] });
+  const depthMat = new ShaderMaterial('station-depth', scene, { vertex: 'stationDepth', fragment: 'stationDepth' }, { attributes: ['position'], uniforms: ['world', 'toStation', 'size', 'shadowMatrix'] });
   depthMat.backFaceCulling = false;
   let shadowMatrix = Matrix.Identity(), shadowSun = new Vector3(0, 0, 0), drawn = false, queued = 0;
   // Drawn again until its shader is ready and it has truly been drawn.
@@ -179,9 +187,29 @@ export function createStation(scene) {
     if (shadow.renderList.every((m) => depthMat.isReady(m))) {
       queued--;
       drawn = true;
+      if (!queued) for (const c of cells) c.proxy?.setEnabled(false);
     }
   });
   scene.onBeforeRenderObservable.add(() => { if (queued) shadow.resetRefreshCounter(); });
+
+  // Babylon looks at every mesh there is, for each frame: most of the station's are put by, and not worth asking.
+  const ours = new Set(), candidates = { data: [], length: 0 };
+  let counted = -1, changed = true;
+  scene.getActiveMeshCandidates = () => {
+    if (changed || scene.meshes.length !== counted) {
+      counted = scene.meshes.length;
+      changed = false;
+      candidates.data = scene.meshes.filter((m) => !ours.has(m) || m.showing);
+      candidates.length = candidates.data.length;
+    }
+    return candidates;
+  };
+  const show = (m, on) => {
+    if (!m || m.showing === on) return;
+    m.showing = on;
+    m.setEnabled(on);
+    changed = true;
+  };
 
   const texture = (name) => {
     const t = new Texture(`${BASE}${name}.ktx2`, scene, { invertY: false, samplingMode: Texture.TRILINEAR_SAMPLINGMODE });
@@ -197,7 +225,7 @@ export function createStation(scene) {
   }
   function material(name, defines, samplers) {
     const m = new ShaderMaterial(name, scene, { vertex: 'station', fragment: 'station' }, {
-      attributes: ATTRIBUTES, uniforms: ['world', 'viewProjection', 'size', 'tint', 'surface', ...LIGHT_UNIFORMS], samplers: [...samplers, 'shadowMap'], defines,
+      attributes: ATTRIBUTES, uniforms: ['world', 'viewProjection', 'toStation', 'size', 'tint', 'surface', ...LIGHT_UNIFORMS], samplers: [...samplers, 'shadowMap'], defines,
     });
     m.backFaceCulling = true;
     m.sideOrientation = Constants.MATERIAL_ClockWiseSideOrientation;
@@ -226,7 +254,8 @@ export function createStation(scene) {
   }
   let sheetMat = null;
 
-  function geometry(name, bytes, g, box) {
+  function geometry(name, bytes, g, cell) {
+    const box = cell.box;
     const v = new Uint8Array(g.v * 20), idx = new Uint8Array(g.i * 4);
     MeshoptDecoder.decodeVertexBuffer(v, g.v, 20, bytes.subarray(g.vb[0], g.vb[0] + g.vb[1]));
     MeshoptDecoder.decodeIndexBuffer(idx, g.i, 4, bytes.subarray(g.ib[0], g.ib[0] + g.ib[1]));
@@ -242,8 +271,11 @@ export function createStation(scene) {
     m.useVertexColors = false;
     m.hasVertexAlpha = false;
     m.isPickable = false;
-    m.parent = root;
+    m.parent = parts.list[cell.part].node;
     m.renderingGroupId = 1;
+    m.showing = false;
+    m.setEnabled(false);
+    ours.add(m);
     return m;
   }
 
@@ -255,9 +287,8 @@ export function createStation(scene) {
     try {
       const bytes = await fetchPacked(`${BASE}${cell.file}.bin`);
       cell.near = cell.def.near.map((g, i) => {
-        const m = geometry(`${cell.file}-${i}`, bytes, g, cell.box);
+        const m = geometry(`${cell.file}-${i}`, bytes, g, cell);
         m.material = setMaterial(g.set);
-        m.setEnabled(false);
         return m;
       });
       cell.state = 'ready';
@@ -272,7 +303,7 @@ export function createStation(scene) {
   const isReady = (m) => m.textures.every((t) => t.isReady());
 
   return {
-    root, mats, shadow, cells,
+    root, mats, shadow, cells, get parts() { return parts; },
     get drawing() { return { near: cells.filter((c) => c.level === 0).length, mid: cells.filter((c) => c.level === 1).length, far: cells.filter((c) => c.level === 2).length, loading }; },
     LIGHT, shared,
     async load(progress = () => {}) {
@@ -280,6 +311,7 @@ export function createStation(scene) {
       const get = (f) => fetch(`${BASE}${f}`).then((r) => r.json());
       [index, surfaces] = await Promise.all([get('station.json'), get('surfaces.json')]);
       SIZE = index.scale;
+      parts = createParts(index.parts, root, scene);
       depthMat.setFloat('size', SIZE);
       for (const m of mats) m.setFloat('size', SIZE);
       sheetMat = material('sheet', ['#define UVS 1.0', '#define MAP', '#define CUT'], ['map']);
@@ -290,21 +322,21 @@ export function createStation(scene) {
       progress('Station in sight');
       const [far, mid] = await Promise.all([fetchPacked(`${BASE}far.bin`), fetchPacked(`${BASE}mid.bin`)]);
       index.cells.forEach((def, i) => {
-        const cell = { def, i, box: def.box, file: def.nearFile, near: null, state: null, level: -1 };
+        const cell = { def, i, part: def.part, box: def.box, file: def.nearFile, near: null, state: null, level: -1 };
         for (const [level, bytes, g] of [['farMesh', far, def.far], ['midMesh', mid, def.mid]]) {
           if (!g) continue;
-          const m = geometry(`${level}-${i}`, bytes, g, def.box);
+          const m = geometry(`${level}-${i}`, bytes, g, cell);
           m.material = sheetMat;
-          m.setEnabled(false);
           cell[level] = m;
         }
         // The same shape again for the shadow pass alone.
         const s = cell.midMesh ?? cell.farMesh;
         if (s) {
-          const proxy = s.clone(`shadow-${i}`, root);
+          const proxy = s.clone(`shadow-${i}`, s.parent);
+          ours.add(proxy);
           proxy.material = depthMat;
           proxy.layerMask = SHADOW_LAYER;
-          proxy.setEnabled(true);
+          proxy.setEnabled(false);
           proxy.alwaysSelectAsActiveMesh = true;
           shadow.renderList.push(proxy);
           cell.proxy = proxy;
@@ -319,9 +351,10 @@ export function createStation(scene) {
       // As wide as the station is from there.
       const back = sun.scale(-1), side = Math.abs(sun.y) > 0.9 ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0);
       const view = Matrix.LookAtLH(sun.scale(90), Vector3.Zero(), side);
-      const lo = new Vector3(1e9, 1e9, 1e9), hi = new Vector3(-1e9, -1e9, -1e9), p = new Vector3();
+      const lo = new Vector3(1e9, 1e9, 1e9), hi = new Vector3(-1e9, -1e9, -1e9), p = new Vector3(), corner = new Vector3();
       for (const c of cells) for (let k = 0; k < 8; k++) {
-        Vector3.TransformCoordinatesFromFloatsToRef(c.box[k & 1 ? 3 : 0], c.box[k & 2 ? 4 : 1], c.box[k & 4 ? 5 : 2], view, p);
+        corner.set(c.box[k & 1 ? 3 : 0], c.box[k & 2 ? 4 : 1], c.box[k & 4 ? 5 : 2]);
+        Vector3.TransformCoordinatesToRef(parts.now(c.part, corner, p), view, p);
         lo.minimizeInPlace(p);
         hi.maximizeInPlace(p);
       }
@@ -332,12 +365,14 @@ export function createStation(scene) {
       if (!scene.customRenderTargets.includes(shadow)) scene.customRenderTargets.push(shadow);
       shadow.resetRefreshCounter();
       queued = Math.max(queued, 2);
+      for (const c of cells) if (c.proxy) { c.proxy.setEnabled(true); c.proxy.computeWorldMatrix(true); }
     },
     /** Picks how finely each part is drawn from `p`, your eye in the station's axes. */
     detail(p, { near = 9, mid = 32 } = {}) {
       let best = null, bestAt = 1e9;
+      const at = new Vector3();
       for (const c of cells) {
-        const d = gap(c.box, p);
+        const d = gap(c.box, parts.rest(c.part, p, at));
         const stay = 1.15;
         let want = d < near * (c.level === 0 ? stay : 1) ? 0 : d < mid * (c.level >= 0 && c.level <= 1 ? stay : 1) ? 1 : 2;
         if (d < near * 1.8 && c.state === null && d < bestAt) { best = c; bestAt = d; }
@@ -345,13 +380,15 @@ export function createStation(scene) {
         if (want === 1 && !c.midMesh) want = 2;
         if (want === c.level) continue;
         c.level = want;
-        c.near?.forEach((m) => m.setEnabled(want === 0));
-        c.midMesh?.setEnabled(want === 1);
-        c.farMesh?.setEnabled(want === 2);
+        c.near?.forEach((m) => show(m, want === 0));
+        show(c.midMesh, want === 1);
+        show(c.farMesh, want === 2);
       }
       if (best && loading < 3) loadNear(best);
     },
     update(set) {
+      root.getWorldMatrix().invertToRef(toStation);
+      depthMat.setMatrix('toStation', toStation);
       for (const m of mats) {
         m.setVector3('sun', set.sun);
         m.setVector3('sunColor', set.sunColor);
@@ -361,28 +398,54 @@ export function createStation(scene) {
         m.setFloat('lamp', set.lamp);
         m.setFloat('exposure', set.exposure);
         m.setFloat('ready', drawn ? 1 : 0);
+        m.setMatrix('toStation', toStation);
         m.setMatrix('shadowMatrix', shadowMatrix);
+        // Once it can be drawn, it isn't asked again at every one.
+        if (!m.isFrozen && m.isReady()) m.freeze();
       }
     },
   };
 }
 
-/** How far the nearest solid thing is (assets-src/iss/prep.py), to keep out of it. */
-export async function loadSolid() {
+/** How far the nearest solid thing is (assets-src/iss/prep.py), to keep out of it. `parts()`: what turns (parts.js). */
+export async function loadSolid(parts) {
   const [meta, data] = await Promise.all([fetch(`${BASE}grid.json`).then((r) => r.json()), fetchPacked(`${BASE}sdf.bin`)]);
-  const { lo, sdfStep: h, sdf: [nx, ny, nz] } = meta;
-  const cell = (i, j, k) => data[(k * ny + j) * nx + i];
-  /** Metres from (x, y, z) to the nearest solid: 2.55 or more reads 2.55. */
+  const h = meta.step, FAR = 2.55;
+  const grids = meta.solids.map(({ part, lo, size, at }) => ({
+    part, lo, size, at, mid: lo.map((x, k) => x + (size[k] * h) / 2), r2: (Math.hypot(...size) * h * 0.5) ** 2,
+  }));
+  const l = (p, q, t) => p + (q - p) * t, mid = new Vector3();
+  function inGrid(g, x, y, z) {
+    const a = (x - g.lo[0]) / h - 0.5, b = (y - g.lo[1]) / h - 0.5, c = (z - g.lo[2]) / h - 0.5;
+    const i = Math.floor(a), j = Math.floor(b), k = Math.floor(c), [nx, ny, nz] = g.size;
+    if (i < 0 || j < 0 || k < 0 || i >= nx - 1 || j >= ny - 1 || k >= nz - 1) return FAR;
+    const u = a - i, v = b - j, w = c - k, o = g.at + (k * ny + j) * nx + i, up = nx * ny;
+    return l(l(l(data[o], data[o + 1], u), l(data[o + nx], data[o + nx + 1], u), v), l(l(data[o + up], data[o + up + 1], u), l(data[o + up + nx], data[o + up + nx + 1], u), v), w) / 100;
+  }
+  const p = new Vector3(), q = new Vector3();
+  let part = 0;
+  /** Metres from (x, y, z), station axes, to the nearest solid: 2.55 or more reads 2.55. */
   function distance(x, y, z) {
-    const a = (x - lo[0]) / h - 0.5, b = (y - lo[1]) / h - 0.5, c = (z - lo[2]) / h - 0.5;
-    const i = Math.floor(a), j = Math.floor(b), k = Math.floor(c);
-    if (i < 0 || j < 0 || k < 0 || i >= nx - 1 || j >= ny - 1 || k >= nz - 1) return 2.55;
-    const u = a - i, v = b - j, w = c - k;
-    const l = (p, q, t) => p + (q - p) * t;
-    return l(l(l(cell(i, j, k), cell(i + 1, j, k), u), l(cell(i, j + 1, k), cell(i + 1, j + 1, k), u), v), l(l(cell(i, j, k + 1), cell(i + 1, j, k + 1), u), l(cell(i, j + 1, k + 1), cell(i + 1, j + 1, k + 1), u), v), w) / 100;
+    let best = FAR;
+    part = 0;
+    for (const g of grids) {
+      let d;
+      if (!g.part) d = inGrid(g, x, y, z);
+      else {
+        mid.set(g.mid[0], g.mid[1], g.mid[2]);
+        parts().now(g.part, mid, q);
+        if ((q.x - x) ** 2 + (q.y - y) ** 2 + (q.z - z) ** 2 > g.r2) continue;
+        parts().rest(g.part, p.set(x, y, z), q);
+        d = inGrid(g, q.x, q.y, q.z);
+      }
+      if (d < best) { best = d; part = g.part; }
+    }
+    return best;
   }
   return {
     distance,
+    /** Which part the last `distance` found nearest. */
+    get part() { return part; },
     /** Which way is out, at (x, y, z). */
     out(x, y, z) {
       const e = 0.2;
