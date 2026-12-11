@@ -1,0 +1,103 @@
+[
+ {
+  "text": "the dog lost its red ball . mia found the ball and gave it to the",
+  "top": [
+   [
+    "dog",
+    0.9995
+   ],
+   [
+    "horse",
+    0.0002
+   ],
+   [
+    "bird",
+    0.0001
+   ]
+  ],
+  "attention": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.133,
+   0.0,
+   0.0,
+   0.0,
+   0.866,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "neuron": 3.263
+ },
+ {
+  "text": "tom had a red ball and mia had a blue kite . mia flew her",
+  "top": [
+   [
+    "blue",
+    0.9982
+   ],
+   [
+    "purple",
+    0.0006
+   ],
+   [
+    "pink",
+    0.0003
+   ]
+  ],
+  "attention": [
+   0.0,
+   0.001,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.005,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.004,
+   0.935,
+   0.055,
+   0.0
+  ],
+  "neuron": 3.273
+ },
+ {
+  "text": "it was rainy so anna took an",
+  "top": [
+   [
+    "umbrella",
+    0.9996
+   ],
+   [
+    "soup",
+    0.0003
+   ],
+   [
+    "swam",
+    0.0
+   ]
+  ],
+  "attention": [
+   0.065,
+   0.017,
+   0.019,
+   0.069,
+   0.625,
+   0.034,
+   0.139,
+   0.032
+  ],
+  "neuron": 3.592
+ }
+]

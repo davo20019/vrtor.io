@@ -23,7 +23,7 @@ const CYB = { name: 'Cybertruck', code: 'cyb', service: 'CYB' };
 const RDS = { name: 'Roadster', code: 'rds', service: 'RDS' };
 // The human body from BodyParts3D's 2,234 parts, each of which comes out (apps/bdy).
 const BODY = { name: 'Body', code: 'bdy', service: 'BDY' };
-// The foundations of AI, hands-on: data, a neuron, error, gradient descent and a network (apps/aif).
+// AI from the inside: how a machine learns, then a real little transformer to step into (apps/aif).
 const AIF = { name: 'AI foundations', code: 'aif', service: 'AIF' };
 // An animal cell and a plant cell 150,000 times life size, every part to scale and able to come out (apps/cel).
 const CELL = { name: 'The cell', code: 'cel', service: 'CEL' };
