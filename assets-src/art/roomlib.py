@@ -126,6 +126,46 @@ def grid(name, fn, us, vs, material, smooth=True, flip=False, uvfn=None):
     return mesh(name, vs_, fs, material, smooth, uvs)
 
 
+def cuts(xs, more, least=1e-3):
+    """The list xs with `more` cut into it; of xs, those that fall too near one of these are left out."""
+    more = sorted(more)
+    ends = (xs[0], xs[-1])
+    gap = (xs[1] - xs[0]) * .3
+    return sorted(more + [x for x in xs if (x in ends and all(abs(x - m) > least for m in more)) or all(abs(x - m) > gap for m in more)])
+
+
+def relief(name, fn, us, vs, raised, h, material):
+    """A surface fn(u, v, height) with parts of it, whole cells where raised(u, v) is true, standing out by h: one skin with
+    the sides of what stands out. (A strip hung before a wall leaves dark wall behind it, and that dark leaks out from
+    under its edges in the baked light, and in a headset you see behind it.)"""
+    nu, nv = len(us) - 1, len(vs) - 1
+    up = [[bool(raised((us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2)) for j in range(nv)] for i in range(nu)]
+    vid, vv, fs = {}, [], []
+    def at(i, j, k):
+        if (i, j, k) not in vid:
+            vid[i, j, k] = len(vv); vv.append(fn(us[i], vs[j], h * k))
+        return vid[i, j, k]
+    for i in range(nu):
+        for j in range(nv):
+            k = int(up[i][j])
+            fs.append([at(i, j, k), at(i + 1, j, k), at(i + 1, j + 1, k), at(i, j + 1, k)])
+    top = mesh(name, vv, fs, material, True)
+    sv, sf = [], []
+    def wall_(a, b, flip):
+        k = len(sv)
+        sv.extend([fn(*a, 0), fn(*b, 0), fn(*b, h), fn(*a, h)])
+        sf.append([k + 3, k + 2, k + 1, k] if flip else [k, k + 1, k + 2, k + 3])
+    for i in range(nu):
+        for j in range(nv):
+            if i + 1 < nu and up[i][j] != up[i + 1][j]:
+                wall_((us[i + 1], vs[j]), (us[i + 1], vs[j + 1]), up[i][j])
+            if j + 1 < nv and up[i][j] != up[i][j + 1]:
+                wall_((us[i], vs[j + 1]), (us[i + 1], vs[j + 1]), not up[i][j])
+    if sf:
+        mesh(name + 'side', sv, sf, material)
+    return top
+
+
 def lathe(name, cx, cy, prof, material, a0=0.0, a1=2 * math.pi, seg=48, smooth=False, flip=False):
     """(radius, z) profile turned about the vertical through (cx, cy), from angle a0 to a1 (0 = +x, pi/2 = +y)."""
     n = max(2, round(seg * abs(a1 - a0) / (2 * math.pi)))
@@ -262,7 +302,58 @@ def face_in(room, others, eyes=()):
     print(f'[room] turned {len(bad)} faces, then {len(wrong)} seen from behind')
 
 
-def finish(name, size=2048, samples=512, margin=0.003, extra=None, eyes=(), alt=None, turn=True):
+def share(room, size, margin, weight, least=3.5):
+    """Shares the light's picture out anew: weight(x, y, z) is how finely a place is drawn (1, or less for what is only
+    seen from afar), and no piece is left thinner than `least` texels. (A face thinner than a texel gets no light of
+    its own but some neighbour's, often a hidden one's: black stripes along thin mouldings.)"""
+    from bpy_extras.bmesh_utils import bmesh_linked_uv_islands
+    bm = bmesh.new(); bm.from_mesh(room.data)
+    uv = bm.loops.layers.uv['Lightmap']
+    isles = []
+    for isle in bmesh_linked_uv_islands(bm, uv):
+        loops = [l for f in isle for l in f.loops]
+        p = np.array([l[uv].uv[:] for l in loops], float)
+        a3 = sum(f.calc_area() for f in isle)
+        a2 = 0.
+        for f in isle:
+            q = np.array([l[uv].uv[:] for l in f.loops]); r = np.roll(q, -1, 0)
+            a2 += abs((q[:, 0] * r[:, 1] - q[:, 1] * r[:, 0]).sum()) / 2
+        if a3 < 1e-9 or a2 < 1e-14:
+            continue
+        mid = np.mean([f.calc_center_median()[:] for f in isle], 0)
+        p = (p - p.mean(0)) * math.sqrt(a3 / a2) * weight(*mid)      # in metres, as they count
+        _, ax = np.linalg.eigh(np.cov(p.T)) if len(p) > 1 else (0, np.eye(2))
+        p = p @ ax[:, ::-1]                                          # long side along u
+        edge = 0.
+        for f in isle:
+            for l in f.loops:
+                if l.link_loop_radial_next is l or l.link_loop_radial_next.face not in isle:
+                    edge += l.edge.calc_length() * weight(*mid)
+        isles.append([loops, p, a3 * weight(*mid) ** 2, edge])
+    texel = math.sqrt(sum(i[2] for i in isles) / (.5 * size * size))
+    for i in isles:
+        loops, p, a, edge = i
+        want = least * texel
+        wide = a / max(edge / 2, 1e-6)                               # of a strip, its width
+        box = np.ptp(p, axis=0)
+        if box[1] < want * 1.5 or wide >= want:                      # straight: stretched across
+            for k in range(2):
+                p[:, k] *= max(1, want / max(box[k], 1e-6))
+        else:                                                        # bent: all of it larger
+            p *= min(3, want / wide)
+        for l, (x, y) in zip(loops, p):
+            l[uv].uv = (x * .02, y * .02)
+    bm.to_mesh(room.data); bm.free()
+    bpy.ops.object.select_all(action='DESELECT'); room.select_set(True); bpy.context.view_layer.objects.active = room
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.context.scene.tool_settings.use_uv_select_sync = True
+    bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method='FRACTION', margin=margin, shape_method='CONCAVE')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    print(f'[room] light: {len(isles)} pieces, a texel about {texel * 100:.1f} cm where it counts')
+
+
+def finish(name, size=2048, samples=512, margin=0.003, extra=None, eyes=(), alt=None, turn=True, weight=None):
     """Joins, unwraps, bakes and writes work/<name>_light.npy and work/<name>.glb. alt(), if given, changes the
     lights for a second bake (work/<name>_light2.npy)."""
     names = lambda o: [m.name for m in o.data.materials]
@@ -280,6 +371,8 @@ def finish(name, size=2048, samples=512, margin=0.003, extra=None, eyes=(), alt=
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=margin, area_weight=0.0, correct_aspect=False, scale_to_bounds=False)
     bpy.ops.object.mode_set(mode='OBJECT')
+    if weight:
+        share(room, size, margin, weight)
     image = bpy.data.images.new('light', size, size, float_buffer=True, alpha=False)
     nodes = []
     for m in room.data.materials:

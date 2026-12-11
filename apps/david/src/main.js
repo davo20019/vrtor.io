@@ -1,5 +1,5 @@
 // Michelangelo's David (vrtor.io/david): the scan at its real height under the Tribune's skylight. See packages/gallery.
-import { LoadAssetContainerAsync, PBRMaterial, ShadowGenerator, Vector3 } from '@babylonjs/core';
+import { LoadAssetContainerAsync, Mesh, PBRMaterial, ShadowGenerator, Vector3, VertexBuffer, VertexData } from '@babylonjs/core';
 import '@vrtor/gallery/style.css';
 import { createExhibit, createPlatform, lamp, loadRoom, Marble } from '@vrtor/gallery';
 import { ABOUT, SOURCES, TOUR } from './content.js';
@@ -9,6 +9,35 @@ const rad = (d) => (d * Math.PI) / 180;
 // Where you look at a stop from: `from` degrees round from the front.
 const side = (s) => new Vector3(Math.sin(rad(s.from)), 0, -Math.cos(rad(s.from)));
 let deck;
+
+/**
+ * What a pointer hits in the statue's place: a few hundred blocks, never drawn. A controller aimed at the statue itself
+ * has every one of its 420,000 triangles tested, each frame.
+ */
+function pointable(statue, scene, cell = 0.15) {
+  const world = statue.getWorldMatrix(), at = statue.getVerticesData(VertexBuffer.PositionKind), p = new Vector3();
+  const cells = new Map();
+  for (let i = 0; i < at.length; i += 3) {
+    Vector3.TransformCoordinatesFromFloatsToRef(at[i], at[i + 1], at[i + 2], world, p);
+    const x = Math.floor(p.x / cell), y = Math.floor(p.y / cell), key = `${x},${y}`;
+    const c = cells.get(key);
+    if (!c) cells.set(key, { x: x * cell, y: y * cell, z0: p.z, z1: p.z });
+    else { c.z0 = Math.min(c.z0, p.z); c.z1 = Math.max(c.z1, p.z); }
+  }
+  const positions = [], indices = [];
+  for (const c of cells.values()) {
+    const n = positions.length / 3;
+    for (const x of [c.x, c.x + cell]) for (const y of [c.y, c.y + cell]) for (const z of [c.z0, c.z1]) positions.push(x, y, z);
+    for (const [a, b, d, e] of [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]) indices.push(n + a, n + b, n + d, n + a, n + d, n + e);
+  }
+  const mesh = new Mesh('david-pointable', scene);
+  const vd = new VertexData();
+  vd.positions = positions;
+  vd.indices = indices;
+  vd.applyToMesh(mesh);
+  mesh.visibility = 0;
+  return mesh;
+}
 
 createExhibit({
   code: 'david', base: import.meta.env.BASE_URL, hanging: 'Opening the Tribune…', clear: '#1c1a17ff', aspect: 1.1,
@@ -26,9 +55,9 @@ createExhibit({
   },
   async build(x) {
     const { scene, base, camera } = x;
-    const meta = await (await fetch(`${base}models/room.json?v=1`)).json();
+    const meta = await (await fetch(`${base}models/room.json?v=2`)).json();
     const gain = 1 / meta.ref;
-    const room = await loadRoom(scene, `${base}models/room.glb?v=1`, `${base}models/light.jpg?v=1`, { lightScale: meta.max * gain * 1.65 }, x.progress('Building the Tribune'));
+    const room = await loadRoom(scene, `${base}models/room.glb?v=2`, `${base}models/light.jpg?v=2`, { lightScale: meta.max * gain * 1.65 }, x.progress('Building the Tribune'));
     const box = await LoadAssetContainerAsync(`${base}models/david.glb?v=1`, scene, { pluginOptions: { gltf: { onProgress: x.progress('Carving the marble') } } });
     box.addAllToScene();
     for (const r of box.rootNodes) { r.parent = room.root; r.position.y = TOP; }
@@ -121,9 +150,10 @@ createExhibit({
       const floor = camera.beta > Math.PI / 2 ? (camera.target.y - 0.25) / Math.max(1e-3, -Math.cos(camera.beta)) : 99;
       camera.radius = Math.min(camera.radius, Math.max(1, Math.min(room, floor)));
     });
-    statue.isPickable = true;
+    for (const m of box.meshes) m.isPickable = false;
+    const pickable = pointable(statue, scene);
     return {
-      floors: room.floors, pickables: [statue], tools,
+      floors: room.floors, pickables: [pickable], tools,
       onTour() { up = false; deck.setEnabled(false); },
       onXr(entered) { if (!entered) { up = false; deck.setEnabled(false); } },
     };

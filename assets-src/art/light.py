@@ -23,6 +23,9 @@ def srgb(a):
 
 # How much of the baked light's own tint is taken out: what a camera balanced for the room's lamps does.
 BALANCE = {'starry': .8, 'scream': .3, 'wave': .75, 'cena': .65, 'david': .75, 'pearl': .3, 'bosch': .6, 'saturn': .35, 'bayeux': .5, 'qin': .4, 'sistine': .8}
+# The light's own tint where its picture doesn't give every place the same share (the Tribune's halls get less, and they
+# are the warmest): its mean over the whole, evenly.
+TINT = {'david': (1.147, 1.006, .846)}
 # How bright (a percentile) the lightmap goes before it is white: less in saturn, whose windows' reveals are in full daylight.
 TOP = {'saturn': 95}
 
@@ -30,7 +33,7 @@ TOP = {'saturn': 95}
 def light(n, which='_light'):
     a = np.load(os.path.join(W, f'{n}{which}.npy')).astype(np.float32)
     used = a.max(2) > 0
-    mean = a[used].mean(0)
+    mean = np.float32(TINT.get(n, a[used].mean(0)))
     a = a * (mean.mean() / mean) ** (.6 if which == '_light2' else BALANCE[n])
     if which == '_light2':      # candles: golden, not green
         a = a * np.float32([1.04, .93, 1.0])
@@ -56,7 +59,7 @@ def write(n):
     os.makedirs(out, exist_ok=True)
     g, top, used = light(n)
     meta = {'max': round(top, 4)}
-    Image.fromarray((g * 255 + .5).astype(np.uint8)).save(os.path.join(out, 'light.jpg'), quality=93, subsampling=0)
+    Image.fromarray((g * 255 + .5).astype(np.uint8)).save(os.path.join(out, 'light.jpg'), **({'quality': 90, 'subsampling': 2} if n == 'david' else {'quality': 93, 'subsampling': 0}))
     if os.path.exists(os.path.join(W, f'{n}_light2.npy')):        # the room's other light (saturn's candles)
         g, top2, _ = light(n, '_light2')
         meta['max2'] = round(top2, 4)

@@ -1,5 +1,5 @@
 // What the galleries change in Babylon's PBR shader.
-import { MaterialPluginBase } from '@babylonjs/core';
+import { Constants, MaterialPluginBase, RawTexture3D, Texture } from '@babylonjs/core';
 
 /**
  * For surfaces whose light is baked: the surroundings still mirror in them, but don't light them a second time.
@@ -24,14 +24,62 @@ finalIrradiance = vec3(0.);
   }
 }
 
+const NOISE = 64;
+const noises = new WeakMap();
+/**
+ * Noise in space, drawn once into a small block that repeats: red, blue and alpha are three plain noises (16 cells
+ * across the block), green a cloudy one (8, 16 and 32 cells). Looked up, not worked out at every pixel: up close, with
+ * the statue filling both eyes, working it out took more of a headset's time than everything else together.
+ */
+function noiseBlock(scene) {
+  if (noises.has(scene)) return noises.get(scene);
+  const N = NOISE, data = new Uint8Array(N * N * N * 4);
+  const layer = (cells, seed) => {
+    let h = seed;
+    const lattice = Float32Array.from({ length: cells ** 3 }, () => {
+      h = (h + 0x6d2b79f5) | 0;
+      let t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    });
+    const at = (x, y, z) => lattice[(x % cells) + cells * ((y % cells) + cells * (z % cells))];
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const i0 = [], f0 = [];
+    for (let k = 0; k < N; k++) {
+      const p = (k * cells) / N, i = Math.floor(p), f = p - i;
+      i0.push(i); f0.push(f * f * (3 - 2 * f));
+    }
+    const out = new Float32Array(N * N * N);
+    for (let z = 0, n = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, n++) {
+      const X = i0[x], Y = i0[y], Z = i0[z], u = f0[x], v = f0[y];
+      const plane = (k) => lerp(lerp(at(X, Y, k), at(X + 1, Y, k), u), lerp(at(X, Y + 1, k), at(X + 1, Y + 1, k), u), v);
+      out[n] = lerp(plane(Z), plane(Z + 1), f0[z]);
+    }
+    return out;
+  };
+  const a = layer(16, 1), b = layer(16, 2), c = layer(16, 3), l = layer(8, 4), m = layer(16, 5), h = layer(32, 6);
+  for (let n = 0; n < a.length; n++) {
+    data[4 * n] = a[n] * 255;
+    data[4 * n + 1] = (0.55 * l[n] + 0.28 * m[n] + 0.17 * h[n]) * 255;
+    data[4 * n + 2] = b[n] * 255;
+    data[4 * n + 3] = c[n] * 255;
+  }
+  const t = new RawTexture3D(data, N, N, N, Constants.TEXTUREFORMAT_RGBA, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  t.wrapU = t.wrapV = t.wrapR = Texture.WRAP_ADDRESSMODE;
+  t.gammaSpace = false;
+  noises.set(scene, t);
+  return t;
+}
+
 /**
  * Marble with its light baked into its vertices (rgb: the square root of the light over `scale`). The stone's clouding,
- * grey veins and the dirt of its hollows come from noise in space, so it needs no unwrapping.
+ * grey veins and the dirt of its hollows come from noise in space (noiseBlock), so it needs no unwrapping.
  */
 export class Marble extends MaterialPluginBase {
   constructor(material) {
     super(material, 'Marble', 200, { MARBLE: false });
     this.light = 1;
+    this.noise = noiseBlock(material.getScene());
     this._enable(true);
   }
   getClassName() { return 'Marble'; }
@@ -39,19 +87,19 @@ export class Marble extends MaterialPluginBase {
   getUniforms() {
     return { ubo: [{ name: 'marbleInfo', size: 4, type: 'vec4' }], fragment: '#ifdef MARBLE\nuniform vec4 marbleInfo;\n#endif\n' };
   }
-  bindForSubMesh(ubo) { ubo.updateFloat4('marbleInfo', this.light, 0, 0, 0); }
+  getSamplers(samplers) { samplers.push('marbleNoise'); }
+  bindForSubMesh(ubo) {
+    ubo.updateFloat4('marbleInfo', this.light, 0, 0, 0);
+    ubo.setTexture('marbleNoise', this.noise);
+  }
   getCustomCode(type) {
     if (type !== 'fragment') return null;
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `
 #ifdef MARBLE
-float mHash(vec3 p) { p = fract(p * 0.3183099 + vec3(.1, .2, .3)); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float mNoise(vec3 x) {
-  vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
-  return mix(mix(mix(mHash(i), mHash(i + vec3(1,0,0)), f.x), mix(mHash(i + vec3(0,1,0)), mHash(i + vec3(1,1,0)), f.x), f.y),
-             mix(mix(mHash(i + vec3(0,0,1)), mHash(i + vec3(1,0,1)), f.x), mix(mHash(i + vec3(0,1,1)), mHash(i + vec3(1,1,1)), f.x), f.y), f.z);
-}
-float mFbm(vec3 p) { return .55 * mNoise(p) + .28 * mNoise(p * 2.1 + 4.) + .17 * mNoise(p * 4.3 + 9.); }
+uniform highp sampler3D marbleNoise;
+float mNoise(vec3 p) { return texture(marbleNoise, p * .0625).r; }
+float mFbm(vec3 p) { return texture(marbleNoise, p * .125).g; }
 #endif
 `,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
@@ -62,7 +110,7 @@ float mFbm(vec3 p) { return .55 * mNoise(p) + .28 * mNoise(p * 2.1 + 4.) + .17 *
   float warp = mFbm(mp * vec3(1.1, .7, 1.1) + 3.) * 2.4;
   float vein = abs(sin((mp.y * 1.6 + mp.x * 1.1 - mp.z * .6 + warp) * 2.2));
   float veins = smoothstep(.10, .0, vein) * smoothstep(.35, .7, cloud);
-  float grain = mNoise(mp * 170.) * .6 + mNoise(mp * 420.) * .4;
+  float grain = mNoise(mp * 210.);
   vec3 stone = mix(vec3(.665, .605, .525), vec3(.755, .705, .63), cloud);
   stone = mix(stone, vec3(.52, .505, .49), veins * .28);
   // Dirt where little light reaches, and grey runs down from the hair and shoulders, where the rain once ran.
@@ -80,12 +128,9 @@ float mFbm(vec3 p) { return .55 * mNoise(p) + .28 * mNoise(p * 2.1 + 4.) + .17 *
   // The tool's and time's unevenness, a fraction of a millimetre: it fades out before it can shimmer.
   float far = length(vEyePosition.xyz - vPositionW);
   float k = .10 * smoothstep(5., .8, far);
-  if (k > .001) {
-    vec3 q = vPositionW * 95.;
-    float n0 = mNoise(q) + .5 * mNoise(q * 2.7);
-    vec3 g = vec3(mNoise(q + vec3(.35,0,0)) + .5 * mNoise((q + vec3(.35,0,0)) * 2.7), mNoise(q + vec3(0,.35,0)) + .5 * mNoise((q + vec3(0,.35,0)) * 2.7), mNoise(q + vec3(0,0,.35)) + .5 * mNoise((q + vec3(0,0,.35)) * 2.7)) - n0;
-    normalW = normalize(normalW - k * g);
-  }
+  vec3 q = vPositionW * 5.9;
+  vec3 g = texture(marbleNoise, q).rba - .5 + .5 * (texture(marbleNoise, q * 2.7).bar - .5);
+  normalW = normalize(normalW - k * g);
 }
 #endif
 `,

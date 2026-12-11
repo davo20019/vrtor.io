@@ -497,9 +497,14 @@ def cena():
 
 
 # where a visitor can look from in the Tribune and its halls (the crossing's middle is y = -4.75)
-DAVID_EYES = ([(x, -4.75 + y, z) for x in (-3.4, 0, 3.4) for y in (-3.4, 0, 3.4) for z in (.3, 1.7, 4.5, 7.5)]
-              + [(x, y, z) for z in (1.7, 4.5) for x, y in ((-2.2, 1.6), (0, 2.6), (2.2, 1.6), (-8.5, -4.75), (8.5, -4.75), (-14, -4.75),
+DAVID_EYES = ([(x, -4.75 + y, z) for x in (-3.4, 0, 3.4) for y in (-3.4, 0, 3.4) for z in (.3, 1.7, 4.5, 6.7, 7.5)]
+              + [(x, y, z) for z in (1.7, 4.5, 6.7) for x, y in ((-2.2, 1.6), (0, 2.6), (2.2, 1.6), (-8.5, -4.75), (8.5, -4.75), (-14, -4.75),
                  (14, -4.75), (0, -13.5), (0, -20), (0, -28), (-2.5, -16), (2.5, -16))])
+
+
+def david_near(x, y, z):
+    """How finely the light is drawn: the Tribune fully, the halls off it less."""
+    return .45 if abs(x) > 7.6 or y < -12.3 else 1
 
 
 def david():
@@ -520,20 +525,19 @@ def david():
     # --- the apse: half a cylinder and a quarter sphere, with raised ribs
     ay = 1.1                                         # the apse's centre: behind the arch's thickness
     AR = R + .12
-    grid('apse', lambda a, z: (AR * math.cos(a), ay + AR * math.sin(a), z), A(48), [0, ZI], wall)
-    grid('semidome', lambda a, e: (AR * math.cos(a) * math.cos(e), ay + AR * math.sin(a) * math.cos(e), ZI + AR * math.sin(e)), A(48), A(20, 0, pi / 2), wall)
-    ribs = 8
-    for k in range(ribs + 1):
-        a = pi * k / ribs
-        da = .05
-        rr = AR - .035
-        grid('rib', lambda t, z: (rr * math.cos(a + t), ay + rr * math.sin(a + t), z), [-da, 0, da], [1.80, ZI - .35], wall, False)
-        for sgn in (-1, 1):
-            grid('ribside', lambda r, z: (r * math.cos(a + sgn * da), ay + r * math.sin(a + sgn * da), z), [rr, AR], [1.80, ZI - .35], wall, False, sgn < 0)
-        grid('drib', lambda t, e: (rr * math.cos(a + t) * math.cos(e), ay + rr * math.sin(a + t) * math.cos(e), ZI + rr * math.sin(e)), [-da, 0, da], A(16, .02, pi / 2 - .28), wall)
-    for e0, e1 in ((.40, .46), (.80, .86), (pi / 2 - .30, pi / 2 - .22)):
-        rr = AR - .035
-        grid('dband', lambda a, e: (rr * math.cos(a) * math.cos(e), ay + rr * math.sin(a) * math.cos(e), ZI + rr * math.sin(e)), A(48), [e0, e1], wall)
+    RISE, da = .035, .05                             # how far the ribs stand out; half a rib's angle
+    ribs = [pi * k / 8 for k in range(9)]
+    on_rib = lambda a: any(abs(a - r) < da for r in ribs)
+    bands = ((.40, .46), (.80, .86), (pi / 2 - .30, pi / 2 - .22))
+    us = cuts(A(48), [r + s * da for r in ribs for s in (-1, 1) if 0 < r + s * da < pi])
+    # (behind the wainscot and the cornice there is nothing to see, so no wall: its dark would only bleed into the light)
+    relief('apse', lambda a, z, h: ((AR - h) * math.cos(a), ay + (AR - h) * math.sin(a), z), us, [1.85, 4.2, ZI - .61],
+           lambda a, z: on_rib(a), RISE, wall)
+    relief('semidome', lambda a, e, h: ((AR - h) * math.cos(a) * math.cos(e), ay + (AR - h) * math.sin(a) * math.cos(e), ZI + (AR - h) * math.sin(e)),
+           us, cuts(A(20, 0, pi / 2), [e for b in bands for e in b]),
+           lambda a, e: any(b[0] < e < b[1] for b in bands) or (on_rib(a) and e < bands[-1][0]), RISE, wall)
+    # behind the arch, from its soffit out to the dome
+    grid('domering', lambda a, r: (r * math.cos(a), ay, ZI + r * math.sin(a)), A(48), [R, AR], wall, False, True)
     lathe('wains', 0, ay, [(AR - .04, 0), (AR - .04, 1.75), (AR - .07, 1.78), (AR - .07, 1.84), (AR, 1.86)], wood, 0, pi, 96)
     lathe('cornice_apse', 0, ay, [(AR, ZI - .62), (AR - .05, ZI - .60), (AR - .05, ZI - .36), (AR - .12, ZI - .30), (AR - .26, ZI - .12), (AR - .26, ZI - .04), (AR, ZI)], wall, 0, pi, 96)
     cor = [(AR, ZI - .62), (AR - .05, ZI - .60), (AR - .05, ZI - .36), (AR - .12, ZI - .30), (AR - .26, ZI - .12), (AR - .26, ZI - .04), (AR, ZI)]
@@ -639,19 +643,13 @@ def david():
         # archivolt: flat ring in three fasciae stepping forward as they go out
         rs = [(R, 0), (R + .22, 0), (R + .22, -.04), (R + .46, -.04), (R + .46, -.08), (R + .62, -.08), (R + .70, -.16), (R + .70, 0), (S, 0)]
         grid('archivolt', lambda a, k: T(rs[int(k)][0] * math.cos(a), rs[int(k)][1], ZI + rs[int(k)][0] * math.sin(a)), A(n), list(range(len(rs))), grey, False, True)
-        grid('soffit', lambda a, w: T(R * math.cos(a), w, ZI + R * math.sin(a)), A(n), [0, depth], wall)
-        # sunk panels on the soffit, each in a raised edge
+        # with sunk panels, each in a raised edge
         wa, wb = (.18, 1.1 - .18) if q == 0 else (.45, 1.55)
-        for kk in range(9):
-            a0, a1 = pi * (kk + .14) / 9, pi * (kk + .86) / 9
-            rr, e_, ew = R - .035, .035 / R * 2, .07
-            P = lambda a, w: T(rr * math.cos(a), w, ZI + rr * math.sin(a))
-            for x0, x1, y0, y1 in ((a0, a1, wa, wa + ew), (a0, a1, wb - ew, wb), (a0, a0 + e_, wa + ew, wb - ew), (a1 - e_, a1, wa + ew, wb - ew)):
-                grid('panel', P, A(6, x0, x1), [y0, y1], wall)
-                for ww, fl in ((y0, False), (y1, True)):
-                    grid('panelside', lambda a, r: T(r * math.cos(a), ww, ZI + r * math.sin(a)), A(6, x0, x1), [rr, R], wall, False, fl)
-                for aa in (x0, x1):
-                    grid('panelend', lambda w, r: T(r * math.cos(aa), w, ZI + r * math.sin(aa)), [y0, y1], [rr, R], wall)
+        e_, ew = .035 / R * 2, .07
+        pans = [(pi * (kk + .14) / 9, pi * (kk + .86) / 9) for kk in range(9)]
+        edge = lambda a, w: wa < w < wb and any(a0 < a < a1 and not (a0 + e_ < a < a1 - e_ and wa + ew < w < wb - ew) for a0, a1 in pans)
+        relief('soffit', lambda a, w, h: T((R - h) * math.cos(a), w, ZI + (R - h) * math.sin(a)),
+               cuts(A(n), [x for a0, a1 in pans for x in (a0, a0 + e_, a1 - e_, a1)]), [0, wa, wa + ew, wb - ew, wb, depth], edge, .035, wall)
         for s in (-1, 1):
             f = s > 0
             # pilaster on the crossing's face, its base and the entablature block that the arch springs from
@@ -786,8 +784,8 @@ def run(rooms, looks, eyes=None, alts=None, how=None):
         else:
             e = (eyes or {}).get(n, ())
             h = (how or {}).get(n, {})
-            finish(n, 1024 if fast else h.get('size', 2048), 48 if fast else h.get('samples', 700), h.get('margin', .0015 if e else .003), eyes=e, turn=h.get('turn', True), alt=(alts or {}).get(n))
+            finish(n, 1024 if fast else h.get('size', 2048), 48 if fast else h.get('samples', 700), h.get('margin', .0015 if e else .003), eyes=e, turn=h.get('turn', True), weight=h.get('weight'), alt=(alts or {}).get(n))
 
 
 if __name__ == '__main__':
-    run(globals(), LOOKS, {'david': DAVID_EYES})
+    run(globals(), LOOKS, {'david': DAVID_EYES}, how={'david': dict(size=4096, samples=600, margin=.0012, weight=david_near)})
