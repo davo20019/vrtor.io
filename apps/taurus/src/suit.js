@@ -86,7 +86,8 @@ void main() {
   vec3 bounce = SOIL * (0.55 - 0.45 * n.y) * (0.014 + 0.060 * back) * (0.15 + 0.85 * vOpen);
   // Cloth lit all round you lights its own folds.
   bounce += col * 0.035 * vOpen * smoothstep(-0.6, 0.6, face);
-  vec3 c = col * (max(ndl, 0.0) * lit + bounce * 1.2);
+  // White cloth a step from bright ground: in the crew's photographs its shaded side is far from black.
+  vec3 c = col * (max(ndl, 0.0) * lit + bounce * 2.1);
   if (kind > 0.5) {
     vec3 h = normalize(sunDir + v);
     float m = kind > 1.5 ? 1.0 : 0.0;
