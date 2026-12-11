@@ -48,6 +48,8 @@ void main() {
   vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
   // The fingers point along the model's -z.
   float along = -vO.z;
+  // Its sleeve ends inside the suit's gauntlet.
+  if (along < -0.075) discard;
   bool inside = along < -0.085 && dot(vM.xy, vO.xy) < 0.25 * length(vO.xy) + 0.006;
   if (dot(n, v) < 0.0) n = -n;
   float crease = soft(vO * vec3(90.0, 120.0, 260.0)) * 0.6 + soft(vO * 420.0) * 0.4;
