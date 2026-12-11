@@ -21,8 +21,9 @@ void main() {
   // how many of the screen's pixels a cell covers: from far off, the gaps between cells blur away
   float w = clamp(max(fwidth(g.x), fwidth(g.y)), .02, 1.5);
   vec2 q = abs(p) - vec2(.30, .34);
-  float tile = 1. - smoothstep(-w * .5, w * .5, length(max(q, 0.)) - .09);
-  tile = mix(tile, .62, smoothstep(.45, 1.1, w));
+  // each light's edge a pixel soft, and the gaps given up while they are still two pixels wide: sharper, they crawl
+  float tile = 1. - smoothstep(-w, w, length(max(q, 0.)) - .09);
+  tile = mix(tile, .62, smoothstep(.2, .55, w));
   // at rest
   float y = at.y - .5, wave = 0.;
   for (int k = 0; k < 3; k++) {
