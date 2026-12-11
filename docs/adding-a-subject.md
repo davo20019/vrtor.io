@@ -80,3 +80,14 @@ Unlisted subjects (like `geo`) skip this step and are reachable only by their ad
 - It works on a desktop browser and a phone.
 - In a headset if you have one: enter VR, move, read the cards, and note the frame rate. If you don't
   have one, say so in the pull request; someone who does can test it.
+
+## Words in the headset
+
+What you came to see is in front of you; words go beside it.
+
+- `createCard` is the menu: A or X opens and closes it. Place it with `beside(rig.headForward())` (28° to the left), never
+  straight ahead. Once open it stays where it is: `place()` only moves it when it's out of sight, or in front of what
+  it is now about. Drag its handle with the trigger or a pinch. Walking off closes it.
+- `createSign` is a label in the room itself, on a wall or a post: what a thing is, next to the thing. `packages/gallery`
+  makes one from `cfg.sign`, and the card then stays closed on arrival.
+- `createSignposts` names the places you can go out where they are, while the card is open. Point and pull the trigger to go.
