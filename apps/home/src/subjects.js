@@ -77,6 +77,8 @@ const DINO = { name: 'Dinosaurs', code: 'dino', service: 'DINO' };
 const TAURUS = { name: 'Apollo 17', code: 'taurus', service: 'TAURUS' };
 // The summit of Everest (apps/peak).
 const PEAK = { name: 'Everest', code: 'peak', service: 'PEAK' };
+// Real neurons of a human brain (apps/brain).
+const BRAIN = { name: 'The brain', code: 'brain', service: 'BRAIN' };
 const SOUND_LAB = { name: 'Sound Lab', code: 'snd', service: 'SND' };
 const MECHANICS = { name: 'Mechanics' };
 const MATH = { name: 'Math' };
@@ -135,6 +137,11 @@ export const SUBJECTS = {
   everest: PEAK,
   'mount-everest': PEAK,
   'mt-everest': PEAK,
+
+  brain: BRAIN,
+  neuron: BRAIN,
+  neurons: BRAIN,
+  'human-brain': BRAIN,
 
   rms: RMS,
   titanic: RMS,

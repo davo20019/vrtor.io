@@ -11,7 +11,7 @@ export default {
   heroAlt: 'A forest of glowing orange, gold and green nerve cells in the dark, with thick trunks, thin branches and dark red blood vessels, from a real human brain',
   shots: [
     { file: 'brain', alt: 'A whole human brain seen from its left side against the dark, with a small gold speck ringed on its lower side', caption: 'A real brain at its real size. The speck is all you go into' },
-    { file: 'slice', alt: 'A grey wall of packed cells, the microscope\'s own picture, with orange and blue nerve cells coming out of it', caption: 'The microscope\'s picture, with the cells it shows coming out of it' },
+    { file: 'slice', alt: 'A grey wall of packed cells, the microscope\'s own picture, with orange and green nerve cells coming out of it', caption: 'The microscope\'s picture, with the cells it shows coming out of it' },
     { file: 'sample', alt: 'A leaning slab of thousands of coloured dots, each a cell, with the names of the brain\'s layers down its side', caption: 'All 49,000 cells in the speck, where they really were' },
     { file: 'synapse', alt: 'A gold nerve ending like a bulb pressed against a blue knob on another cell\'s branch, in front of a microscope picture', caption: 'A synapse, where one cell talks to the next' },
   ],
