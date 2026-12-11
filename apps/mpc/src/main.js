@@ -147,7 +147,9 @@ async function start(){
   // Desktop and phone only: the headset camera keeps its own MSAA layer and per-material tone mapping.
   const pipeline=new DefaultRenderingPipeline('sharp-view',false,scene,[camera,walker]);
   pipeline.imageProcessingEnabled=false;pipeline.samples=engine.webGLVersion>1?4:1;pipeline.fxaaEnabled=pipeline.samples<2;
-  pipeline.sharpenEnabled=true;pipeline.sharpen.edgeAmount=.22;pipeline.sharpen.colorAmount=1;
+  // No sharpening: it re-sharpens the mortar joints the mipmaps smoothed, and they crawl as you walk (2.5% of the
+  // picture sparkling in the worst view from the start, 0.7% without). The headset never had it.
+  pipeline.sharpenEnabled=false;
   panel=createCard(scene,{name:'machu-lesson',height:.88});
   let refreshBar=()=>{};
   presence=createPresence(scene,{subject:'mpc',getPose:poseNow,onChange:state=>{
