@@ -188,14 +188,15 @@ async function jump(to, { instant = false } = {}) {
   jumping = true;
   try {
     if (inXr()) {
-      // In a headset: to the sheet under the tree and back; otherwise you stay where you are, through a blink.
+      // In a headset, through a blink: to the sheet under the tree and back, or where you are. Either way it ends up in front of you.
       const h = rig.headPosition(), f = rig.headForward(), y = rig.camera.position.y;
       const under = to.at === 'tree', was = state.under;
       state.under = under;
       const p = under ? UNDER : was || Math.hypot(h.x - STAND.x, h.z - STAND.z) > 60 ? STAND : new Vector3(h.x, 0, h.z);
-      const look = under ? SHEET : was ? FACE : new Vector3(h.x + f.x * 10, y, h.z + f.z * 10);
-      await rig.moveTo(new Vector3(p.x, 0, p.z), new Vector3(look.x, y, look.z), apply, { eyeHeight: y });
-      if (under || was) settle = 4;
+      if (to.look) Object.assign(state, { look: to.look, low: to.low ?? state.low });
+      const d = under ? SHEET.subtract(UNDER) : to.look ? direction(to.look) : f;
+      await rig.moveTo(new Vector3(p.x, 0, p.z), new Vector3(p.x + d.x * 10, y, p.z + d.z * 10), apply);
+      settle = 4;
     } else {
       $('.black').classList.add('on');
       await wait(230);
@@ -300,7 +301,7 @@ let site = null;
 const stage = createStage({
   code: 'ecl', scene, engine, content, bar, tools,
   hint: () => 'Drag to look, scroll to zoom, WASD or tap to walk',
-  xr: () => ({ floorMeshes: [site.floor], start: { position: STAND.clone(), lookAt: FACE.clone() } }),
+  xr: () => ({ floorMeshes: [site.floor], foveation: 0.5, start: { position: STAND.clone(), lookAt: FACE.clone() } }),
   clip: { minZ: 0.1, maxZ: 60000 },
   card: { width: 0.9, height: 0.74 },
   onEnter(r) { rig = r; settle = 8; },

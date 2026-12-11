@@ -246,7 +246,7 @@ async function plants(scene, leaf, plain, at) {
     out[names[k]] = m;
   });
   const gl = scene.getEngine()._gl;
-  const near = tree(rand(11), { cards: 190, size: 0.95, wide: 3.3, tall: 1.4, high: 5.0, branches: 9 }).mesh('near-tree', scene, leaf);
+  const near = tree(rand(11), { cards: 125, size: 1.12, wide: 3.3, tall: 1.4, high: 5.0, branches: 9 }).mesh('near-tree', scene, leaf);
   near.unfreezeWorldMatrix();
   near.position.copyFrom(TREE);
   near.position.y = at(TREE.x, TREE.z);
