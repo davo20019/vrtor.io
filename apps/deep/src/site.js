@@ -206,7 +206,7 @@ function mesh(scene, name, bin, part, decode = true) {
 }
 
 const ATTRS = ['position', 'normal', 'uv', 'color', 'lit'];
-const OPTS = () => ({ vertex: VERTEX, fragment: FRAGMENT, attributes: ATTRS, uniforms: ['spring', 'springs', 'coarse'], haze: 4 });
+const OPTS = () => ({ vertex: VERTEX, fragment: FRAGMENT, attributes: ATTRS, uniforms: ['spring', 'springs', 'coarse'], haze: 2 });
 /** The scans' material, for anything else that comes as a shape and a picture (the robot). */
 export function scanMaterial(scene, map, bump, coarse = 1, alive = false) {
   const m = seaMaterial(scene, 'deepSite', { ...OPTS(), samplers: ['map', 'bump', 'noise'], defines: ['#define SCAN', ...(alive ? ['#define ALIVE'] : [])], stirs: alive });
