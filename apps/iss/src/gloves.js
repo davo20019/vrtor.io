@@ -54,7 +54,7 @@ void main() {
   vec3 N = normalize(vN);
   vec3 V = normalize(head - vP);
   // Down the open end of the sleeve: dark.
-  bool inside = vO.z * reach < -0.085 && dot(vM.xy, vO.xy) < 0.25 * length(vO.xy);
+  bool inside = vO.z * reach < -0.085 && dot(vM.xy, vO.xy) < 0.25 * length(vO.xy) + 0.006;
   if (dot(N, V) < 0.0) N = -N;
   // White woven cloth, creased; grey rubber on the palm side of the fingers; a red stripe and a metal ring at the wrist.
   float crease = soft(vO * vec3(90.0, 120.0, 260.0)) * 0.6 + soft(vO * 420.0) * 0.4;
