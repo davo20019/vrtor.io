@@ -65,6 +65,8 @@ const BOSCH = { name: 'The Garden of Earthly Delights', code: 'bosch', service: 
 const PEARL = { name: 'Girl with a Pearl Earring', code: 'pearl', service: 'PEARL' };
 // A spacewalk outside the International Space Station (apps/iss).
 const ISS = { name: 'Spacewalk', code: 'iss', service: 'ISS' };
+// The total solar eclipse of 2 August 2027, seen from Luxor (apps/ecl).
+const ECL = { name: 'Total eclipse', code: 'ecl', service: 'ECL' };
 const SOUND_LAB = { name: 'Sound Lab', code: 'snd', service: 'SND' };
 const MECHANICS = { name: 'Mechanics' };
 const MATH = { name: 'Math' };
@@ -86,6 +88,12 @@ export const SUBJECTS = {
   'space-station': ISS,
   spacestation: ISS,
   'international-space-station': ISS,
+
+  ecl: ECL,
+  eclipse: ECL,
+  luxor: ECL,
+  'eclipse-2027': ECL,
+  'solar-eclipse': ECL,
 
   rms: RMS,
   titanic: RMS,
