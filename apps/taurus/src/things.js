@@ -173,6 +173,7 @@ void main() {
     float g_ = acos(clamp(dot(v, sunDir), -1.0, 1.0));
     c = col * (max(ndl, 0.0) * lit * (0.62 + 0.55 * exp(-g_ * 1.1)) + bounce * 0.8);
   #else
+  #ifndef CLOTH
   if (kind > 0.95) {
     float f = 0.06 + 0.94 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
     c = col * 0.05 * (max(ndl, 0.0) * lit + bounce) + around(reflect(-v, n), 0.0) * f * ao;
@@ -198,7 +199,9 @@ void main() {
     } else {
       c = col * ((s * 0.5 + 0.45 * d) * lit + (around(r, 0.5 * r2) * 0.9 + bounce * 0.5) * ao);
     }
-  } else {
+  } else
+  #endif
+  {
     #ifdef CLOTH
     float thru = max(-ndl, 0.0);
     c = col * max(ndl, 0.0) * lit + col * col * thru * 0.30 + col * bounce * 1.2;
