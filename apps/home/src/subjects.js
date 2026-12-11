@@ -71,6 +71,8 @@ const ECL = { name: 'Total eclipse', code: 'ecl', service: 'ECL' };
 const UNI = { name: 'The universe', code: 'uni', service: 'UNI' };
 // The floor of the deep sea: an octopus garden, a hot vent and a whale's skeleton (apps/deep).
 const DEEP = { name: 'Deep sea', code: 'deep', service: 'DEEP' };
+// A Triceratops and a woolly mammoth, from the Smithsonian's scans (apps/dino).
+const DINO = { name: 'Dinosaurs', code: 'dino', service: 'DINO' };
 const SOUND_LAB = { name: 'Sound Lab', code: 'snd', service: 'SND' };
 const MECHANICS = { name: 'Mechanics' };
 const MATH = { name: 'Math' };
@@ -111,6 +113,12 @@ export const SUBJECTS = {
   ocean: DEEP,
   octopus: DEEP,
   'whale-fall': DEEP,
+
+  dino: DINO,
+  dinosaur: DINO,
+  dinosaurs: DINO,
+  triceratops: DINO,
+  mammoth: DINO,
 
   rms: RMS,
   titanic: RMS,

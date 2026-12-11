@@ -54,7 +54,8 @@
     { "binding": "ISS", "service": "vrtor-iss" },
     { "binding": "ECL", "service": "vrtor-ecl" },
     { "binding": "UNI", "service": "vrtor-uni" },
-    { "binding": "DEEP", "service": "vrtor-deep" }
+    { "binding": "DEEP", "service": "vrtor-deep" },
+    { "binding": "DINO", "service": "vrtor-dino" }
   ],
   // Live presence and voice for the subjects (src/presence.js). Set either to "off" to switch it off.
   // BREVO_LIST_ID: the "vrtor waitlist" list (folder vrtor). BREVO_API_KEY is a secret: wrangler secret put BREVO_API_KEY

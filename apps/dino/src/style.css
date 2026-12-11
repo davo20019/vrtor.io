@@ -1,0 +1,9 @@
+@import '@vrtor/stage/style.css';
+:root { --accent: #e0b36a; --line: rgba(224, 179, 106, 0.4); --bg: #0f0d0a; --fact: #efd9ae; }
+.btn-primary:hover, .vr-cta:hover { background: #f0cb8c; }
+.veil { position: fixed; inset: 0; background: #0b0a08; opacity: 0; pointer-events: none; transition: opacity 0.24s; display: grid; place-content: center; color: var(--muted); z-index: 1; }
+.veil.on { opacity: 1; }
+.tag { position: fixed; left: 50%; bottom: 5.2rem; transform: translateX(-50%); margin: 0; padding: 0.35rem 0.8rem; border-radius: 18px; background: rgba(12, 10, 8, 0.82); color: #f4e6c8; font-size: 1rem; pointer-events: none; z-index: 1; text-align: center; max-width: min(28rem, 86vw); }
+.tag[hidden] { display: none; }
+.tag span { display: block; font-size: 0.85rem; color: #e8dfcd; }
+@media (max-width: 600px) { .tag { top: 4rem; bottom: auto; } }
