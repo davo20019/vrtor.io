@@ -1,15 +1,15 @@
 #!/bin/bash
-# Rebuilds everything apps/dino fetches. Needs Blender 5.2, cwebp, basisu, gltf-transform (npm i -g @gltf-transform/cli)
-# and Python with numpy, scipy, scikit-image, scikit-learn and Pillow.
+# Rebuilds everything apps/dino fetches. Needs Blender 5.2, cwebp, basisu, node, and Python with numpy, scipy, scikit-image, scikit-learn and Pillow.
 #   assets-src/dino/build.sh WORKDIR      (about 1 GB; half an hour)
 # The scripts run in WORKDIR/dino and find the raw files in WORKDIR/raw/dino.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; app="$here/../../apps/dino"; out="$app/public"
-mkdir -p "$1/dino" "$1/raw/dino"; cp "$here"/scripts/*.py "$1/dino/"; cd "$1/dino"; W=$PWD
+mkdir -p "$1/dino" "$1/raw/dino"; cp "$here"/scripts/*.{py,mjs} "$1/dino/"; cd "$1/dino"; W=$PWD
+npm i --silent --no-save --prefix . @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer draco3dgltf
 py() { python3 -W ignore "$@"; }
 bl() { local s=$1; shift; blender -b --factory-startup -P "$s" -- "$@" | grep -iE "error|Traceback" || true; }
 ktx() { basisu -ktx2 -mipmap "${@:3}" -file "$1" -output_file "$out/tex/$2.ktx2" >/dev/null; }
-drc() { gltf-transform draco "$1.glb" "$out/models/$1.glb" --quantize-position 14 --quantize-texcoord 13 --quantize-normal 10 >/dev/null; }
+drc() { node pack.mjs "$1.glb" "$out/models/$1.glb" >/dev/null; }
 web() { cwebp -quiet -q "$3" "${@:4}" "$1" -o "$out/tex/$2.webp"; }
 
 py fetch.py

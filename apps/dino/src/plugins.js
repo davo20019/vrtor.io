@@ -5,10 +5,11 @@ import { MaterialPluginBase } from '@babylonjs/core';
 const NOISE = `
 float dN(vec3 p) { return sin(p.x * 9.0 + sin(p.y * 7.0)) * 0.5 + sin(p.y * 13.0 + p.x * 5.0) * 0.3 + sin(p.y * 29.0 - p.x * 23.0) * 0.2; }`;
 
-/** `edge`: { z, base, on }: shown only tailward (side 1) or headward (side -1) of z. Shared by everything on one animal. */
+/** `edge`: { z, base, on }: shown only tailward (side 1) or headward (side -1) of z, or whole (side 0: much quicker, as
+ *  nothing need be thrown away). Shared by everything on one animal. */
 export class Sweep extends MaterialPluginBase {
   constructor(m, edge, side, part = null) {
-    super(m, 'Sweep', 190, { SWEEP: false, SWEEPPART: false }, false);
+    super(m, 'Sweep', 190, { SWEEP: false, SWEEPPART: false, SWEEPWHOLE: false }, false);
     this.edge = edge;
     this.side = side;
     this.part = part;
@@ -16,7 +17,7 @@ export class Sweep extends MaterialPluginBase {
     this._enable(true);
   }
   getClassName() { return 'Sweep'; }
-  prepareDefines(d) { d.SWEEP = true; d.SWEEPPART = !!this.part; }
+  prepareDefines(d) { d.SWEEP = true; d.SWEEPPART = !!this.part; d.SWEEPWHOLE = !this.side; }
   getAttributes(a) { if (this.part) a.push('color'); }
   getUniforms() { return { ubo: [{ name: 'sweepEdge', size: 4, type: 'vec4' }], fragment: 'uniform vec4 sweepEdge;' }; }
   bindForSubMesh(ubo) { ubo.updateFloat4('sweepEdge', this.edge.z + this.edge.base, this.side, this.part ? this.part.id : -1, this.edge.on ? 1 : 0); }
@@ -29,7 +30,7 @@ export class Sweep extends MaterialPluginBase {
     }
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `${NOISE}${this.part ? '\nvarying float vPart;' : ''}`,
-      CUSTOM_FRAGMENT_MAIN_BEGIN: 'if (sweepEdge.w > 0.5 && (sweepEdge.x - vPositionW.z + 0.045 * dN(vPositionW)) * sweepEdge.y < 0.0) discard;',
+      CUSTOM_FRAGMENT_MAIN_BEGIN: !this.side ? '' : 'if (sweepEdge.w > 0.5 && (sweepEdge.x - vPositionW.z + 0.045 * dN(vPositionW)) * sweepEdge.y < 0.0) discard;',
       ...(this.part ? {
         CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
           float lit = 1.0 - step(0.4, abs(vPart - sweepEdge.z));

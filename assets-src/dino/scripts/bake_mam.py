@@ -67,7 +67,7 @@ wr=nd('ShaderNodeMapping'); wr.inputs['Scale'].default_value=(5,5,40); L.new(P,w
 hgt=M('ADD',M('MULTIPLY',st,.010),M('MULTIPLY',clump,.045)); hgt=M('MULTIPLY',hgt,M('SUBTRACT',1,M('MULTIPLY',skin,.8))); hgt=M('ADD',hgt,M('MULTIPLY',ring,.012)); hgt=M('ADD',hgt,M('MULTIPLY',voro(60,W),.004))
 bump=nd('ShaderNodeBump'); bump.inputs['Strength'].default_value=1; bump.inputs['Distance'].default_value=1; L.new(hgt,bump.inputs['Height'])
 blot=noise(1.3,4)
-c=mix(ramp(blot,.3,.7),(60,44,33),(76,54,38)); c=mix(ramp(M('ADD',Zu,M('MULTIPLY',blot,.8)),2.2,3.6),c,(58,38,24)); c=mix(M('MULTIPLY',ramp(st,.4,.65),.5),c,(104,76,50)); c=mix(M('MULTIPLY',M('SUBTRACT',1,ramp(clump,.3,.5)),.65),c,(30,20,13))
+c=mix(ramp(blot,.3,.7),(76,56,38),(88,66,46)); c=mix(M('MULTIPLY',ramp(st,.4,.65),.5),c,(112,85,58)); c=mix(M('MULTIPLY',M('SUBTRACT',1,ramp(clump,.3,.5)),.45),c,(58,43,30))   # the under-coat: hair-coloured, so that a gap in the long hair is still hair
 c=mix(skin,c,(74,62,54)); c=mix(M('MULTIPLY',M('SUBTRACT',1,ramp(M('ADD',Zu,M('MULTIPLY',noise(6,3),.3)),.1,.4)),.6),c,(104,88,66))
 eyep=nd('ShaderNodeVectorMath',operation='DISTANCE'); X2=M('ABSOLUTE',M('SUBTRACT',sx.outputs[0],.05)); cm=nd('ShaderNodeCombineXYZ'); L.new(X2,cm.inputs[0]); L.new(sx.outputs[1],cm.inputs[1]); L.new(Zu,cm.inputs[2]); L.new(cm.outputs[0],eyep.inputs[0]); eyep.inputs[1].default_value=(.36,-1.06,2.935); c=mix(M('MULTIPLY',M('SUBTRACT',1,ramp(eyep.outputs['Value'],.05,.12)),.85),c,(44,34,28))
 em=nd('ShaderNodeEmission'); L.new(c,em.inputs[0]); bs=nd('ShaderNodeBsdfPrincipled'); L.new(bump.outputs[0],bs.inputs['Normal']); out=nd('ShaderNodeOutputMaterial')

@@ -25,7 +25,7 @@ flipped root, so in the scene x is the other way round. The visitor stands at x 
   (with under-coat), so about 8 t each, inside what is published for both. The horns and beak get a sheath over the bone.
 - **Triceratops skin** (`bake_tri.py`): many-sided scales up to 10 cm, with a few larger ringed and knobbed ones, after
   descriptions of the Wyoming specimen called Lane. Placement and colour are guesses. No bristles.
-- **Mammoth coat** (`rig_mam.py`): 7,287 locks of hair, up to about 0.9 m on the flanks, small ears, short tail, a fat
+- **Mammoth coat** (`rig_mam.py`): 7,280 locks of hair, up to about 0.9 m on the flanks, over hair-coloured paint, ears 33 cm tall, short tail, a fat
   hump, a domed head. Frozen mammoths give the parts; colour and lie of the hair are guesses.
 - **Movement**: breathing, weight shifts, looking, blinking, tail, ears and trunk. The walk is an elephant's order of
   feet; each foot is held to the ground while it bears weight. The museum skeletons do not move.
@@ -39,13 +39,24 @@ flipped root, so in the scene x is the other way round. The visitor stands at x 
 - A T. rex: no scan of a real one was found that is good enough and may be shared.
 - The mammoth's baby-fine under-coat as hair (it is paint), dung, flies, other animals.
 
+## In a headset
+
+`headset.js` is told when you go in; the laptop's picture is left alone.
+
+- `order.js` puts every mesh's triangles in the order a graphics chip likes, as it arrives.
+- Drawn front to back (`ORDER`): bones, body, ground, water, plants, sky.
+- Bones: a third as many triangles for any piece further than 3 m (`pack.mjs` makes them). No back faces, and nothing
+  discarded, unless the skin is half on.
+- Plants: every second one beyond 12 m of the animal; lighter ferns, bush and shrub.
+- Ground: anisotropy 4; beyond 36 m one picture only and no bumps (on a laptop too). Water: no ripples beyond 40 m.
+
 ## Budget (Dec 2026)
 
-| View | Triangles | Draw calls |
-|---|---|---|
-| Triceratops, bones | 447,000 | 14 |
-| Triceratops, alive | 333,000 | 12 |
-| Mammoth, alive | 461,000 | 17 |
+| View | Triangles | in a headset | Draw calls |
+|---|---|---|---|
+| Triceratops, bones | 447,000 | 199,000 (close, 241,000) | 17 |
+| Triceratops, alive | 333,000 | 184,000 | 17 |
+| Mammoth, alive | 461,000 | 381,000 | 15 |
 
 Light on the ground and under the animals is baked (`bake_light.py`); there are no live shadows.
 

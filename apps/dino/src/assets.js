@@ -1,6 +1,11 @@
 // Loading: Draco models and KTX2 pictures, their decoders served from here and not from somebody else's server.
-import { DracoDecoder, KhronosTextureContainer2, LoadAssetContainerAsync, Texture } from '@babylonjs/core';
+import { DracoDecoder, KhronosTextureContainer2, LoadAssetContainerAsync, Logger, Texture } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
+import { putInOrder } from './order.js';
+
+// Draco and glTF each say whether a number is a fraction; where they differ Babylon takes glTF's word, rightly, and warns.
+const warn = Logger.Warn;
+Logger.Warn = (message, ...rest) => /^Normalized flag from Draco/.test(message) || warn(message, ...rest);
 
 export const BASE = import.meta.env.BASE_URL;
 DracoDecoder.DefaultConfiguration = {
@@ -25,6 +30,7 @@ export async function model(scene, name) {
     m.isPickable = false;
     m.hasVertexAlpha = false;
     m.material = null;
+    putInOrder(m);
   }
   for (const m of c.materials) m.dispose();
   return { root: c.meshes[0], meshes: Object.fromEntries(c.meshes.slice(1).map((m) => [m.name.replace(/_primitive0$/, ''), m])), nodes: c.transformNodes, skeletons: c.skeletons };

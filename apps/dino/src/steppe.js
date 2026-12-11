@@ -2,7 +2,8 @@
 import { Color3, DynamicTexture, Mesh, MeshBuilder, PBRMaterial, StandardMaterial } from '@babylonjs/core';
 import { BASE, model, tex } from './assets.js';
 import { covered } from './plugins.js';
-import { createBase, createPerson, Ground, plant, plantMaterial } from './world.js';
+import { ORDER } from './headset.js';
+import { createBase, createPerson, layGround, plant, plantMaterial } from './world.js';
 
 export const SUN = [-0.87, 0.36, 0.10];
 
@@ -57,16 +58,10 @@ export function createSteppe(scene, sway) {
     const [m, rows] = await Promise.all([model(scene, 'steppe'), fetch(`${BASE}models/steppe.json`).then((r) => r.json())]);
     base.loadSky();
     m.root.parent = base.top;
-    const g = new PBRMaterial('steppe-ground', scene);
-    g.metallic = 0;
-    g.roughness = 0.9;
-    g.specularIntensity = 0.3;
-    g.maxSimultaneousLights = 2;
     const nor = tex(scene, 'withered_grass_nor.webp');
     nor.uScale = nor.vScale = 50 / 2.2;
-    g.bumpTexture = nor;
-    g.invertNormalMapX = true;
-    ground = new Ground(g, {
+    ground = layGround(scene, m.meshes, 'steppe', {
+      nor, rough: 0.9, shine: 0.3, meanA: [0.676, 0.58, 0.476], meanB: [0.297, 0.297, 0.354],
       a: tex(scene, 'withered_grass.webp'), b: tex(scene, 'snow_field_aerial.webp'), light: tex(scene, 'steppe_light.webp', { wrap: false }), shade: tex(scene, 'steppe_shade.webp', { wrap: false }),
       reach: 24, shadeReach: 9, sizeA: 2.2, sizeB: 9,
       mix: `vec3 straw = ca * vec3(0.98, 0.82, 0.56);
@@ -77,9 +72,6 @@ export function createSteppe(scene, sway) {
         float snow = smoothstep(0.70, 0.76, n) * smoothstep(5.0, 9.0, far);
         surfaceAlbedo = mix(straw, vec3(0.80, 0.83, 0.87) * (0.8 + 0.3 * cb.g), snow);`,
     });
-    const gm = m.meshes.ground;
-    gm.material = g;
-    gm.freezeWorldMatrix();
     const h = new PBRMaterial('hills', scene);
     h.metallic = 0;
     h.roughness = 1;
@@ -87,13 +79,17 @@ export function createSteppe(scene, sway) {
     h.maxSimultaneousLights = 2;
     m.meshes.hills.material = h;
     m.meshes.hills.useVertexColors = true;
+    m.meshes.hills.alphaIndex = ORDER.water;
     m.meshes.hills.freezeWorldMatrix();
     const leaf = plantMaterial(scene, 'steppe-plants', 'steppe_plants.webp', sway, 0.12);
     for (const [n, list] of Object.entries(rows)) {
       const mesh = m.meshes[n];
-      mesh.material = leaf;
-      plant(mesh, list);
-      covered(mesh);
+      const lo = m.meshes[`${n}_lo`];
+      for (const one of lo ? [mesh, lo] : [mesh]) {
+        one.material = leaf;
+        covered(one);
+      }
+      plant(mesh, list, lo);
     }
     person = createPerson(scene, base.top, [-1.9, -3.0]);
   })());

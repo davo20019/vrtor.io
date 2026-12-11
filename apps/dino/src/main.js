@@ -11,6 +11,7 @@ import { createHold } from './hold.js';
 import { createLabel } from './label.js';
 import { createSound } from './sound.js';
 import { ABOUT, PARTS, PLACES, SOURCES, STOPS } from './content.js';
+import { headset } from './headset.js';
 import './style.css';
 
 const canvas = document.querySelector('#scene');
@@ -21,6 +22,9 @@ engine.setHardwareScalingLevel(1 / Math.min(2, devicePixelRatio || 1));
 const scene = new Scene(engine);
 scene.clearColor = new Color4(0.75, 0.78, 0.8, 1);
 scene.skipPointerMovePicking = true;
+// front to back, as ORDER says
+const sooner = (a, b) => a.getMesh().alphaIndex - b.getMesh().alphaIndex;
+scene.setRenderingOrder(0, sooner, sooner);
 const ip = scene.imageProcessingConfiguration;
 ip.toneMappingEnabled = true;
 ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
@@ -314,6 +318,7 @@ stage = createStage({
   clip: { minZ: 0.06, maxZ: 6000 },
   onEnter: (rig) => {
     entered = true;
+    headset.set(true);
     sound.start();
     for (const k of ['tri', 'mam']) {
       rig.xr.teleportation.removeFloorMesh(worlds[k].floor);
@@ -328,6 +333,7 @@ stage = createStage({
     label.show(null);
     if (!entered) return;
     entered = false;
+    headset.set(false);
     orbit.detachControl();
     orbit.attachControl(canvas, true);
     scene.activeCamera = orbit;
@@ -399,7 +405,7 @@ addEventListener('pointerdown', () => sound.start(), { once: true });
 engine.runRenderLoop(() => scene.render());
 
 window.__vr = {
-  scene, engine, stage, orbit, worlds, beasts, STOPS, travel, roam, go, setSkin, walkIn, sound,
+  scene, engine, stage, orbit, worlds, beasts, STOPS, travel, roam, go, setSkin, walkIn, sound, headset,
   look: (eye, at) => { fly = null; setOrbit(poseOf({ eye, at, tall: 1 })); },
   skin: (v) => { beast().wanted = v; beast().setSkin(v, true); },
   person: (on) => { person = on; },
