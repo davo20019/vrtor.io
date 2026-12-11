@@ -4,7 +4,7 @@
 import {
   Color3, Color4, DirectionalLight, DracoDecoder, DynamicTexture, HemisphericLight, ImageProcessingConfiguration,
   LoadAssetContainerAsync, Matrix, Mesh, MeshBuilder, PBRMaterial, Quaternion, ReflectionProbe, RenderTargetTexture, Scene,
-  ShadowGenerator, StandardMaterial, Texture, TransformNode, Vector3, VertexBuffer,
+  ShadowGenerator, StandardMaterial, Texture, Vector3, VertexBuffer, VertexData,
 } from "@babylonjs/core";
 import { createSoftLines } from "@vrtor/xr-shell";
 import "@babylonjs/loaders/glTF";
@@ -25,7 +25,7 @@ const WATER_Y = -0.14;
 
 // The first four are the lessons' (lesson.js).
 export const VIEWS = [
-  { name: "Down the long pool", stand: V(0, 1.1, POOL_Z + 8.6), at: V(0, 26, 0) },
+  { name: "Down the long pool", stand: V(0, 1.12, POOL_Z + 8.6), at: V(0, 26, 0) },
   { name: "The great door", stand: V(0, PLINTH_Y, -45), at: V(0, PLINTH_Y + 11, -28) },
   { name: "Under a minaret", stand: V(-37, PLINTH_Y, -36), at: V(-47.7, PLINTH_Y + 24, -47.7) },
   { name: "Beside the water", stand: V(4.7, 0, -112), at: V(0, 40, 0) },
@@ -75,36 +75,57 @@ export async function buildWorld(engine, onProgress) {
 
   // ---- the model
   const container = await LoadAssetContainerAsync(`${BASE}models/taj.glb`, scene, {
-    onProgress: (e) => e.lengthComputable && onProgress?.((0.5 * e.loaded) / e.total),
+    onProgress: (e) => e.lengthComputable && onProgress?.((0.3 * e.loaded) / e.total),
   });
   container.addAllToScene();
-  const materials = dress(container.materials, scene);
-  const monument = container.meshes.filter((m) => m.getTotalVertices() > 0);
-  const tomb = monument.filter((m) => /^(tomb_|chhatri|minaret|plinth_)/.test(rootName(m)));
-  const inside = monument.filter((m) => rootName(m) === "inside");
-  for (const m of monument) {
-    m.isPickable = false;
-    if (inside.includes(m)) continue;
-    if (!m.isAnInstance) m.receiveShadows = true;
-  }
+  const materials = dress(container.materials, scene, (k) => onProgress?.(0.3 + 0.7 * k));
+  // One mesh for each stone in each part of the grounds: what costs a headset here is how many things are drawn.
+  const loaded = container.meshes.filter((m) => m.getTotalVertices() > 0);
+  const part = (m) => /^(tomb_|chhatri|minaret|plinth_)/.test(m.name) ? "tomb" : /^inside/.test(m.name) ? "inside"
+    : /^ground/.test(m.name) ? "ground" : m.getBoundingInfo().boundingBox.centerWorld.z > -100 && !/^walls/.test(m.name) ? "north" : "south";
+  for (const m of loaded) m.computeWorldMatrix(true);
+  const parts = Object.groupBy ? Object.groupBy(loaded, part) : loaded.reduce((o, m) => ((o[part(m)] ??= []).push(m), o), {});
+  const tomb = merge(scene, "tomb", parts.tomb);
+  // The reflection: the tomb again, upside down under the water, seen only where the ground is open for the pools.
+  const mirror = Matrix.Scaling(1, -1, 1).multiply(Matrix.Translation(0, 2 * WATER_Y, 0));
+  const reflected = merge(scene, "below", parts.tomb, mirror, (m) => m.clone(`below-${m.name}`));
+  const monument = [...tomb, ...["north", "south", "ground", "inside"].flatMap((k) => merge(scene, k, parts[k]))];
+  for (const m of monument) m.receiveShadows = !/^inside/.test(m.name);
   for (const m of tomb) shadows.addShadowCaster(m, false);
-  for (const m of monument) m.computeWorldMatrix(true);
-  const reflected = reflect(scene, tomb);
-  for (const m of monument) m.freezeWorldMatrix();
+  container.meshes.find((m) => m.name === "__root__")?.dispose();
 
   // ---- the garden
   const { cypresses, below } = plant(scene);
-  reflected.push(...below);
   const country = farGround(scene);
   for (const m of [...cypresses, ...country]) m.isPickable = false;
+  for (const m of below) reflected.push(m);
   sun.excludedMeshes = hemi.excludedMeshes = [...reflected];
   sunBelow.includedOnlyMeshes = hemiBelow.includedOnlyMeshes = [...reflected];
   water(scene);
+  // From the terrace on, the pools are behind you or too far off to see anything in.
+  scene.onBeforeRenderObservable.add(() => {
+    const show = scene.activeCamera.globalPosition.z < -50;
+    if (show !== reflected[0].isEnabled()) for (const m of reflected) m.setEnabled(show);
+  });
 
   fountains(scene);
   const { floors, ground } = standable(scene);
   const study = symmetry(scene);
 
+  // The light only moves when asked: its shadows are drawn again, and after a few frames nothing about it is worked out anew.
+  const still = [...new Set([...monument, ...reflected].map((m) => m.material))];
+  let frames = 0;
+  function settle() {
+    for (const m of still) m.unfreeze();
+    sun.autoUpdateExtends = sun.autoCalcShadowZBounds = true;
+    shadowMap.resetRefreshCounter();
+    frames = 8;
+  }
+  scene.onAfterRenderObservable.add(() => {
+    if (!frames || --frames) return;
+    sun.autoUpdateExtends = sun.autoCalcShadowZBounds = false;
+    for (const m of still) m.freeze();
+  });
   let light = 1;
   function daylight() {
     light = (light + 1) % 2;
@@ -116,12 +137,12 @@ export async function buildWorld(engine, onProgress) {
     hemi.diffuse = hemiBelow.diffuse = Color3.FromHexString(light ? "#d9dcec" : "#e6eef7");
     hemi.intensity = light ? 0.8 : 0.95;
     hemiBelow.intensity = hemi.intensity * 0.8;
-    shadowMap.resetRefreshCounter();
+    settle();
     return light ? "Late afternoon" : "Morning";
   }
   daylight();
   await scene.whenReadyAsync();
-  shadowMap.resetRefreshCounter();
+  settle();
   onProgress?.(1);
   return {
     scene, floors, ground, monument, materials, sky, daylight, study,
@@ -129,15 +150,12 @@ export async function buildWorld(engine, onProgress) {
   };
 }
 
-/** The object a glTF primitive belongs to: "tomb_quarter_2_primitive3" is of "tomb_quarter_2". */
-function rootName(m) {
-  return m.name.replace(/_primitive\d+$/, "");
-}
-
 /** Put the textures on, by the material's name. "in_" ones carry the light of the hall baked into their vertices. */
-function dress(list, scene) {
+function dress(list, scene, onTextures) {
   const cache = {};
-  const texture = (file) => (cache[file] ??= new Texture(`${BASE}tex/${file}`, scene, false, false));
+  let asked = 0, here = 0;
+  const done = () => onTextures(++here / asked);
+  const texture = (name) => (cache[name] ??= (asked++, new Texture(`${BASE}tex/${name}.webp`, scene, false, false, undefined, done, done)));
   const out = {};
   for (const m of list) {
     if (!(m instanceof PBRMaterial)) continue;
@@ -153,7 +171,7 @@ function dress(list, scene) {
       m.metallic = p.metallic;
       m.roughness = p.roughness;
     } else if (name === "jali") {
-      m.albedoTexture = texture("jali.png");
+      m.albedoTexture = texture("jali");
       m.albedoTexture.hasAlpha = true;
       m.useAlphaFromAlbedoTexture = true;
       m.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATESTANDBLEND;
@@ -161,7 +179,7 @@ function dress(list, scene) {
       m.forceDepthWrite = true;
       m.unlit = true;
     } else {
-      m.albedoTexture = texture(`${name}.jpg`);
+      m.albedoTexture = texture(name);
       m.roughness = STONE[name] ?? PHOTO[name] ?? 0.6;
     }
     if (m.name.startsWith("in_") || name === "jali") {
@@ -204,31 +222,28 @@ function makeSky(scene) {
   return { sky };
 }
 
-/** The same meshes upside down under the water, seen only where the ground is open for the channels. */
-function reflect(scene, meshes) {
-  const root = new TransformNode("reflection", scene);
-  root.scaling.y = -1;
-  root.position.y = 2 * WATER_Y;
-  const made = new Map();
-  for (const m of meshes) {
-    const source = m.isAnInstance ? m.sourceMesh : m;
-    let c = made.get(source);
-    if (!c) {
-      c = source.clone(`below-${source.name}`, null, true);
-      c.receiveShadows = false;
-      made.set(source, c);
-    } else c = c.createInstance(`below-${m.name}`);
-    const s = V(1, 1, 1), q = Quaternion.Identity(), p = Vector3.Zero();
-    m.getWorldMatrix().decompose(s, q, p);
-    c.parent = root;
-    c.scaling = s;
-    c.rotationQuaternion = q;
-    c.position = p;
-    c.isPickable = false;
-    c.computeWorldMatrix(true);
-    c.freezeWorldMatrix();
-  }
-  return [...made.values()];
+/** Joins meshes that share a material into one, where they stand (moved by `by`, wearing `wear`'s version of it). */
+function merge(scene, name, meshes, by = null, wear = (m) => m) {
+  const groups = new Map();
+  for (const m of meshes) groups.has(m.material) ? groups.get(m.material).push(m) : groups.set(m.material, [m]);
+  return [...groups].map(([material, list]) => {
+    const data = list.map((m) => {
+      const d = VertexData.ExtractFromMesh(m.isAnInstance ? m.sourceMesh : m, true, true);
+      d.transform(m.getWorldMatrix());
+      if (by) d.transform(by);
+      return d;
+    });
+    const [first, ...rest] = data;
+    if (rest.length) first.merge(rest, true);
+    const out = new Mesh(`${name}-${material.name}`, scene);
+    first.applyToMesh(out);
+    out.hasVertexAlpha = false;
+    out.sideOrientation = (list[0].isAnInstance ? list[0].sourceMesh : list[0]).sideOrientation;
+    out.material = wear(material);
+    out.isPickable = false;
+    out.freezeWorldMatrix();
+    return out;
+  });
 }
 
 function water(scene) {
@@ -313,7 +328,7 @@ function foliage(scene, name, blobs, seed, tone) {
 function plant(scene) {
   const mat = new StandardMaterial("leaves", scene);
   mat.specularColor = Color3.Black();
-  mat.diffuseTexture = new Texture(`${BASE}tex/leaf.jpg`, scene);
+  mat.diffuseTexture = new Texture(`${BASE}tex/leaf.webp`, scene);
   // Cypress-like evergreens, clipped narrow, in rows along the water.
   const shape = [[0.1, 0], [0.11, 0.4], [0.42, 0.5]];
   for (let i = 1; i <= 9; i++) {
