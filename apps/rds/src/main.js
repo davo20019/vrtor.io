@@ -31,7 +31,6 @@ import {
   mountPresenceControls,
   orbitPose,
   presenceCard,
-  roomsCard,
   startHeadsetLog,
   xrPose,
   xrSupported,
@@ -356,7 +355,7 @@ let presence = null;
 let panel = null;
 let busy = true;
 let cardOpen = true;
-/** Which page of the card: intro, sizes, people, rooms. */
+/** Which page of the card: intro, sizes, people. */
 let page = 'intro';
 const inXr = () => !!rig?.inXr();
 const action = (label, onClick, primary = false) => ({ label, onClick: () => { if (!busy) onClick(); }, primary });
@@ -367,7 +366,6 @@ const CONTROLS_FLAT = 'Drag to look around, scroll to zoom. Click a door or the 
 
 function content() {
   if (busy) return { kicker: 'Roadster', title: 'Rolling it out…', body: 'Loading the model.', fact: '', actions: [] };
-  if (page === 'rooms') return roomsCard('rds', rig, action, () => { page = 'intro'; render(); });
   if (page === 'people' && presence) return presenceCard(presence, action, () => { page = 'intro'; render(); });
   if (page === 'sizes') {
     return {
@@ -396,11 +394,10 @@ function peopleAction() {
 }
 /** The headset's strip under the card: what the bar does on a flat screen. */
 function tools() {
-  if (busy || page === 'people' || page === 'rooms') return [];
+  if (busy || page === 'people') return [];
   return [
     action(turning ? 'Stop turntable' : 'Turntable', toggleTurn),
     action(litTarget ? 'Lights out' : 'Lights on', () => setLights(!litTarget)),
-    action('Change room', () => { page = 'rooms'; cardOpen = true; render(); }),
   ];
 }
 

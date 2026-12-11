@@ -26,6 +26,7 @@ import { chooseEyeBufferScale, eyeBufferMemory } from './eyeBuffer.js';
 import { AdaptiveResolution } from './resolution.js';
 import { steadyPicture } from './steady.js';
 import { enableWalking } from './walk.js';
+import { createComfort } from './comfort.js';
 import { headsetLogging, headsetNote, startHeadsetLog } from './headsetLog.js';
 
 /** Eye-buffer scale over the browser's default known to work on a Quest 3 (Acento ships it). */
@@ -268,7 +269,9 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
 
   const fade = createFade(scene, camera, (alpha) => panelLayers.setFade(alpha));
   const inXr = () => base.state === WebXRState.IN_XR;
-  if (walk) enableWalking(scene, xr, { floorMeshes, inXr });
+  // Sitting, lying down, one hand (comfort.js).
+  const comfort = createComfort(scene, xr, { fade, walk });
+  if (walk) enableWalking(scene, xr, { floorMeshes, inXr, comfort });
 
   // Analytics (the page's gtag, when it has one): time in the headset, per subject page.
   let enteredAt = 0;
@@ -286,6 +289,7 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
     xr,
     camera,
     inXr,
+    comfort,
     /** Fires with true on entering the headset and false on leaving. */
     onChange(callback) {
       base.onStateChangedObservable.add((state) => {
@@ -329,6 +333,7 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
       try {
         await whileHidden?.();
         camera.position.y = (position.y || 0) + (eyeHeight ?? camera.realWorldHeight);
+        comfort.setExact(eyeHeight !== undefined);
         camera.position.x = position.x;
         camera.position.z = position.z;
         camera.setTarget(lookAt);

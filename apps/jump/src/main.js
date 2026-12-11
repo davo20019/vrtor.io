@@ -16,7 +16,7 @@ import {
   Quaternion, ReflectionProbe, RenderTargetTexture, Scene, StandardMaterial, UniversalCamera, Vector3, VertexBuffer,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
-import { createCard, createXr, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
+import { continueInVr, createCard, createMenuControls, createXr, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
 import { buildTerrain } from './terrain.js';
 import { buildBuildings } from './buildings.js';
 import { createJumper, createWind, rateLanding } from './physics.js';
@@ -296,7 +296,12 @@ function headsetInput() {
       const off = Math.atan2(Math.sin(Math.atan2(look.x, look.z) - s.heading), Math.cos(Math.atan2(look.x, look.z) - s.heading));
       result.turn = Math.max(-1, Math.min(1, off / 1.2));
     }
-    if (L && R) {
+    const only = rig.comfort.oneHand() && (L ?? R);
+    if (only) {
+      // One hand swept down and back by the hip: a track. (At the hip and ahead it's the pull.)
+      const back = Vector3.Dot(only.pos.subtract(head), Vector3.Forward().applyRotationQuaternion(Quaternion.RotationYawPitchRoll(s.heading, 0, 0)));
+      result.track = clamp01((head.y - only.pos.y - 0.6) / 0.25) * clamp01((0.05 - back) / 0.2);
+    } else if (L && R) {
       // Both hands swept down by the hips: a track.
       const low = head.y - (L.pos.y + R.pos.y) / 2;
       result.track = clamp01((low - 0.6) / 0.25);
@@ -307,7 +312,8 @@ function headsetInput() {
     }
   }
   if (s.phase === 'opening' || s.phase === 'canopy') {
-    if (s.stowed && L?.grip && R?.grip && s.phase === 'canopy') {
+    const only = rig.comfort.oneHand() && (L ?? R);
+    if (s.stowed && (only ? only.grip : L?.grip && R?.grip) && s.phase === 'canopy') {
       jumper.takeToggles();
       log.note('toggles taken');
     }
@@ -315,12 +321,19 @@ function headsetInput() {
     const brake = (h) => (h && h.grip && !s.stowed ? clamp01((head.y - 0.3 - h.pos.y) / 0.6) : 0);
     result.left = brake(L);
     result.right = brake(R);
+    // One hand holds both toggles: pulled down on your left it pulls the left one, on your right the right one, in front both.
+    if (only) {
+      const pull = brake(only);
+      const side = Vector3.Dot(only.pos.subtract(head), Vector3.Right().applyRotationQuaternion(Quaternion.RotationYawPitchRoll(s.heading, 0, 0)));
+      result.left = pull * clamp01(1 - (side - 0.1) / 0.15);
+      result.right = pull * clamp01(1 + (side + 0.1) / 0.15);
+    }
     // The toggles go where the hands holding them are (in the canopy's frame).
     if (!s.stowed) {
       canopy.root.computeWorldMatrix(true).invertToRef(toBody);
       result.hands = {
-        left: L?.grip ? Vector3.TransformCoordinates(L.pos, toBody) : null,
-        right: R?.grip ? Vector3.TransformCoordinates(R.pos, toBody) : null,
+        left: L?.grip && !only ? Vector3.TransformCoordinates(L.pos, toBody) : null,
+        right: R?.grip && !only ? Vector3.TransformCoordinates(R.pos, toBody) : null,
       };
     }
   }
@@ -368,6 +381,8 @@ scene.onBeforeRenderObservable.add(() => {
       cam.position.x += s.pos.x - lastPos.x;
       cam.position.y += s.pos.y - lastPos.y;
       cam.position.z += s.pos.z - lastPos.z;
+      // A card opened in the air comes along.
+      if (card?.visible) card.mesh.position.addInPlaceFromFloats(s.pos.x - lastPos.x, s.pos.y - lastPos.y, s.pos.z - lastPos.z);
       if (jump.lowered > 0) {
         // Back up to your own height over the first seconds of freefall (you're lying on the air).
         const rise = Math.min(jump.lowered, dt * 0.6);
@@ -440,7 +455,7 @@ function onPhase(from, to) {
   log.note('phase', { from, to, agl: Math.round(jumper.aboveGround()) });
   if (to === 'canopy') {
     jump.canopyFrom = performance.now();
-    instruct('open', inXr() ? 'Good canopy. Hands up by your shoulders and squeeze both grips to take your toggles.' : 'Good canopy. Press an arrow key to take your toggles.');
+    instruct('open', inXr() ? 'Good canopy. Hands up by your shoulders and squeeze ' + (rig.comfort.oneHand() ? 'the grip' : 'both grips') + ' to take your toggles.' : 'Good canopy. Press an arrow key to take your toggles.');
   }
   if (to === 'landed') {
     const l = jumper.state.landing;
@@ -659,6 +674,14 @@ function cardContent() {
       actions: [{ label: 'Jump', primary: true, onClick: doExit }],
     };
   }
+  if (s.phase !== 'landed') {
+    return {
+      kicker: `In the air · ${Math.round(jumper.aboveGround())} m`,
+      title: 'You’re flying',
+      body: 'The jump goes on while this card is open.',
+      actions: [{ label: 'Keep flying', primary: true, onClick: hideCard }, { label: 'Start over', onClick: newJump }],
+    };
+  }
   const r = jump.result;
   const lines = [`Touchdown: ${r.sink.toFixed(1)} m/s down, ${r.speed.toFixed(1)} m/s across the ground. ${Math.round(r.distance)} m from the X.`];
   if (r.freefall) lines.push(`Freefall ${Math.round(r.freefall)} s, pulled at ${jump.pulledAt} m; ${Math.round(r.canopy / 60)} min ${Math.round(r.canopy % 60)} s under the canopy.`);
@@ -677,7 +700,7 @@ function showCard() {
   const c = cardContent();
   if (inXr()) {
     ui.card.hidden = true;
-    card.setContent(c);
+    card.setContent({ ...c, onClose: hideCard });
     card.place(rig.headPosition(), rig.headForward(), null, { distance: 1.2, drop: 0.25 });
     setLasers(true);
     return;
@@ -774,6 +797,7 @@ async function start() {
         // Teleport needs a floor; here you move by falling.
         rig.xr.teleportation?.detach();
         vignette.attach(rig.camera);
+        createMenuControls(scene, rig, card, { open: showCard, close: hideCard, follow: false });
         rig.xr.input.onControllerAddedObservable.add((controller) => {
           controller.onMotionControllerInitObservable.add((mc) => {
             // Your own hands are drawn (body.js), not the controllers.
@@ -802,6 +826,7 @@ async function start() {
         });
       }
     }
+    continueInVr(rig, ui.vr);
   } catch (error) {
     ui.pct.textContent = error.message;
     throw error;

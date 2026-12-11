@@ -25,7 +25,7 @@ import {
   TransformNode,
   Vector3,
 } from '@babylonjs/core';
-import { continueInVr, createCard, createMenuControls, createPresence, createXr, headsetLogging, headsetNote, mountPresenceControls, orbitPose, presenceCard, roomsCard, startHeadsetLog, xrPose, xrSupported } from '@vrtor/xr-shell';
+import { continueInVr, createCard, createMenuControls, createPresence, createXr, headsetLogging, headsetNote, mountPresenceControls, orbitPose, presenceCard, startHeadsetLog, xrPose, xrSupported } from '@vrtor/xr-shell';
 import { loadBody } from './body.js';
 import { canSpeak, loadLearning, speak } from './learn.js';
 import { QUIZ, TOURS } from './tours.js';
@@ -135,7 +135,7 @@ const card = createCard(scene, { name: 'body-card', width: 0.8, height: 0.4 });
 let cardOpen = true;
 /** The node the card is about (null: the welcome). */
 let picked = null;
-/** The card's page: 'part' | 'systems' | 'inside' | 'people' | 'rooms'. */
+/** The card's page: 'part' | 'systems' | 'inside' | 'people'. */
 let page = 'part';
 let layer = 'muscles';
 let note = '';
@@ -661,7 +661,6 @@ const FLAT_HOWTO = 'Tap or click a part to choose it; it lights up. Drag the cho
 const act = (label, onClick, primary = false) => ({ label, onClick, primary });
 
 function content() {
-  if (page === 'rooms') return roomsCard('bdy', rig, act, () => { page = 'part'; render(); });
   if (page === 'people' && presence) return presenceCard(presence, act, () => { page = 'part'; render(); });
   if (page === 'learn') return learnPage();
   if (page === 'tour' && tour) return tourPage();
@@ -764,14 +763,13 @@ function content() {
 
 /** The headset's stand-in for the page's bar: a strip of tools under the card. */
 function tools() {
-  if (page === 'people' || page === 'rooms') return [];
+  if (page === 'people') return [];
   return [
     ...Object.entries(LAYERS).map(([id, l]) => act(l.label, () => setLayer(id), layer === id)),
     act('See inside', openInside),
     act('Systems', () => { page = 'systems'; cardOpen = true; render(); }),
     act('Learn', openLearn),
     act('Put all back', putAllBack),
-    act('Rooms', () => { page = 'rooms'; cardOpen = true; render(); }),
   ];
 }
 

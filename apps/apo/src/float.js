@@ -1,6 +1,7 @@
 // Moving in the headset where there's no floor to teleport to: the left thumbstick floats you
 // toward where you look (or back, or sideways), gently; the right one snap-turns left and right
-// and floats you up and down. You can't drift farther than `range` from `center`.
+// and floats you up and down. With one hand only (xr-shell's comfort.js) its stick floats you forward and back
+// where you look, and turns you. You can't drift farther than `range` from `center`.
 import { Quaternion, Vector3, WebXRFeatureName } from '@babylonjs/core';
 
 /** Metres per second at full tilt: slow, so floating stays comfortable. */
@@ -30,15 +31,16 @@ export function attachFloat(rig, scene, { center = Vector3.Zero(), range = 30 } 
     if (!rig.inXr()) return;
     const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.1);
     const move = new Vector3();
-    const left = sticks.get('left')?.axes;
+    const one = rig.comfort.oneHand();
+    const left = sticks.get(one ?? 'left')?.axes;
     if (left) {
       const forward = camera.getDirection(Vector3.Forward());
       const right = camera.getDirection(Vector3.Right());
-      move.addInPlace(forward.scale(-shaped(left.y))).addInPlace(right.scale(shaped(left.x)));
+      move.addInPlace(forward.scale(-shaped(left.y))).addInPlace(right.scale(one ? 0 : shaped(left.x)));
     }
-    const rightStick = sticks.get('right')?.axes;
+    const rightStick = sticks.get(one ?? 'right')?.axes;
     if (rightStick) {
-      move.y -= shaped(rightStick.y);
+      if (!one) move.y -= shaped(rightStick.y);
       // One turn per push: it re-arms when the stick comes back to the middle.
       if (Math.abs(rightStick.x) > 0.7 && turnArmed) {
         turnArmed = false;

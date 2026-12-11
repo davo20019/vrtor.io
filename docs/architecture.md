@@ -90,7 +90,8 @@ Everything a subject would otherwise copy from another:
 | `FrameRateGovernor`, `RESOLUTION_SCALE` | lowers or raises the eye-buffer resolution to hold the frame rate |
 | `createCard`, `createMenuControls`, `faceViewer` | floating info cards and menus that work in and out of VR |
 | `createPresence`, `mountPresenceControls`, `presenceCard`, `orbitPose`, `xrPose` | visitors: avatars, names, spatial voice (see [visitors.md](visitors.md)) |
-| `ROOMS`, `roomsCard`, `continueInVr` | the headset room switcher between subjects |
+| `ROOMS`, `continueInVr` | every place, for the headset menu's "All places" (`rooms.js`), and arriving from another one |
+| `rig.comfort` | sitting, lying down or one hand (`comfort.js`): the tracking space is raised and tipped, so a place sees someone standing. A place with its own stick controls asks `rig.comfort.oneHand()` |
 | `headsetLogging`, `startHeadsetLog` | on localhost and the dev tunnel only, posts a headset's state, notes and errors to the dev machine |
 
 Its peer dependencies are `@babylonjs/core` and `@babylonjs/gui`; each subject brings its own copy.

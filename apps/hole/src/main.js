@@ -314,7 +314,11 @@ const stage = createStage({
   xr: () => ({ floorMeshes: [], start: { position: V(0, 0, 0), lookAt: V(0, 1.6, 5) }, maxResolution: 1.25, foveation: 0.5 }),
   clip: { minZ: 0.05, maxZ: 100 },
   follow: false,
-  onEnter: () => platform.panel.setEnabled(true),
+  onEnter: (rig) => {
+    platform.panel.setEnabled(true);
+    // Nowhere to teleport to: the sticks turn you and move you (xrFrame).
+    if (rig.xr.teleportation) rig.xr.teleportation.teleportationEnabled = false;
+  },
   onExit: () => platform.panel.setEnabled(false),
   onXrFrame: xrFrame,
   stats: () => ({ r: +st.r.toFixed(2), fall: !!fall, stop }),
@@ -398,19 +402,16 @@ dash.tiltIn.addEventListener('input', () => { goal.tilt = +dash.tiltIn.value; })
 
 // ---------------------------------------------------------------- moving: the headset
 
-let leftStick = null;
 function xrFrame(rig, dt) {
-  if (!leftStick) {
-    const c = rig.xr.input.controllers.find((s) => s.motionController?.handedness === 'left');
-    leftStick = c?.motionController?.getComponent('xr-standard-thumbstick') ?? null;
-    if (c) rig.xr.input.onControllerRemovedObservable.addOnce(() => { leftStick = null; });
-    return;
-  }
-  const { x, y } = leftStick.axes;
-  if (fall) return;
+  // With one hand only, its stick moves you nearer and farther, and turns you.
+  const one = rig.comfort.oneHand();
+  const c = rig.xr.input.controllers.find((s) => s.motionController?.handedness === (one ?? 'left'));
+  const stick = c?.motionController?.getComponent('xr-standard-thumbstick');
+  if (!stick || fall) return;
+  const { x, y } = stick.axes;
   // Slow, and only while you hold it: about five seconds to halve the distance.
   if (Math.abs(y) > 0.2) goal.r = st.r = clamp(st.r * Math.exp(y * 0.14 * dt * 1.0), NEAR, FAR);
-  if (Math.abs(x) > 0.35 && Math.abs(x) > Math.abs(y)) goal.tilt = st.tilt = clamp(st.tilt + x * 8 * dt, -85, 85);
+  if (!one && Math.abs(x) > 0.35 && Math.abs(x) > Math.abs(y)) goal.tilt = st.tilt = clamp(st.tilt + x * 8 * dt, -85, 85);
 }
 
 // ---------------------------------------------------------------- every frame

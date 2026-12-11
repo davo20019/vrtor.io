@@ -69,7 +69,8 @@ When it is ready to be listed:
   engines get at `vrtor.io/<code>/` before the 3D; copy `giza.js` for the shape. Its pictures go in
   `apps/home/public/assets/pages/<code>/` (`scripts/page-images.sh` makes them from screenshots). The sitemap
   is made from these pages, and `npm test -w @vrtor/home` fails if a listed subject has none
-- `ROOMS` in `packages/xr-shell/src/rooms.js`, so it appears in the headset room switcher
+- `ROOMS` in `packages/xr-shell/src/rooms.js`, so it appears in every place's headset menu (`createMenuControls` adds
+  "All places" and "Sit or lie down" to the card by itself; `npm test -w @vrtor/xr-shell` fails if a listed place is missing)
 
 Unlisted subjects (like `geo`) skip this step and are reachable only by their address.
 

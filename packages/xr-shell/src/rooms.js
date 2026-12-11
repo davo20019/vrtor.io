@@ -4,21 +4,52 @@
 // visitor is back in the headset. A browser that hands the session over on navigation
 // (WebXR's `sessiongranted`, behind a flag on Quest) goes straight back in.
 
-/** The rooms served on vrtor.io (apps/home/src/subjects.js lists every subject). */
+/** The kinds of place, as on the home page (shorter, to fit a button). */
+const GROUPS = {
+  far: 'Too far away',
+  art: 'Art, up close',
+  inside: 'Small, or hidden inside',
+  gone: 'Long gone, or off Earth',
+  risky: 'Too risky or expensive',
+  home: 'Closer to home',
+};
+
+/** Every place listed on the home page (test/rooms.test.js checks it), in its order. */
 export const ROOMS = [
-  { code: 'snd', name: 'Sound Lab' },
-  { code: 'taj', name: 'Taj Mahal' },
-  { code: 'giza', name: 'Great Pyramid' },
-  { code: 'wall', name: 'Great Wall' },
-  { code: 'mpc', name: 'Machu Picchu' },
-  { code: 'apo', name: 'Apollo 11' },
-  { code: 'iss', name: 'Spacewalk' },
-  { code: 'fly', name: 'Wright Flyer' },
-  { code: 'orca', name: 'Orca' },
-  { code: 'bdy', name: 'Human body' },
-  { code: 'cel', name: 'The cell' },
-  { code: 'aif', name: 'AI foundations' },
-  { code: 'spc', name: 'Space' },
+  { code: 'wall', name: 'Great Wall', group: 'far' },
+  { code: 'giza', name: 'Great Pyramid', group: 'far' },
+  { code: 'mpc', name: 'Machu Picchu', group: 'far' },
+  { code: 'taj', name: 'Taj Mahal', group: 'far' },
+  { code: 'sistine', name: 'Sistine Chapel', group: 'art' },
+  { code: 'cena', name: 'The Last Supper', group: 'art' },
+  { code: 'mona', name: 'Mona Lisa', group: 'art' },
+  { code: 'david', name: 'Michelangelo’s David', group: 'art' },
+  { code: 'qin', name: 'Terracotta Army', group: 'art' },
+  { code: 'starry', name: 'The Starry Night', group: 'art' },
+  { code: 'pearl', name: 'Girl with a Pearl Earring', group: 'art' },
+  { code: 'scream', name: 'The Scream', group: 'art' },
+  { code: 'bosch', name: 'Earthly Delights', group: 'art' },
+  { code: 'wave', name: 'The Great Wave', group: 'art' },
+  { code: 'bayeux', name: 'Bayeux Tapestry', group: 'art' },
+  { code: 'sacre', name: 'Coronation of Napoleon', group: 'art' },
+  { code: 'saturn', name: 'Goya’s Saturn', group: 'art' },
+  { code: 'bdy', name: 'Human body', group: 'inside' },
+  { code: 'hrt', name: 'The heart', group: 'inside' },
+  { code: 'cel', name: 'The cell', group: 'inside' },
+  { code: 'orca', name: 'Orca', group: 'inside' },
+  { code: 'iss', name: 'Spacewalk', group: 'gone' },
+  { code: 'rms', name: 'Titanic', group: 'gone' },
+  { code: 'moon', name: 'Around the Moon', group: 'gone' },
+  { code: 'hole', name: 'Black hole', group: 'gone' },
+  { code: 'sol', name: 'Solar System', group: 'gone' },
+  { code: 'apo', name: 'Apollo 11', group: 'gone' },
+  { code: 'fly', name: 'Wright Flyer', group: 'gone' },
+  { code: 'spc', name: 'Mars', group: 'gone' },
+  { code: 'jump', name: 'Parachute', group: 'risky' },
+  { code: 'cyb', name: 'Cybertruck', group: 'risky' },
+  { code: 'rds', name: 'Roadster', group: 'risky' },
+  { code: 'aif', name: 'AI foundations', group: 'home' },
+  { code: 'snd', name: 'Sound Lab', group: 'home' },
 ];
 
 let granted = false;
@@ -37,20 +68,39 @@ async function leave(rig, href) {
   location.assign(href);
 }
 
+/** This page's place: vrtor.io/<code>/. */
+const here = () => location.pathname.split('/')[1];
+/** Places on one page of a group: five rows of two. */
+const PER_PAGE = 10;
+
 /**
- * The headset card's page of the other rooms. `here` is this room's code, `button(label,
- * onClick, primary)` makes one of the subject's card actions, and `onBack` returns to the card.
+ * The headset card's pages of places to go: the kinds first, then the places of one kind (`at`: { group, page }, or null
+ * for the kinds). `go(at)` shows another of these pages and `onBack` returns to the place's own card.
  */
-export function roomsCard(here, rig, button, onBack) {
-  const choices = ROOMS.filter((r) => r.code !== here).map((r) => button(r.name, () => leave(rig, `/${r.code}/?vr=1`)));
+export function placesCard(rig, at, go, onBack) {
+  const button = (label, onClick, primary = false) => ({ label, onClick, primary });
+  const others = ROOMS.filter((r) => r.code !== here());
+  if (!at) {
+    return {
+      kicker: 'All places',
+      title: 'Where to next?',
+      body: 'VR pauses briefly while the next place loads.',
+      choices: Object.entries(GROUPS).map(([group, name]) => button(name, () => go({ group, page: 0 }))),
+      actions: [button('VRtor home', () => leave(rig, '/')), button('Back', onBack, true)],
+    };
+  }
+  const list = others.filter((r) => r.group === at.group);
+  const pages = Math.ceil(list.length / PER_PAGE);
+  const start = at.page * PER_PAGE;
   return {
-    kicker: 'Change room',
-    title: 'Where to next?',
-    body: 'VR pauses briefly while the next room loads.',
-    fact: '',
-    choices,
-    // Keep the room grid to three rows as the catalog grows; home fits beside Back.
-    actions: [button('VRtor home', () => leave(rig, '/')), button('Back', onBack, true)],
+    kicker: 'All places',
+    title: GROUPS[at.group],
+    body: pages > 1 ? `Page ${at.page + 1} of ${pages}` : '',
+    choices: list.slice(start, start + PER_PAGE).map((r) => button(r.name, () => leave(rig, `/${r.code}/?vr=1`))),
+    actions: [
+      ...(pages > 1 ? [button('More', () => go({ ...at, page: (at.page + 1) % pages }))] : []),
+      button('Back', () => go(null), true),
+    ],
   };
 }
 

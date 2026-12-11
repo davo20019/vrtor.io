@@ -2261,6 +2261,8 @@ async function start() {
     });
     // A, X or the menu button: the card in front of you, or away when it's already there.
     createMenuControls(scene, rig, card, { open, close });
+    // Said to be sitting or lying down: the seat's eye point is where the eyes are from then on (keepEyeLevel).
+    rig.comfort.onChange(() => { eyeLevel.base = 0; });
     setUpGrab(rig);
     cabHands = createCabHands(scene, rig, {
       frame: pose,

@@ -10,7 +10,8 @@
 // you start; grab with the grip, or point and pull the trigger. A, X or the menu button brings the
 // card back.
 import { ArcRotateCamera, Color3, Engine, Matrix, PointerEventTypes, Scene, Vector3 } from '@babylonjs/core';
-import { continueInVr, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, roomsCard, startHeadsetLog, xrPose, xrSupported } from '@vrtor/xr-shell';
+import '@babylonjs/loaders/glTF'; // tracked hands are drawn from a .glb
+import { continueInVr, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, startHeadsetLog, xrPose, xrSupported } from '@vrtor/xr-shell';
 import { FIRST_FRUIT, GREEN_APPLES, HUE_RANGE, HUE_RANGE_WIDE, NEW_FRUIT, isOrange, skinColor } from './data.js';
 import { createHall } from './hall.js';
 import { TABLE, createLab } from './lab.js';
@@ -73,6 +74,8 @@ const state = {
 // What start() makes.
 let hall, lab, board, machine, landscape, graph, mind, sentence, chooser, columns, stars, attention, neurons, tower, practice, motes;
 let rig = null;
+/** The headset's menu (createMenuControls). */
+let menu = null;
 let grab = null;
 let presence = null;
 let panel = null;
@@ -720,7 +723,7 @@ function stepContent() {
     title: 'You went all the way through',
     body: 'Words become numbers, look at each other, think alone, layer after layer, and out comes a guess at one more word. A chatbot is made of the same parts, about a million times over.',
     fact: 'Worth remembering: nobody writes its rules, it doesn’t look anything up unless it’s given a tool to, and it goes for what’s likely, which isn’t always what’s true.',
-    actions: [action('Go round again', () => goTo(6)), action('Other places', () => (inXr() ? ((state.page = 'rooms'), render()) : location.assign('/')), true)],
+    actions: [action('Go round again', () => goTo(6)), action('Other places', () => (inXr() ? menu?.showPlaces() : location.assign('/')), true)],
   };
 }
 
@@ -960,7 +963,6 @@ function modelContent(s) {
 function content() {
   if (busy) return { kicker: 'AI foundations', title: 'Waking the model…', body: '', actions: [] };
   const toStep = () => { state.page = 'step'; render(); };
-  if (state.page === 'rooms') return roomsCard('aif', rig, action, toStep);
   if (state.page === 'people' && presence) return presenceCard(presence, action, toStep);
   return stepContent();
 }
@@ -972,7 +974,6 @@ function tools() {
     const open = () => { state.page = 'people'; render(); };
     list.push(p.joined ? action(`People · ${p.here}`, open) : action(p.online > 1 ? `Join ${p.online - 1} here` : 'Join others', () => { presence.join(); open(); }));
   }
-  list.push(action('Change room', () => { state.page = 'rooms'; cardOpen = true; render(); }));
   return list;
 }
 /** The card's place in the headset: off to your left, clear of the stage, turned towards you. */
@@ -1303,7 +1304,7 @@ async function start() {
       rig.moveTo(STAND(state.step), new Vector3(0, 1.35, 2.3)).then(() => { panel.hide(); render(); });
     });
     presence.attachXr(rig.xr);
-    createMenuControls(scene, rig, panel, { open: () => { cardOpen = true; panel.hide(); render(); }, close });
+    menu = createMenuControls(scene, rig, panel, { open: () => { cardOpen = true; panel.hide(); render(); }, close });
   }
   startHeadsetLog(() => ({ fps: Math.round(engine.getFps()), draws: scene.getActiveMeshes().length, xr: inXr(), step: state.step, word: state.word }));
 

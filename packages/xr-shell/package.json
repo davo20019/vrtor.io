@@ -2,6 +2,9 @@
   "name": "@vrtor/xr-shell",
   "private": true,
   "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
   "exports": {
     ".": "./src/index.js"
   },

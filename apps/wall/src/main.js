@@ -1,5 +1,6 @@
 import { Engine, UniversalCamera, Vector3, DefaultRenderingPipeline } from '@babylonjs/core';
-import { continueInVr, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, presenceCard, roomsCard, xrPose, xrSupported } from '@vrtor/xr-shell';
+import '@babylonjs/loaders/glTF'; // tracked hands are drawn from a .glb
+import { continueInVr, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, presenceCard, xrPose, xrSupported } from '@vrtor/xr-shell';
 import { buildWorld, V } from './world.js';
 import './style.css';
 
@@ -8,7 +9,7 @@ const EYE = 1.65;
 const ui = { loading: $('.loading'), pct: $('.loading-pct'), card: $('.card'), kicker: $('.card-kicker'), title: $('.card-title'), body: $('.card-body'), fact: $('.card-fact'), actions: $('.card-actions'), vr: $('[data-enter-vr]'), learn: $('[data-learn]'), hint: $('.hint') };
 const engine = new Engine($('#scene'), true, { xrCompatible: true, stencil: true }, true);
 const keys = new Set();
-let world, scene, walker, panel, rig, presence, along = 0, page = -1, open = true, people = false, rooms = false;
+let world, scene, walker, panel, rig, presence, along = 0, page = -1, open = true, people = false;
 const inXr = () => !!rig?.inXr();
 const action = (label, onClick, primary = false) => ({ label, onClick, primary });
 
@@ -20,7 +21,6 @@ const PAGES = [
 ];
 const controls = () => (inXr() ? 'Left stick: walk. Right stick: forward to teleport, left or right to turn. A or X opens and closes this card.' : 'Drag to look. Walk with WASD or the arrow keys.');
 function content() {
-  if (rooms) return roomsCard('wall', rig, action, () => { rooms = false; render(); });
   if (people && presence) return presenceCard(presence, action, () => { people = false; render(); });
   if (page >= 0) {
     const p = PAGES[page], last = page === PAGES.length - 1;
@@ -36,7 +36,7 @@ function render() {
   if (inXr()) {
     ui.card.hidden = true;
     if (!open) { panel.hide(); return; }
-    panel.setContent({ ...data, tools: rooms || people ? [] : [action('Change room', () => { rooms = true; render(); })], onClose: close });
+    panel.setContent({ ...data, onClose: close });
     const f = rig.headForward(), a = -0.45;
     panel.place(rig.headPosition(), V(f.x * Math.cos(a) + f.z * Math.sin(a), 0, -f.x * Math.sin(a) + f.z * Math.cos(a)));
     return;
@@ -46,7 +46,7 @@ function render() {
   ui.kicker.textContent = data.kicker; ui.title.textContent = data.title; ui.body.textContent = data.body; ui.fact.textContent = data.fact; ui.fact.hidden = !data.fact;
   ui.actions.replaceChildren(...data.actions.map((x) => { const b = document.createElement('button'); b.type = 'button'; b.className = x.primary ? 'btn btn-primary' : 'btn'; b.textContent = x.label; b.addEventListener('click', x.onClick); return b; }));
 }
-function close() { open = false; people = false; rooms = false; render(); if (!inXr()) $('#scene').focus({ preventScroll: true }); }
+function close() { open = false; people = false; render(); if (!inXr()) $('#scene').focus({ preventScroll: true }); }
 function standAt(s) {
   const spot = world.spot(s);
   along = s; walker.position.copyFrom(spot.stand.add(V(0, EYE, 0))); walker.setTarget(spot.at);

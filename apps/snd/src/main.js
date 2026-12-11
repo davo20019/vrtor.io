@@ -1,7 +1,7 @@
 import { Engine, ArcRotateCamera } from '@babylonjs/core';
 import {
   createCard, createXr, xrSupported, createMenuControls, continueInVr,
-  createPresence, mountPresenceControls, presenceCard, orbitPose, xrPose, roomsCard,
+  createPresence, mountPresenceControls, presenceCard, orbitPose, xrPose,
 } from '@vrtor/xr-shell';
 import { buildWorld, V } from './world.js';
 import { GUIDES, GUIDE_BY_ID, LESSONS, guideUrl, makeRound, initialSelection } from './lessons.js';
@@ -138,7 +138,6 @@ function content() {
     button(recordLabel(), () => record(id), true),
     ...(audio.state.hasRecording ? [button('Play my recording', () => audio.playRecording())] : []),
   ];
-  if (view === 'rooms') return roomsCard('snd', rig, button, () => navigate(previousView));
   if (view === 'people') return presenceCard(presence, button, () => navigate(previousView));
   if (view === 'home') return {
     kicker: 'English sounds', title: 'Hear the difference. Find your voice.',
@@ -330,7 +329,7 @@ function render(place = true) {
     ui.card.hidden = true;
     if (!cardOpen) { panel.hide(); return; }
     const busy = audio.state.recording || audio.state.requesting;
-    const tools = busy ? [] : [button('Home', home), button('44 sounds', showLibrary), button('Pairs', showLessons), button('Progress', showProgress), button('People', people), button('Rooms', () => { previousView = view; navigate('rooms'); })];
+    const tools = busy ? [] : [button('Home', home), button('44 sounds', showLibrary), button('Pairs', showLessons), button('Progress', showProgress), button('People', people)];
     const guarded = (items) => items?.map((a) => ({ ...a, onClick: () => { if (!busy || a.label === 'Stop recording') a.onClick(); } }));
     panel.setContent({ ...data, actions: guarded([...(data.actions ?? []), ...(data.more ? [data.more] : [])]), choices: guarded(data.choices), fact: audio.state.message || data.fact, tools, onClose: () => {
       if (busy) return;

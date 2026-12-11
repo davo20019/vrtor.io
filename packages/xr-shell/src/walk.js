@@ -12,8 +12,8 @@ const STEP = 0.45;
 /** How far below the eyes to look for the floor (m). */
 const REACH = 4;
 
-/** `floorMeshes`: the floors teleport starts with (later ones come through its addFloorMesh). */
-export function enableWalking(scene, xr, { floorMeshes = [], inXr }) {
+/** `floorMeshes`: the floors teleport starts with (later ones come through its addFloorMesh). With the left hand only, its stick teleports and turns instead (comfort.js). */
+export function enableWalking(scene, xr, { floorMeshes = [], inXr, comfort = null }) {
   const teleport = xr.teleportation;
   if (!teleport) return;
   // The floors teleport knows, kept in step with it.
@@ -48,7 +48,7 @@ export function enableWalking(scene, xr, { floorMeshes = [], inXr }) {
 
   const camera = xr.baseExperience.camera;
   xr.baseExperience.sessionManager.onXRFrameObservable.add(() => {
-    if (!stick || !inXr() || !teleport.attached || floors.size === 0) return;
+    if (!stick || comfort?.oneHand() === 'left' || !inXr() || !teleport.attached || floors.size === 0) return;
     const { x, y } = stick.axes;
     const tilt = Math.hypot(x, y);
     if (tilt < DEADZONE) return;

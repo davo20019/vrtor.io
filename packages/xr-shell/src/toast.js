@@ -31,8 +31,8 @@ export function createToast(scene) {
   });
 
   return {
-    /** Shows `text` ahead of `camera` (its position is the eyes). */
-    show(text, camera, accent = '#ffb020') {
+    /** Shows `text` ahead of `camera` (its position is the eyes); `along` the gaze itself, for someone lying back. */
+    show(text, camera, accent = '#ffb020', { along = false } = {}) {
       const c = tex.getContext();
       c.clearRect(0, 0, 1024, 184);
       c.fillStyle = 'rgba(12,13,18,0.9)';
@@ -49,11 +49,11 @@ export function createToast(scene) {
       c.fillText(text, 512, 96, 940);
       tex.update();
       const f = camera.getDirection(Vector3.Forward());
-      f.y = 0;
+      if (!along) f.y = 0;
       if (f.lengthSquared() < 1e-6) f.set(0, 0, 1);
       f.normalize();
       const eye = camera.globalPosition;
-      plane.position.set(eye.x + f.x * 1.3, eye.y - 0.38, eye.z + f.z * 1.3);
+      plane.position.set(eye.x + f.x * 1.3, eye.y + f.y * 1.3 - (along ? 0.15 : 0.38), eye.z + f.z * 1.3);
       // A plane shows its front to -Z: point +Z away from the viewer.
       plane.lookAt(plane.position.add(f));
       plane.setEnabled(true);

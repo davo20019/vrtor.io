@@ -25,7 +25,7 @@ import {
   Vector3,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';      // the headset's hands are a glTF model
-import { continueInVr, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, roomsCard, xrPose, xrSupported } from '@vrtor/xr-shell';
+import { continueInVr, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, xrPose, xrSupported } from '@vrtor/xr-shell';
 import { VIEW, buildCells } from './cells.js';
 import { CELL_NOTES, PARTS, SCALE_NOTE, SCAN_NOTE, about } from './content.js';
 import { createLabels } from './labels.js';
@@ -140,7 +140,7 @@ let presence = null;
 const card = createCard(scene, { name: 'cell-card', width: 0.9, height: 0.74 });
 let cardOpen = true;
 let picked = null;
-/** 'part' | 'more' | 'learn' | 'tour' | 'quiz' | 'compare' | 'rooms' | 'people' */
+/** 'part' | 'more' | 'learn' | 'tour' | 'quiz' | 'compare' | 'people' */
 let page = 'part';
 let note = '';
 let view = 'both';
@@ -748,7 +748,6 @@ const FLAT_HOWTO = 'Tap or click a part to choose it; it lights up. Drag the cho
 const act = (label, onClick, primary = false) => ({ label, onClick, primary });
 
 function content() {
-  if (page === 'rooms') return roomsCard('cel', rig, act, () => { page = 'part'; render(); });
   if (page === 'people' && presence) return presenceCard(presence, act, () => { page = 'part'; render(); });
   if (page === 'learn') return learnPage();
   if (page === 'compare') return comparePage();
@@ -841,7 +840,7 @@ function content() {
 }
 
 function tools() {
-  if (page === 'people' || page === 'rooms') return [];
+  if (page === 'people') return [];
   return [
     act('Animal cell', () => goTo('animal'), view === 'animal'),
     act('Plant cell', () => goTo('plant'), view === 'plant'),
@@ -851,7 +850,6 @@ function tools() {
     act(picture.isEnabled() ? 'Hide photo' : 'Real photo', () => setPicture(!picture.isEnabled())),
     act('Learn', openLearn),
     act('Put back', putAllBack),
-    act('Rooms', () => { page = 'rooms'; cardOpen = true; render(); }),
   ];
 }
 

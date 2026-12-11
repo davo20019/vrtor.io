@@ -27,7 +27,7 @@ import {
 } from '@babylonjs/core';
 import {
   continueInVr, createCard, createMenuControls, createPresence, createXr, headsetNote, mountPresenceControls, presenceCard,
-  roomsCard, startHeadsetLog, xrPose, xrSupported,
+  startHeadsetLog, xrPose, xrSupported,
 } from '@vrtor/xr-shell';
 import { createAudio } from './audio.js';
 import { buildMuons, buildPlatform, buildTorch } from './carry.js';
@@ -545,7 +545,7 @@ let mode = 'home'; // home | explore | visit
 let cardOpen = true;
 let more = false; // the card's extra lines, on a flat screen
 let picked = 'intro';
-let page = 'card'; // card | places | people | rooms (the headset's card)
+let page = 'card'; // card | places | people (the headset's card)
 let presence = null;
 let refreshPresence = () => {};
 const card = createCard(scene, { name: 'giza-card', width: 0.78, height: 0.3 });
@@ -553,7 +553,6 @@ const act = (label, onClick, primary = false) => ({ label, onClick, primary });
 const turn = (p) => () => { page = p; cardOpen = true; render(); };
 
 function content() {
-  if (page === 'rooms') return roomsCard('giza', rig, act, turn('card'));
   if (page === 'people' && presence) return presenceCard(presence, act, turn('card'));
   if (page === 'places') {
     return {
@@ -596,7 +595,7 @@ function tools() {
   list.push(act(seeThrough ? 'Solid stone' : 'See through', () => pick('xray')));
   if (isInside) list.push(act(torchOn ? 'Lamps' : 'Torch', () => pick('torch')));
   if (presence && presence.state.status !== 'off') list.push(act('Visitors', turn('people')));
-  list.push(sound, act('Change room', turn('rooms')));
+  list.push(sound);
   return list;
 }
 

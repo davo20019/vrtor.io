@@ -3,7 +3,7 @@
 // (content, bar, tools) and calls render() when that changes; the same words and buttons appear in both places.
 // Tracked hands are drawn from a .glb: without its loader the headset throws when hands are used.
 import '@babylonjs/loaders/glTF/index.js';
-import { continueInVr, createCard, createMenuControls, createXr, headsetNote, roomsCard, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
+import { continueInVr, createCard, createMenuControls, createXr, headsetNote, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -13,7 +13,7 @@ export const act = (label, onClick, { primary = false, pressed = null, disabled 
 /**
  * - `content()` -> { kicker, title, body, fact, source, actions: [act()], choices: [act()], target: Vector3 | null }
  * - `bar()` -> [act()]: the page's buttons along the foot
- * - `tools()` -> [act()]: the headset card's strip under it (Change room is added)
+ * - `tools()` -> [act()]: the headset card's strip under it (menu.js adds the ones every place has)
  * - `hint()` -> string: how to move, bottom right on flat screens
  * - `xr`: options for createXr ({ floorMeshes, start: { position, lookAt }, walk, maxResolution, foveation }), or a function returning them
  * - `clip`: { minZ, maxZ } for the headset's camera
@@ -29,7 +29,6 @@ export function createStage({ code, scene, engine, content, bar = () => [], tool
   const panel = createCard(scene, { name: `${code}-card`, ...size });
   let rig = null;
   let open = true;
-  let rooms = false;
   let started = false;
   const inXr = () => !!rig?.inXr();
 
@@ -53,13 +52,8 @@ export function createStage({ code, scene, engine, content, bar = () => [], tool
     });
   }
 
-  function data() {
-    if (rooms) return roomsCard(code, rig, (label, onClick, primary) => act(label, onClick, { primary }), () => { rooms = false; render(); });
-    return content();
-  }
-
   function render() {
-    const d = data();
+    const d = content();
     const now = hint();
     ui.hint.textContent = now;
     ui.hint.hidden = !started || !now;
@@ -70,7 +64,7 @@ export function createStage({ code, scene, engine, content, bar = () => [], tool
       panel.setContent({
         ...d,
         actions: (d.actions ?? []).filter((a) => !a.disabled),
-        tools: rooms ? [] : [...tools().filter((a) => !a.disabled), act('Change room', () => { rooms = true; show(); })],
+        tools: tools().filter((a) => !a.disabled),
         onClose: close,
       });
       panel.place(rig.headPosition(), rig.headForward(), d.target ?? null);
@@ -97,7 +91,6 @@ export function createStage({ code, scene, engine, content, bar = () => [], tool
   }
   function close() {
     open = false;
-    rooms = false;
     render();
   }
 

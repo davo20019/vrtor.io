@@ -4,7 +4,7 @@
 // Flat screens: an orbit camera (inside, it turns in place) and an HTML card. Headset: you float
 // (no floor in orbit), a floating card, and the tour moves you to each stop.
 import { ArcRotateCamera, Engine, PointerEventTypes, Vector3 } from '@babylonjs/core';
-import { createCard, createMenuControls, createPresence, createXr, mountPresenceControls, presenceCard, roomsCard, continueInVr, xrPose, xrSupported } from '@vrtor/xr-shell';
+import { createCard, createMenuControls, createPresence, createXr, mountPresenceControls, presenceCard, continueInVr, xrPose, xrSupported } from '@vrtor/xr-shell';
 import { EARTH_DIR, buildSpace, createSpaceScene } from './space.js';
 import { loadCapsule } from './capsule.js';
 import { attachFloat } from './float.js';
@@ -62,8 +62,6 @@ let index = -1;
 let cardOpen = true;
 /** The headset card is showing the visitors page. */
 let people = false;
-/** The headset card is showing the other rooms. */
-let rooms = false;
 let presence = null;
 
 const inXr = () => !!rig?.inXr();
@@ -71,12 +69,6 @@ const XR_HOWTO = 'Point and pull the trigger to choose. Left thumbstick: float w
 
 function content(i) {
   const n = capsule.stops.length;
-  if (rooms) {
-    return roomsCard('apo', rig, (label, onClick, primary = false) => ({ label, onClick, primary }), () => {
-      rooms = false;
-      render();
-    });
-  }
   if (people && presence) {
     return presenceCard(presence, (label, onClick, primary = false) => ({ label, onClick, primary }), () => {
       people = false;
@@ -150,7 +142,6 @@ async function go(i, travel = false) {
   index = i;
   cardOpen = true;
   people = false;
-  rooms = false;
   const stop = capsule.stops[i] ?? null;
   capsule.select(stop);
   if (travel && stop) {
@@ -167,7 +158,6 @@ async function go(i, travel = false) {
 function close() {
   cardOpen = false;
   people = false;
-  rooms = false;
   capsule.select(null);
   render();
 }
@@ -224,16 +214,8 @@ function switchPlace() {
 
 // In the headset the bar isn't visible: its buttons are a strip under the card.
 function tools() {
-  if (people || rooms || !capsule) return [];
-  return [{ label: currentPlace() === 'inside' ? 'Go outside' : 'Go inside', onClick: switchPlace }, { label: 'Change room', onClick: openRooms }];
-}
-
-/** In the headset, the card's page of other rooms to go to. */
-function openRooms() {
-  rooms = true;
-  people = false;
-  cardOpen = true;
-  render();
+  if (people || !capsule) return [];
+  return [{ label: currentPlace() === 'inside' ? 'Go outside' : 'Go inside', onClick: switchPlace }];
 }
 
 /** Inside or outside, from where the viewer is now. */
