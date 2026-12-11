@@ -65,6 +65,11 @@ h1 { font-size: clamp(2.1rem, 4.5vw, 4.1rem); font-weight: 700; line-height: 1.0
 .places { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(26px, 3vw, 40px) clamp(16px, 2vw, 26px); grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .places[data-n='4'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .places[data-n='7'] li:first-child, .places[data-n='13'] li:first-child { grid-column: 1 / -1; }
+@media (min-width: 900px) { /* eight: two wide, then two rows of three */
+  .places[data-n='8'] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .places[data-n='8'] li { grid-column: span 2; }
+  .places[data-n='8'] li:nth-child(-n + 2) { grid-column: span 3; }
+}
 .place { display: block; text-decoration: none; }
 .place img { width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 6px; background: var(--line); }
 @media (min-width: 900px) { .places[data-n='7'] li:first-child img, .places[data-n='13'] li:first-child img { aspect-ratio: 2 / 1; } }

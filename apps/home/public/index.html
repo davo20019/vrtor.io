@@ -67,6 +67,7 @@
         <p class="in-headset">You're in a headset already. Step inside, then press Enter VR.</p>
         <div class="chips" role="group" aria-label="Where the gate leads">
             <button type="button" class="chip" data-gate="wall" data-name="The Great Wall" aria-pressed="true">Great Wall</button>
+            <button type="button" class="chip" data-gate="iss" data-name="Spacewalk" aria-pressed="false">Spacewalk</button>
             <button type="button" class="chip" data-gate="giza" data-name="The Great Pyramid" aria-pressed="false">Great Pyramid</button>
             <button type="button" class="chip" data-gate="apo" data-name="Apollo 11" aria-pressed="false">Apollo 11</button>
             <button type="button" class="chip" data-gate="jump" data-name="Parachute" aria-pressed="false">Swiss Alps</button>
@@ -221,7 +222,13 @@
       </section>
       <section class="group" aria-labelledby="g-gone">
         <h3 id="g-gone">Long gone, or off the planet</h3>
-        <ul class="places" data-n="7">
+        <ul class="places" data-n="8">
+          <li><a class="place" href="/iss/" data-place="iss">
+            <img src="/assets/cards/iss.jpg" alt="The International Space Station in sunlight, its white truss and dark solar arrays high over blue sea and cloud" loading="lazy" decoding="async" width="1100" height="690" />
+            <span class="place-name">Spacewalk</span>
+            <span class="place-line">Go outside the Space Station, hand over hand.</span>
+            <span class="place-address">vrtor.io/iss</span>
+          </a></li>
           <li><a class="place" href="/rms/" data-place="rms">
             <img src="/assets/cards/rms.jpg" alt="The Titanic on a calm sea by day, with her black hull, white decks and four buff funnels" loading="lazy" decoding="async" width="1100" height="690" />
             <span class="place-name">Titanic</span>
@@ -268,13 +275,7 @@
       </section>
       <section class="group" aria-labelledby="g-risky">
         <h3 id="g-risky">Too risky, or too expensive</h3>
-        <ul class="places" data-n="4">
-          <li><a class="place" href="/iss/" data-place="iss">
-            <img src="/assets/cards/iss.jpg" alt="The International Space Station in sunlight, its white truss and dark solar arrays high over blue sea and cloud" loading="lazy" decoding="async" width="1100" height="690" />
-            <span class="place-name">Spacewalk</span>
-            <span class="place-line">Go outside the Space Station, hand over hand.</span>
-            <span class="place-address">vrtor.io/iss</span>
-          </a></li>
+        <ul class="places" data-n="3">
           <li><a class="place" href="/jump/" data-place="jump">
             <img src="/assets/cards/parachute.jpg" alt="A parachute over the valleys and peaks south of Interlaken" loading="lazy" decoding="async" width="1100" height="690" />
             <span class="place-name">Parachute</span>
