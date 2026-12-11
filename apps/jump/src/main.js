@@ -337,7 +337,8 @@ function headsetInput() {
       };
     }
   }
-  if (s.phase === 'exit' && !card?.visible) {
+  // Not before the card has been up: the pinch or trigger that pressed Enter VR is still held on arriving.
+  if (s.phase === 'exit' && jump.offered && !card?.visible) {
     for (const h of [L, R]) if (h && edge(h.controller, 'xr-standard-trigger')) doExit();
   }
   for (const h of [L, R]) if (h) h.gripEdge = false;
@@ -701,7 +702,8 @@ function showCard() {
   if (inXr()) {
     ui.card.hidden = true;
     card.setContent({ ...c, onClose: hideCard });
-    card.place(rig.headPosition(), rig.headForward(), null, { distance: 1.2, drop: 0.25 });
+    card.place(rig.headPosition(), rig.headForward(), null, { distance: 1.2, drop: 0.25, glide: false });   // no gliding there: you may be falling
+    jump.offered = true;
     setLasers(true);
     return;
   }
