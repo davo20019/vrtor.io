@@ -2,6 +2,7 @@
 // Sun alone and by what the ground throws back. Models are made by assets-src/taurus (lm.py, rover.py, props.py).
 import { Constants, DynamicTexture, Effect, FreeCamera, Camera, Matrix, Mesh, Quaternion, RawTexture2DArray, RenderTargetTexture, ShaderMaterial, Texture, Vector3, VertexData, Color4 } from '@babylonjs/core';
 import './light.js';
+import { createAfar } from './afar.js';
 import { createLrv } from './lrv.js';
 import { createHard, createSwing } from './physics.js';
 
@@ -596,8 +597,15 @@ export async function loadThings(scene, ground, { objects, shadow: extent, from 
     },
   };
   lrv.ready(solids, height);
+
+  // ---- what's too fine to draw as it is from a way off
+  const eyes = { exposure: 2.2 }, exposure = () => eyes.exposure;
+  const afar = [createAfar(scene, `${name}-rover`, { meshes: lrv.meshes, centre: (ref) => ref.set(lrv.s.x, lrv.s.y + 1.2, lrv.s.z), half: 2.3, pull: 1.9, near: 9, far: 12, exposure })];
+  const lm = meshes.find((m) => m.name === `${name}-lm`);
+  if (lm) afar.push(createAfar(scene, `${name}-lm`, { meshes: [lm], centre: (ref) => ref.copyFrom(lm.getBoundingInfo().boundingSphere.centerWorld), half: 6.9, pull: 5.5, near: 28, far: 36, exposure }));
+  for (const a of afar) meshes.push(a.quad);
   return {
-    meshes, materials, solids, lrv, rock, pebble, map, cam, shade, hard, loose,
+    meshes, materials, solids, lrv, afar, eyes, rock, pebble, map, cam, shade, hard, loose,
     get flag() { return flag; },
     /** The stone lying within `reach` of a place that's small enough to pick up; it's taken from where it lay. */
     lift(x, y, z, reach) {
@@ -617,6 +625,7 @@ export async function loadThings(scene, ground, { objects, shadow: extent, from 
       if (i >= 0) scene.customRenderTargets.splice(i, 1);
       for (const m of meshes) m.dispose();
       for (const m of [...materials, cast]) m.dispose();
+      for (const a of afar) a.dispose();
       lrv.dispose();
       for (const t of [map, rockTex, foilTex, skins, clothTex]) t?.dispose();
       cam.dispose();

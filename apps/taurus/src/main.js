@@ -862,6 +862,7 @@ scene.onBeforeRenderObservable.add(() => {
     m.setFloat('visitorOn', 1);
     if (strays) m.setArray4('stray', strays);
   }
+  things.eyes.exposure = state.exposure;
   for (const m of things.materials) {
     m.setFloat('exposure', state.exposure);
     if (m !== things.rock && m !== things.pebble) continue;
