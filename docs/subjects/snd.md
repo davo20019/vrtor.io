@@ -1,8 +1,8 @@
 # Sound Lab (`vrtor.io/snd/`)
 
 A recording studio, in the browser and WebXR, for telling English sounds apart; connected to
-Learn English Sounds. Four guided American English contrasts (ship/sheep, cat/cut, thin/sin,
-vest/best) follow the same sequence: compare examples, answer six shuffled listening questions,
+Learn English Sounds. Thirty guided contrasts (`src/lessons.js`), which together cover all 44 sounds,
+follow the same sequence: compare examples, answer six shuffled listening questions,
 look inside a mouth, then record and compare words and sentences. Listening, the mouth and
 speaking each have their place in the room. On a page the camera flies between them; in VR the
 lesson moves you with a comfort fade.
@@ -11,8 +11,8 @@ lesson moves you with a comfort fade.
   `assets-src/snd/words.py`). A word without a model is a record with the word on its label. In VR,
   squeeze to grab a word and let go over the gold ring, or point and tap the word, then the ring.
   The page has buttons too.
-- **The head** is BodyParts3D's, cut down the midline. Its tongue, jaw and lips morph to the eight guided
-  sounds; beads follow the air along each sound's path, and the vocal folds glow when the voice is on.
+- **The head** is BodyParts3D's, cut down the midline. Its tongue, jaw, lips and soft palate morph to the
+  poses of all 44 sounds; `src/sounds.js` says which poses, in which order, make each one. Beads follow the air along each sound's path, and the vocal folds glow when the voice is on.
   Tap the tongue, teeth or lips to highlight them. It is an illustration, not a measurement.
 - **The sound wall** (`src/wall.js`, `src/sonogram.js`) draws the spectrogram of what you hear. At
   the speaking station it is split: the example in amber above, you in green below, live while you
@@ -25,14 +25,14 @@ does not turn it back on automatically. The room's light is baked (`assets-src/s
 so only the head, the words and a few props are lit live.
 
 The library contains the 44 LES guides, including regional entries and the /ju/ sound
-pattern. British centering-diphthong guides are labeled and use British examples; core
-lessons use American English. Mouth animations cover the eight guided sounds only. Every guide offers its
-mouth instructions, example audio, private recording playback, and a link to its full
+pattern. British centering-diphthong guides are labeled and use British examples; the
+other lessons use American English. Every guide offers its moving mouth,
+a line on how to make the sound, example audio, private recording playback, and a link to its full
 LES page. Deep links from LES can open `/snd/?sound=short-i` or
 `/snd/?lesson=ship-sheep`. The LES site itself is not modified here.
 
 Examples are bundled MP3s made with synthesized macOS voices (Samantha for American,
-Daniel for British). They are not in the public repository: Apple's licence for those voices
+Daniel for British). Contrasts with a British sound use Daniel for both words. They are not in the public repository: Apple's licence for those voices
 doesn't allow redistributing their output. Without them each item says it has no audio
 example and links to its LES guide; on macOS, `node scripts/build-sound-audio.mjs` makes
 your own local copies. Recordings remain in memory in the browser tab, stop after eight

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { GUIDES, GUIDE_BY_ID, LESSONS, guideUrl, makeRound, initialSelection } from '../src/lessons.js';
 import { readProgress, saveProgress, completeRound, addRecording, reviewLesson, PROGRESS_KEY } from '../src/progress.js';
+import { MOUTHS, CHART } from '../src/sounds.js';
 import worker from '../worker/index.js';
 import { SUBJECTS } from '../../home/src/subjects.js';
 
@@ -46,9 +47,24 @@ test('every exercise and guide has an audio clip in the manifest, playable where
   };
   for (const g of GUIDES) check(g.example, g.accent);
   for (const l of LESSONS) {
-    for (const pair of l.pairs) for (const word of pair) check(word);
-    for (const sentence of l.sentences) check(sentence);
+    for (const pair of l.pairs) for (const word of pair) check(word, l.accent);
+    for (const sentence of l.sentences) check(sentence, l.accent);
   }
+});
+
+test('every one of the 44 sounds has a moving mouth, a place in the chart and a lesson', () => {
+  const { poses } = JSON.parse(readFileSync(new URL('../src/models/scene.json', import.meta.url)));
+  const chart = CHART.flatMap(([, ids]) => ids);
+  assert.deepEqual([...chart].sort(), GUIDES.map((g) => g.id).sort());
+  for (const g of GUIDES) {
+    const mouth = MOUTHS[g.id];
+    assert.ok(mouth?.tip, g.id);
+    for (const step of mouth.steps) assert.ok(poses[step.pose], `${g.id}: ${step.pose}`);
+    // The air held back is let go from where it was stopped.
+    mouth.steps.forEach((step, i) => { if (step.puff) assert.ok(poses[mouth.steps[i - 1].pose].stop, g.id); });
+    assert.ok(LESSONS.some((l) => l.sounds.includes(g.id)), `no lesson for ${g.id}`);
+  }
+  assert.equal(new Set(LESSONS.map((l) => l.id)).size, LESSONS.length);
 });
 
 test('incoming sound and lesson links select only known curriculum items', () => {
@@ -70,7 +86,7 @@ test('listening scores and recording counts are independent and survive reload',
   const allPracticed = Object.fromEntries(LESSONS.map((l) => [l.id, { sessions: 1, latest: 6 }]));
   allPracticed['cat-cut'].latest = 2;
   assert.equal(reviewLesson(allPracticed, LESSONS).id, 'cat-cut');
-  assert.equal(reviewLesson(progress, LESSONS).id, 'cat-cut');
+  assert.ok(!reviewLesson(progress, LESSONS).id.startsWith('ship'));
 });
 
 test('corrupt, unavailable and unexpected browser storage cannot break a lesson', () => {

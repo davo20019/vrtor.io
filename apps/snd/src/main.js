@@ -7,7 +7,8 @@ import { buildWorld, V } from './world.js';
 import { GUIDES, GUIDE_BY_ID, LESSONS, guideUrl, makeRound, initialSelection } from './lessons.js';
 import { readProgress, saveProgress, completeRound, addRecording, reviewLesson } from './progress.js';
 import { createAudio } from './audio.js';
-import { STATIONS, stationFor } from './spatial.js';
+import { STATIONS, STATION_VIEWS, stationFor } from './spatial.js';
+import { MOUTHS, CHART } from './sounds.js';
 import { sonogram } from './sonogram.js';
 import './style.css';
 
@@ -15,13 +16,13 @@ const $ = (selector) => document.querySelector(selector);
 const ui = {
   canvas: $('#scene'), loading: $('.loading'), card: $('.card'), kicker: $('.card-kicker'),
   title: $('.card-title'), body: $('.card-body'), fact: $('.card-fact'),
-  choices: $('.card-choices'), actions: $('.card-actions'), status: $('.audio-status'), vr: $('[data-enter-vr]'),
+  choices: $('.card-choices'), groups: $('.card-groups'), more: $('.card-more'), actions: $('.card-actions'), status: $('.audio-status'), vr: $('[data-enter-vr]'),
 };
 const engine = new Engine(ui.canvas, true, { xrCompatible: true, stencil: true }, true);
 let world, camera, panel, rig, presence;
 let view = 'home', previousView = 'home', lesson = LESSONS[0], selectedGuide = GUIDES[0];
 let round = [], question = 0, correct = 0, response = null, heard = false;
-let mouthSide = 0, speakIndex = 0, libraryPage = 0, libraryCategory = 'All', cardOpen = true;
+let mouthSide = 0, speakIndex = 0, listPage = 0, cardOpen = true;
 let progress;
 try { progress = readProgress(localStorage); } catch { progress = {}; }
 let storageAvailable = true;
@@ -47,8 +48,18 @@ async function drawSound(url, read, track, player) {
 }
 const inXr = () => !!rig?.inXr();
 const button = (label, onClick, primary = false) => ({ label, onClick, primary });
-const mappedMouth = { 'short-i': 'ih', 'long-e': 'ee', 'short-a': 'ae', 'short-u': 'uh', 'th-voiceless': 'th', s: 's', v: 'v', b: 'b' };
-const categories = ['All', 'Vowels', 'Consonants', 'Diphthongs'];
+// Every sound, in the chart's order.
+const ORDER = CHART.flatMap(([, ids]) => ids);
+const POPULAR = ['ship-sheep', 'thin-sin', 'right-light', 'vest-best'];
+/** In the headset's card, a long list comes six at a time. */
+function paged(list) {
+  const pages = Math.max(1, Math.ceil(list.length / 6));
+  listPage = Math.max(0, Math.min(listPage, pages - 1));
+  return { items: list.slice(listPage * 6, (listPage + 1) * 6), where: pages > 1 ? ` · ${listPage + 1} of ${pages}` : '', turn: [
+    ...(listPage > 0 ? [button('Previous', () => { listPage--; render(false); })] : []),
+    ...(listPage < pages - 1 ? [button('Next page', () => { listPage++; render(false); }, true)] : []),
+  ] };
+}
 
 function persist() {
   try { storageAvailable = saveProgress(localStorage, progress); } catch { storageAvailable = false; }
@@ -62,7 +73,7 @@ function setQuery(values = {}) {
 function navigate(next) {
   const before = stationFor(view);
   audio.cancel(); world?.stopComparison(); world?.wall.clear('example'); view = next;
-  cardOpen = !['preview', 'listen', 'feedback', 'mouth', 'speak'].includes(next);
+  cardOpen = !STATION_VIEWS.includes(next);
   render();
   if (!inXr()) frame();
   else if (stationFor(next) !== before || next === 'preview') focusStation();
@@ -84,11 +95,11 @@ function startRound() {
 async function listen(slow = false) {
   const current = round[question];
   if (!current || view !== 'listen') return;
-  const played = await audio.play(current.word, 'American English', slow);
+  const played = await audio.play(current.word, lesson.accent, slow);
   if (played && view === 'listen' && current === round[question]) { heard = true; render(false); }
 }
 function choose(side) {
-  if (view === 'preview') { mouthSide = side; audio.play(lesson.words[side]); render(false); return; }
+  if (view === 'preview') { mouthSide = side; audio.play(lesson.words[side], lesson.accent); render(false); return; }
   if (view === 'mouth') { world.stopComparison(); mouthSide = side; sceneKey = ''; render(false); return; }
   if (view !== 'listen' || response !== null) return;
   if (!heard) { audio.state.message = 'Press Listen before choosing.'; render(false); return; }
@@ -116,13 +127,9 @@ async function visitGuide(id) {
   try { await rig?.exit(); } catch { /* Navigation also ends the XR session. */ }
   location.assign(guideUrl(id));
 }
-function libraryItems() {
-  return GUIDES.filter((g) => libraryCategory === 'All' ||
-    (libraryCategory === 'Vowels' && g.category.startsWith('Vowel')) ||
-    (libraryCategory === 'Consonants' && g.category === 'Consonant') ||
-    (libraryCategory === 'Diphthongs' && g.category.includes('Diphthong')));
-}
-function showLibrary() { setQuery(); libraryPage = 0; navigate('library'); }
+const lessonButton = (l) => ({ ...button(l.title, () => begin(l.id)), sub: l.symbols.map((x) => `/${x}/`).join('  ') });
+function showList(name) { setQuery(); listPage = 0; navigate(name); }
+const showLibrary = () => showList('library'), showLessons = () => showList('lessons'), showProgress = () => showList('progress');
 function people() { previousView = view; navigate('people'); }
 function content() {
   const p = progress[lesson.id];
@@ -135,17 +142,26 @@ function content() {
   if (view === 'people') return presenceCard(presence, button, () => navigate(previousView));
   if (view === 'home') return {
     kicker: 'English sounds', title: 'Hear the difference. Find your voice.',
-    body: 'Pick two words that sound alike. Hear them, sort them by ear, look inside a mouth as it says them, then record yourself and see the two voices side by side.',
-    fact: 'Free · American English · No sign-in',
-    choices: LESSONS.map((l, i) => button(`${String(i + 1).padStart(2, '0')}  ${l.title}`, () => begin(l.id))),
-    actions: [button('Start with ship / sheep', () => begin('ship-sheep'), true), button('All 44 guides', showLibrary)],
+    body: 'See how a mouth makes all 44 sounds of English. Learn to tell apart two that are alike, then record yourself and see the two voices side by side.',
+    fact: 'Free · No sign-in',
+    choices: POPULAR.map((id) => lessonButton(LESSONS.find((l) => l.id === id))),
+    actions: [button('All 44 sounds', showLibrary, true), button(`All ${LESSONS.length} pairs`, showLessons)],
   };
+  if (view === 'lessons') {
+    const groups = ['Vowels', 'Consonants'].map((kind) => [kind, LESSONS.filter((l) => l.kind === kind).map(lessonButton)]);
+    const pages = inXr() && paged(groups.flatMap(([, items]) => items));
+    return {
+      kicker: `${LESSONS.length} pairs${pages ? pages.where : ''}`, title: 'Which one did you hear?',
+      body: 'The two words differ by one sound. Choose a pair to hear it, see it and say it.',
+      ...(pages ? { choices: pages.items, actions: [button('All 44 sounds', showLibrary), ...pages.turn] } : { groups }),
+    };
+  }
   if (view === 'preview') return {
     kicker: 'Step 1 / Listen together', title: lesson.title,
     body: `These words differ by one sound: /${lesson.symbols[0]}/ and /${lesson.symbols[1]}/. Tap each one to hear it. Then try six listening questions.`,
-    fact: lesson.id === 'thin-sin' ? 'A thin book, and the apple of the first sin. You will also hear think / sink and thumb / sum.' : 'Listen for the sound, rather than the spelling.',
+    fact: lesson.id === 'thin-sin' ? 'A thin book, and the apple of the first sin. You will also hear think / sink and thumb / sum.' : lesson.accent === 'British English' ? 'These are sounds of British English, in a British voice.' : 'Listen for the sound, rather than the spelling.',
     choices: lesson.words.map((word, i) => button(`/${lesson.symbols[i]}/ · ${word}`, () => choose(i))),
-    actions: [button('Back', home), button('Start listening game', startRound, true)],
+    actions: [button('Back', showLessons), button('Start listening game', startRound, true)],
   };
   if (view === 'listen') {
     const q = round[question], words = lesson.pairs[q.pairIndex];
@@ -163,7 +179,7 @@ function content() {
       kicker: `Listening · ${question + 1} of ${round.length}`, title: right ? 'You heard it!' : 'Listen to the contrast.',
       body: `The word was “${q.word}”, with /${lesson.symbols[q.answer]}/. ${right ? 'Notice the sound that made the difference.' : lesson.tip}`,
       fact: `${correct} correct so far. ${right ? 'Keep going.' : 'Mistakes help you find what to practice.'}`,
-      choices: lesson.pairs[q.pairIndex].map((word) => button(`Hear ${word}`, () => audio.play(word))),
+      choices: lesson.pairs[q.pairIndex].map((word) => button(`Hear ${word}`, () => audio.play(word, lesson.accent))),
       actions: [button(question === round.length - 1 ? 'See the mouth position' : 'Next question', nextQuestion, true)],
     };
   }
@@ -172,15 +188,15 @@ function content() {
     body: lesson.tip,
     fact: 'The beads are the air. The vocal folds light up when the voice is on. Tap the tongue, teeth or lips.',
     choices: lesson.words.map((word, i) => button(`Show /${lesson.symbols[i]}/ · ${word}`, () => choose(i))),
-    actions: [button(world.comparing ? 'Stop comparison' : 'Compare movement', () => { if (!world.compareMouth(lesson.mouth, lesson.symbols)) world.setMouth(lesson.mouth[mouthSide], lesson.symbols[mouthSide]); render(false); }),
+    actions: [button(world.comparing ? 'Stop comparison' : 'Compare movement', () => { if (!world.compareMouth(lesson.sounds, lesson.symbols)) world.setMouth(lesson.sounds[mouthSide], lesson.symbols[mouthSide]); render(false); }),
       button('Rotate left', () => world.rotateMouth(-1)), button('Rotate right', () => world.rotateMouth(1)),
-      button('Hear this sound', () => { world.stopComparison(); world.setMouth(lesson.mouth[mouthSide], lesson.symbols[mouthSide]); audio.play(lesson.words[mouthSide]); }), button('Practice speaking', () => { speakIndex = 0; navigate('speak'); }, true)],
+      button('Hear this sound', () => { world.stopComparison(); world.setMouth(lesson.sounds[mouthSide], lesson.symbols[mouthSide]); audio.play(lesson.words[mouthSide], lesson.accent); }), button('Practice speaking', () => { speakIndex = 0; navigate('speak'); }, true)],
   };
   if (view === 'speak') return {
     kicker: `Step 4 / Speak & compare · ${speakIndex + 1} of 4`, title: speakingText(),
     body: 'Listen, say it aloud, then record yourself. Play your recording and the example one after the other. What would you change on your next attempt?',
     fact: 'The wall draws the example in amber and your voice in green: time goes across, pitch goes up. It is a picture, not a score. Recordings stay in this tab.',
-    actions: [...recordingActions(speakingText(), 'American English', lesson.id), button(speakIndex === 3 ? 'Finish lesson' : 'Next practice', () => {
+    actions: [...recordingActions(speakingText(), lesson.accent, lesson.id), button(speakIndex === 3 ? 'Finish lesson' : 'Next practice', () => {
       if (speakIndex < 3) { speakIndex++; navigate('speak'); } else navigate('complete');
     })],
   };
@@ -189,44 +205,49 @@ function content() {
     body: `You practiced /${lesson.symbols[0]}/ and /${lesson.symbols[1]}/ in words and sentences. ${correct < 5 ? 'Try this contrast again in your next session.' : 'Try another contrast, then come back for a quick review.'}`,
     fact: `Listening best: ${p?.best ?? 0}/6 · Speaking: ${p?.recordings ?? 0} recordings made. ${storageAvailable ? 'Progress saved in this browser.' : 'Browser storage is unavailable; progress lasts for this visit.'}`,
     actions: [button('Try again', () => begin(lesson.id)), button('Next recommended', () => begin(reviewLesson(progress, LESSONS).id), true)],
-    choices: lesson.sounds.map((id) => button(`Guide: /${GUIDE_BY_ID[id].ipa}/`, () => visitGuide(id))),
+    choices: lesson.sounds.map((id) => button(`More on /${GUIDE_BY_ID[id].ipa}/`, () => openGuide(id))),
   };
   if (view === 'library') {
-    const list = libraryItems(), pages = Math.ceil(list.length / 6);
-    libraryPage = Math.max(0, Math.min(libraryPage, pages - 1));
+    const tile = (id) => {
+      const g = GUIDE_BY_ID[id], open = () => openGuide(id);
+      return inXr() ? button(`/${g.ipa}/ · ${g.example}`, open) : { ...button(g.ipa, open), sub: g.example };
+    };
+    const pages = inXr() && paged(ORDER.map(tile));
     return {
-      kicker: `Sound library / ${libraryCategory} · ${libraryPage + 1} of ${pages}`, title: 'Explore every sound.',
-      body: 'Choose a guide to hear an example, read the mouth instructions, and record yourself. Regional entries are labeled in their guide.',
-      choices: list.slice(libraryPage * 6, (libraryPage + 1) * 6).map((g) => button(`/${g.ipa}/ · ${g.example}`, () => openGuide(g.id))),
-      actions: [button('Category', () => { libraryCategory = categories[(categories.indexOf(libraryCategory) + 1) % categories.length]; libraryPage = 0; render(false); }),
-        ...(libraryPage > 0 ? [button('Previous', () => { libraryPage--; render(false); })] : []),
-        ...(libraryPage < pages - 1 ? [button('Next page', () => { libraryPage++; render(false); }, true)] : [])],
+      kicker: `The sounds of English${pages ? pages.where : ''}`, title: 'All 44 sounds',
+      body: 'Choose one to see how the mouth makes it, hear it, and say it yourself.',
+      ...(pages ? { choices: pages.items, actions: [button('Pairs', showLessons), ...pages.turn] } : { chart: true, groups: CHART.map(([name, ids]) => [name, ids.map(tile)]) }),
     };
   }
   if (view === 'guide') {
-    const g = selectedGuide, contrast = LESSONS.find((l) => l.sounds.includes(g.id));
+    const g = selectedGuide, at = ORDER.indexOf(g.id), go = (by) => openGuide(ORDER[(at + by + ORDER.length) % ORDER.length]);
     return {
-      kicker: `${g.category} / ${g.accent}`, title: `/${g.ipa}/ as in ${g.example}`,
-      body: g.mouth,
-      fact: `Examples: ${g.words.join(', ')}. ${g.id === 'long-u' ? '/ju/ combines a consonant glide and a vowel.' : ''}`,
-      actions: [...recordingActions(g.example, g.accent, `guide-${g.id}`), button('Full guide ↗', () => visitGuide(g.id))],
-      choices: contrast ? [button('Practice this contrast', () => begin(contrast.id))] : [],
+      kicker: `${g.category}${g.accent === 'British English' ? ' · British English' : ''} · ${at + 1} of ${ORDER.length}`, title: `/${g.ipa}/ as in ${g.example}`,
+      body: MOUTHS[g.id].tip,
+      fact: `Also in ${g.words.filter((w) => w !== g.example).join(', ')}.`,
+      choices: LESSONS.filter((l) => l.sounds.includes(g.id)).slice(0, 2).map(lessonButton),
+      actions: [...recordingActions(g.example, g.accent, `guide-${g.id}`), button('Previous', () => go(-1)), button('Next sound', () => go(1))],
+      more: button('Full guide on Learn English Sounds ↗', () => visitGuide(g.id)),
     };
   }
-  if (view === 'progress') return {
-    kicker: 'Your practice / Saved on this device', title: 'One sound at a time.',
-    body: 'Listening shows your best score out of six. Speaking shows how many recordings you made; it is not a pronunciation score.',
-    fact: storageAvailable ? 'Pick a contrast to practice again.' : 'Browser storage is unavailable. Progress lasts for this visit.',
-    choices: LESSONS.map((l) => {
-      const p = progress[l.id];
-      return button(`${l.words.join(' / ')} · ${p?.best ?? 0}/6 · ${p?.recordings ?? 0} recordings`, () => begin(l.id));
-    }),
-    actions: [button('Lessons', home), button('Review a contrast', () => begin(reviewLesson(progress, LESSONS).id), true)],
-  };
+  if (view === 'progress') {
+    const done = LESSONS.filter((l) => progress[l.id]).map((l) => {
+      const q = progress[l.id], sub = `${q.best}/6 · ${q.recordings} ${q.recordings === 1 ? 'recording' : 'recordings'}`;
+      return inXr() ? button(`${l.words.join(' / ')} · ${sub}`, () => begin(l.id)) : { ...button(l.title, () => begin(l.id)), sub };
+    });
+    const pages = inXr() && paged(done);
+    return {
+      kicker: 'Your practice / Saved on this device', title: 'One sound at a time.',
+      body: 'Listening shows your best score out of six. Speaking shows how many recordings you made; it is not a pronunciation score.',
+      fact: !storageAvailable ? 'Browser storage is unavailable. Progress lasts for this visit.' : done.length ? 'Pick one to practice again.' : 'Nothing yet. Start with any pair.',
+      choices: pages ? pages.items : done,
+      actions: [button('All pairs', showLessons), ...(pages ? pages.turn : []), button('What to do next', () => begin(reviewLesson(progress, LESSONS).id), true)],
+    };
+  }
   return {};
 }
 
-let sceneKey = '';
+let sceneKey = '', shownView = '';
 function updateWorld() {
   const q = round[question];
   const pair = ['listen', 'feedback'].includes(view) && q ? lesson.pairs[q.pairIndex] : lesson.words;
@@ -235,9 +256,9 @@ function updateWorld() {
   sceneKey = key;
   const useObjects = pair[0] === lesson.words[0];
   world.setChoices(useObjects ? lesson.objects : ['symbol', 'symbol'], pair);
-  world.showMouth(['mouth', 'speak'].includes(view) || (view === 'guide' && !!mappedMouth[selectedGuide.id]));
-  if (view === 'guide' && mappedMouth[selectedGuide.id]) world.setMouth(mappedMouth[selectedGuide.id], selectedGuide.ipa);
-  else world.setMouth(lesson.mouth[view === 'speak' ? speakIndex % 2 : mouthSide], lesson.symbols[view === 'speak' ? speakIndex % 2 : mouthSide]);
+  world.showMouth(['mouth', 'speak', 'guide'].includes(view));
+  if (view === 'guide') world.setMouth(selectedGuide.id, selectedGuide.ipa);
+  else { const side = view === 'speak' ? speakIndex % 2 : mouthSide; world.setMouth(lesson.sounds[side], lesson.symbols[side]); }
 }
 
 // Where the page's camera looks from, for each step: what it aims at, how far off, and how it's turned.
@@ -251,7 +272,7 @@ const narrow = () => innerWidth <= 800;
 let shot = null, flight = null;
 function shotFor() {
   if (['preview', 'listen', 'feedback'].includes(view)) return 'listen';
-  if (view === 'mouth' || (view === 'guide' && mappedMouth[selectedGuide.id])) return 'mouth';
+  if (view === 'mouth' || view === 'guide') return 'mouth';
   return view === 'speak' ? 'speak' : 'home';
 }
 /** Frames the step on the page: the room stays clear of the card on the left. */
@@ -301,17 +322,17 @@ function render(place = true) {
   const data = content();
   world.setActivity({
     view, inXr: inXr(), playing: audio.state.playing, station: stationFor(view), heard, recording: audio.state.recording, busy: audio.state.recording || audio.state.requesting,
-    title: data.title, teaching: lesson.tip, status: audio.state.message || (view === 'feedback' ? `Answer: ${round[question].word} · ${correct} correct` : ''),
+    title: data.title, teaching: view === 'guide' ? MOUTHS[selectedGuide.id].tip : lesson.tip, status: audio.state.message || (view === 'feedback' ? `Answer: ${round[question].word} · ${correct} correct` : ''),
     hint: view === 'listen' ? (heard ? 'Squeeze to grab the word and let go over the gold ring, or tap it and then the ring.' : 'Press Listen, then find the word you heard.') : view === 'preview' ? 'Tap an object to hear it, then start the listening game.' : view === 'speak' ? 'Read it off the music stand. Listen, record yourself, and compare the two pictures on the wall.' : '',
-    actions: [...(['mouth', 'feedback'].includes(view) ? (data.choices ?? []) : []), ...(data.actions ?? [])],
+    actions: [...(['mouth', 'feedback', 'guide'].includes(view) ? (data.choices ?? []) : []), ...(data.actions ?? [])],
   });
   if (inXr()) {
     ui.card.hidden = true;
     if (!cardOpen) { panel.hide(); return; }
     const busy = audio.state.recording || audio.state.requesting;
-    const tools = busy ? [] : [button('Lessons', home), button('Library', showLibrary), button('Progress', () => navigate('progress')), button('People', people), button('Rooms', () => { previousView = view; navigate('rooms'); })];
+    const tools = busy ? [] : [button('Home', home), button('44 sounds', showLibrary), button('Pairs', showLessons), button('Progress', showProgress), button('People', people), button('Rooms', () => { previousView = view; navigate('rooms'); })];
     const guarded = (items) => items?.map((a) => ({ ...a, onClick: () => { if (!busy || a.label === 'Stop recording') a.onClick(); } }));
-    panel.setContent({ ...data, actions: guarded(data.actions), choices: guarded(data.choices), fact: audio.state.message || data.fact, tools, onClose: () => {
+    panel.setContent({ ...data, actions: guarded([...(data.actions ?? []), ...(data.more ? [data.more] : [])]), choices: guarded(data.choices), fact: audio.state.message || data.fact, tools, onClose: () => {
       if (busy) return;
       cardOpen = false; render(false);
     } });
@@ -332,13 +353,21 @@ function render(place = true) {
   const createButton = (a) => {
     const element = document.createElement('button'); element.type = 'button';
     element.textContent = a.label; element.className = a.primary ? 'primary' : '';
+    if (a.sub) { const sub = document.createElement('small'); sub.textContent = a.sub; element.append(' ', sub); }
     element.disabled = audio.state.requesting || (audio.state.recording && a.label !== 'Stop recording');
     element.addEventListener('click', a.onClick); return element;
   };
   ui.choices.replaceChildren(...(data.choices ?? []).map(createButton));
+  ui.groups.replaceChildren(...(data.groups ?? []).flatMap(([name, items]) => {
+    const heading = document.createElement('h2'), list = document.createElement('div');
+    heading.textContent = name; list.className = data.chart ? 'chart' : 'card-choices'; list.append(...items.map(createButton));
+    return [heading, list];
+  }));
+  ui.more.hidden = !data.more; ui.more.replaceChildren(...(data.more ? [createButton(data.more)] : []));
+  if (view !== shownView) { shownView = view; ui.card.scrollTop = 0; }
   if (view === 'mouth') ui.choices.children[mouthSide]?.classList.add('on');
   ui.actions.replaceChildren(...(data.actions ?? []).map(createButton));
-  $('[data-home]').disabled = $('[data-library]').disabled = $('[data-progress]').disabled = audio.state.recording || audio.state.requesting;
+  for (const b of document.querySelectorAll('[data-home],[data-library],[data-lessons],[data-progress]')) b.disabled = audio.state.recording || audio.state.requesting;
 }
 
 async function start() {
@@ -391,7 +420,7 @@ async function start() {
     let enteredFrames = 0;
     rig.xr.baseExperience.sessionManager.onXRFrameObservable.add(() => {
       if (!inXr()) { enteredFrames = 0; return; }
-      if (++enteredFrames === 6) { cardOpen = !['preview', 'listen', 'feedback', 'mouth', 'speak'].includes(view); render(); focusStation(); }
+      if (++enteredFrames === 6) { cardOpen = !STATION_VIEWS.includes(view); render(); focusStation(); }
     });
     createMenuControls(world.scene, rig, panel, { follow: false, open: () => { cardOpen = true; render(); }, close: () => {
       if (audio.state.recording || audio.state.requesting) return;
@@ -406,7 +435,7 @@ async function start() {
   engine.resize(); frame(true);
   continueInVr(rig, ui.vr);
   ui.loading.hidden = true;
-  $('[data-home]').disabled = $('[data-library]').disabled = $('[data-progress]').disabled = false;
+  for (const b of document.querySelectorAll('[data-home],[data-library],[data-lessons],[data-progress]')) b.disabled = false;
   engine.runRenderLoop(() => world.scene.render());
   // Read-only inspection makes rendering and state smoke checks possible without a headset.
   window.__snd = { scene: world.scene, world, camera, panel, get state() {
@@ -416,7 +445,8 @@ async function start() {
 
 $('[data-home]').addEventListener('click', home);
 $('[data-library]').addEventListener('click', showLibrary);
-$('[data-progress]').addEventListener('click', () => navigate('progress'));
+$('[data-lessons]').addEventListener('click', showLessons);
+$('[data-progress]').addEventListener('click', showProgress);
 ui.vr.addEventListener('click', async () => {
   ui.vr.disabled = true;
   try { audio.cancel(); await rig.enter(); }

@@ -1,5 +1,5 @@
 // Rebuild the bundled synthetic examples on macOS (say + ffmpeg).
-// Core lessons use Samantha (American); British centering-diphthong guides use Daniel.
+// American examples use Samantha; the British centering diphthongs use Daniel.
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -13,8 +13,8 @@ const phrases = new Map();
 const add = (text, accent = 'American English') => phrases.set(`${accent}:${text}`, { text, accent });
 for (const g of GUIDES) add(g.example, g.accent);
 for (const l of LESSONS) {
-  for (const pair of l.pairs) for (const word of pair) add(word);
-  for (const sentence of l.sentences) add(sentence);
+  for (const pair of l.pairs) for (const word of pair) add(word, l.accent);
+  for (const sentence of l.sentences) add(sentence, l.accent);
 }
 const tasks = [...phrases.entries()];
 const manifest = {};

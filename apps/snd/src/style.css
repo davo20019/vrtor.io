@@ -51,6 +51,17 @@ button:disabled { opacity:.45; cursor:default; }
   min-height:52px; padding:10px 14px; border-radius:14px; text-align:left; font-size:14px; line-height:1.3; font-weight:550;
   background:rgba(255,255,255,.07); border:1px solid var(--line);
 }
+.card-choices small { display:block; margin-top:2px; font-size:12.5px; font-weight:450; color:var(--muted); }
+.card-groups:empty { display:none; }
+.card-groups h2 { margin:0 0 8px; font-size:13px; font-weight:600; color:var(--muted); }
+/* The chart: every sound, as its symbol over a word. */
+.chart { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin:0 0 16px; }
+.chart button { display:grid; justify-items:center; gap:1px; padding:8px 2px 7px; border-radius:12px; font-size:19px; line-height:1.2; font-weight:550; background:rgba(255,255,255,.07); border:1px solid var(--line); }
+.chart button:hover:enabled { background:rgba(255,255,255,.14); border-color:var(--accent); }
+.chart small { font-size:12px; font-weight:450; color:var(--muted); }
+.card-more { margin:14px 0 0; }
+.card-more button { padding:0; border:0; background:none; font-size:13px; color:var(--muted); text-decoration:underline; text-underline-offset:3px; }
+.card-more button:hover { color:#fff; }
 .card-choices button:only-child { grid-column:1/-1; }
 .card-choices button:hover:enabled { background:rgba(255,255,255,.13); border-color:rgba(255,255,255,.3); }
 /* A word's two choices wear the colours of their stands. */

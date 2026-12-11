@@ -70,6 +70,8 @@ export const STATIONS = {
   mouth: { position: [2.75, 0, 0.75], lookAt: [2.75, 1.45, 3], console: [1.35, 1.5, 2.0], turn: -0.84 },
   speak: { position: [-2.85, 0, 0.7], lookAt: [-2.2, 1.6, 5], console: [-4.0, 1.5, 2.0], turn: -0.74 },
 };
+// The steps done standing somewhere, with a board of buttons in VR in place of the big card.
+export const STATION_VIEWS = ['preview', 'listen', 'feedback', 'mouth', 'speak', 'guide'];
 export function stationFor(view) {
-  return view === 'mouth' ? 'mouth' : view === 'speak' ? 'speak' : 'listen';
+  return view === 'mouth' || view === 'guide' ? 'mouth' : view === 'speak' ? 'speak' : 'listen';
 }

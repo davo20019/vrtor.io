@@ -7,8 +7,9 @@ import {
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { loadRoom } from '@vrtor/gallery';
-import { createObjectInteraction, attachGripInteraction, STATIONS } from './spatial.js';
+import { createObjectInteraction, attachGripInteraction, STATIONS, STATION_VIEWS } from './spatial.js';
 import { createWall } from './wall.js';
+import { MOUTHS } from './sounds.js';
 import roomUrl from './models/room.glb?url';
 import lightUrl from './models/light.jpg?url';
 import headUrl from './models/head.glb?url';
@@ -205,7 +206,7 @@ export async function buildWorld(engine, onChoose, onProgress = () => {}) {
   const foldMat = mat('vocal_fold'), foldColor = foldMat.albedoColor.clone();
 
   const symbolLabel = label('mouth sound', V(1.5, 1.84, 2.95), 0.9, 0.34, { px: 768, weight: 500 });
-  const voiceLabel = label('voice', V(1.5, 1.6, 2.95), 0.7, 0.075, { color: MUTED });
+  const voiceLabel = label('voice', V(1.5, 1.6, 2.95), 0.8, 0.075, { color: MUTED });
   const partLabel = canvasPlane('mouth part', 1.0, 0.3, 1024); partLabel.mesh.position.set(1.5, 1.0, 2.95);
   const parts = { tongue: [piece.tongue, piece.tongue_cut], teeth: [piece.teeth_upper, piece.teeth_lower], lips: [lips] };
   for (const [part, meshes] of Object.entries(parts)) for (const mesh of meshes) { mesh.isPickable = true; mesh.metadata = { part }; }
@@ -229,55 +230,52 @@ export async function buildWorld(engine, onChoose, onProgress = () => {}) {
   partText();
 
   // The air: beads that follow its real way out, through the throat, over the tongue and past the lips.
-  const BEADS = 46, sounds = data.sounds;
+  const BEADS = 46, poses = data.poses;
   const bead = MeshBuilder.CreateSphere('air', { diameter: 1, segments: 6 }, scene);
   bead.material = glow('air', '#bfe9ff', 1.1); bead.parent = mouth; bead.isPickable = false; bead.alwaysSelectAsActiveMesh = true;
   const beadData = new Float32Array(BEADS * 16);
   bead.thinInstanceSetBuffer('matrix', beadData, 16, false);
-  const airNow = sounds.ih.air.map((p) => [...p]);
-  const weights = { jaw: 0, close: 0, bite: 0, spread: 0 };
-  for (const k of Object.keys(sounds)) weights[k] = 0;
-  let mouthKey = 'ih', animated = true, elapsed = 0, shownSymbol = null, turnTo = 0, fresh = true;
+  const airNow = poses.schwa.air.map((p) => [...p]);
+  // Every way the head can move: the lips, jaw and soft palate, then the tongue's shapes.
+  const LIPS = ['jaw', 'close', 'bite', 'spread', 'round', 'velum'], weights = Object.fromEntries(Object.keys(morphs).map((k) => [k, 0]));
+  let mouthKey = null, said = MOUTHS.schwa, step = 0, stepTime = 0, flow = 0, animated = true, elapsed = 0, shownSymbol = null, turnTo = 0, fresh = true;
   let contrast = null, lastCompareSide = -1;
   function setMouth(key2, symbol) {
-    mouthKey = sounds[key2] ? key2 : 'uh';
     if (shownSymbol !== symbol) { shownSymbol = symbol; symbolLabel.set(`/${symbol}/`); }
-    voiceLabel.set(sounds[mouthKey].voiced ? 'Voice on' : 'Voice off, air only');
+    if (mouthKey === key2 || !MOUTHS[key2]) return;
+    mouthKey = key2; said = MOUTHS[key2]; step = stepTime = 0;
+    voiceLabel.set(poses[said.steps[0].pose].nose ? 'Voice on, through the nose' : said.voiced ? 'Voice on' : 'Voice off, air only');
   }
   const mix = (a, b, t) => a + (b - a) * t;
   function stepMouth(dt) {
-    const s = sounds[mouthKey], k = fresh || !animated ? 1 : 1 - Math.exp(-dt * 7);
+    const steps = said.steps;
+    stepTime += dt;
+    if (animated && steps.length > 1 && stepTime > steps[step].move + steps[step].hold) { step = (step + 1) % steps.length; stepTime = 0; }
+    const now = steps[step], pose = poses[now.pose], k = fresh || !animated ? 1 : 1 - Math.exp(-dt * 3.6 / now.move);
     fresh = false;
-    // /b/ closes, holds the air, and lets go.
-    const phase = elapsed % 1.7, burst = mouthKey === 'b' && animated && phase > 1.15 && phase < 1.5;
-    const goal = { jaw: s.jaw, close: s.close, bite: s.bite, spread: s.spread };
-    if (burst) { goal.close = 0; goal.jaw = 0.34; }
-    const fast = mouthKey === 'b' && animated ? 1 - Math.exp(-dt * 22) : k;
-    for (const name of Object.keys(goal)) weights[name] = mix(weights[name], goal[name], fast);
-    for (const name of Object.keys(sounds)) weights[name] = mix(weights[name], name === mouthKey ? 1 : 0, k);
-    for (const [name, targets] of Object.entries(morphs)) for (const t of targets) if (Math.abs(t.influence - weights[name]) > 1e-4) t.influence = weights[name];
-    for (let i = 0; i < airNow.length; i++) for (const c of [0, 1]) airNow[i][c] = mix(airNow[i][c], s.air[i][c], k);
-    const buzz = s.voiced && animated ? 0.55 + 0.45 * Math.sin(elapsed * 34) : 0;
+    for (const name of Object.keys(weights)) weights[name] = mix(weights[name], (LIPS.includes(name) ? pose[name] : pose.tongue[name]) ?? 0, k);
+    for (const [name, targets] of Object.entries(morphs)) for (const t of targets) if (Math.abs(t.influence - weights[name]) > 1e-4) t.influence = weights[name] < 1e-3 ? 0 : weights[name];
+    for (let i = 0; i < airNow.length; i++) for (const c of [0, 1]) airNow[i][c] = mix(airNow[i][c], pose.air[i][c], k);
+    const buzz = said.voiced && animated ? 0.55 + 0.45 * Math.sin(elapsed * 34) : 0;
     foldMat.emissiveColor.set(buzz * 1.5, buzz * 0.75, buzz * 0.18);
     foldMat.albedoColor = foldColor;
-    const hiss = mouthKey === 's' ? 1 : mouthKey === 'th' ? 0.7 : mouthKey === 'v' ? 0.6 : 0, N = airNow.length;
-    const speed = mouthKey === 's' ? 0.5 : 0.36;
+    const held = pose.stop !== undefined && !pose.nose, hiss = held ? 0 : said.hiss, N = airNow.length;
+    flow += dt * (hiss > 0.8 ? 0.5 : 0.36);
+    // Held back, the air fills the way to where it's stopped; let go, it leaves from there at once.
+    const from = now.puff ? poses[steps[(step + steps.length - 1) % steps.length].pose].stop : 0, appear = steps.length > 1 && (held || now.puff) ? Math.min(1, stepTime * 7) : 1;
     bead.setEnabled(animated);
     for (let i = 0; i < BEADS; i++) {
-      let t = (elapsed * speed + i / BEADS) % 1;
-      let size = 0.014;
-      if (mouthKey === 'b') {                                   // held behind the lips, then let out at once
-        const f = i / BEADS;
-        t = phase < 1.15 ? Math.min(0.82, f * 0.82 * Math.min(1, 0.35 + phase)) : f * 0.82 + (phase - 1.15) * 0.55;
-        if (t > 0.86 && phase > 1.15) size = 0.016;
-        if (t > 1) size = 0;
-      } else if (s.voiced) size *= 0.75 + 0.55 * Math.max(0, Math.sin((t * 9 - elapsed * 1.2) * Math.PI * 2)); // the voice comes in pulses
-      const f = Math.min(N - 1.001, Math.max(0, t * (N - 1))), a = Math.floor(f), u = f - a;
+      const f = i / BEADS;
+      let t = (flow + f) % 1, size = 0.014, shown = appear;
+      if (held) { t = f * pose.stop * Math.min(1, 0.45 + stepTime); shown = 1; }
+      else if (now.puff) { t = f * from + stepTime * (said.voiced ? 0.5 : 0.75); shown = 1; if (t > from) size = said.voiced ? 0.015 : 0.019; if (t > 1) t = hiss ? (flow + f) % 1 : (size = 0, 1); }
+      if (said.voiced && !held) size *= 0.75 + 0.55 * Math.max(0, Math.sin((t * 9 - elapsed * 1.2) * Math.PI * 2)); // the voice comes in pulses
+      const g = Math.min(N - 1.001, Math.max(0, t * (N - 1))), a = Math.floor(g), u = g - a;
       const out = Math.max(0, (t - 0.8) / 0.2);
-      const r = (out * out * 0.05 + 0.006 + hiss * out * 0.03), q = i * 2.399, shake = hiss * Math.max(0, t - 0.72) * 0.05;
+      const r = (out * out * 0.05 + 0.006 + hiss * out * 0.03), q = i * 2.399, shake = hiss * Math.max(0, t - (mouthKey === 'h' ? 0.3 : 0.72)) * 0.05;
       const x = mix(airNow[a][0], airNow[a + 1][0], u) + Math.sin(elapsed * 40 + i * 7) * shake;
       const y = mix(airNow[a][1], airNow[a + 1][1], u) + Math.cos(q) * r + Math.sin(elapsed * 47 + i * 5) * shake;
-      size *= Math.min(1, t * 8) * (1 - out * out * 0.85);
+      size *= Math.min(1, t * 8) * (1 - out * out * 0.85) * shown;
       const o = i * 16; beadData.fill(0, o, o + 16);
       beadData[o] = beadData[o + 5] = beadData[o + 10] = size; beadData[o + 15] = 1;
       beadData[o + 12] = x; beadData[o + 13] = y; beadData[o + 14] = -0.018 + Math.sin(q) * r * 0.8;
@@ -345,7 +343,7 @@ export async function buildWorld(engine, onChoose, onProgress = () => {}) {
       ctx.textBaseline = 'top'; ctx.textAlign = 'left'; let y = 52;
       ctx.font = `700 74px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(d.title, 64, y, w - 128); y += 100;
       ctx.font = `500 42px ${FONT}`; ctx.fillStyle = '#ddd3c4';
-      const text = d.view === 'mouth' ? d.teaching : d.hint;
+      const text = d.view === 'mouth' || d.view === 'guide' ? d.teaching : d.hint;
       for (const line of wrap(ctx, text ?? '', w - 128).slice(0, 4)) { ctx.fillText(line, 64, y); y += 56; }
       if (d.status) { ctx.fillStyle = '#ffd27a'; for (const line of wrap(ctx, d.status, w - 128).slice(0, 2)) { ctx.fillText(line, 64, y + 6); y += 56; } }
       const rows = Math.ceil(shown.length / 2), bh = 116, gap = 22, bw = (w - 128 - gap) / 2;
@@ -389,8 +387,8 @@ export async function buildWorld(engine, onChoose, onProgress = () => {}) {
     ringMat.emissiveColor = amberGlow.scale(ready ? 1.2 + pulse * 1.3 : 0.35);
     beam.visibility = ready ? 0.35 + 0.4 * pulse : 0; beam.setEnabled(ready && receiver.isEnabled());
     if (comparison && contrast) {
-      const side = Math.floor(elapsed / 2.4) % 2;
-      if (side !== lastCompareSide) { lastCompareSide = side; setMouth(contrast.keys[side], contrast.symbols[side]); }
+      const side = Math.floor(elapsed / 2.6) % 2;
+      if (side !== lastCompareSide) { lastCompareSide = side; mouthKey = null; setMouth(contrast.keys[side], contrast.symbols[side]); }
     }
     stepMouth(dt);
     wall.update(dt, activity.playing || activity.recording);
@@ -425,7 +423,7 @@ export async function buildWorld(engine, onChoose, onProgress = () => {}) {
       const changed = activity.view !== d.view; activity = d;
       if (changed || d.view !== 'listen' || !d.heard) interaction.reset();
       const s = STATIONS[d.station]; board.position.set(...s.console); board.rotation.y = s.turn;
-      const active = d.inXr && ['preview', 'listen', 'feedback', 'mouth', 'speak'].includes(d.view);
+      const active = d.inXr && STATION_VIEWS.includes(d.view), inside = d.view === 'mouth' || d.view === 'guide';
       board.setEnabled(!!active);
       if (active) drawBoard(d);
       controls.forEach((c, i) => {
@@ -433,13 +431,13 @@ export async function buildWorld(engine, onChoose, onProgress = () => {}) {
         c.action = a && (!d.busy || a.label === 'Stop recording') ? a.onClick : null;
       });
       receiver.setEnabled(d.view === 'listen'); ring.setEnabled(d.view === 'listen'); answerPlate.mesh.setEnabled(d.view === 'listen');
-      partLabel.mesh.setEnabled(d.view === 'mouth');
-      if (changed && d.view !== 'mouth' && selectedPart) inspectPart(selectedPart);
+      partLabel.mesh.setEnabled(inside);
+      if (changed && !inside && selectedPart) inspectPart(selectedPart);
       const speaking = d.view === 'speak';
       wall.split(speaking); for (const l of wallNames) l.mesh.setEnabled(speaking);
       setLamp(!!d.recording);
       if (speaking) setSheet(d.title, 'SAY THIS OUT LOUD'); else setSheet('Say it', 'SOUND LAB');
-      if (d.view !== 'mouth') turnTo = 0;
+      if (!inside) turnTo = 0;
     },
     setChoices(types, labels) {
       interaction.reset();

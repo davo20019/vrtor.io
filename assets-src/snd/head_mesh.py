@@ -46,9 +46,26 @@ def open_jaw(p, w, deg):
 def lip(p, y, z, sy, sz, sx=15):
     return np.exp(-((p[:, 1] - y) / sy) ** 2 - ((p[:, 2] - z) / sz) ** 2 - (p[:, 0] / sx) ** 4)
 
+# The soft palate, hanging as in the solid, and raised to the back of the throat: how its outline goes (y, z).
+HANG = np.array([(-130, 1473.5), (-130, 1481.5), (-127, 1473.2), (-120, 1469), (-114, 1462.5), (-110, 1455.8), (-107.4, 1452.8), (-105, 1453.6), (-104.4, 1457.5), (-106, 1464.5), (-110.5, 1472), (-117, 1478), (-121, 1481.6)], float)
+RAISED = np.array([(-130, 1473.5), (-130, 1481.5), (-127, 1473.4), (-120, 1472.3), (-113, 1469.8), (-107, 1465), (-103.6, 1460.4), (-101.2, 1460.8), (-98.3, 1463.6), (-97.3, 1469.5), (-97.8, 1476.8), (-106, 1480.6), (-118, 1481.8)], float)
+FLAP = np.array([(-131, 1472), (-127, 1471.6), (-120, 1467.4), (-114, 1460.8), (-110, 1453.8), (-107.3, 1450), (-102.6, 1451.4), (-101.8, 1458), (-103.6, 1466), (-108.4, 1474), (-115.5, 1480), (-120, 1483), (-131, 1483)], float)
+def raise_palate(p):
+    q = p[:, 1:]
+    r2 = ((q[:, None] - HANG[None]) ** 2).sum(2); k2 = ((HANG[:, None] - HANG[None]) ** 2).sum(2)
+    tps = lambda r: np.where(r > 1e-9, r * np.log(np.maximum(r, 1e-9)) * .5, 0)
+    n = len(HANG); A = np.zeros((n + 3, n + 3)); A[:n, :n] = tps(k2) + np.eye(n) * .5; A[:n, n] = 1; A[:n, n + 1:] = HANG - [-115, 1468]; A[n:, :n] = A[:n, n:].T
+    c = np.linalg.solve(A, np.r_[RAISED - HANG, np.zeros((3, 2))])
+    d = tps(r2) @ c[:n] + c[n] + (q - [-115, 1468]) @ c[n + 1:]
+    inside = np.zeros(len(q), bool)
+    for a, b in zip(FLAP, np.roll(FLAP, -1, 0)):
+        m = (a[1] > q[:, 1]) != (b[1] > q[:, 1]); inside ^= m & (q[:, 0] < a[0] + (q[:, 1] - a[1]) / (b[1] - a[1] + 1e-12) * (b[0] - a[0]))
+    w = inside * st((q[:, 0] + 130.5) / 5) * (1 - st((np.abs(p[:, 0]) - 9) / 10))
+    return np.c_[np.zeros(len(q)), d * w[:, None]]
+
 JAW = 10.0
 def morphs(p, w=None):
-    """The head's four ways to move, as displacements (BP3D mm) at full strength."""
+    """The head's six ways to move, as displacements (BP3D mm) at full strength."""
     w = jaw_weight(p) if w is None else w
     up = p[:, 2] > np.interp(p[:, 1], [-200, -183], [1455.3, 1456])
     lo, hi = lip(p, -187, 1451, 9, 9, 20) * ~up, lip(p, -188, 1460, 8, 8, 20) * up
@@ -60,6 +77,11 @@ def morphs(p, w=None):
     b = z.copy(); b[:, 2] = lo * 4.3 + hi * 2.2; b[:, 1] = lo * 1.8; out['bite'] = b
     # spread: back against the teeth, and wider
     s = z.copy(); s[:, 1] = (lo + hi) * 2.2; s[:, 0] = np.sign(p[:, 0]) * lip(p, -180, 1455, 14, 9, 40) * np.clip(np.abs(p[:, 0]) / 20, 0, 1) * 3; s[:, 2] = hi * .8 - lo * .8; out['spread'] = s
+    # rounded: pushed forward into a small ring, its corners drawn in
+    a, b = lip(p, -187, 1450.5, 12, 12, 26) * ~up, lip(p, -188, 1460.5, 11, 12, 26) * up; r = z.copy()
+    near = lip(p, -184, 1455.5, 17, 13, 44)
+    r[:, 1] = -(a + b) * 6.5 - near * 1.5; r[:, 2] = a * 5.2 - b * 2.6; r[:, 0] = -np.sign(p[:, 0]) * near * np.minimum(np.abs(p[:, 0]), 30) * .36; out['round'] = r
+    out['velum'] = raise_palate(p)
     return out
 
 def add(name, v, f, mats, slots=None, uv=None, smooth=True, morph=None):
@@ -261,7 +283,7 @@ def tongue(s):
         q = q - np.stack([np.zeros(n), 1.1 * top * np.exp(-(tt / .14) ** 2)], 1)
         V.append(np.c_[-wide * tt + .35, q])
     return np.concatenate(V), len(ts), n, hub
-ref = D['sounds']['ih']; base, R, N, hub = tongue(ref)
+ref = D['shapes']['ih']; base, R, N, hub = tongue(ref)
 F = []
 for r in range(R - 1):
     for k in range(N):
@@ -271,7 +293,7 @@ F += [[k0, k0 + i + 1, k0 + i] for i in range(1, N - 1)]
 F = np.array(F)
 a, b, c = base[F[:, 0]], base[F[:, 1]], base[F[:, 2]]
 if ((np.cross(b - a, c - a) * ((a + b + c) / 3 - [-8, *hub])).sum(1)).mean() < 0: F = F[:, ::-1]
-add('tongue', base, F, ['tongue'], morph={k: tongue(s)[0] - base for k, s in D['sounds'].items() if k != 'ih'})
+add('tongue', base, F, ['tongue'], morph={k: tongue(s)[0] - base for k, s in D['shapes'].items() if k != 'ih'})
 # its cut face: spokes from the hub, where genioglossus fans out from the jaw
 def fan(s):
     V = []
@@ -298,7 +320,7 @@ for r in range(n):
     px[r, :, :3] = np.clip(c, 0, 1); px[r, :, 3] = 1
 im = bpy.data.images.new('tonguecut', n, n); im.pixels.foreach_set(px.ravel()); im.filepath_raw = os.path.join(W, 'tonguecut.png'); im.file_format = 'PNG'; im.save()
 nt = M['tonguecut'].node_tree; tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = bpy.data.images.load(os.path.join(W, 'tonguecut.png')); nt.links.new(tx.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color'])
-add('tongue_cut', base2, F, ['tonguecut'], uv=uv, morph={k: fan(s) - base2 for k, s in D['sounds'].items() if k != 'ih'})
+add('tongue_cut', base2, F, ['tonguecut'], uv=uv, morph={k: fan(s) - base2 for k, s in D['shapes'].items() if k != 'ih'})
 
 bpy.ops.object.select_all(action='SELECT')
 out = os.path.join(W, 'head.glb')
@@ -307,5 +329,5 @@ tr = sum(len(p.vertices) - 2 for o in bpy.data.objects if o.type == 'MESH' for p
 print(f'[head] {tr} triangles, {os.path.getsize(out) / 1e6:.2f} MB')
 # for the app: the sounds, in its metres (x right, y up)
 ap = lambda q: [round((q[0] - YC) * S, 4), round((q[1] - ZC) * S, 4)]
-json.dump({'sounds': {k: {**{q: s[q] for q in ('close', 'bite', 'spread', 'voiced')}, 'jaw': round(s['jaw'] / JAW, 3), 'air': [ap(q) for q in s['air']]} for k, s in D['sounds'].items()}}, open(os.path.join(W, 'mouth.json'), 'w'))
+json.dump({'poses': {k: {**{q: v for q, v in s.items() if q not in ('jaw', 'air')}, 'jaw': round(s['jaw'] / JAW, 3), 'air': [ap(q) for q in s['air']]} for k, s in D['poses'].items()}}, open(os.path.join(W, 'mouth.json'), 'w'))
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(W, 'head.blend'))

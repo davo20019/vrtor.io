@@ -6,7 +6,8 @@ a solid half head with its airway hollowed out, a painted cut face, and the tong
 Frame: BodyParts3D's, in mm: x to his left, -y forward, z up. The right half (x < 0) is kept, and you look at the
 cut face from his left, so he faces left, as in a phonetics textbook.
 What is scanned: the skin, skull, jaw, teeth, gums, palate, spine and brain. What is drawn here, guided by them:
-the airway's outline with the soft palate raised (as in speech), and the tongue's shape for each sound.
+the airway's outline, and the tongue's shape for each sound. The soft palate is made hanging, as for m and n;
+head_mesh.py raises it for the other sounds.
 """
 import json, os, sys, re
 import numpy as np, cv2
@@ -34,8 +35,8 @@ Y0, Y1, Z0, Z1 = -214.0, 32.0, 1352.0, 1646.0       # what the cut face's pictur
 
 # The airway in the cut plane (y, z): lips, mouth, throat, voice box, windpipe; then the nose.
 ORAL = [(-218, 1457.4), (-190, 1457.2), (-186.5, 1457.8), (-184.6, 1461), (-183, 1464), (-180, 1465), (-176, 1464), (-170.5, 1464), (-167, 1468),
-        (-162, 1471.5), (-155, 1474), (-140, 1475), (-125, 1473.5), (-115, 1470.5), (-108, 1465.5), (-104, 1460.5), (-101.5, 1462),
-        (-100, 1467.5), (-97.5, 1466), (-95, 1455), (-92.5, 1440), (-90, 1425), (-90.5, 1409), (-92.5, 1404.5), (-95, 1408),
+        (-162, 1471.5), (-155, 1474), (-140, 1475), (-127, 1473.2), (-120, 1469), (-114, 1462.5), (-110, 1455.8), (-107.4, 1452.8), (-105, 1453.6), (-104.4, 1457.5),
+        (-106, 1464.5), (-110.5, 1472), (-117, 1478), (-120, 1484), (-108, 1489), (-100, 1484), (-98.2, 1476), (-97.5, 1466), (-95, 1455), (-92.5, 1440), (-90, 1425), (-90.5, 1409), (-92.5, 1404.5), (-95, 1408),
         (-97, 1413), (-99.5, 1411), (-101.5, 1404), (-100, 1398), (-97, 1390), (-96, 1370), (-95, 1340), (-107, 1340), (-109, 1370), (-111, 1390),
         (-112.5, 1400), (-114.5, 1406), (-113.5, 1414), (-111.5, 1425), (-109.3, 1437), (-110.8, 1440), (-112.6, 1437),
         (-114.5, 1430), (-119, 1431), (-130, 1433), (-145, 1435.5), (-160, 1438), (-167, 1441), (-171, 1445.5), (-175, 1446),
@@ -125,17 +126,39 @@ def solid():
 
 # Its upper surface from the tip back to the root (y, z), with the jaw's opening (degrees) and the lips.
 # tip, blade, front, top, back, upper root, root. Where each goes: the sounds' textbook descriptions, on this mouth.
-SOUNDS = {
-    'ee': dict(jaw=2.2, close=0, bite=0, spread=1.0, t=[(-170.5, 1446), (-167, 1455), (-157, 1467), (-144, 1471.5), (-126, 1463), (-116, 1450), (-117, 1437)]),
-    'ih': dict(jaw=3.4, close=0, bite=0, spread=.4, t=[(-169, 1444), (-165, 1452), (-155, 1461.5), (-142, 1465.5), (-124, 1459), (-114.5, 1448), (-114.5, 1436)]),
-    'ae': dict(jaw=9.0, close=0, bite=0, spread=.5, t=[(-168, 1432), (-163.5, 1439.5), (-152, 1448.5), (-138, 1453.5), (-120, 1451.5), (-110, 1444), (-110.5, 1434)]),
-    'uh': dict(jaw=6.5, close=0, bite=0, spread=0, t=[(-165, 1434.5), (-160, 1442), (-149, 1450.5), (-134, 1457.5), (-117, 1455.5), (-107.5, 1446), (-109.5, 1434)]),
-    'th': dict(jaw=3.6, close=0, bite=0, spread=.2, t=[(-186.5, 1449.5), (-177, 1453), (-161, 1456), (-143, 1460.5), (-123, 1457), (-112.5, 1447), (-113, 1435)]),
-    's': dict(jaw=1.2, close=0, bite=0, spread=.5, t=[(-173.5, 1456), (-168.5, 1463.2), (-156, 1465.5), (-141, 1465.5), (-123, 1458.5), (-113, 1447), (-113.5, 1435)]),
-    'v': dict(jaw=2.2, close=0, bite=1, spread=.1, t=[(-168.5, 1444.5), (-163, 1451), (-151, 1458), (-137, 1462), (-119.5, 1457.5), (-110.5, 1447), (-111.5, 1435)]),
-    'b': dict(jaw=1.0, close=1, bite=0, spread=0, t=[(-169, 1447), (-163.5, 1453), (-151, 1459), (-137, 1462.5), (-119.5, 1458), (-110.5, 1447), (-111.5, 1435)]),
+SHAPES = {
+    'ih': dict(jaw=3.4, t=[(-169, 1444), (-165, 1452), (-155, 1461.5), (-142, 1465.5), (-124, 1459), (-114.5, 1448), (-114.5, 1436)]),
+    'ee': dict(jaw=2.2, t=[(-170.5, 1446), (-167, 1455), (-157, 1467), (-144, 1471.5), (-126, 1463), (-116, 1450), (-117, 1437)]),
+    'eh': dict(jaw=6.0, t=[(-168.5, 1438), (-164.5, 1446), (-153.5, 1455), (-140, 1459.5), (-122, 1455.5), (-112, 1446), (-112.5, 1435)]),
+    'ae': dict(jaw=9.0, t=[(-168, 1432), (-163.5, 1439.5), (-152, 1448.5), (-138, 1453.5), (-120, 1451.5), (-110, 1444), (-110.5, 1434)]),
+    'ah': dict(jaw=9.0, t=[(-162, 1432.5), (-157.5, 1439), (-146.5, 1445.5), (-131, 1451), (-114, 1452), (-104.5, 1443.5), (-106.5, 1433)]),
+    'ao': dict(jaw=7.0, t=[(-160, 1436), (-155.5, 1442.5), (-145, 1449.5), (-129.5, 1457), (-113.5, 1457.5), (-104.8, 1446.5), (-107.5, 1434)]),
+    'ou': dict(jaw=3.6, t=[(-163, 1443), (-158.5, 1450.5), (-148, 1458.5), (-133, 1465), (-117.5, 1462.5), (-109, 1450), (-112, 1436)]),
+    'oo': dict(jaw=2.6, t=[(-162, 1444), (-157.5, 1452), (-147.5, 1461.5), (-133, 1469), (-117.5, 1466), (-109.5, 1451.5), (-113, 1436.5)]),
+    'uh': dict(jaw=6.5, t=[(-165, 1434.5), (-160, 1442), (-149, 1450.5), (-134, 1457.5), (-117, 1455.5), (-107.5, 1446), (-109.5, 1434)]),
+    'schwa': dict(jaw=4.4, t=[(-167.5, 1441), (-163, 1448), (-152, 1455.5), (-137, 1459.5), (-119.5, 1456.3), (-110, 1446.3), (-111.2, 1434.7)]),
+    'er': dict(jaw=3.0, t=[(-160.5, 1447.5), (-157.5, 1456), (-150, 1465), (-138, 1468.5), (-121, 1459.5), (-109, 1447), (-107.5, 1434)]),
+    'rest': dict(jaw=2.2, t=[(-168.5, 1444.5), (-163, 1451), (-151, 1458), (-137, 1462), (-119.5, 1457.5), (-110.5, 1447), (-111.5, 1435)]),
+    'th': dict(jaw=3.6, t=[(-186.5, 1449.5), (-177, 1453), (-161, 1456), (-143, 1460.5), (-123, 1457), (-112.5, 1447), (-113, 1435)]),
+    's': dict(jaw=1.2, t=[(-173.5, 1456), (-168.5, 1463.2), (-156, 1465.5), (-141, 1465.5), (-123, 1458.5), (-113, 1447), (-113.5, 1435)]),
+    'sh': dict(jaw=1.4, t=[(-167.5, 1453.5), (-163.5, 1463.5), (-155, 1468.5), (-141.5, 1469.3), (-124.5, 1461.5), (-113.8, 1448.5), (-114, 1436)]),
+    't': dict(jaw=1.6, t=[(-174.2, 1459.8), (-170, 1465.6), (-158.5, 1464.8), (-142.5, 1463), (-123.5, 1458), (-113, 1447), (-113.5, 1435)]),
+    'l': dict(jaw=3.2, t=[(-174.2, 1459.6), (-170, 1465.2), (-160, 1460.8), (-144, 1456.8), (-123, 1457.5), (-110.5, 1448), (-111, 1435)]),
+    'k': dict(jaw=2.6, t=[(-166, 1445), (-161.5, 1452.5), (-151, 1461.5), (-136, 1470.2), (-119.5, 1472), (-109.3, 1459), (-112, 1438)]),
+    'ng': dict(jaw=2.6, t=[(-166, 1445), (-161.5, 1452.5), (-151, 1460.5), (-136, 1468), (-120.5, 1468.2), (-110.5, 1454.5), (-112.5, 1437)]),
 }
-VOICED = {'th': False, 's': False}
+# What the head does for each step of a sound: the tongue (a shape, or a blend of them), and the lips and soft palate where
+# they aren't at rest. stop: where the air is held (y, mm). The app's sounds.js says which steps make which sound.
+P = lambda tongue, **k: dict(dict(close=0, bite=0, spread=0, round=0, velum=1), tongue=tongue if isinstance(tongue, dict) else {tongue: 1}, **k)
+POSES = {
+    'ee': P('ee', spread=1), 'ih': P('ih', spread=.4), 'eh': P('eh', spread=.3), 'ei': P({'eh': .5, 'ih': .5}, spread=.4), 'ae': P('ae', spread=.5), 'a': P({'ae': .5, 'ah': .5}),
+    'ah': P('ah'), 'ao': P('ao', round=.55), 'o': P({'ao': .45, 'ou': .55}, round=.6), 'ou': P('ou', round=.5), 'ow': P('ou', round=.85), 'oo': P('oo', round=1),
+    'uh': P('uh'), 'schwa': P('schwa'), 'er': P('er', round=.3), 'r': P('er', round=.5), 'w': P('oo', round=1.1),
+    'p': P('rest', close=1, jaw=1.0, stop=-186), 'm': P('rest', close=1, jaw=1.0, velum=0, nose=1), 'f': P('rest', bite=1, spread=.1),
+    'th': P('th', spread=.2), 's': P('s', spread=.5), 'sh': P('sh', round=.55),
+    't': P('t', spread=.2, stop=-171), 'n': P('t', spread=.2, velum=0, nose=1), 'l': P('l', spread=.1),
+    'k': P('k', stop=-121), 'ng': P('ng', velum=.12, nose=1), 'h': P('schwa'),
+}
 
 
 def jaw(p, deg):
@@ -169,25 +192,29 @@ def tongue_outline(s):
 
 
 def speech():
-    """The tongue in every sound, the air's way past it, and the jaw and lips: work/speech.json."""
-    data = {'tmj': TMJ.tolist(), 'sounds': {}}
-    roof = smooth_poly(ORAL)
-    for k, s in SOUNDS.items():
-        out, hub = tongue_outline(s)
+    """The tongue's shapes, and for each pose the air's way past it, the jaw, the lips and the palate: work/speech.json."""
+    data = {'tmj': TMJ.tolist(), 'shapes': {}, 'poses': {}}
+    made = {k: tongue_outline(s) for k, s in SHAPES.items()}
+    for k, (out, hub) in made.items(): data['shapes'][k] = dict(outline=out.round(3).tolist(), hub=hub.round(3).tolist())
+    for k, s in POSES.items():
+        mix = s['tongue']; out = sum(made[q][0] * w for q, w in mix.items()); deg = s.get('jaw', sum(SHAPES[q]['jaw'] * w for q, w in mix.items()))
         top = out[40:][::-1]                     # from the root to the tip
         air = [(-102, 1352), (-103, 1375), (-105, 1395), (-107, 1404), (-104.5, 1415), (-101, 1430)]
-        for yy in (-103, -108, -114, -122, -132, -142, -152, -160, -167, -173, -178):
-            d = np.abs(top[:, 0] - yy); c = top[d < 1.2]
-            tz = c[:, 1].max() if len(c) else jaw((yy, 1444), s['jaw'])[1]
-            rz = np.interp(yy, [-176, -170.5, -167, -162, -155, -140, -125, -115, -108, -104, -98], [1457, 1464, 1468, 1471.5, 1474, 1475, 1473.5, 1470.5, 1465.5, 1460.5, 1462])
-            if yy < -173: rz = 1455; tz = min(tz, jaw((-178, 1453.6), s['jaw'])[1])
-            air.append((yy, (max(tz, rz - 30) + rz) / 2 if yy < -106 else (tz + rz) / 2 if len(c) else 1452))
-        lo = jaw((-190, 1454), s['jaw'])[1]
-        air += [(-184, (1455.5 + jaw((-183, 1452), s['jaw'])[1]) / 2), (-190, (1456.5 + lo) / 2), (-202, (1456.5 + lo) / 2 - .5), (-222, (1456 + lo) / 2 - 2), (-246, (1456 + lo) / 2 - 5)]
+        if s.get('nose'):                        # behind the hanging palate, along the nose, and out of the nostril
+            air += [(-99.5, 1445), (-100, 1458), (-102.5, 1470), (-107, 1481), (-114, 1489), (-128, 1493.5), (-146, 1494), (-162, 1492.5), (-175, 1489), (-185, 1483.5), (-193, 1476), (-200, 1464), (-206, 1448), (-211, 1430)]
+        else:
+            for yy in (-103, -108, -114, -122, -132, -142, -152, -160, -167, -173, -178):
+                d = np.abs(top[:, 0] - yy); c = top[d < 1.2]
+                tz = c[:, 1].max() if len(c) else jaw((yy, 1444), deg)[1]
+                rz = np.interp(yy, [-176, -170.5, -167, -162, -155, -140, -125, -115, -108, -104, -98], [1457, 1464, 1468, 1471.5, 1474, 1475, 1473.5, 1470.5, 1465.5, 1460.5, 1462])
+                if yy < -173: rz = 1455; tz = min(tz, jaw((-178, 1453.6), deg)[1])
+                air.append((yy, (max(tz, rz - 30) + rz) / 2 if yy < -106 else (tz + rz) / 2 if len(c) else 1452))
+            lo = jaw((-190, 1454), deg)[1]; f = s['round'] * 5
+            air += [(-184, (1455.5 + jaw((-183, 1452), deg)[1]) / 2), (-190, (1456.5 + lo) / 2), (-202 - f, (1456.5 + lo) / 2 - .5), (-222 - f, (1456 + lo) / 2 - 2), (-246 - f, (1456 + lo) / 2 - 5)]
         a = np.array(air); tck, _ = splprep(a.T, s=6, k=3)
         a = np.array(splev(np.linspace(0, 1, 60), tck)).T
-        data['sounds'][k] = dict(jaw=s['jaw'], close=s['close'], bite=s['bite'], spread=s['spread'], voiced=VOICED.get(k, True),
-                                 outline=out.round(3).tolist(), hub=hub.round(3).tolist(), air=a.round(2).tolist())
+        data['poses'][k] = dict(tongue=mix, jaw=deg, **{q: s[q] for q in ('close', 'bite', 'spread', 'round', 'velum')}, air=a.round(2).tolist(),
+                                **({'stop': round(float(np.argmax(a[:, 0] < s['stop']) / 59), 3)} if 'stop' in s else {}), **({'nose': 1} if s.get('nose') else {}))
     json.dump(data, open(os.path.join(W, 'speech.json'), 'w'))
 
 
