@@ -4,7 +4,7 @@
 // what's lit is worked out in two small shaders. The dark tones are dithered, or a headset shows them as bands.
 //
 // Frame: metres, up +y, the viewer starting at +z looking at -z, the floor at y = 0.
-import { Color3, Mesh, MeshBuilder, PBRMaterial, ShaderMaterial, StandardMaterial, Vector3 } from '@babylonjs/core';
+import { Color3, DynamicTexture, Mesh, MeshBuilder, PBRMaterial, ShaderMaterial, StandardMaterial, Texture, Vector3 } from '@babylonjs/core';
 
 /** The stand's top (m), its foot's radius. */
 export const STAND_TOP = 1.06;
@@ -47,8 +47,9 @@ void main() {
     c *= 1.0 - 0.6 * exp(-max(r - ${PLINTH_R.toFixed(2)}, 0.0) / 0.1);
     // Joints between rings of stone: something for the eyes to judge distance and height by.
     float k = fract(r / 1.5);
-    float w = fwidth(r / 1.5);
-    float line = smoothstep(w + 0.006, 0.004, min(k, 1.0 - k));
+    // (Never narrower than a pixel and a half, and as much fainter as it's wider, so it doesn't break up.)
+    float lw = max(0.006, 1.5 * fwidth(r / 1.5));
+    float line = (0.006 / lw) * smoothstep(lw, 0.0, min(k, 1.0 - k));
     c *= 1.0 - 0.3 * line * step(1.2, r);
     c = mix(c, wall(0.0), smoothstep(5.0, ${FLOOR_R.toFixed(1)}, r));
   }
@@ -82,10 +83,43 @@ function flat(scene, name, color) {
   return mat;
 }
 
+let fadeTexture = null;
+/** Clear at the bottom and top, opaque across the middle: a lit line's soft edges. */
+function fade(scene) {
+  if (fadeTexture) return fadeTexture;
+  const t = new DynamicTexture('room-fade', { width: 4, height: 64 }, scene, true, Texture.TRILINEAR_SAMPLINGMODE);
+  const ctx = t.getContext(), g = ctx.createLinearGradient(0, 0, 0, 64);
+  g.addColorStop(0, 'rgba(255,255,255,0)');
+  g.addColorStop(0.35, 'rgba(255,255,255,1)');
+  g.addColorStop(0.65, 'rgba(255,255,255,1)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.clearRect(0, 0, 4, 64);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 4, 64);
+  t.update();
+  t.hasAlpha = true;
+  t.wrapV = Texture.CLAMP_ADDRESSMODE;
+  fadeTexture = t;
+  return t;
+}
+
+/**
+ * A thin lit line round the room: an upright band whose edges fade out, read from a mipmapped picture. (Thin glowing
+ * tori were a few pixels high from across the room, hard-edged against the dark, and sparkled as the head moved.)
+ */
+function glowBand(scene, name, color, radius, y, height) {
+  const band = MeshBuilder.CreateCylinder(name, { diameter: radius * 2, height, tessellation: 128, cap: Mesh.NO_CAP }, scene);
+  band.position.y = y;
+  const mat = flat(scene, name, color);
+  mat.opacityTexture = fade(scene);
+  band.material = mat;
+  return band;
+}
+
 export function createRoom(scene) {
   const still = [];
   const add = (mesh, material) => {
-    mesh.material = material;
+    if (material) mesh.material = material;
     mesh.isPickable = false;
     still.push(mesh);
     return mesh;
@@ -101,13 +135,13 @@ export function createRoom(scene) {
   floor.isPickable = true;
 
   // Three tiers round it, a thin light under each one's lip.
-  const riser = flat(scene, 'room-tier', '#191513'), lip = flat(scene, 'room-lip', '#9c7850');
+  const riser = flat(scene, 'room-tier', '#191513');
   const profile = [];
   TIERS.forEach((r, k) => profile.push(new Vector3(r, k * TIER_H, 0), new Vector3(r, (k + 1) * TIER_H, 0)));
   profile.push(new Vector3(ROOM_R, TIERS.length * TIER_H, 0));
   add(MeshBuilder.CreateLathe('room-tiers', { shape: profile, radius: 1, tessellation: 64, sideOrientation: Mesh.DOUBLESIDE }, scene), riser);
   TIERS.forEach((r, k) => {
-    add(MeshBuilder.CreateTorus(`room-lip-${k}`, { diameter: r * 2, thickness: 0.022, tessellation: 64 }, scene), lip).position.y = (k + 1) * TIER_H - 0.03;
+    add(glowBand(scene, `room-lip-${k}`, '#9c7850', r - 0.012, (k + 1) * TIER_H - 0.03, 0.045), null);
   });
   // Columns: near things passing in front of far ones as you move is most of what makes a room feel real.
   const columns = [];
