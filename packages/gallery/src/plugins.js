@@ -64,7 +64,8 @@ function noiseBlock(scene) {
     data[4 * n + 2] = b[n] * 255;
     data[4 * n + 3] = c[n] * 255;
   }
-  const t = new RawTexture3D(data, N, N, N, Constants.TEXTUREFORMAT_RGBA, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  // (Not trilinear: xr-shell's steady.js would then have it sampled eight times over along its slant.)
+  const t = new RawTexture3D(data, N, N, N, Constants.TEXTUREFORMAT_RGBA, scene, true, false, Texture.BILINEAR_SAMPLINGMODE);
   t.wrapU = t.wrapV = t.wrapR = Texture.WRAP_ADDRESSMODE;
   t.gammaSpace = false;
   noises.set(scene, t);

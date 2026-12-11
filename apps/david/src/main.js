@@ -4,10 +4,14 @@ import '@vrtor/gallery/style.css';
 import { createExhibit, createPlatform, lamp, loadRoom, Marble } from '@vrtor/gallery';
 import { ABOUT, SOURCES, TOUR } from './content.js';
 
+const SLICES = 12;                      // the statue's, from the feet up (assets-src/art/order.mjs)
 const TOP = 2.05;                       // the pedestal's top (rooms.py)
 const rad = (d) => (d * Math.PI) / 180;
 // Where you look at a stop from: `from` degrees round from the front.
 const side = (s) => new Vector3(Math.sin(rad(s.from)), 0, -Math.cos(rad(s.from)));
+// The room's reflection left out of a stone: nobody can see it in marble this dull, and close up it took a headset a
+// third of its time. (Babylon has no switch for one material.)
+const unmirrored = (mat) => { mat._getReflectionTexture = () => null; };
 let deck;
 
 /**
@@ -58,7 +62,7 @@ createExhibit({
     const meta = await (await fetch(`${base}models/room.json?v=2`)).json();
     const gain = 1 / meta.ref;
     const room = await loadRoom(scene, `${base}models/room.glb?v=2`, `${base}models/light.jpg?v=2`, { lightScale: meta.max * gain * 1.65 }, x.progress('Building the Tribune'));
-    const box = await LoadAssetContainerAsync(`${base}models/david.glb?v=1`, scene, { pluginOptions: { gltf: { onProgress: x.progress('Carving the marble') } } });
+    const box = await LoadAssetContainerAsync(`${base}models/david.glb?v=2`, scene, { pluginOptions: { gltf: { onProgress: x.progress('Carving the marble') } } });
     box.addAllToScene();
     for (const r of box.rootNodes) { r.parent = room.root; r.position.y = TOP; }
     const statue = box.meshes.find((m) => m.getTotalVertices());
@@ -70,6 +74,7 @@ createExhibit({
     mat.roughness = 0.42;
     mat.backFaceCulling = true;
     mat.maxSimultaneousLights = 2;
+    unmirrored(mat);
     const marble = new Marble(mat);
     marble.light = meta.statue * gain;
     statue.material = mat;
@@ -80,6 +85,7 @@ createExhibit({
       sm.metallic = 0;
       sm.roughness = 0.55;
       sm.maxSimultaneousLights = 1;
+      unmirrored(sm);
       const stone = new Marble(sm);
       stone.light = 4 * gain;
       slave.hasVertexAlpha = false;
@@ -88,6 +94,7 @@ createExhibit({
     }
     room.root.computeWorldMatrix(true);
     for (const m of box.meshes) m.computeWorldMatrix(true);
+    statue.subdivide(SLICES); // face to face with him, his legs aren't drawn
 
     await x.reflect(new Vector3(0, 5, -3.4), [...room.baked, ...room.props.filter((m) => m.material.name.startsWith('em_'))], 0.8);
 

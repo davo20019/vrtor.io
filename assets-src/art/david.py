@@ -3,7 +3,8 @@ scan's normals and the Tribune's light baked into its vertices.
 
     python david.py mesh                                       work/david.npz, work/david_low.ply (for the room's bake)
     blender -b ... --python david.py -- bake                   work/david_light.npz
-    python david.py glb                                        ../../apps/david/public/models/david.glb
+    python light.py david                                      ../../apps/david/public/models/david.glb
+    node order.mjs                                             its triangles put in order
 """
 import os
 import sys
