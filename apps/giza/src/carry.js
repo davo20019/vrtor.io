@@ -1,5 +1,6 @@
 // Things of the visit's own: the torch you carry, the platform that takes you up the face, and the rain of muons.
-import { Color3, Color4, DynamicTexture, MeshBuilder, PBRMaterial, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
+import { Color3, DynamicTexture, MeshBuilder, PBRMaterial, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
+import { createSoftLines } from '@vrtor/xr-shell';
 import { Geo, hash } from './geom.js';
 
 /** A box, its wood grain running along its longest side. */
@@ -162,12 +163,10 @@ export function buildMuons(scene) {
     const dx = Math.sin(tilt) * Math.cos(az) * l, dz = Math.sin(tilt) * Math.sin(az) * l, dy = Math.cos(tilt) * l;
     for (const up of [0, FALL]) {
       lines.push([new Vector3(x + dx, y + up + dy, z + dz), new Vector3(x, y + up, z)]);
-      colors.push([new Color4(0.3, 0.6, 1, 0), new Color4(0.7, 0.9, 1, 0.75)]);
+      colors.push([[0.3, 0.6, 1, 0], [0.7, 0.9, 1, 0.75]]);
     }
   }
-  const m = MeshBuilder.CreateLineSystem('muons', { lines, colors, useVertexAlpha: true }, scene);
-  m.isPickable = false;
-  m.applyFog = false;
+  const m = createSoftLines(scene, 'muons', lines, { colors }).mesh;
   m.renderingGroupId = 2;
   m.alwaysSelectAsActiveMesh = true;
   m.setEnabled(false);

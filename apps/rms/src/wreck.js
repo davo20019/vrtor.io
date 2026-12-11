@@ -55,9 +55,9 @@ void main() {
   float d = length(p);
   gl_Position = viewProjection * vec4(eye + p, 1.0);
   float px = (0.006 + 0.012 * color.b * color.b) * height / max(gl_Position.w, 0.15);
-  gl_PointSize = clamp(px, 1.6, 12.0);
+  gl_PointSize = clamp(px, 2.6, 12.0);
   float beam = 0.30 + 0.70 * smoothstep(0.55, 0.95, dot(p / max(d, 0.01), look));
-  vA = min(1.0, px / 1.6) * smoothstep(6.4, 2.0, d) * smoothstep(0.35, 1.0, d) * beam * (0.35 + 0.8 * color.r);
+  vA = min(1.0, px / 2.6) * smoothstep(6.4, 2.0, d) * smoothstep(0.35, 1.0, d) * beam * (0.35 + 0.8 * color.r);
 }`;
 Effect.ShadersStore.rmsSnowFragmentShader = `
 precision highp float;

@@ -19,7 +19,7 @@ void main() {
     vC.a = min(1.0, color.a * how.x / d / 1.3) * exp(-d * d * how.y * how.y);
   } else {
     gl_Position.z = gl_Position.w * 0.99998;
-    gl_PointSize = (2.0 + 4.5 * color.a) * how.z;
+    gl_PointSize = (2.8 + 4.5 * color.a) * how.z;
     // Lost in the dust near the horizon.
     vC.a = min(1.0, 0.12 + color.a * 2.2) * smoothstep(0.02, 0.4, position.y / 4000.0);
   }

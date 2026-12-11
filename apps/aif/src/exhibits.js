@@ -1,6 +1,7 @@
 // What stands on the stage inside the transformer, one exhibit a step. Every number shown is one the
 // model really worked out for the sentence in front of you (mind.js).
-import { Constants, Material, Mesh, Quaternion, ShaderMaterial, TransformNode, Vector3 } from '@babylonjs/core';
+import { Color3, Quaternion, TransformNode, Vector3 } from '@babylonjs/core';
+import { createSoftLines } from '@vrtor/xr-shell';
 import { cellSource, createSolids, createSprites, createThreads, glowTexture, makeLabel, orbSource, wordAtlas } from './fx.js';
 import { ARC } from './sentence.js';
 import { AMBER, AQUA, BODY, CORAL, HEADS, KINDS, MINUS, MIST, PAPER, PLUS, clamp, ease, mixRgb, rgb } from './theme.js';
@@ -196,13 +197,9 @@ export function createStars(scene, mind) {
       pairs.push([i, j]);
     }
   }
-  const web = new Mesh('star-web', scene);
-  const webAt = new Float32Array(pairs.length * 6);
-  web.setVerticesData('position', webAt, true, 3);
-  web.setVerticesData('color', pairs.flatMap(([i, j]) => [...tints[i], 1, ...tints[j], 1]), false, 4);
-  web.setIndices(pairs.flatMap((_, k) => [k * 2, k * 2 + 1]));
-  web.material = new ShaderMaterial('star-web', scene, { vertexSource: 'precision highp float; attribute vec3 position; attribute vec4 color; uniform mat4 viewProjection; varying vec3 vC; void main() { vC = color.rgb; gl_Position = viewProjection * vec4(position, 1.); }', fragmentSource: 'precision highp float; varying vec3 vC; uniform float fade; void main() { gl_FragColor = vec4(vC * fade, 1.); }' }, { attributes: ['position', 'color'], uniforms: ['viewProjection', 'fade'], needAlphaBlending: true });
-  Object.assign(web.material, { fillMode: Material.LineListDrawMode, alphaMode: Constants.ALPHA_ADD, disableDepthWrite: true, backFaceCulling: false });
+  const webAt = pairs.map(([i, j]) => [world[i], world[j]]);
+  const webLines = createSoftLines(scene, 'star-web', webAt, { width: 0.85, add: true, colors: pairs.map(([i, j]) => [[...tints[i], 1], [...tints[j], 1]]) });
+  const web = webLines.mesh;
   web.isPickable = false;
   web.alwaysSelectAsActiveMesh = true;
   web.doNotSyncBoundingInfo = true;
@@ -252,12 +249,8 @@ export function createStars(scene, mind) {
     names.flush();
     web.setEnabled(e > 0.02);
     if (e > 0.02) {
-      pairs.forEach(([i, j], m) => {
-        world[i].toArray(webAt, m * 6);
-        world[j].toArray(webAt, m * 6 + 3);
-      });
-      web.updateVerticesData('position', webAt);
-      web.material.setFloat('fade', e * bright * (picked >= 0 ? 0.45 : 1));
+      webLines.update(webAt);
+      webLines.setColor(Color3.White(), e * bright * (picked >= 0 ? 0.45 : 1));
     }
   }
   function link() {

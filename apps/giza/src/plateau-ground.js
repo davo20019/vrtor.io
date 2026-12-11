@@ -1,5 +1,6 @@
 // The plateau's ground: satellite colour on the real relief, with photographed grit and stones laid over it close to.
 // Data: assets-src/giza/plateau.py; sources and licences: assets-src/giza/refs/plateau.md.
+import { TEXTURE_SPREAD } from '@vrtor/xr-shell';
 import { MaterialPluginBase, Mesh, PBRMaterial, Texture, VertexData } from '@babylonjs/core';
 
 const BASE = import.meta.env.BASE_URL;
@@ -106,8 +107,8 @@ uniform sampler2D masonryTex;
 uniform sampler2D masonryBump;
 #endif
 vec2 gTurn(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
-vec3 gGrain(sampler2D t, vec2 uv) { vec3 c = texture2D(t, uv).rgb; return c * c * 3.97; }
-vec2 gTilt(sampler2D t, vec2 uv) { return texture2D(t, uv).xy * 2.0 - 1.0; }
+vec3 gGrain(sampler2D t, vec2 uv) { vec3 c = texture2D(t, uv, ${Math.log2(TEXTURE_SPREAD).toFixed(2)}).rgb; return c * c * 3.97; }
+vec2 gTilt(sampler2D t, vec2 uv) { return texture2D(t, uv, ${Math.log2(TEXTURE_SPREAD).toFixed(2)}).xy * 2.0 - 1.0; }
 float gPatch; float gSteep; float gLaid;`,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
 {

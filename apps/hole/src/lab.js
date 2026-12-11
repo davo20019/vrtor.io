@@ -2,6 +2,7 @@
 // From where you hover you couldn't see a beam bend (the light you'd see it by bends the same way), so this is a map:
 // Schwarzschild's r and angle drawn flat, the beams timed by a far clock.
 import { Color3, Matrix, Mesh, MeshBuilder, PointerEventTypes, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
+import { createSoftLines } from '@vrtor/xr-shell';
 import { R_ISCO, R_PHOTON, beam, deflection } from './schwarzschild.js';
 
 /** Metres per rs, the table's radius and where the beams start, in rs. */
@@ -71,8 +72,8 @@ export function createLab(scene, onFire) {
       pts.push(new Vector3((-START + d * Math.cos(tilt)) * SCALE, 0.003, d * Math.sin(tilt) * SCALE));
     }
     aimLine.mesh?.dispose();
-    aimLine.mesh = keep(MeshBuilder.CreateDashedLines('aim', { points: pts, dashNb: 40, dashSize: 2, gapSize: 2 }, scene));
-    aimLine.mesh.color = Color3.FromHexString('#8fa0b8');
+    const dashes = Array.from({ length: 40 }, (_, i) => [0, 0.5].map((e) => Vector3.Lerp(pts[0], pts[24], (i + e) / 40)));
+    aimLine.mesh = keep(createSoftLines(scene, 'aim', dashes, { color: Color3.FromHexString('#8fa0b8') }).mesh);
     parts.splice(parts.indexOf(aimLine.mesh), 1);
   }
 

@@ -18,6 +18,7 @@ import {
   Texture,
   Vector3,
 } from "@babylonjs/core";
+import { createSoftLines } from "@vrtor/xr-shell";
 import "@babylonjs/loaders/glTF";
 const BASE = import.meta.env.BASE_URL;
 DracoDecoder.DefaultConfiguration = {
@@ -220,21 +221,20 @@ export async function buildWorld(engine, onProgress) {
   floor("terrace-right", 34, TERRACE_Y, 0, 16, 64);
   // The opening viewpoint stands on a path rather than in the water.
   VIEWS[0].stand.x = 5.5;
-  const axis = MeshBuilder.CreateLines(
+  const { mesh: axis } = createSoftLines(
+    scene,
     "symmetry-axis",
-    {
-      points: [
+    [
+      [
         V(0, 0.22, -180),
         V(0, 0.22, -49),
         V(0, TERRACE_Y + 0.1, -48),
         V(0, TERRACE_Y + 0.1, -24),
         V(0, 54, 0),
       ],
-    },
-    scene,
+    ],
+    { color: Color3.FromHexString("#ffc34a"), width: 1.5 },
   );
-  axis.color = Color3.FromHexString("#ffc34a");
-  axis.isPickable = false;
   axis.setEnabled(false);
   const rings = [];
   for (const x of [-43, 43]) {
