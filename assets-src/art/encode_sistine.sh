@@ -10,3 +10,10 @@ for f in ${@:-work/sistine/t/*.png}; do
   done
   echo $n $q $(stat -f %z $out/$n.ktx2)
 done
+# For phones, at half size (its sides multiples of 4).
+mkdir -p $out/half; t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+for f in ${@:-work/sistine/t/*.png}; do
+  n=$(basename $f .png)
+  ffmpeg -v error -y -i $f -vf "scale=trunc(iw/8)*4:trunc(ih/8)*4:flags=lanczos" -frames:v 1 -update 1 $t/$n.png
+  basisu -uastc -uastc_level 2 -mipmap -ktx2 -uastc_rdo_l 2.5 -output_file $out/half/$n.ktx2 $t/$n.png > /dev/null
+done

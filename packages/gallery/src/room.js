@@ -12,6 +12,9 @@ import { MirrorOnly } from './plugins.js';
  * otherLight loads a second bake and returns use(on), which swaps the two.
  */
 export async function loadRoom(scene, url, lightUrl, meta, onProgress) {
+  // Its light is fetched alongside, and waited for: without it nothing lightmapped is drawn at all.
+  let light;
+  const lit = new Promise((resolve) => { light = new Texture(lightUrl, scene, { invertY: false, gammaSpace: true, onLoad: resolve, onError: resolve }); });
   const container = await LoadAssetContainerAsync(url, scene, { pluginOptions: { gltf: { onProgress } } });
   container.addAllToScene();
   // The loader turns glTF into Babylon's left-handed frame facing the other way: half a turn, and it's as built.
@@ -21,7 +24,6 @@ export async function loadRoom(scene, url, lightUrl, meta, onProgress) {
   root.computeWorldMatrix(true);
 
   scene.ambientColor = Color3.White(); // only materials that ask for it (ambientColor) answer
-  const light = new Texture(lightUrl, scene, { invertY: false, gammaSpace: true });
   light.coordinatesIndex = 1;
   light.level = meta.lightScale;
   const baked = [], floors = [], props = [];
@@ -49,6 +51,7 @@ export async function loadRoom(scene, url, lightUrl, meta, onProgress) {
     if (mat.albedoTexture) mat.albedoTexture.anisotropicFilteringLevel = 8;
     if (mat.bumpTexture) mat.bumpTexture.anisotropicFilteringLevel = 8;
   }
+  await lit;
   return {
     root, baked, floors, props,
     find: (name) => container.meshes.filter((m) => m.name === name || m.name.startsWith(`${name}_primitive`) || m.parent?.name === name),

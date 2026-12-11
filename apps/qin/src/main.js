@@ -20,7 +20,7 @@ function place(s) {
 createExhibit({
   code: 'qin', base: import.meta.env.BASE_URL, hanging: 'Opening the pit…', clear: '#17100fff', exposure: 1.05, minZ: 0.06, maxZ: 320, maxResolution: 1.15,
   about: ABOUT, tour: TOUR, sources: SOURCES, wholeLabel: 'The whole pit', tourLabel: 'Tour of the pit', aboutFor: () => 'intro',
-  view: { target: new Vector3(0, 1.2, 16), radius: 19, min: 0.35, max: 60, beta: 1.24, betaNarrow: 1.2, pitch: [0.5, 1.75], pan: 160, aside: 0.12, inside: [[-34, 34], [0.35, 19], [-13, 190]] },
+  view: { target: new Vector3(0, 1.2, 16), radius: 19, min: 0.35, max: 60, beta: 1.24, betaNarrow: 1.1, pitch: [0.5, 1.75], pan: 160, aside: 0.12, inside: [[-34, 34], [0.35, 19], [-13, 190]] },
   vr: START,
   stopView: (s) => ({ target: place(s), radius: s.radius, beta: s.beta ?? Math.PI / 2 - 0.03 }),
   stopVr(s) {
