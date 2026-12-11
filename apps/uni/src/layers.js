@@ -269,12 +269,14 @@ export function createLayers(scene, map) {
       parts.push({ ...mesh, unit: c.h, origin: c.o, radius: c.h * 1.74, fan: i < webInfo.fan, shorts: new Int16Array(webBytes.buffer, o * 8, c.n * 4), kinds: slice });
       o += c.n;
     }
-    const web = { room: 0.0042, biggest: 22, near: 0.2, share: (s) => s, kind: 'galaxy' };
+    // Seen whole from far off, they pile up on a few pixels: fewer of them look the same, and a headset keeps up.
+    const thin = () => 1 - 0.5 * smooth(10.25, 10.5, map.log);
+    const web = { room: 0.0042, biggest: 22, near: 0.2, share: (s) => s * thin(), kind: 'galaxy' };
     const shows = (l) => smooth(8.2, 8.55, l);
     // Dimmer as it's drawn smaller, as there are more to every pixel.
     const gain = (k) => (l) => k * Math.min(1.5, 10 ** (0.04 - 0.5 * (l - 8.5) - 1.0 * Math.max(0, l - 9.85)));
     add({ id: 'fan', parts: parts.filter((p) => p.fan), mat: fanMat, ...web, gain: gain(1), shows });
-    add({ id: 'web', parts: parts.filter((p) => !p.fan), mat: restMat, ...web, share: (s) => s * (1 - 0.6 * fanOnly), gain: gain(0.75), shows: (l) => shows(l) * (1 - 0.9 * fanOnly * smooth(8.3, 9.3, l)) });
+    add({ id: 'web', parts: parts.filter((p) => !p.fan), mat: restMat, ...web, share: (s) => s * thin() * (1 - 0.6 * fanOnly), gain: gain(0.75), shows: (l) => shows(l) * (1 - 0.9 * fanOnly * smooth(8.3, 9.3, l)) });
   }
 
   // ---------------------------------------------------------------- every frame
