@@ -140,6 +140,13 @@ uniform sampler2D waves;
 uniform sampler2D mirror;
 ${SKY}
 float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+// The ripples, seen nearly edge on, are long thin slivers of the picture under a pixel. Sampled along them they stay
+// sharp across them, and her lights glitter in them as the head moves: widened to a third as wide as long, they melt.
+vec2 ripple(vec2 uv) {
+  vec2 dx = dFdx(uv), dy = dFdy(uv);
+  float x = max(length(dx), 1e-7), y = max(length(dy), 1e-7), least = max(x, y) * 0.36;
+  return textureGrad(waves, uv, dx * max(1.0, least / x) * 1.5, dy * max(1.0, least / y) * 1.5).xy;
+}
 // Without a mirror (in a headset): how far out her side is, narrowing to the stem and the stern, and where a mirrored ray meets it.
 float halfBeam(float z) { return 13.6 * cos(1.5708 * clamp((abs(z) - 35.0) / 99.5, 0.0, 1.0)); }
 float sideHit(vec3 p, vec3 r) {
@@ -148,18 +155,25 @@ float sideHit(vec3 p, vec3 r) {
   for (int i = 0; i < 5; i++) t = mix(t, (s * halfBeam(p.z + r.z * t) - p.x) / rx, 0.7);
   return t;
 }
+// A row of lights, as wide as it is or as the pixel's share of her side, whichever is more: the ripples throw each
+// pixel's ray up and down her side by more than a row is tall, and a row sharper than that glitters as the head moves.
+float lightRow(float y, float c, float s, float spread) {
+  float w2 = s * s + spread * spread;
+  return s * inversesqrt(w2) * exp(-(y - c) * (y - c) / w2);
+}
 // Her lit rows of ports and decks, where the ray meets her side.
 vec3 hullLights(vec3 p, vec3 r) {
   float t = sideHit(p, r);
-  if (t < 0.0) return vec3(0.0);
-  vec3 h = p + r * t;
-  if (h.y < 0.0 || h.y > 42.0 || abs(h.z) > 134.0) return vec3(0.0);
+  vec3 h = p + r * max(t, 0.0);
   float sh = h.z > 0.0 ? 2.6 * h.z * h.z / 18098.0 : 1.2 * abs(h.z * h.z * h.z) / 2434700.0;
   float y = h.y - sh;
-  float row = 0.55 * exp(-pow((y - 6.3) / 0.8, 2.0)) + 0.8 * exp(-pow((y - 9.2) / 0.8, 2.0)) + 0.9 * exp(-pow((y - 12.3) / 0.8, 2.0));
+  // (Taken before anything is left out: derivatives need every pixel around.)
+  float spread = min(0.6 * fwidth(y), 6.0);
+  float on = step(0.0, t) * step(0.0, h.y) * step(h.y, 42.0) * step(abs(h.z), 134.0);
+  float row = 0.55 * lightRow(y, 6.3, 0.8, spread) + 0.8 * lightRow(y, 9.2, 0.8, spread) + 0.9 * lightRow(y, 12.3, 0.8, spread);
   float mid = smoothstep(-96.0, -70.0, h.z) * smoothstep(90.0, 62.0, h.z);
-  row += mid * (1.5 * exp(-pow((y - 14.9) / 0.9, 2.0)) + 2.4 * exp(-pow((y - 17.9) / 0.8, 2.0)) + 1.0 * exp(-pow((y - 20.6) / 0.9, 2.0)));
-  return vec3(1.0, 0.72, 0.42) * row * smoothstep(130.0, 88.0, abs(h.z)) * smoothstep(-0.4, 0.4, abs(p.x) - halfBeam(p.z)) * 0.30;
+  row += mid * (1.5 * lightRow(y, 14.9, 0.9, spread) + 2.4 * lightRow(y, 17.9, 0.8, spread) + 1.0 * lightRow(y, 20.6, 0.9, spread));
+  return on * vec3(1.0, 0.72, 0.42) * row * smoothstep(130.0, 88.0, abs(h.z)) * smoothstep(-0.4, 0.4, abs(p.x) - halfBeam(p.z)) * 0.30;
 }
 void main() {
   vec3 v = vW - eye;
@@ -167,9 +181,9 @@ void main() {
   v /= dist;
   vec2 p = vW.xz;
   // wind ripples from their spectrum, at two sizes; and a long slow swell. Nearly nothing on the night she sank.
-  vec2 w = (texture2D(waves, p / 24.0 + vec2(time * 0.020, time * 0.011)).xy - 0.5) * 2.0;
-  w += (texture2D(waves, p.yx / 9.7 - vec2(time * 0.032, time * 0.017)).xy - 0.5) * 1.3;
-  w += (texture2D(waves, p / 131.0 + vec2(-time * 0.004, time * 0.003)).xy - 0.5) * 2.0;
+  vec2 w = (ripple(p / 24.0 + vec2(time * 0.020, time * 0.011)) - 0.5) * 2.0;
+  w += (ripple(p.yx / 9.7 - vec2(time * 0.032, time * 0.017)) - 0.5) * 1.3;
+  w += (ripple(p / 131.0 + vec2(-time * 0.004, time * 0.003)) - 0.5) * 2.0;
   float far = 1.0 / (1.0 + dist * 0.0032);
   vec2 sl = w * mix(0.055, 0.22, day) * far;
   sl.x += 0.010 * cos(p.x * 0.07 + p.y * 0.04 + time * 0.3) * far;
