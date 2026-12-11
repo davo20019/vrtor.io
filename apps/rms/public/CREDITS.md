@@ -22,6 +22,7 @@ rights note: **no known restrictions on publication** (and, published in 1911, i
 | `cloth`, `cloth_n` | [quatrefoil_jacquard_fabric](https://polyhaven.com/a/quatrefoil_jacquard_fabric) |
 | `paint`, `paint_n`, `plate`, `plate_n` | [green_metal_rust](https://polyhaven.com/a/green_metal_rust) (plates and rivets drawn by us) |
 | `wreck`, `rust_b_n` | [rust_coarse_01](https://polyhaven.com/a/rust_coarse_01) |
+| `bow`, `bow_n` | [rust_coarse_01](https://polyhaven.com/a/rust_coarse_01), [rusty_metal_04](https://polyhaven.com/a/rusty_metal_04), [rusty_metal_sheet](https://polyhaven.com/a/rusty_metal_sheet) (plates, rivets and runs of rust drawn by us) |
 | `mudgrey`, `mud_n` | [brown_mud](https://polyhaven.com/a/brown_mud) |
 | `sky` | [kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) |
 

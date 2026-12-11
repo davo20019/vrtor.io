@@ -301,12 +301,14 @@ const tools = () => [
   ...(place === ship ? [act(lightLabel(), () => { ship.setDay(!ship.day); stage.render(); })] : []),
 ];
 
+let entered = false;     // into a headset, for real: a session can be refused
 const stage = createStage({
   code: 'rms', scene, engine, content, bar, tools,
   hint: () => (active === walker ? 'Drag to look · WASD, the wheel or a tap on the floor to walk' : 'Drag to look round · scroll to get closer'),
   xr: () => ({ floorMeshes: place?.floors ?? [], start: { position: V(...ABOUT.deck.spot.stand), lookAt: V(...ABOUT.deck.spot.at) } }),
   clip: { minZ: 0.06, maxZ: 9000 },
   onEnter: (rig) => {
+    entered = true;
     for (const p of Object.values(places)) for (const f of p.floors) rig.xr.teleportation.removeFloorMesh(f);
     for (const f of place.floors) rig.xr.teleportation.addFloorMesh(f);
     // You arrive where you were standing; from the view of the whole ship, on the boat deck.
@@ -318,6 +320,13 @@ const stage = createStage({
     }
   },
   onExit: (rig) => {
+    if (!entered) {     // it never began: the view stays as it was
+      active.detachControl();
+      active.attachControl(canvas, true);
+      scene.activeCamera = active;
+      return;
+    }
+    entered = false;
     const h = rig.headPosition();
     use(walker);
     walker.position.copyFrom(h);

@@ -6,6 +6,8 @@ import { decodeColors, loadModel, material } from './load.js';
 const RUST = { tex: 'wreck', size: 2.9, bump: 'rust_b_n', bumpSize: 1.9, rough: 0.95, two: true, lights: 1 };
 const MATS = {
   rust: RUST,
+  hull: { tex: 'bow', bump: 'bow_n', level: 1.25, rough: 0.82, two: true, lights: 1 },
+  glass: { color: '#8fa3a0', rough: 0.12, lights: 1, spec: 1 },
   rusticle: { ...RUST, size: 0.5, rough: 0.9 },
   silt: { ...RUST, size: 2.4, bump: 'mud_n', level: 0.7 },
   mud: { tex: 'mudgrey', bump: 'mud_n', size: 1, rough: 1, lights: 1 },

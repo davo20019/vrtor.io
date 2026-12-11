@@ -40,5 +40,5 @@ open shaft, and a 4.5 m length of the port rail had fallen by 2024 (RMS Titanic,
 - Portholes, plating seams, rivets, fittings under about half a metre, the ventilators' exact number: to the plan's look, not to a list.
 - Which cabin windows are lit, and the poop's lamps.
 - The wheelhouse and the gymnasium: their outsides and the bridge front only; no rooms beyond the bridge.
-- The wreck: the great shapes are as reported; each hole, plate, rusticle, lamp and lump of mud is invented, as is which davit
+- The wreck: the great shapes are as reported; each hole, plate, porthole (their rows are placed by eye), rusticle, lamp and lump of mud is invented, as is which davit
   still stands. The bank of mud at the bow is simplified, and the break at the stern end is not shown.

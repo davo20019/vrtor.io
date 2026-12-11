@@ -13,6 +13,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import bowplan as Q_  # noqa: E402
 import ship as R  # noqa: E402
 from kit import A, UP, bake_vertices, covered, export, fill_buried, gridfaces, resample, set_colors, smooth_colors, to_blender, unit  # noqa: E402
 from ship import AD, BD, BLACK, BOAT, BP, CD, FOC, HFRONT, S, deck_y, half, sheer, shell_top, skin, wside  # noqa: E402
@@ -69,32 +70,42 @@ def rusticle(p, L, r, lean=None, n=5):
     P -= P[0] * A(1, 0, 1)
     if lean is not None:
         P += np.asarray(lean) * (np.sin(t * 2.2) * .05)[:, None]
-    rr = r * np.interp(t, [0, .12, .35, .7, 1], [.30 if L > .5 else .9, .95, 1 if L > .5 else .8, .62, .06]) * rng.uniform(.72, 1.3, k)
+    top = rng.uniform(.10, .55)          # where it is thickest
+    rr = r * np.interp(t, [0, top, (1 + top) / 2, 1], [.8, 1, .62, .06]) * rng.uniform(.68, 1.35, k)
     K.tube('rusticle', np.asarray(p) + P, rr, n)
 
 
 def curtain(c, n, L):
-    """A stain's worth of them, side by side, as they run down from a seam or a port."""
+    """What has run down from a seam or a port: a thick one or two, and thin ones beside."""
     n = unit(A(*n)); u = unit(np.cross(UP, n))
-    for i in range(rng.integers(4, 8)):
-        rusticle(c + u * rng.normal(0, .16) - UP * rng.uniform(0, .3) + n * .005, max(.12, L * rng.uniform(.2, 1.0)), rng.uniform(.014, .038), n * .2, 3)
+    w = rng.uniform(.05, .28)
+    for i in range(rng.integers(2, 8)):
+        l = float(np.clip(L * rng.lognormal(-.7, .8), .06, 3.4))
+        rusticle(c + u * rng.normal(0, w) - UP * rng.uniform(0, .35) + n * .005, l, min(.05, (.006 + .014 * l ** .7) * rng.lognormal(0, .4)), n * .2, 3)
 
 
 def fringe(path, per_m, mean, out=None, rmax=.075, p_long=.06):
-    """Rusticles along a line, thick in places and bare in others."""
+    """Rusticles along a line: in clumps, each with its own length and thickness, long in the middle; stubs between."""
     Q = resample(path, .25)
     l = .25 * len(Q)
-    for _ in range(int(per_m * l)):
-        i = rng.uniform(0, len(Q) - 1.001)
-        j = int(i)
-        p = Q[j] + (Q[j + 1] - Q[j]) * (i - j)
-        if noise(p[None], 3.5)[0] < -.25:
+    at = lambda i: Q[int(i)] + (Q[int(i) + 1] - Q[int(i)]) * (i - int(i))
+    for _ in range(rng.poisson(l * per_m / 5)):
+        i0 = rng.uniform(0, len(Q) - 1.001)
+        if noise(at(i0)[None], 3.5)[0] < -.2:
             continue
-        L = min(3.2, rng.gamma(2.2, mean / 2.2) * (3.2 if rng.random() < p_long else 1))
-        r = min(rmax, .012 + .026 * L ** .6)
-        rusticle(p + rng.normal(0, .02, 3), L, r, out, 4)
-        for _ in range(rng.integers(1, 3)):      # its smaller neighbours, run together with it at the head
-            rusticle(p + rng.normal(0, 1, 3) * A(r * 1.6, .02, r * 1.6), L * rng.uniform(.25, .75), r * rng.uniform(.5, .9), out, 3)
+        w = min(.9, rng.gamma(1.4, .16)) + .03
+        Lc = mean * rng.lognormal(-.05, .6) * (3.0 if rng.random() < p_long else 1)
+        fat = rng.lognormal(0, .4)
+        for _ in range(1 + rng.poisson(1 + w * 13)):
+            ds = rng.normal(0, w)
+            i = i0 + ds / .25
+            if not 0 <= i < len(Q) - 1.001:
+                continue
+            L = float(np.clip(Lc * math.exp(-.5 * (ds / w) ** 2) * rng.uniform(.2, 1.2), .04, 3.4))
+            r = min(rmax * 1.3, (.008 + .022 * L ** .65) * fat * rng.uniform(.6, 1.5))
+            rusticle(at(i) + rng.normal(0, .025, 3) * A(1, .5, 1), L, r, out, 4 if r > .03 else 3)
+    for _ in range(int(l * per_m * .5)):
+        rusticle(at(rng.uniform(0, len(Q) - 1.001)), rng.uniform(.03, .13), rng.uniform(.006, min(.02, rmax)), out, 3)
 
 
 # ---------------------------------------------------------------- what is kept of the ship
@@ -112,7 +123,11 @@ def keep_bow():
         found.append((A(*c), unit(A(*n))))
         win0(c, n, w, h, False, frame, 0, round_top)
     R.port, R.wall_window = port, window
-    R.hull(); R.ports(); R.sides(); R.ends()
+    R.hull()
+    side = len(R.stations())
+    for (g, m), ps in K.parts.items():
+        ps[:] = [x for x in ps if not (m in ('white', 'black', 'gold') and len(x[0]) in (2 * side, 4 * side, 12 * side))]
+    R.sides(); R.ends()
     gone = {'teak', 'rope', 'wire', 'gold', 'lampglow', 'greenlight', 'redlight', 'promglass', 'skyglass', 'domeglass', 'canvas', 'mast', 'buoy', 'dial', 'black_', 'red'}
     as_ = {'white': 'rust', 'black': 'rust', 'roof': 'rust', 'cowlred': 'rust', 'glass': 'dark', 'lit': 'dark', 'deck': 'silt', 'brass': 'rust', 'buff': 'rust', 'boat': 'rust', 'dark': 'dark', 'bronze': 'bronze'}
     parts = {}
@@ -133,52 +148,137 @@ def keep_bow():
                 parts.setdefault(('bow', as_.get(m, 'rust')), []).append((V, F[ok], np.zeros((len(V), 2))))
     K.parts.clear()
     K.parts.update(parts)
-    return [(c, n) for c, n in found if c[2] > 8 and c[1] > mud(c[0], c[2])]
+    return [(c, n) for c, n in found if n[1] < .5 and c[2] > 8 and c[1] > mud(c[0], c[2])]
 
 
 def plating():
-    """The black side, fine enough to rust in streaks."""
-    Z = np.concatenate([np.linspace(4, 70, 74), np.linspace(70.7, 125, 78), np.linspace(125.6, 134.5, 18)])
+    """Her side, from the mud to the deck's edge, under one texture (bow.py) that carries its plates and rust."""
+    Z = np.concatenate([np.linspace(4, 70, 60), np.linspace(70.7, 125, 84), np.linspace(125.5, 134.5, 24)])
+    Z = np.unique(np.concatenate([Z] + [[c - .02, c + .02] for c in (FOC, HFRONT)]))
     for side in (1, -1):
-        rows = []
+        rows, uv = [], []
         for z in Z:
             lo = float(mud(side * half(min(z, 133), 5), z)) - 1.6
-            y = np.linspace(min(lo, 9), float(BLACK(z)) + .14, 22)
+            y = np.linspace(min(lo, 9), shell_top(z), 30)
             zz = np.clip(z, -200, R.stem(y))
             rows.append(np.stack([half(zz, y) * side, y, zz], 1))
-        K.sheet('rust', np.array(rows), flip=side > 0)
-    # the wale of plating that stands proud at each strake, seen edge-on in a lamp
-    for side in (1, -1):
-        for dy in (1.3, 3.1, 4.9, 6.7):
-            zz = [z for z in np.linspace(30, 131, 70) if BLACK(z) - dy > mud(side * half(z, 8), z) + .3]
-            if len(zz) > 2:
-                K.sweep('rust', [(side * (float(half(z, BLACK(z) - dy)) + .01), float(BLACK(z) - dy), z) for z in zz], [(-.02, -.05), (.03, -.04), (.03, .04), (-.02, .05)], caps=False)
+            d = float(BLACK(z)) - y
+            d = np.where(d > 7, 7 + 1.5 * (1 - np.exp(-np.maximum(d - 7, 0) / 3)), np.maximum(d, Q_.TOP + .05))
+            uv.append(np.stack([(Q_.Z0 - z) / Q_.W + 0 * y, 1 - (d - Q_.TOP) / Q_.H], 1))
+        K.sheet('hull', np.array(rows), np.array(uv), flip=side > 0)
+    # her portholes: a ring, a black hole, and here and there the glass
+    out = []
+    t = np.linspace(0, 2 * math.pi, 12, endpoint=False)
+    for rep in range(2):
+        for u, d, glass in Q_.ports():
+            z = Q_.Z0 - u - rep * Q_.W
+            y = float(BLACK(z)) - d
+            if z < 64 or z > float(R.stem(y)) - 2.5 or y > shell_top(z) - .4:
+                continue
+            for side in (1, -1):
+                if y < float(mud(side * half(z, y), z)) + .5:
+                    continue
+                c, n = skin(z, y, side, 0)
+                a = unit(np.cross(UP, n)); b = np.cross(n, a)
+                ring = lambda r, o: c + n * o + r * (np.cos(t)[:, None] * a + np.sin(t)[:, None] * b)
+                P = np.stack([ring(.165, .02), ring(.19, .055), ring(.225, .055), ring(.26, .0)])
+                P = np.concatenate([P, P[:, :1]], 1)
+                f = np.dot(np.cross(P[3, 0] - P[2, 0], P[3, 3] - P[2, 0]), n) < 0
+                K.sheet('rust', P, flip=f)
+                D = np.vstack([c + n * (.028 if glass else .012), ring(.17, .022)])
+                f = np.dot(np.cross(D[1] - D[0], D[2] - D[0]), n) < 0
+                K.add('glass' if glass else 'dark', D, [[0, 1 + i, 1 + (i + 1) % 12] for i in range(12)], None, flip=f)
+                out.append((c, n))
+    return out
 
 
 def deck_with_holes(y, x1, z0, z1, hole, step=.6, rot=.95, wid=None):
-    """A deck's plating, rusted through in places."""
+    """A deck's plating, rusted through in places. Round its holes it is cut fine: ragged, sagging and thick."""
     xs = np.arange(-x1, x1 + .01, step)
     zs = np.arange(z0, z1 + .01, step)
     X, Z = np.meshgrid(xs, zs)
     if wid is not None:
         X = X / x1 * np.array([wid(z) for z in zs])[:, None]
     Y = y(Z) + .10 * noise(np.stack([X, 0 * X, Z], -1), 3)
-    J = np.stack([X, 0 * X, Z], -1)
-    X = X + step * .55 * noise(J + 40, 1.3) * (np.abs(X) < x1 * .97)
-    Z = Z + step * .55 * noise(J - 40, 1.3)
-    V = np.stack([X, Y, Z], -1).reshape(-1, 3)
-    F = gridfaces(*X.shape)
-    F = np.vstack([F[:, [0, 1, 2]], F[:, [0, 2, 3]]])
-    c = V[F].mean(1)
-    n = noise(c * A(1, 0, 1), 4.2)
-    ok = n + .22 * noise(c, 1.2) < rot - ss(30, 8, c[:, 2]) * .8
-    for (a, b, u, v) in hole:
-        ok &= ~((c[:, 0] > a) & (c[:, 0] < b) & (c[:, 2] > u) & (c[:, 2] < v))
-    K.add('silt', V, F[ok], None)
-    # ragged thickness under it
-    W = V - A(0, .22, 0)
-    K.add('rust', W, F[ok], None, flip=True)
-    return V, F[ok]
+    V = np.stack([X, Y, Z], -1)
+    nz, nx = X.shape
+    C = (V[:-1, :-1] + V[1:, :-1] + V[:-1, 1:] + V[1:, 1:]) / 4
+
+    def sd(P, h):           # how far outside a hole's rectangle
+        a, b, u, v = h
+        dx, dz = np.maximum(a - P[..., 0], P[..., 0] - b), np.maximum(u - P[..., 2], P[..., 2] - v)
+        return np.hypot(np.maximum(dx, 0), np.maximum(dz, 0)) + np.minimum(np.maximum(dx, dz), 0)
+
+    def thin(P):            # how much plate is left; under 0, rusted through
+        return rot - ss(30, 8, P[..., 2]) * .8 - noise(P * A(1, 0, 1), 4.2)
+    far = min(sd(C, h) for h in hole[:0]) if False else np.min([sd(C, h) for h in hole], 0)
+    main = sd(C, hole[0])
+    t = thin(C)
+    near = np.abs(main) < 1.6 * max(step, .7)
+    some = ~near & ((np.abs(far) < 1.1 * step) | (np.abs(t) < .16))
+    plain = ~near & ~some & (far > 0) & (t > 0)
+    idx = np.arange(nz * nx).reshape(nz, nx)
+    quad = lambda I, m: np.stack([I[:-1, :-1][m], I[:-1, 1:][m], I[1:, 1:][m], I[1:, :-1][m]], 1)
+    K.add('silt', V, quad(idx, plain), None, flip=True)
+    K.add('rust', V - A(0, .12, 0), quad(idx, plain), None)
+    for sel, s in ((near, int(round(step / .13))), (some, max(2, int(round(step / .3))))):
+        if not sel.any():
+            continue
+        # the coarse grid, cut s times finer
+        a_, b_ = np.linspace(0, nz - 1, (nz - 1) * s + 1), np.linspace(0, nx - 1, (nx - 1) * s + 1)
+        i, j = np.minimum(a_.astype(int), nz - 2), np.minimum(b_.astype(int), nx - 2)
+        fi, fj = (a_ - i)[:, None, None], (b_ - j)[None, :, None]
+        g = lambda di, dj: V[i + di][:, j + dj]
+        W = (g(0, 0) * (1 - fi) + g(1, 0) * fi) * (1 - fj) + (g(0, 1) * (1 - fi) + g(1, 1) * fi) * fj
+        m = np.repeat(np.repeat(sel, s, 0), s, 1)
+        I = np.arange(W.shape[0] * W.shape[1]).reshape(W.shape[:2])
+        F = quad(I, m)
+        W = W.reshape(-1, 3)
+        use, F = np.unique(F, return_inverse=True)
+        F = F.reshape(-1, 4); W = W[use].copy()
+        D = np.min([sd(W, h) for h in hole], 0)
+        rag = .42 * noise(W, 1.9) + .20 * noise(W + 9, .55) + .10 * noise(W - 9, .17)
+        left = np.minimum(D + rag + .1, (thin(W) + .16 * noise(W + 5, .9) + .10 * noise(W + 7, .3)) * 3)
+        sag = np.clip(1 - D / (1.25 * max(step, .7)), 0, 1.4) ** 2
+        W[:, 1] -= sag * (.16 + .34 * np.clip(noise(W + 3, 1.3) + .35, 0, 1.2)) + sag.clip(0, 1) * .05 * noise(W, .35)
+        F = np.vstack([F[:, [0, 1, 2]], F[:, [0, 2, 3]]])
+        # cut along the line where it has gone, through the middle of triangles
+        keep, rim, made, extra = [], [], {}, []
+
+        def cut(i, j):
+            kk = (min(i, j), max(i, j))
+            if kk not in made:
+                f_ = left[i] / (left[i] - left[j])
+                made[kk] = len(W) + len(extra)
+                extra.append(W[i] + (W[j] - W[i]) * np.clip(f_, .04, .96))
+            return made[kk]
+        for tri in F:
+            on = left[tri] > 0
+            if on.all():
+                keep.append(tuple(tri)); continue
+            if not on.any():
+                continue
+            poly, ends = [], {}
+            for e in range(3):
+                i, j = int(tri[e]), int(tri[(e + 1) % 3])
+                if left[i] > 0:
+                    poly.append(i)
+                if (left[i] > 0) != (left[j] > 0):
+                    q = cut(i, j); poly.append(q)
+                    ends['out' if left[i] > 0 else 'in'] = q
+            rim.append((ends['out'], ends['in']))
+            keep += [(poly[0], poly[e], poly[e + 1]) for e in range(1, len(poly) - 1)]
+        if extra:
+            W = np.vstack([W, extra])
+        if not keep:
+            continue
+        K.add('silt', W, np.array(keep), None, flip=True)
+        # its broken edge, as thick as plate and planks
+        if rim:
+            rim = np.array(rim)
+            th = .09 + .07 * np.clip(noise(W, .5), -1, 1)
+            P = np.stack([W[rim[:, 0]], W[rim[:, 1]], W[rim[:, 1]] - A(0, 1, 0) * th[rim[:, 1]][:, None], W[rim[:, 0]] - A(0, 1, 0) * th[rim[:, 0]][:, None]], 1).reshape(-1, 3)
+            K.add('rust', P, np.arange(len(P)).reshape(-1, 4), None)
 
 
 def slab(c, w, l, yaw, tilt, roll, t=.06, mat='rust'):
@@ -198,18 +298,54 @@ def decks():
     y = lambda d: deck_y(d)
     casing = (-2.6, 2.6, S(75.8) - 4.0, S(75.8) + 4.0)           # where the first funnel stood
     h = (HOLE[0], HOLE[1], HOLE[2], HOLE[3])
-    deck_with_holes(y(BOAT), 13.7, 8, 75.6, [h, casing, (-2.2, 2.2, 18, 24)], wid=wside)
-    h2 = (HOLE[0] + .3, HOLE[1] - .3, HOLE[2] + .3, HOLE[3] - .2)
-    for d, st in ((AD, 1.0), (BD, 1.2), (CD, 1.4)):
+    deck_with_holes(y(BOAT), 13.7, 8, 75.6, [h, casing, (-2.2, 2.2, 18, 24)], wid=wside, step=.65)
+    for i_, (d, st) in enumerate(((AD, 1.04), (BD, 1.17), (CD, 1.3))):
+        h2 = (HOLE[0] + .2 + .25 * i_, HOLE[1] - .5 + .1 * i_, HOLE[2] + .5 * i_, HOLE[3] - .3 - .35 * i_)
         deck_with_holes(y(d), 12.5, 12, 70, [h2, casing], st, 1.0)
     # the shaft: beams under each deck's edge, stanchions, what is left of the lamps
     x0, x1, z0, z1 = HOLE
     for d in (BOAT, AD, BD, CD):
         yy = d + float(sheer(33)) - .16
+        rim = lambda q: q + np.stack([.30 * noise(q + 4, 2.2), -.05 - .9 * np.clip(noise(q + 8, 2.6) - .25, 0, 1), .30 * noise(q + 6, 2.2)], 1)
+        bar = [(-.07, -.22), (.07, -.22), (.07, -.19), (.02, -.17), (.02, .06), (-.02, .06), (-.02, -.17), (-.07, -.19)]
         for a, b in (((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)), ((x0, z1), (x0, z0))):
-            p, q = A(a[0], yy, a[1]), A(b[0], yy, b[1])
-            K.sweep('rust', resample([p, q], .8), [(-.07, -.22), (.07, -.22), (.07, -.19), (.02, -.17), (.02, .10), (-.02, .10), (-.02, -.17), (-.07, -.19)])
-            fringe([p - UP * .2, q - UP * .2], 7.0, .42, p_long=.14)
+            n_ = unit(A((x0 + x1) / 2 - (a[0] + b[0]) / 2, 0, (z0 + z1) / 2 - (a[1] + b[1]) / 2))
+            q = resample([A(a[0], yy, a[1]) - n_ * .25, A(b[0], yy, b[1]) - n_ * .25], .35)
+            q = rim(q)
+            for s_, e_ in ((0, int(len(q) * rng.uniform(.35, .5))), (int(len(q) * rng.uniform(.55, .7)), len(q))):
+                if e_ - s_ > 2:
+                    K.sweep('rust', q[s_:e_], bar)
+            fringe(q - UP * .2, 5.0, .30, p_long=.14, rmax=.05)
+            # the deck's beams, broken off and bent down into the hole
+            for k_ in np.arange(.5, np.linalg.norm(A(*b) - A(*a)) - .3, .9):
+                if rng.random() < .35:
+                    continue
+                o = A(a[0], yy + .02, a[1]) + (A(b[0], yy, b[1]) - A(a[0], yy, a[1])) * k_ / np.linalg.norm(A(*b) - A(*a))
+                L, dr = rng.uniform(.2, 1.3), rng.uniform(.1, 1.0)
+                t_ = np.linspace(0, 1, 6)
+                tw = unit(np.cross(UP, n_)) * rng.normal(0, .25)
+                K.sweep('rust', o - n_ * 1.1 + n_ * ((1.1 + L) * t_)[:, None] - UP * (dr * np.clip(t_ - .35, 0, 1) ** 1.8 * 2)[:, None] + tw * (t_ ** 2)[:, None], [(-.05, -.16), (.05, -.16), (.05, -.13), (.015, -.12), (.015, 0), (-.015, 0)])
+            # planks that run out over nothing
+            if abs(n_[2]) > .5:
+                for x in np.arange(a[0], b[0], (.15 if b[0] > a[0] else -.15)):
+                    if rng.random() < .72 or noise(A(x, d, a[1])[None], 1.1)[0] < -.35:
+                        continue
+                    L = min(1.3, rng.gamma(1.2, .22)) + .04
+                    t_ = np.linspace(0, 1, 5)
+                    o = A(x + rng.normal(0, .03), yy + .14, a[1]) - n_ * .75
+                    K.sweep('rust', o + n_ * ((.75 + L) * t_)[:, None] - UP * ((.06 + .5 * L * rng.uniform(.1, .8)) * t_ ** 2.2)[:, None] + A(1, 0, 0) * (rng.normal(0, .16) * t_ ** 2)[:, None], [(-.055, 0), (.055, 0), (.045, .024), (-.05, .028)], caps=True)
+        # cables and pipes that hang where they have come away
+        for _ in range(7):
+            ang = rng.uniform(0, 2 * math.pi)
+            o = A(np.clip(4.2 * math.cos(ang), x0 - .05, x1 + .05), yy, np.clip((z0 + z1) / 2 + 5.4 * math.sin(ang), z0 - .05, z1 + .05))
+            t_ = np.linspace(0, 1, 10)
+            if rng.random() < .4:       # slung across a corner
+                e = o + A(-o[0] * rng.uniform(.3, .9), -rng.uniform(0, .6), ((z0 + z1) / 2 - o[2]) * rng.uniform(.3, 1.2))
+                q = o + (e - o) * t_[:, None] - UP * (4 * rng.uniform(.4, 1.2) * t_ * (1 - t_))[:, None]
+            else:
+                q = o + A(rng.normal(0, .2), -rng.uniform(.8, 3.2), rng.normal(0, .2)) * t_[:, None] + np.stack([np.sin(t_ * 5 + ang), 0 * t_, np.cos(t_ * 4 + ang)], 1) * (.09 * t_)[:, None]
+            K.tube('rust', q, rng.uniform(.010, .026), 4)
+            fringe(q, 1.6, .10, rmax=.018)
     for x in (x0 + .05, x1 - .05):
         for z in (z0 + .1, (z0 + z1) / 2, z1 - .1):
             for d0, d1 in ((AD, BOAT), (BD, AD), (CD, BD)):
@@ -294,12 +430,12 @@ def rusts(openings):
                 K.tube('rusticle', q + rng.normal(0, .006, q.shape), np.abs(.020 + .018 * noise(q, .7) + rng.normal(0, .005, len(q))).clip(.012), 4)
                 fringe(q, 6.5 if h > 1 else 4.5, .17, rmax=.024)
         # in streaks down her side
-        for _ in range(230):
+        for _ in range(170):
             z = 64 + 69 * rng.random() ** .7
             y = rng.uniform(mud(s * half(z, 9), z) + 1.2, float(BLACK(z)))
             c, n = skin(z, y, s, .02)
             if noise(c[None], 6)[0] > -.2:
-                curtain(c, n, min(3.6, rng.gamma(2, .55)))
+                curtain(c, n, min(2.4, rng.gamma(1.6, .42)))
         # round the hawse pipe and the anchor
         c, n = skin(S(11.2), 10.9, s, .25)
         fringe([c + A(0, .1, -.9), c + A(0, .9, 0), c + A(0, .1, .9)], 10, .8, n, p_long=.2)
@@ -400,6 +536,10 @@ def paint(mat, V, N):
         return np.tile(COL['life'], (n, 1)) * (1 + .3 * noise(V, 1))[:, None]
     if mat in ('bronze', 'telemotor'):
         return mix(np.tile(COL['bronze'], (n, 1)), COL['verd'], .4 + .6 * noise(V, .8))
+    if mat == 'hull':        # its colours are its texture's
+        return np.full((n, 3), .62) * (1 + .15 * noise(V, 9))[:, None]
+    if mat == 'glass':
+        return np.full((n, 3), .05)
     if mat == 'dark':
         return np.full((n, 3), .004)
     # rust: blotches, and streaks that run down
@@ -421,7 +561,7 @@ def main():
     samples = int(args[1]) if len(args) > 1 else 64
     op = keep_bow()
     K.group = 'bow'
-    plating(); decks(); foremast(); rusts(op); life()
+    op += plating(); decks(); foremast(); rusts(op); life()
     # bend it all, then lay the sea bed under it
     walks()
     for k, ps in K.parts.items():
@@ -430,17 +570,19 @@ def main():
     floor()
     # texture by where a point is and which way it faces, 1 = a metre
     for (g, m), ps in list(K.parts.items()):
-        if g == 'walk' or m in ('mud', 'dark'):
+        if g == 'walk' or m in ('mud', 'dark', 'hull', 'glass'):
             continue
         new = []
         for V, F, U in ps:
             T = np.vstack([F[:, :3], F[:, [0, 2, 3]]]) if F.shape[1] == 4 else F
-            fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
-            N = np.zeros_like(V)
-            for i in range(3):
-                np.add.at(N, T[:, i], np.abs(fn))
-            ax = N.argmax(1)
-            uv = np.where((ax == 0)[:, None], V[:, [2, 1]], np.where((ax == 1)[:, None], V[:, [0, 2]], V[:, [0, 1]]))
+            fn = np.abs(np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])).sum(0)
+            ax = 1 if m == 'silt' else int(fn.argmax())      # one way for a whole piece: a change midway smears
+            uv = V[:, [[2, 1], [0, 2], [0, 1]][ax]] + .25 * V[:, [ax]]
+            c0 = V - V.mean(0)
+            sv, Vt = np.linalg.svd(c0, full_matrices=False)[1:] if len(V) > 11 else ((1, 1, 1), None)
+            if m == 'rust' and Vt is not None and sv[0] > 3 * sv[1] and sv[1] < 2.2 * sv[2]:     # a pole: round it and along it
+                p_, q_ = c0 @ Vt[1], c0 @ Vt[2]
+                uv = np.stack([c0 @ Vt[0], np.abs(np.arctan2(q_, p_)) * np.hypot(p_, q_).mean()], 1)
             new.append((V, F, uv))
         K.parts[(g, m)] = new
     walk = {k: K.parts.pop(k) for k in list(K.parts) if k[0] == 'walk'}

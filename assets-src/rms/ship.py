@@ -461,19 +461,25 @@ def boat_kit(Lb=9.14, B=2.77, D=1.22, cutter=False):
     P = np.array(rows)
     for s in (1, -1):
         Q = P * A(s, 1, 1)
-        k.sheet('boat', Q[:, :m - 1], flip=s < 0)
-        k.sheet('teak', Q[:, m - 2:] * A(1.012, 1, 1), flip=s < 0)
-        for i in (2, 3, 4):     # the lands of the clinker planking
-            k.tube('boat', Q[:, i] * A(1.004, 1, 1), .012, 3)
-        # the grab lines, looped along the side
-        for j in range(8):
-            q = np.linspace(j / 8, (j + 1) / 8, 7) * 2 - 1
-            q = q * .86
-            sag = np.sin(np.linspace(0, math.pi, 7)) * .20
-            top = np.stack([np.interp(q, zz, Q[:, -2, c_]) for c_ in range(3)], 1)
-            low = np.stack([np.interp(q, zz, Q[:, -3, c_]) for c_ in range(3)], 1)
-            f_ = (sag / np.maximum(top[:, 1] - low[:, 1], .05))[:, None]
-            k.tube('rope', top + (low - top) * np.clip(f_, 0, 1) + A(s * .02, 0, 0), .009, 3)
+        for i in range(m - 2):       # clinker: each plank's foot stands out over the one below
+            a_, b_ = Q[:, i].copy(), Q[:, i + 1]
+            if i:
+                a_ = a_ * A(1 + .04 / B, 1, 1) - A(0, .012, 0)
+            k.sheet('boat', np.stack([a_, b_], 1), flip=s > 0)
+            if i:
+                k.sheet('boat', np.stack([Q[:, i], a_], 1), flip=s < 0)
+        k.sheet('teak', Q[:, m - 2:] * A(1.012, 1, 1), flip=s > 0)
+        # the grab line, stopped along the side and hanging in loops
+        loops = 9
+        for j in range(loops):
+            q = (np.linspace(j, j + 1, 9) / loops * 2 - 1) * .86
+            hang = .05 + .24 * np.sin(np.linspace(0, math.pi, 9))
+            pts = []
+            for q_, h_ in zip(q, hang):
+                sec = np.array([[np.interp(q_, zz, Q[:, i, c_]) for c_ in range(3)] for i in range(m)])
+                yy = np.interp(q_, zz, Q[:, m - 2, 1]) - h_
+                pts.append((np.interp(yy, sec[:, 1], sec[:, 0]) + s * .035, yy, q_ * Lb / 2))
+            k.tube('rope', pts, .011, 3)
     # the canvas cover, ridged along its middle
     c = np.array([[(x * P[i, -1, 0] * 1.01, P[i, -1, 1] + .02 + .24 * (1 - abs(x)) * (1 - zz[i] ** 2), P[i, -1, 2]) for x in (-1, -.5, 0, .5, 1)] for i in range(n)])
     k.sheet('canvas', c)
@@ -1020,9 +1026,7 @@ def ends():
         cowl(s * 4.4, y(S(37)), S(37), 1.4, .42, 0)
         # side anchors in their hawse pipes
         zc = S(11.2); yc = 10.9
-        c, n = skin(zc, yc, s, .02)
-        K.lathe('black', [(.8, 0), (.95, .1), (.7, .16)], c, 12)
-        anchor(c + n * .25 - UP * .9, n, 1.0)
+        hawse_anchor(*skin(zc, yc, s, .02))
     hatch(S(30), S(26.5), 3.6, B)
     # the forward well: hatches 2 and 3, cranes
     yc = lambda z: float(C(z))
@@ -1081,6 +1085,31 @@ def anchor(c, n, k, flat=False):
     K.obox('black', c, (.75 * k, .24 * k, .26 * k), (u, up, np.cross(u, up)))
     for s in (1, -1):
         K.tube('black', [c + u * s * .62 * k, c + u * s * .78 * k + n2 * .22 * k + up * .5 * k, c + u * s * .74 * k + n2 * .34 * k + up * 1.05 * k], np.array([.22, .2, .05]) * k, 6, cap=True)
+
+
+def hawse_anchor(c, n, m='black'):
+    """A side anchor hauled home: its shank up the hawse pipe, its crown and flukes flat to the plating."""
+    n = unit(A(*n)); u = unit(np.cross(UP, n)); v = np.cross(n, u)
+    t = np.linspace(0, 2 * math.pi, 20, endpoint=False)
+    ring = np.cos(t)[:, None] * u + np.sin(t)[:, None] * v
+    K.tube(m, c + n * .04 + ring * .80, .16, 6, closed=True)
+    P = np.vstack([c + n * .03, c + n * .03 + ring * .74])
+    f = np.dot(np.cross(P[2] - P[0], P[3] - P[0]), n) < 0
+    K.add('dark', P, [[0, 1 + i, 1 + (i + 1) % 20] for i in range(20)], None, flip=f)
+    K.tube(m, [c + n * .02 + v * .25, c + n * .22 - v * .30, c + n * .34 - v * .80], [.15, .17, .20], 8)
+    o = c + n * .34 - v * .86
+    K.tube(m, [o + u * x for x in (-1.0, -.85, -.35, 0, .35, .85, 1.0)], [.10, .21, .27, .30, .27, .21, .10], 10, cap=True)
+    for s in (1, -1):       # the flukes: broad palms coming to a bill
+        E = [(.30, -.10), (.95, -.10), (.97, .40), (.74, 1.15), (.64, 1.35), (.52, 1.10), (.34, .45)]
+        F_ = np.array([o + u * s * x + v * y + n * (.16 - .10 * max(0, y)) for x, y in E])
+        B_ = F_ - n * .26
+        mid = np.vstack([F_.mean(0) + n * .07, F_])
+        k = len(E)
+        g = np.dot(np.cross(mid[2] - mid[0], mid[3] - mid[0]), n) < 0
+        K.add(m, mid, [[0, 1 + i, 1 + (i + 1) % k] for i in range(k)], None, flip=g)
+        for i in range(k):
+            j = (i + 1) % k
+            K.add(m, [F_[i], F_[j], B_[j], B_[i]], [[0, 1, 2, 3]], None, flip=not g)
 
 
 def rig():
@@ -1280,6 +1309,21 @@ def split(kit, cuts):
     kit.parts = out
 
 
+def around(co, no, c, r=.45):
+    """Each point's colour, evened out with those near it that face the same way."""
+    from mathutils.kdtree import KDTree
+    t = KDTree(len(co))
+    for i, p in enumerate(co):
+        t.insert(p, i)
+    t.balance()
+    out = np.empty_like(c)
+    for i, p in enumerate(co):
+        j = np.array([q[1] for q in t.find_range(p, r)])
+        j = j[no[j] @ no[i] > .4] if (no[j] @ no[i] > .4).any() else j
+        out[i] = np.median(c[j], 0)
+    return out
+
+
 def main():
     args = sys.argv[sys.argv.index('--') + 1:]
     out = args[0]
@@ -1315,6 +1359,14 @@ def main():
     print('lamp light, 96%%: %.3f' % k)
     for ob in objs:
         c = smooth_colors(ob, fill_buried(ob, lampcol[ob.name], 0, hid[ob.name]), 1) / k
+        if ob.name.split('.')[1] in ('boat', 'canvas'):     # the side that looks at the lit deck and houses is lit from them
+            co = np.zeros(len(ob.data.vertices) * 3); ob.data.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+            no = np.array([v.normal[:] for v in ob.data.vertices])
+            c, shade = around(co, no, c), around(co, no, ao[ob.name])
+            under = np.where(hid[ob.name], .62, 1.0)      # the top of a plank, under the lap of the next
+            ao[ob.name] = shade * (under if shade.ndim == 1 else under[:, None]); hid[ob.name][:] = False
+            inb = np.clip(-no[:, 0] * np.sign(co[:, 0]) * .8 - no[:, 2] * .15 + .25, 0, 1) * (np.abs(co[:, 0]) < 12.35)
+            c = (c * 1.2 + (inb * .17 + .012)[:, None] * A(1, .80, .56)) * under[:, None]
         c = np.sqrt(np.clip((c / (1 + .35 * c)).clip(0) ** .78, 0, 1))      # lifted a little: the eye on deck is used to the dark
         a = smooth_colors(ob, fill_buried(ob, ao[ob.name], .16, hid[ob.name]), 1).mean(1)
         set_colors(ob, np.column_stack([c, np.clip(a, 0, 1)]))
