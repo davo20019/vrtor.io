@@ -6,6 +6,9 @@ import taj from './taj.js';
 import mpc from './mpc.js';
 import apo from './apo.js';
 import spc from './spc.js';
+import moon from './moon.js';
+import hole from './hole.js';
+import sol from './sol.js';
 import fly from './fly.js';
 import jump from './jump.js';
 import orca from './orca.js';
@@ -25,5 +28,5 @@ import aif from './aif.js';
 import snd from './snd.js';
 
 export const PAGES = Object.fromEntries(
-  [giza, wall, taj, mpc, apo, spc, fly, jump, orca, bdy, hrt, cel, mona, sacre, starry, cena, david, scream, wave, cyb, rds, aif, snd].map((p) => [p.code, p]),
+  [giza, wall, taj, mpc, apo, moon, hole, sol, spc, fly, jump, orca, bdy, hrt, cel, mona, sacre, starry, cena, david, scream, wave, cyb, rds, aif, snd].map((p) => [p.code, p]),
 );
