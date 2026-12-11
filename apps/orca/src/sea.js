@@ -160,14 +160,21 @@ void main() {
 
 const UNIFORMS = ['world', 'viewProjection', 'eye', 'time'];
 
-/** Who's in the pod: the shape, its size, and how it swims round you (metres; radians a second). */
+/** The loop the one you're told about swims, all of it in front of you: its radius. */
+const LOOP = 4.5;
+
+/**
+ * Who's in the pod: the shape, its size, and how it swims. `r`: its circle round you; `near`: how close it passes when
+ * it's the one you're told about (else it makes way, up or down by `duck`); `y` and `rise`: its height over the floor you
+ * float at, and how much it goes up and down; `speed` in metres a second; `at`: where on the circle it starts.
+ */
 const POD = [
-  { id: 'male', model: 'male', scale: 1, r: 6.4, near: 3.5, y: 1.35, rise: 0.8, speed: 1.55, at: 0.25 },
-  { id: 'mother', model: 'female', scale: 0.86, r: 9.0, near: 4.3, y: 2.3, rise: 1.1, speed: 1.45, at: 2.6 },
-  { id: 'calf', model: 'female', scale: 0.40, tint: [1.0, 0.95, 0.86], with: 'mother', side: -1.45, up: 0.5, back: -0.9 },
-  { id: 'sister', model: 'female', scale: 0.80, r: 11.5, near: 4, y: 0.2, rise: 1.3, speed: 1.6, at: 4.4 },
-  { id: 'brother', model: 'male', scale: 0.90, r: 16, near: 5, y: 2.2, rise: 1.6, speed: 1.6, at: 1.5 },
-  { id: 'aunt', model: 'female', scale: 0.86, r: 17, near: 5, y: 0.6, rise: 1.5, speed: 1.5, at: 2.15 },
+  { id: 'male', model: 'male', scale: 1, r: 6.4, near: 3.1, y: 1.35, rise: 0.8, duck: -1.4, speed: 1.55, at: 0.25 },
+  { id: 'mother', model: 'female', scale: 0.86, r: 9.0, near: 4.5, y: 2.3, rise: 1.1, duck: 1.7, speed: 1.45, at: 2.6 },
+  { id: 'calf', model: 'female', scale: 0.40, tint: [1.0, 0.95, 0.86], with: 'mother', side: 1.45, up: 0.5, back: -0.9 },
+  { id: 'sister', model: 'female', scale: 0.80, r: 12.5, near: 4, y: -0.6, rise: 1.2, duck: -1.4, speed: 1.6, at: 4.4 },
+  { id: 'brother', model: 'male', scale: 0.90, r: 16.5, near: 5, y: 2.2, rise: 1.6, duck: 0.6, speed: 1.6, at: 1.5 },
+  { id: 'aunt', model: 'female', scale: 0.86, r: 18, near: 5, y: 0.6, rise: 1.5, duck: -0.6, speed: 1.5, at: 2.15 },
 ];
 
 export async function buildSea(scene, { onProgress } = {}) {
@@ -400,7 +407,7 @@ void main() {
     mesh.isPickable = false;
     // The stroke carries it past its own box.
     mesh.alwaysSelectAsActiveMesh = data.r === undefined || data.r < 10;
-    const a = { ...data, node, frame, mesh, meshes: [mesh], angle: data.at ?? 0, close: 0, closeGoal: 0, away: 0, awayGoal: 0, phase: (data.at ?? 1) * 2, beat: 1, bend: 0, head: new Vector3() };
+    const a = { ...data, node, frame, mesh, meshes: [mesh], angle: data.at ?? 0, r_: 0, cx: 0, cz: 0, close: 0, closeGoal: 0, away: 0, awayGoal: 0, phase: (data.at ?? 1) * 2, beat: 1, bend: 0, head: new Vector3() };
     mesh.metadata = { animal: a };
     return a;
   });
@@ -461,9 +468,16 @@ void main() {
   let time = 0;
   const p0 = new Vector3(), p1 = new Vector3();
   const where = (a, angle, out) => {
-    const r = a.r + (a.near - a.r) * a.close + 2.6 * a.away;
-    const y = a.y + (1.45 - a.y) * a.close - 1.2 * a.away * (a.id === 'male' ? 1 : -1) + a.rise * (1 - 0.8 * a.close) * Math.sin(angle * 2 + a.at * 3);
-    return out.set(r * Math.cos(angle), y, r * Math.sin(angle));
+    const y = a.y + (1.35 - a.y) * a.close + a.duck * a.away + a.rise * (1 - 0.8 * a.close) * Math.sin(angle * 2 + a.at * 3);
+    return out.set(a.cx + a.r_ * Math.cos(angle), y, a.cz + a.r_ * Math.sin(angle));
+  };
+  /** Its circle now: round you, or the loop in front of you. */
+  const front = new Vector3(0, 0, 1), frontNow = new Vector3(0, 0, 1);
+  const settle = (a) => {
+    a.r_ = a.r + (LOOP - a.r) * a.close + 2.6 * a.away;
+    const off = (a.near + LOOP) * a.close;
+    a.cx = frontNow.x * off;
+    a.cz = frontNow.z * off;
   };
   const ease = (from, to, dt, secs) => from + (to - from) * (1 - Math.exp(-dt / secs));
 
@@ -482,15 +496,14 @@ void main() {
     return k;
   };
 
-  function pose(a, at, ahead, dt) {
+  function pose(a, at, ahead, dt, r) {
     const dx = ahead.x - at.x, dy = ahead.y - at.y, dz = ahead.z - at.z;
     a.node.position.copyFrom(at);
     a.node.rotation.y = Math.atan2(dx, dz);
     a.node.rotation.x = -Math.atan2(dy, Math.hypot(dx, dz));
-    const r = Math.hypot(at.x, at.z);
     // They all go round the same way: lean and curve into it.
     a.node.rotation.z = 0.16;
-    a.bend = Math.min(0.15, (0.62 * a.scale) / r);
+    a.bend = Math.min(0.15, (0.75 * a.scale) / r);
     a.phase += dt * (1.5 + 1.15 * a.pace / Math.sqrt(a.scale)) * (a.id === 'calf' ? 1.15 : 1);
     a.beat = 0.62 + 0.26 * Math.sin(time * 0.23 + (a.at ?? 1) * 5);
   }
@@ -499,31 +512,37 @@ void main() {
     if (!root.isEnabled()) return;
     const dt = Math.min(0.1, scene.getEngine().getDeltaTime() / 1000);
     time += dt;
+    for (const k of ['x', 'z']) frontNow[k] = ease(frontNow[k], front[k], dt, 3);
     for (const a of pod) {
       if (a.with) continue;
       a.close = ease(a.close, a.closeGoal, dt, 2.2);
       a.away = ease(a.away, a.awayGoal, dt, 2.2);
-      const r = a.r + (a.near - a.r) * a.close + 2.6 * a.away;
-      a.pace = ease(a.pace ?? a.speed, a.speed * (1 - 0.35 * a.close) * giveWay(a), dt, 0.8);
-      a.turn = (a.pace / r) * dt;
+      settle(a);
+      a.pace = ease(a.pace ?? a.speed, a.speed * (1 - 0.28 * a.close) * giveWay(a), dt, 0.8);
+      a.turn = (a.pace / a.r_) * dt;
       a.angle += a.turn;
       where(a, a.angle, p0);
       where(a, a.angle + 0.06, p1);
-      pose(a, p0, p1, dt);
+      pose(a, p0, p1, dt, a.r_);
     }
     for (const a of pod) {
       if (!a.with) continue;
-      // Beside its mother, just behind her fin, on the side toward you.
+      // Beside its mother, just behind her fin, on the side toward you: inside her circle round you, outside her loop
+      // before you. It changes sides over her back.
       const m = byId[a.with];
-      const r = m.r + (m.near - m.r) * m.close + 2.6 * m.away;
+      const r = m.r_;
       const angle = m.angle + a.back / r;
       const bob = 0.12 * Math.sin(time * 0.9);
       where(m, angle, p0); where(m, angle + 0.06, p1);
-      const k = (r + a.side) / r;
-      for (const p of [p0, p1]) { p.x *= k; p.z *= k; p.y += a.up + bob; }
+      const k = (r + a.side * (2 * m.close - 1)) / r;
+      for (const p of [p0, p1]) {
+        p.x = m.cx + (p.x - m.cx) * k;
+        p.z = m.cz + (p.z - m.cz) * k;
+        p.y += a.up + bob + 1.1 * Math.sin(Math.PI * m.close);
+      }
       a.pace = m.pace;
       a.turn = m.turn;
-      pose(a, p0, p1, dt);
+      pose(a, p0, p1, dt, r);
     }
     if (see !== seeGoal) {
       see = seeGoal > see ? Math.min(seeGoal, see + dt / 1.2) : Math.max(seeGoal, see - dt / 1.2);
@@ -589,11 +608,31 @@ void main() {
         a.awayGoal = id && a.id !== id ? 1 : 0;
       }
     },
-    /** Puts one of them at a bearing from you (radians; the headset's first view of it). */
-    bring(id, angle) {
-      byId[id].angle = angle;
-      byId[id].close = byId[id].closeGoal;
-      where(byId[id], angle, byId[id].node.position);
+    /** Which way is ahead of you: the loop of the one that's close is there. `now`: don't drift round to it. */
+    face(direction, now = false) {
+      const f = new Vector3(direction.x, 0, direction.z);
+      if (f.lengthSquared() < 1e-6) return;
+      f.normalize();
+      // Only for a real turn: a glance doesn't move them.
+      if (!now && Vector3.Dot(f, front) > 0.6) return;
+      front.copyFrom(f);
+      if (now) frontNow.copyFrom(f);
+    },
+    /** Puts the one that's close on its loop at once, just before it passes you. */
+    bring(id) {
+      const a = byId[id];
+      a.close = 1;
+      a.away = 0;
+      settle(a);
+      a.angle = Math.atan2(-front.z, -front.x) - 0.9;
+      where(a, a.angle, a.node.position);
+    },
+    /** From one of them, the way toward the side you see: to you, or out of its loop. */
+    side(id) {
+      const a = byId[id];
+      const p = a.node.position;
+      const k = a.close > 0.5 ? 1 : -1;
+      return Math.atan2(k * (p.z - a.cz), k * (p.x - a.cx));
     },
   };
 }

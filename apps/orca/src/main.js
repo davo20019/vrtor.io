@@ -86,6 +86,7 @@ function nextSkin() {
   if (!animals) return;
   if (place === 'sea') {
     sea.inside = !sea.inside;
+    if (inXr()) sea.face(rig.headForward());
     sea.focus(sea.inside ? 'male' : tour[index]?.who ?? 'male');
     refreshButtons();
     if (cardOpen) render();
@@ -200,17 +201,18 @@ function setPlace(to) {
     start_.lookAt = first.look;
   } else {
     start_.position.set(0, 0, 0);
-    facePod(Math.PI / 2);
+    facePod(new Vector3(0, 0, 1));
   }
   camera.lowerRadiusLimit = to === 'sea' ? 2.6 : 0.6;
   camera.upperBetaLimit = to === 'sea' ? 2.0 : 1.62;
   refreshButtons();
 }
 
-/** Brings the male round to a bearing, so that he's what you see. */
-function facePod(angle) {
-  sea.bring('male', angle);
-  start_.lookAt = sea.byId.male.node.position.clone();
+/** Puts the male before you, about to pass, so that he's what you see. `ahead`: the way you face. */
+function facePod(ahead) {
+  sea.face(ahead, true);
+  sea.bring('male');
+  start_.lookAt = new Vector3(ahead.x * 6, 1.4, ahead.z * 6);
 }
 
 /** Changes place behind a dip to dark, and puts you in it; `stop`: where (or where a visit starts). */
@@ -220,7 +222,7 @@ async function travel(to, stop = null) {
     const at = eye ? new Vector3(eye.eye.x, 0, eye.eye.z) : new Vector3(0, 0, 0);
     const look = new Vector3();
     if (eye) look.copyFrom(eye.look);
-    else look.copyFrom(sea.byId.male.node.position);
+    else look.set(0, 1.4, 6);
     await rig.moveTo(at, look, () => setPlace(to));
     return;
   }
@@ -256,7 +258,10 @@ async function go(i, move = false) {
   animals.select(stop?.place === 'hall' ? stop : null);
   sea.sonar = stop?.action === 'sonar';
   sea.focus(stop?.who ?? 'male');
-  if (stop?.place === 'sea') sea.inside = stop.action === 'inside';
+  if (stop?.place === 'sea') {
+    sea.inside = stop.action === 'inside';
+    if (inXr() && place === 'sea') sea.face(rig.headForward());
+  }
   refreshButtons();
   if (stop && place !== stop.place) {
     await travel(stop.place, stop);
@@ -345,7 +350,7 @@ function aimSea(id = 'male') {
   const p = sea.byId[id].node.position;
   camera.target.copyFrom(p);
   // From the middle of their circle and a little behind, so he swims into the picture.
-  Object.assign(camera, { alpha: Math.atan2(-p.z, -p.x) + 0.45, beta: 1.66, radius: 7.6 * sea.byId[id].scale * (innerHeight > innerWidth ? 2 : 1) });
+  Object.assign(camera, { alpha: sea.side(id) + 0.45, beta: 1.66, radius: 7.6 * sea.byId[id].scale * (innerHeight > innerWidth ? 2 : 1) });
 }
 canvas.addEventListener('pointerdown', () => (flight = null));
 canvas.addEventListener('wheel', () => (flight = null), { passive: true });
@@ -511,7 +516,7 @@ async function start() {
 
 async function enterVr() {
   if (!rig || inXr()) return;
-  if (place === 'sea') facePod(Math.PI / 2);
+  if (place === 'sea') facePod(new Vector3(0, 0, 1));
   ui.vr.disabled = true;
   try {
     await rig.enter();
