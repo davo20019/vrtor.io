@@ -174,3 +174,10 @@ html.headset { scroll-behavior: auto; }
   .headset .categories button:first-child { grid-column: 1 / -1; }
   .headset .top { flex-wrap: wrap; }
 }
+.headset .standard.lobby { margin-left: auto; background: #3752e5; }
+@media (max-width: 510px) {
+  .top nav { gap: 12px; }
+  .top nav a { font-size: .9rem; }
+  .headset .standard { padding-inline: 12px; font-size: 1rem; }
+}
+@media (max-width: 365px) { .top nav a[href="#open"] { display: none; } }

@@ -33,3 +33,11 @@ test('every other place is on one of the pages, on buttons it fits', () => {
   assert.equal(found.size, ROOMS.length - 1);
   assert.ok(!found.has('Human body'), 'not the place you are in');
 });
+
+test('the headset lobby action exits VR before returning to the same set of portals', async () => {
+  const events = [];
+  location.assign = href => events.push(href);
+  const menu = placesCard({ exit: async () => events.push('exit') }, null);
+  await menu.actions.find(a => a.label === '3D lobby').onClick();
+  assert.deepEqual(events, ['exit', '/lobby/?from=bdy&vr=1']);
+});

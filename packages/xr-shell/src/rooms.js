@@ -76,6 +76,19 @@ async function leave(rig, href) {
 
 /** This page's place: vrtor.io/<code>/. */
 const here = () => location.pathname.split('/')[1];
+const lobby = () => '/lobby/?from=' + encodeURIComponent(here());
+
+// Keep the return route available even during loading and after leaving immersive mode.
+if (typeof document !== 'undefined' && new URLSearchParams(location.search).has('lobby')) {
+  const brand = document.querySelector('a.brand');
+  if (brand) {
+    brand.href = lobby();
+    brand.textContent = '← 3D lobby';
+    brand.style.minHeight = '48px';
+    brand.style.display = 'inline-flex';
+    brand.style.alignItems = 'center';
+  }
+}
 /** Places on one page of a group: five rows of two. */
 const PER_PAGE = 10;
 
@@ -92,7 +105,7 @@ export function placesCard(rig, at, go, onBack) {
       title: 'Where to next?',
       body: 'VR pauses briefly while the next place loads.',
       choices: Object.entries(GROUPS).map(([group, name]) => button(name, () => go({ group, page: 0 }))),
-      actions: [button('VRtor home', () => leave(rig, '/')), button('Back', onBack, true)],
+      actions: [button('3D lobby', () => leave(rig, lobby() + '&vr=1')), button('VRtor home', () => leave(rig, '/')), button('Back', onBack, true)],
     };
   }
   const list = others.filter((r) => r.group === at.group);
@@ -102,7 +115,7 @@ export function placesCard(rig, at, go, onBack) {
     kicker: 'All places',
     title: GROUPS[at.group],
     body: pages > 1 ? `Page ${at.page + 1} of ${pages}` : '',
-    choices: list.slice(start, start + PER_PAGE).map((r) => button(r.name, () => leave(rig, `/${r.code}/?vr=1`))),
+    choices: list.slice(start, start + PER_PAGE).map((r) => button(r.name, () => leave(rig, `/${r.code}/?vr=1${new URLSearchParams(location.search).has('lobby') ? '&lobby' : ''}`))),
     actions: [
       ...(pages > 1 ? [button('More', () => go({ ...at, page: (at.page + 1) % pages }))] : []),
       button('Back', () => go(null), true),

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>3D lobby · VRtor</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Unbounded:wght@500;700&display=swap">
+  <link rel="stylesheet" href="./lobby.css">
+</head>
+<body>
+  <canvas aria-label="3D portals"></canvas>
+  <header>
+    <a href="/">VRtor<span>.io</span></a>
+    <a href="/#subjects">All places</a>
+    <button id="enter" hidden>Enter VR</button>
+  </header>
+  <main>
+    <h1>Choose a portal</h1>
+    <div id="links"></div>
+    <nav aria-label="Browse portals">
+      <button id="prev" aria-label="Previous portals">←</button>
+      <output id="count"></output>
+      <button id="next" aria-label="Next portals">→</button>
+    </nav>
+    <p id="note" role="status">Opening the lobby…</p>
+  </main>
+  <script type="module" src="./lobby.js"></script>
+</body>
+</html>
