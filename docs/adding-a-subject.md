@@ -79,7 +79,10 @@ Unlisted subjects (like `geo`) skip this step and are reachable only by their ad
 ## 6. Check it
 
 - `npm run build -- xyz` (or `node scripts/each.js build xyz`) builds cleanly.
-- It works on a desktop browser and a phone.
+- It works on a desktop browser and a phone, where the router adds the page layer (see
+  [architecture.md](architecture.md)). Use the same class names as the other subjects (`.card`, `.bar`, `.hint`,
+  `.top`) and it fits itself round them: a `.hint` with "WASD" in it brings up the walking stick, and calling
+  `onPhoneTurn` brings up the tilt button.
 - In a headset if you have one: enter VR, move, read the cards, and note the frame rate. If you don't
   have one, say so in the pull request; someone who does can test it.
 

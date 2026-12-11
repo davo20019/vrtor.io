@@ -27,6 +27,9 @@
 /* How to move, in a line above the buttons */
 .flat-tip { position: fixed; z-index: 2; left: 50%; bottom: calc(var(--flat-bottom, 60px) + 14px); translate: -50% 8px; width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 9px 16px; text-align: center; text-wrap: balance; font-size: 15px; line-height: 1.35; color: var(--text, #f4f1ea); background: var(--panel, rgba(12,13,18,.9)); border: 1px solid rgba(255,255,255,.14); border-radius: 20px; opacity: 0; pointer-events: none; transition: opacity .3s, translate .3s; }
 .flat-tip.on { opacity: 1; translate: -50% 0; }
+.flat-reading .flat-tip { opacity: 0; }
+/* Above the hand pads, not between them. */
+body:has(.flat-sides:not([hidden])) .flat-tip { bottom: calc(var(--flat-bar, 60px) + 150px); }
 .flat-sticks .flat-tip { bottom: calc(var(--flat-bottom, 60px) + 142px); }
 
 /* The stick */
@@ -124,3 +127,13 @@
 .flat-at-aif .flat-tools { margin-left: 12px; vertical-align: middle; }
 /* Its buttons take two rows, which its card doesn't know */
 .flat-at-dino:not(.flat-phone) .card { bottom: calc(var(--flat-bar, 58px) + 14px); }
+
+/* All places, on a phone: two to a row. */
+@media (max-width: 560px) {
+  .flat-places header { gap: 12px; padding: 12px 14px 10px 16px; }
+  .flat-places h2, .flat-places header a { white-space: nowrap; }
+  .flat-places h2 { font-size: 20px; }
+  .flat-grid { grid-template-columns: 1fr 1fr; gap: 16px 12px; padding: 4px 14px 24px; }
+  .flat-grid strong { font-size: 15px; line-height: 1.25; }
+  .flat-grid span { font-size: 13px; line-height: 1.3; }
+}

@@ -41,6 +41,9 @@ sequenceDiagram
   and pictures that people, search engines and link previews can read, and a button to `/<code>/?enter`, which is
   the 3D. A headset's browser (by its User-Agent) and any address with a query of the app's own (`?vr=1`,
   `?lesson=...`) skip the page and get the 3D at once. `/sitemap.xml` is made from the same pages.
+- On that 3D page, phones and computers get one thing more: the **page layer** (`src/flat.js` adds
+  `public/flat/flat.js` and `flat.css` to the HTML on its way out). It is the low card, the walking stick, the
+  tilt-to-look button and "All places". A headset's browser gets the subject's own page, byte for byte.
 - Aliases (`/machu-picchu`, `/apollo11`, ...) redirect to the short code. Codes are three or four letters
   because typing with a VR controller is slow.
 - A subject with a `url` is hosted elsewhere and is reached by redirect; one with neither is "coming soon"
@@ -91,6 +94,7 @@ Everything a subject would otherwise copy from another:
 | `createCard`, `createMenuControls`, `faceViewer` | floating info cards and menus that work in and out of VR |
 | `createPresence`, `mountPresenceControls`, `presenceCard`, `orbitPose`, `xrPose` | visitors: avatars, names, spatial voice (see [visitors.md](visitors.md)) |
 | `ROOMS`, `continueInVr` | every place, for the headset menu's "All places" (`rooms.js`), and arriving from another one |
+| `createFlatWalk`, `onPhoneTurn`, `WALK_HINT` | without a headset: walking a subject that is otherwise only circled (`flatWalk.js`), and looking round by turning the phone. Both do nothing in a headset's browser |
 | `rig.comfort` | sitting, lying down or one hand (`comfort.js`): the tracking space is raised and tipped, so a place sees someone standing. A place with its own stick controls asks `rig.comfort.oneHand()` |
 | `headsetLogging`, `startHeadsetLog` | on localhost and the dev tunnel only, posts a headset's state, notes and errors to the dev machine |
 

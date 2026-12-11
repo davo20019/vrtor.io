@@ -333,6 +333,7 @@ function update() {
       opened = false;
       card.classList.remove('flat-open');
     }
+    body.classList.toggle('flat-reading', opened && shown(card) && body.classList.contains('flat-phone'));
     if (shown(card) && body.classList.contains('flat-phone') && innerHeight > innerWidth) top = innerHeight - card.getBoundingClientRect().top;
     root.style.setProperty('--flat-bottom', `${Math.max(0, Math.round(top))}px`);
     if (touch) {

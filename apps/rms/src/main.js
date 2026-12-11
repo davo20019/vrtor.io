@@ -40,7 +40,16 @@ if (walker.inputs.attached.touch) {
 let active = orbit;
 scene.activeCamera = orbit;
 orbit.attachControl(canvas, true);
-onPhoneTurn((yaw, pitch) => { if (!inXr() && active === walker) { walker.rotation.y += yaw; walker.rotation.x = Math.max(-1.5, Math.min(1.5, walker.rotation.x - pitch)); } });
+onPhoneTurn((yaw, pitch) => {
+  if (inXr()) return;
+  if (active === walker) {
+    walker.rotation.y += yaw;
+    walker.rotation.x = Math.max(-1.5, Math.min(1.5, walker.rotation.x - pitch));
+  } else {
+    orbit.alpha += yaw; // turning the phone carries you round the ship
+    orbit.beta += pitch;
+  }
+});
 
 function use(cam) {
   if (active === cam) return;
