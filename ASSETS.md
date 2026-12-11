@@ -29,6 +29,9 @@ overview.
 | Around the Moon | [apps/moon/public/CREDITS.md](apps/moon/public/CREDITS.md) |
 | Black hole | [apps/hole/public/CREDITS.md](apps/hole/public/CREDITS.md) |
 | The Solar System | [apps/sol/public/CREDITS.md](apps/sol/public/CREDITS.md) |
+| The universe | [apps/uni/public/CREDITS.md](apps/uni/public/CREDITS.md) |
+| Deep sea | [apps/deep/public/CREDITS.md](apps/deep/public/CREDITS.md) |
+| Total eclipse | [apps/ecl/public/CREDITS.md](apps/ecl/public/CREDITS.md) |
 | Parachute | `apps/jump/index.html`, `apps/jump/public/models/ec135.json` |
 | Cybertruck | `apps/cyb/public/models/cybertruck.json`, `apps/cyb/public/bigsur/bigsur.json` |
 
@@ -50,9 +53,11 @@ alongside).
 The Terracotta Army's armoured body (th1ng) and face (pixelmitherer), both scans from Sketchfab; HHMI Janelia's OpenOrganelle scan of a macrophage (the cell); BodyParts3D (human body, heart, the head in the Sound Lab); the Rodero et al. average-heart CT; the real heart (Human Organ Atlas, donor LADAF-2021-17, doi:10.15151/ESRF-DC-1634390196); Ministerio de Cultura Perú's
 Machu Picchu model; the Taj Mahal model by Dinendra Neyo; "EC135" by NG; the Cafe-Misti and
 Keynote hall venues; Solar System Scope's Saturn, Venus, Neptune and cloud maps; Sentinel-2 cloudless 2016 imagery by EOX.
+MBARI's scans of the Octopus Garden, a whale fall and its robot (deep sea); the Colossi of Memnon scan by INSIGHT (total eclipse); DESI Data Release 1, Cosmicflows-4, the
+Hunt and Reffert star clusters and galaxy photographs by ESO and ESA/Hubble (the universe).
 
 **CC BY-SA 4.0**: attribution, and adaptations must use the same licence.
-Michelangelo's David (Scan the World); some of the Sistine Chapel's photographs (SZ Romtour and others); The University of Pisa orca and dolphin scans and the orca card image; Z-Anatomy and Wikipedia text
+The HYG star catalogue (the universe); Michelangelo's David (Scan the World); some of the Sistine Chapel's photographs (SZ Romtour and others); The University of Pisa orca and dolphin scans and the orca card image; Z-Anatomy and Wikipedia text
 in the human body.
 
 **CC BY 3.0**: the photograph of the gables over the Great Pyramid's entrance, by Olaf Tausch.

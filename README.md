@@ -24,6 +24,9 @@ visitors can see and talk to each other ([Visitors](docs/visitors.md)).
 | [`fly`](https://vrtor.io/fly) | Wright Flyer | The 1903 Flyer at Kill Devil Hills, from the Smithsonian's scan |
 | [`rms`](https://vrtor.io/rms) | Titanic | The ship at real size on the night she sank, her Grand Staircase, and the wreck |
 | [`iss`](https://vrtor.io/iss) | Spacewalk | Outside the International Space Station at real size, hand over hand, above the real Earth ([notes](assets-src/iss/spec.md)) |
+| [`uni`](https://vrtor.io/uni) | The universe | From the nearest stars to the first light, through 1.76 million galaxies and quasars where DESI measured them ([notes](assets-src/uni/spec.md)) |
+| [`deep`](https://vrtor.io/deep) | Deep sea | Down through the Pacific to a whale's skeleton, a black smoker and the Octopus Garden, from MBARI's seafloor scans ([notes](assets-src/deep/spec.md)) |
+| [`ecl`](https://vrtor.io/ecl) | Total eclipse | The total solar eclipse of 2 August 2027 from the Colossi of Memnon at Luxor, second by second ([notes](assets-src/ecl/spec.md)) |
 | [`moon`](https://vrtor.io/moon) | Around the Moon | Artemis II's real path round the far side, beside Orion, from JPL's trajectory |
 | [`hole`](https://vrtor.io/hole) | Black hole | Light bent by Einstein's equations at every pixel, all the way in |
 | [`sol`](https://vrtor.io/sol) | The Solar System | The planets where they are today, held in your hands, at true size and true distance |
