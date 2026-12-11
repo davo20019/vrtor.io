@@ -183,9 +183,11 @@ export function createFloor(scene) {
   mesh.isPickable = true;
   return {
     mesh,
-    lay(height) {
+    /** Over the ground round x, z. */
+    lay(height, x = 0, z = 0) {
       const p = mesh.getVerticesData('position');
-      for (let i = 0; i < side * side; i++) p[i * 3 + 1] = height(p[i * 3], p[i * 3 + 2]);
+      mesh.position.set(x, 0, z);
+      for (let i = 0; i < side * side; i++) p[i * 3 + 1] = height(x + p[i * 3], z + p[i * 3 + 2]);
       mesh.updateVerticesData('position', p);
       mesh.refreshBoundingInfo();
     },

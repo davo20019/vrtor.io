@@ -59,8 +59,8 @@ export function createDust(scene) {
   data.applyToMesh(mesh, true);
   const mat = new ShaderMaterial('dust', scene, { vertex: 'dust', fragment: 'dust' }, {
     attributes: ['position', 'normal', 'color', 'uv'],
-    uniforms: ['view', 'viewProjection', 'now', 'sunDir', 'exposure', 'cameraPosition', 'shadowMatrix', 'shadowSize', 'shadowOn'],
-    samplers: ['shadowMap'],
+    uniforms: ['view', 'viewProjection', 'now', 'sunDir', 'exposure', 'cameraPosition', 'shadowMatrix', 'shadowSize', 'shadowOn', 'roverMatrix', 'roverOn'],
+    samplers: ['shadowMap', 'roverMap'],
     needAlphaBlending: true,
   });
   mat.backFaceCulling = false;
@@ -88,6 +88,23 @@ export function createDust(scene) {
           from[o * 3] = x + Math.cos(a) * 0.04; from[o * 3 + 1] = y; from[o * 3 + 2] = z + Math.sin(a) * 0.04;
           speed[o * 3] = vx; speed[o * 3 + 1] = up; speed[o * 3 + 2] = vz;
           life[o * 4] = clock; life[o * 4 + 1] = Math.max(0.12, last); life[o * 4 + 2] = size; life[o * 4 + 3] = 0.35 + 0.45 * Math.random();
+        }
+        next = (next + 1) % GRAINS;
+        until = Math.max(until, clock + last);
+      }
+      dirty = true;
+    },
+    /** Dust thrown off a wheel at x, y, z, at about `v` [x, y, z] (m/s). */
+    spray(x, y, z, v, count = 4) {
+      for (let i = 0; i < count; i++) {
+        const k = 0.35 + 0.75 * Math.random(), vy = Math.max(0.15, v[1] * k + 0.3 * (Math.random() - 0.5));
+        const vx = v[0] * k + 0.35 * (Math.random() - 0.5), vz = v[2] * k + 0.35 * (Math.random() - 0.5), last = Math.min(3, (vy + Math.sqrt(vy * vy + 2 * G * 0.15)) / G);
+        const px = x + 0.18 * (Math.random() - 0.5), pz = z + 0.18 * (Math.random() - 0.5), size = 0.008 + 0.03 * Math.random() ** 2;
+        for (let c = 0; c < 4; c++) {
+          const o = next * 4 + c;
+          from[o * 3] = px; from[o * 3 + 1] = y; from[o * 3 + 2] = pz;
+          speed[o * 3] = vx; speed[o * 3 + 1] = vy; speed[o * 3 + 2] = vz;
+          life[o * 4] = clock; life[o * 4 + 1] = last; life[o * 4 + 2] = size; life[o * 4 + 3] = 0.3 + 0.4 * Math.random();
         }
         next = (next + 1) % GRAINS;
         until = Math.max(until, clock + last);

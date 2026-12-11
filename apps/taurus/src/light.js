@@ -5,6 +5,8 @@ import { TEXTURE_SPREAD } from '@vrtor/xr-shell';
 
 /** Capsules in the visitor's shadow. */
 export const LIMBS = 13;
+/** The Rover's shadow map, this many each way. */
+export const ROVER_MAP = 1024;
 /** Thrown rocks with a shadow. */
 export const STRAYS = 4;
 
@@ -43,14 +45,29 @@ uniform sampler2DShadow shadowMap;
 uniform mat4 shadowMatrix;
 uniform vec2 shadowSize;
 uniform float shadowOn;
+// The Rover's, which moves: a small map of its own.
+uniform sampler2DShadow roverMap;
+uniform mat4 roverMatrix;
+uniform float roverOn;
+const float ROVER = 0.5 / ${ROVER_MAP.toFixed(1)};
+float roverLit(vec3 p, float bias) {
+  if (roverOn < 0.5) return 1.0;
+  vec3 q = (roverMatrix * vec4(p, 1.0)).xyz * 0.5 + 0.5;
+  if (any(greaterThan(abs(q - 0.5), vec3(0.495)))) return 1.0;
+  float z = q.z - bias;
+  return 0.25 * (textureLod(roverMap, vec3(q.xy + vec2(-1.2, -0.4) * ROVER, z), 0.0) + textureLod(roverMap, vec3(q.xy + vec2(0.4, -1.2) * ROVER, z), 0.0)
+    + textureLod(roverMap, vec3(q.xy + vec2(1.2, 0.4) * ROVER, z), 0.0) + textureLod(roverMap, vec3(q.xy + vec2(-0.4, 1.2) * ROVER, z), 0.0));
+}
 // Smoothed over about two texels, so no edge is a stair.
 float sunlit(vec3 p, float bias) {
+  float own = roverLit(p, bias);
+  if (own == 0.0) return 0.0;
   vec3 q = (shadowMatrix * vec4(p, 1.0)).xyz * 0.5 + 0.5;
   vec2 t = 1.0 / shadowSize;
-  if (shadowOn < 0.5 || any(lessThan(q.xy, t * 2.0)) || any(greaterThan(q.xy, 1.0 - t * 2.0))) return 1.0;
+  if (shadowOn < 0.5 || any(lessThan(q.xy, t * 2.0)) || any(greaterThan(q.xy, 1.0 - t * 2.0))) return own;
   float z = q.z - bias;
   vec3 o = vec3(t * 0.5, 0.0);
-  return 0.25 * (textureLod(shadowMap, vec3(q.xy + vec2(-1.2, -0.4) * o.xy, z), 0.0) + textureLod(shadowMap, vec3(q.xy + vec2(0.4, -1.2) * o.xy, z), 0.0)
+  return own * 0.25 * (textureLod(shadowMap, vec3(q.xy + vec2(-1.2, -0.4) * o.xy, z), 0.0) + textureLod(shadowMap, vec3(q.xy + vec2(0.4, -1.2) * o.xy, z), 0.0)
     + textureLod(shadowMap, vec3(q.xy + vec2(1.2, 0.4) * o.xy, z), 0.0) + textureLod(shadowMap, vec3(q.xy + vec2(-0.4, 1.2) * o.xy, z), 0.0));
 }
 `;

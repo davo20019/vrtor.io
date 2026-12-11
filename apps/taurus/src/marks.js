@@ -8,6 +8,8 @@ import { Constants, RawTexture, RawTexture2DArray, Texture } from '@babylonjs/co
 export const CELLS = 256, SIDE = 0.4, SLOTS = 4;
 /** A picture is this wide and twice as long (m); a print's are for the Sun at this many turns round it. */
 export const TILE = 0.256, TURNS = 32;
+/** A bit of wheel track: half its length, and how far apart its treads are (m). */
+export const TRACK = 0.19, TREAD = 0.13;
 const W = 256, H = 512, ACROSS = 8;
 const HALF = (CELLS * SIDE) / 2;
 
@@ -31,16 +33,18 @@ export async function loadTreads(scene, url) {
   return t;
 }
 
+/** The list covers 102 m; past that it's used again, as a mark also says where it is. */
+const wrap = (i) => ((i % CELLS) + CELLS) % CELLS;
 /** The squares a mark touches: a box `hu` by `hv` either way of x, z, facing `a`. */
 function squares({ x, z, a, hu, hv }) {
   const s = Math.abs(Math.sin(a)), c = Math.abs(Math.cos(a)), h = SIDE / 2;
   const rx = hu * c + hv * s, rz = hu * s + hv * c, out = [];
   const at = (v) => Math.floor((v + HALF) / SIDE);
-  for (let j = Math.max(0, at(z - rz)); j <= Math.min(CELLS - 1, at(z + rz)); j++) {
-    for (let i = Math.max(0, at(x - rx)); i <= Math.min(CELLS - 1, at(x + rx)); i++) {
+  for (let j = at(z - rz); j <= at(z + rz); j++) {
+    for (let i = at(x - rx); i <= at(x + rx); i++) {
       const dx = (i + 0.5) * SIDE - HALF - x, dz = (j + 0.5) * SIDE - HALF - z;
       const u = dx * Math.cos(a) - dz * Math.sin(a), v = dx * Math.sin(a) + dz * Math.cos(a), reach = h * (s + c);
-      if (Math.abs(u) < hu + reach && Math.abs(v) < hv + reach) out.push(j * CELLS + i);
+      if (Math.abs(u) < hu + reach && Math.abs(v) < hv + reach) out.push(wrap(j) * CELLS + wrap(i));
     }
   }
   return out;
@@ -95,6 +99,12 @@ export function createMarks(scene, site) {
   return {
     texture,
     print(x, z, a, left) { yours.push(press(print(x, z, a, left))); },
+    /** A bit of wheel track, going the way `a`; `gone`: how far that wheel has come (m), so that one bit's tread runs on into the next. */
+    track(x, z, a, gone) {
+      yours.push(press({ x, z, a, w: 256 + (((gone / TREAD) % 1) + 1) % 1, hu: 0.13, hv: TRACK }));
+      // Those long since driven over again are nowhere to be seen.
+      if (yours.length > 24000) yours = yours.filter((m) => m.cells.some((c) => lists.get(c)?.includes(m)));
+    },
     dent(x, z, s) { yours.push(press({ x, z, a: sunAt, w: -s, hu: 0.1 * s, hv: 0.1 * s })); },
     /** Smooths out those you made. */
     clear() {

@@ -123,8 +123,8 @@ export async function createSuit(scene, base) {
   mesh.setVerticesData('rig', rig, false, 2);
   const material = new ShaderMaterial('suit', scene, { vertex: 'suit', fragment: 'suit' }, {
     attributes: ['position', 'normal', 'uv', 'color', 'rig'],
-    uniforms: ['viewProjection', 'framePos', 'frameTurn', 'size', 'sunDir', 'exposure', 'cameraPosition', 'shadowMatrix', 'shadowSize', 'shadowOn', 'limbA', 'limbB'],
-    samplers: ['shadowMap', 'cloth', 'relief'],
+    uniforms: ['viewProjection', 'framePos', 'frameTurn', 'size', 'sunDir', 'exposure', 'cameraPosition', 'shadowMatrix', 'shadowSize', 'shadowOn', 'roverMatrix', 'roverOn', 'limbA', 'limbB'],
+    samplers: ['shadowMap', 'roverMap', 'cloth', 'relief'],
   });
   material.backFaceCulling = false;
   for (const [k, file] of [['cloth', 'suit-color.webp'], ['relief', 'suit-normal.webp']]) {

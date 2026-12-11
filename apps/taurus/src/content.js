@@ -1,5 +1,5 @@
 // The stops. `place`: the stretch of ground (its folder of baked ground); `at`, `look`: metres east and north of its
-// middle; `up`: how high to look (degrees), when that isn't where the thing is.
+// middle; `from`: where Challenger is from there, for the Rover's dials; `up`: how high to look (degrees), when that isn't where the thing is.
 export const PLACES = {
   // Challenger's middle, 20.1909 N 30.7717 E. Evening walk of 11 December 1972, Houston time.
   lm: {
@@ -12,7 +12,7 @@ export const PLACES = {
   },
   // The central station of the experiments, 185 m west of Challenger.
   alsep: {
-    name: 'The experiments', date: '11 Dec 1972', far: '195 m', objects: [
+    from: [192, -36], name: 'The experiments', date: '11 Dec 1972', far: '195 m', objects: [
       { model: 'alsep-cs', x: 0, z: 0, yaw: 8, round: 0.6 },
       { model: 'alsep-rtg', x: 3.0, z: 1.5, yaw: 30, round: 0.4 },
       { model: 'alsep-leam', x: 6.5, z: -5.4, yaw: 5, round: 0.35 },
@@ -29,7 +29,7 @@ export const PLACES = {
     shadow: { x: 4, z: 0, half: 24 },
   },
   shorty: {
-    name: 'Shorty crater', date: '12 Dec 1972', far: '4 km', exposure: 2.8, objects: [
+    from: [4195, -740], name: 'Shorty crater', date: '12 Dec 1972', far: '4 km', exposure: 2.8, objects: [
       { model: 'rover', x: 0, z: 0, yaw: 285, round: 1.7 },
       { model: 'gnomon', x: -7.1, z: 5.75, yaw: 150 },
       { model: 'shortyrock', x: -12.3, z: 8.7, yaw: 20, rock: true, round: 2.4, lift: -0.3 },
@@ -37,7 +37,7 @@ export const PLACES = {
     shadow: { x: -4, z: 3, half: 22 },
   },
   st6: {
-    name: 'Station 6', date: '13 Dec 1972', far: '3 km', exposure: 2.6, objects: [
+    from: [-805, -3003], name: 'Station 6', date: '13 Dec 1972', far: '3 km', exposure: 2.6, objects: [
       { model: 'rover', x: 0, z: 0, yaw: 330, round: 1.7 },
       { model: 'tracy2', x: 11.3, z: 9.5, yaw: 29, rock: true, round: 4.2, lift: -0.2 },
       { model: 'tracy1', x: 17.5, z: 14, yaw: 7, rock: true, round: 3, lift: -0.2 },
@@ -74,7 +74,7 @@ export const STOPS = [
     place: 'lm', at: [-6.2, 12.6], look: [-9.0, 9.6], up: -9, name: 'The Rover',
     radio: ['fender', 'Gene Cernan, as he knocked the fender off'],
     title: 'A car for the Moon',
-    body: 'It came folded against Challenger\'s side. Electric, about 210 kg, wheels of woven wire. They drove it 36 km in three days, at up to 18 km/h.',
+    body: 'It came folded against Challenger\'s side. Electric, about 210 kg, wheels of woven wire. They drove it 36 km in three days, at up to 18 km/h. Now you can.', drive: true,
     fact: 'A hammer tore off part of a rear fender, so they taped four maps together and clamped them on to keep the dust off.',
   },
   {
@@ -113,9 +113,21 @@ export const STOPS = [
   },
 ];
 
+/** At the Rover's controls. */
+export const DRIVING = {
+  kicker: 'The Rover',
+  title: 'You have the controls',
+  body: 'You are in the commander\'s seat, on the left. It tops out at 13 km/h, takes its time to steer, and floats over bumps: it is heavy to turn, yet a sixth of its weight holds it down. Look back at your tracks.',
+  how: {
+    xr: 'Either stick drives and steers. Or squeeze the grip on the T between the seats, and push it on, back or sideways. B or Y brakes.',
+    flat: 'W or the up arrow goes, S brakes and backs up, A and D steer, Space brakes hard. Drag to look round.',
+    touch: 'The stick, or the arrows, drive and steer. Drag to look round.',
+  },
+};
+
 export const ABOUT = {
   title: 'About this place',
-  body: 'The hills, craters and positions are measured, from NASA\'s Lunar Reconnaissance Orbiter. The Sun and Earth stand where they stood. Anything on the ground smaller than about a metre is made up, to the sizes and numbers craters and stones really come in: so are the footprints, and the boulders\' exact shapes.',
+  body: 'The hills, craters and positions are measured, from NASA\'s Lunar Reconnaissance Orbiter. The Sun and Earth stand where they stood. Drive past 50 m and the ground is measured to 2 m, with no loose stones. Anything on the ground smaller than about a metre is made up, to the sizes and numbers craters and stones really come in: so are the footprints, and the boulders\' exact shapes.',
   fact: 'Challenger, the Rover and the experiments are our own models, from published sizes and the crew\'s photographs. The voices are NASA\'s recordings of the crew. The suit\'s sounds are ours: outside it, the Moon is silent.',
   source: 'Terrain and pictures: NASA/GSFC/Arizona State University. Hills far off: LOLA and Kaguya teams. Positions: Haase et al. 2019. Earth: NASA GIBS. NASA does not endorse this site.',
 };

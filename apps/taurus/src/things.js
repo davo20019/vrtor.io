@@ -1,7 +1,8 @@
 // What stands on the ground: Challenger, the Rover, the flag, the experiments, the boulders and the stones, lit by the
-// Sun alone and by what the ground throws back. Models are made by assets-src/taurus (lm.py, props.py).
+// Sun alone and by what the ground throws back. Models are made by assets-src/taurus (lm.py, rover.py, props.py).
 import { Constants, DynamicTexture, Effect, FreeCamera, Camera, Matrix, Mesh, Quaternion, RawTexture2DArray, RenderTargetTexture, ShaderMaterial, Texture, Vector3, VertexData, Color4 } from '@babylonjs/core';
 import './light.js';
+import { createLrv } from './lrv.js';
 import { createHard, createSwing } from './physics.js';
 
 const BASE = import.meta.env.BASE_URL;
@@ -20,6 +21,10 @@ varying vec3 vT;
 #endif
 #include<instancesDeclaration>
 uniform mat4 viewProjection;
+#ifdef PARTS
+attribute float part;
+uniform mat4 parts[PARTS];   // where each of the Rover's has got to
+#endif
 #ifdef CLOTH
 uniform vec2 sway;   // how far the hem swings about the rod, and the rod's end about the pole (m)
 #endif
@@ -32,12 +37,22 @@ varying vec2 vUv;
 varying float vS;
 void main() {
   #include<instancesVertex>
+  #ifdef PARTS
+  mat4 at = parts[int(part + 0.5)];
+  vec4 p = finalWorld * (at * vec4(position, 1.0));
+  vec3 turned = mat3(at) * normal;
+  #else
   vec4 p = finalWorld * vec4(position, 1.0);
-
+  vec3 turned = normal;
+  #endif
   vP = p.xyz;
-  vN = normalize(mat3(finalWorld) * normal);
+  vN = normalize(mat3(finalWorld) * turned);
   vS = length(finalWorld[0].xyz);
+  #ifdef PARTS
+  vO = position;
+  #else
   vO = position * vS + finalWorld[3].xyz * 1.7;
+  #endif
   vM = normal;
   vC = color;
   vUv = uv;
@@ -75,11 +90,15 @@ vec3 rough(vec3 p, vec3 w, out float tone) {
   return vec3(0.0, x.y, x.x) * w.x + vec3(y.x, 0.0, y.y) * w.y + vec3(z.x, z.y, 0.0) * w.z;
 }
 #endif
-#ifdef CLOTH
+#if defined(CLOTH) || defined(DASH)
 uniform sampler2D cloth;
+#endif
+#ifdef PARTS
+uniform mat4 world;
 #endif
 #ifndef ROCK
 #ifndef CLOTH
+#ifndef DASH
 uniform sampler2D foil;
 uniform highp sampler2DArray skins;
 varying vec3 vT;
@@ -90,7 +109,13 @@ vec3 crumple(vec2 p, vec2 dx, vec2 dy, float size) {
   return vec3(s, max(0.0, t.b * 3.2768 - dot(s, s)));
 }
 vec3 foiled(vec3 n, out float rough) {
-  vec3 a = abs(n), dx = dFdx(vP), dy = dFdy(vP), q, across, up;
+  // (The Rover's goes with it.)
+  #ifdef PARTS
+  vec3 vP = vO, a = abs(vM);
+  #else
+  vec3 a = abs(n);
+  #endif
+  vec3 dx = dFdx(vP), dy = dFdy(vP), q, across, up;
   if (a.y > 0.7) {
     q = crumple(vP.xz, dx.xz, dy.xz, 0.83);
     vec3 f = crumple(vP.zx + 0.37, dx.zx, dy.zx, 0.29) * vec3(0.6, 0.6, 0.36);
@@ -103,6 +128,9 @@ vec3 foiled(vec3 n, out float rough) {
     q = crumple(p, x, y, 0.83) + crumple(p.yx + 0.37, x.yx, y.yx, 0.29).yxz * vec3(0.6, 0.6, 0.36);
     across = ew ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0); up = vec3(0.0, 1.0, 0.0);
   }
+  #ifdef PARTS
+  across = mat3(world) * across; up = mat3(world) * up;
+  #endif
   rough = q.z;
   return normalize(n - across * q.x - up * q.y);
 }
@@ -120,6 +148,7 @@ float spread(vec3 n) {
 }
 #endif
 #endif
+#endif
 // What a mirror would show: black sky, and the sunlit ground.
 vec3 around(vec3 r, float blur) {
   float down = smoothstep(0.16 + blur, -0.30 - blur, r.y);
@@ -134,6 +163,11 @@ void main() {
   vec3 col = texture2D(cloth, vUv).rgb;
   col *= col;
   float ao = 1.0, kind = 0.1;
+  #elif defined(DASH)
+  vec3 col = texture2D(cloth, vUv).rgb;
+  col *= col;
+  vec3 print_ = col;
+  float ao = 0.8, kind = 0.1;
   #else
   vec3 col = vC.rgb;
   float ao = vUv.x, kind = vC.a;
@@ -173,11 +207,12 @@ void main() {
     float g_ = acos(clamp(dot(v, sunDir), -1.0, 1.0));
     c = col * (max(ndl, 0.0) * lit * (0.62 + 0.55 * exp(-g_ * 1.1)) + bounce * 0.8);
   #else
-  #ifndef CLOTH
+  #if !defined(CLOTH) && !defined(DASH)
   if (kind > 0.95) {
     float f = 0.06 + 0.94 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
     c = col * 0.05 * (max(ndl, 0.0) * lit + bounce) + around(reflect(-v, n), 0.0) * f * ao;
-  } else if (kind > 0.4) {
+  }
+  else if (kind > 0.4) {
     bool foil_ = kind > 0.7;
     vec3 m;
     float r2 = spread(n);
@@ -213,10 +248,16 @@ void main() {
     return;
     #endif
     // Cloth is creased.
+    #ifndef DASH
     if (kind > 0.25) { float q; n = normalize(mix(n, foiled(n, q), 0.22)); ndl = dot(n, sunDir); }
+    #endif
     c = col * (max(ndl, 0.0) * lit + bounce);
     #endif
   }
+  #ifdef DASH
+  // Its markings were painted to glow.
+  c += print_ * 0.026;
+  #endif
   #endif
   gl_FragColor = vec4(show(c * GAIN), 1.0);
 }`;
@@ -224,11 +265,19 @@ void main() {
 Effect.ShadersStore.castVertexShader = `
 precision highp float;
 attribute vec3 position;
+#ifdef PARTS
+attribute float part;
+uniform mat4 parts[PARTS];
+#endif
 #include<instancesDeclaration>
 uniform mat4 viewProjection;
 void main() {
   #include<instancesVertex>
-  gl_Position = viewProjection * (finalWorld * vec4(position, 1.0));
+  vec4 p = vec4(position, 1.0);
+  #ifdef PARTS
+  p = parts[int(part + 0.5)] * p;
+  #endif
+  gl_Position = viewProjection * (finalWorld * p);
 }`;
 Effect.ShadersStore.castFragmentShader = `
 void main() { gl_FragColor = vec4(1.0); }`;
@@ -267,6 +316,8 @@ function read(buffer) {
   const indices = head.big ? new Uint32Array(buffer, o, head.i) : new Uint16Array(buffer, o, head.i);
   const data = new VertexData();
   Object.assign(data, { positions, normals, colors, uvs, indices, tangents });
+  // The Rover's sizes, and how many corners each of its parts has.
+  if (head.rover) data.rover = { ...head.rover, counts: head.parts };
   return data;
 }
 
@@ -347,17 +398,17 @@ function flagCloth() {
 }
 
 /** Everything standing at one stop. `ground`: loadGround's. */
-export async function loadThings(scene, ground, { objects, shadow: extent }) {
+export async function loadThings(scene, ground, { objects, shadow: extent, from = [0, 0] }) {
   const { site, height, stands, name } = ground;
   const materials = [], meshes = [], casters = [], solids = [], parts = [], balls = [];
   const rockTex = new Texture(`${BASE}rock.webp`, scene, { invertY: false });
   rockTex.anisotropicFilteringLevel = 8;
   function material(kind, defines, samplers = {}) {
     const m = new ShaderMaterial(`${name}-${kind}`, scene, { vertex: 'thing', fragment: 'thing' }, {
-      attributes: ['position', 'normal', 'color', 'uv', ...(defines.includes('SKIN') ? ['tangent'] : [])],
+      attributes: ['position', 'normal', 'color', 'uv', 'part', ...(defines.includes('SKIN') ? ['tangent'] : [])],
       needAlphaBlending: defines.includes('VEIL'),
-      uniforms: ['viewProjection', 'world', 'sunDir', 'exposure', 'cameraPosition', 'shadowMatrix', 'shadowSize', 'shadowOn', 'limbA', 'limbB', 'visitorOn', 'stray', 'sway'],
-      samplers: ['shadowMap', ...Object.keys(samplers)],
+      uniforms: ['viewProjection', 'world', 'sunDir', 'exposure', 'cameraPosition', 'shadowMatrix', 'shadowSize', 'shadowOn', 'limbA', 'limbB', 'visitorOn', 'stray', 'sway', 'parts', 'roverMatrix', 'roverOn'],
+      samplers: ['shadowMap', 'roverMap', ...Object.keys(samplers)],
       defines: defines.map((d) => `#define ${d}`),
     });
     for (const [k, t] of Object.entries(samplers)) m.setTexture(k, t);
@@ -371,7 +422,7 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
   const made = material('made', ['GAIN 0.62', 'SKIN'], { foil: foilTex, skins });
   const rock = material('rock', ['ROCK 1.6', 'GAIN 1.12', 'VISITOR_NEAR 0.2'], { rock: rockTex });
   const pebble = material('pebble', ['ROCK 1.5', 'GAIN 1.2', 'VISITOR_NEAR 0.2'], { rock: rockTex });
-  let clothMat = null, clothTex = null, flag = null;
+  let clothMat = null, clothTex = null, flag = null, lrv = null;
 
   function put(data, id, mat, { x = 0, z = 0, y = null, yaw = 0, pitch = 0, roll = 0, scale = 1, cast = true, turn = null }) {
     const m = new Mesh(`${name}-${id}`, scene);
@@ -433,27 +484,20 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
       return;
     }
     const data = await model(o.model);
+    if (o.model === 'rover') {
+      lrv = createLrv(scene, name, { data, dish: await model('dish'), veil: await model('veil'), geo: data.rover, ground, o, to: from, sun: site.sun, earth: site.earth, material, foil: foilTex, skins });
+      meshes.push(...lrv.meshes);
+      solids.push(lrv.solid);
+      return;
+    }
     const stand = stands.get(o);
-    let turn = null, y = stand?.y ?? height(o.x, o.z);
+    let turn = null;
+    const y = stand?.y ?? height(o.x, o.z);
     // Square to the slope its four pads stand on.
     if (stand) turn = Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly, stand.up, new Quaternion()).multiply(Quaternion.RotationYawPitchRoll(o.yaw * DEG, 0, 0));
-    if (o.model === 'rover') {
-      // Four wheels on the ground, whatever its slope.
-      const at = (dx, dz) => height(o.x + dx, o.z + dz), a = o.yaw * DEG, f = [Math.sin(a), Math.cos(a)], r = [f[1], -f[0]];
-      const w = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([s, t]) => at(r[0] * s * 0.915 + f[0] * t * 1.143, r[1] * s * 0.915 + f[1] * t * 1.143));
-      y = (w[0] + w[1] + w[2] + w[3]) / 4;
-      turn = Quaternion.RotationYawPitchRoll(a, Math.atan((w[1] + w[3] - w[0] - w[2]) / 4.572), Math.atan((w[0] + w[1] - w[2] - w[3]) / 3.66));
-    }
     put(data, o.model, o.rock ? rock : made, { ...o, turn, y: y + (o.lift ?? 0) });
-    if (o.model === 'rover') {
-      // Its dish, which the crew aimed at the Earth at each stop: ribs, and wire netting you can half see through.
-      const q = turn, at = new Vector3(-0.42, 1.95, 1.28).applyRotationQuaternion(q).addInPlaceFromFloats(o.x, y, o.z);
-      const aim = Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly, new Vector3(...site.earth), new Quaternion());
-      put(await model('dish'), 'dish', made, { x: at.x, y: at.y, z: at.z, turn: aim });
-      put(await model('veil'), 'veil', material('veil', ['GAIN 0.62', 'SKIN', 'VEIL'], { foil: foilTex, skins }), { x: at.x, y: at.y, z: at.z, turn: aim, cast: false });
-    }
     // Kept out of whole, until its own faces can be walked up to (`core`: what's certainly inside it).
-    if (o.round) solids.push([o.x, o.z, o.round, o.core ?? (o.rock ? o.round * 0.5 : o.model === 'rover' ? 0.5 : o.round * 0.6)]);
+    if (o.round) solids.push([o.x, o.z, o.round, o.core ?? (o.rock ? o.round * 0.5 : o.round * 0.6)]);
     // Its feet, where they stand out past the rest.
     for (const [px, pz] of stand?.pads ?? []) solids.push([px, pz, 0.5, 0.15]);
   }));
@@ -533,12 +577,27 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
     m.setMatrix('shadowMatrix', matrix);
     m.setVector2('shadowSize', { x: size[0], y: size[1] });
     m.setFloat('shadowOn', 1);
+    m.onBindObservable.add(() => m.getEffect()?.setDepthStencilTexture('roverMap', lrv.map));
+    m.setMatrix('roverMatrix', lrv.matrix);
+    m.setFloat('roverOn', 1);
   }
   for (const m of [...materials, ...ground.materials]) if (!m.name.includes('-far')) shade(m);
 
-  const hard = createHard(parts, balls);
+  const rest = createHard(parts, balls);
+  // What's hit: whatever stands here, and the Rover wherever it's got to.
+  const hit = {};
+  const hard = {
+    get ready() { return rest.ready && lrv.hard.ready; },
+    more(n) { if (!lrv.hard.ready) lrv.hard.more(n); else rest.more(n); },
+    lift: (i) => rest.lift(i),
+    touch(x, y, z, r, firm) {
+      const a = rest.touch(x, y, z, r, firm), b = lrv.hard.touch(x, y, z, r, firm);
+      return Object.assign(hit, a && b ? (a.depth > b.depth ? a : b) : a ?? b) && (a || b) ? hit : null;
+    },
+  };
+  lrv.ready(solids, height);
   return {
-    meshes, materials, solids, rock, pebble, map, cam, shade, hard, loose,
+    meshes, materials, solids, lrv, rock, pebble, map, cam, shade, hard, loose,
     get flag() { return flag; },
     /** The stone lying within `reach` of a place that's small enough to pick up; it's taken from where it lay. */
     lift(x, y, z, reach) {
@@ -558,6 +617,7 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
       if (i >= 0) scene.customRenderTargets.splice(i, 1);
       for (const m of meshes) m.dispose();
       for (const m of [...materials, cast]) m.dispose();
+      lrv.dispose();
       for (const t of [map, rockTex, foilTex, skins, clothTex]) t?.dispose();
       cam.dispose();
     },

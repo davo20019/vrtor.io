@@ -30,11 +30,12 @@ def rot(ax=0, ay=0, az=0):
 
 class Mesh:
     def __init__(self):
-        self.faces = []      # (points, normals, colour, kind)
+        self.faces = []      # (points, normals, colour, kind, place on its skin, which skin, how thin, part)
         self.stack = [(Matrix.Identity(3), V((0, 0, 0)))]
         self.col, self.kind = (0.5, 0.5, 0.5), PAINT
         self.layer, self.lay, self.thin = 0, None, 0
         self.jitter = 0
+        self.part = 0        # which moving part what's drawn next belongs to (rover.py)
         self.rng = random.Random(7)
 
     # ---- where, and what of
@@ -79,7 +80,7 @@ class Mesh:
             uv = [self.lay(V(p), mid) for p in pts]
         else:
             uv = [(0, 0)] * len(P)
-        self.faces.append((P, N, c if isinstance(c, list) else [c] * len(P), self.kind, uv, self.layer, self.thin))
+        self.faces.append((P, N, c if isinstance(c, list) else [c] * len(P), self.kind, uv, self.layer, self.thin, self.part))
 
     # ---- shapes; every one winds its faces counter-clockwise seen from outside
     def hull(self, pts, col=None):
@@ -310,32 +311,36 @@ class Mesh:
     # ---- written out
     def tris(self):
         out = []
-        for P, N, c, k, uv, lay, thin in self.faces:
+        for P, N, c, k, uv, lay, thin, part in self.faces:
             for i in range(1, len(P) - 1):
-                out.append(((P[0], P[i], P[i + 1]), (N[0], N[i], N[i + 1]), (c[0], c[i], c[i + 1]), k, (uv[0], uv[i], uv[i + 1]), lay, thin))
+                out.append(((P[0], P[i], P[i + 1]), (N[0], N[i], N[i + 1]), (c[0], c[i], c[i + 1]), k, (uv[0], uv[i], uv[i + 1]), lay, thin, part))
         return out
 
-    def save(self, path, rays=40, reach=2.5, ground=True, split=None):
-        tris = self.tris()
+    def save(self, path, rays=40, reach=2.5, ground=True, split=None, alone=(), extra=None):
+        """`alone`: parts whose light isn't kept off by the rest (they turn). `extra`: more for the head of the file.
+        With moving parts, the corners go part by part, and the head says how many each has."""
+        tris = sorted(self.tris(), key=lambda t: t[-1])
         # Outward: the winding is trusted to agree with the normals.
         fixed = []
-        for P, N, c, k, uv, lay, thin in tris:
+        for P, N, c, k, uv, lay, thin, part in tris:
             g = (P[1] - P[0]).cross(P[2] - P[0])
             if g.length < 1e-10:
                 continue
             if g.dot(N[0] + N[1] + N[2]) < 0:
                 P, N, c, uv = (P[0], P[2], P[1]), (N[0], N[2], N[1]), (c[0], c[2], c[1]), (uv[0], uv[2], uv[1])
-            fixed.append((P, N, c, k, uv, lay, thin))
+            fixed.append((P, N, c, k, uv, lay, thin, part))
         vs, idx, seen = [], [], {}
-        for P, N, c, k, uv, lay, thin in fixed:
+        for P, N, c, k, uv, lay, thin, part in fixed:
             for p, n, q, w in zip(P, N, c, uv):
-                key = (round(p.x, 5), round(p.y, 5), round(p.z, 5), round(n.x, 2), round(n.y, 2), round(n.z, 2), q, k, round(w[0], 3), round(w[1], 3), lay, thin)
+                key = (round(p.x, 5), round(p.y, 5), round(p.z, 5), round(n.x, 2), round(n.y, 2), round(n.z, 2), q, k, round(w[0], 3), round(w[1], 3), lay, thin, part)
                 if key not in seen:
                     seen[key] = len(vs)
-                    vs.append((p, n, q, k, w, lay, thin))
+                    vs.append((p, n, q, k, w, lay, thin, part))
                 idx.append(seen[key])
         pts = [p for t in fixed for p in t[0]]
-        bvh = BVHTree.FromPolygons(pts, [(i, i + 1, i + 2) for i in range(0, len(pts), 3)])
+        tree = lambda pts: BVHTree.FromPolygons(pts, [(i, i + 1, i + 2) for i in range(0, len(pts), 3)])
+        whole = tree(pts)
+        single = {k: tree([p for t in fixed if t[-1] == k for p in t[0]]) for k in alone}
         dirs = []
         ga = math.pi * (3 - math.sqrt(5))
         for i in range(rays * 2):
@@ -346,7 +351,8 @@ class Mesh:
         hi = V((max(p.x for p, *_ in vs), max(p.y for p, *_ in vs), max(p.z for p, *_ in vs)))
         size = hi - lo
         body = bytearray()
-        for p, n, c, k, w2, lay, thin in vs:
+        for p, n, c, k, w2, lay, thin, part in vs:
+            bvh = single.get(part, whole)
             hit = w = 0
             for d in dirs:
                 q = d.dot(n)
@@ -362,7 +368,11 @@ class Mesh:
             body += struct.pack('<4B', *[round(math.sqrt(max(0, min(1, x))) * 255) for x in c], k)
             body += struct.pack('<2h2B', *[round(max(-63.9, min(63.9, x)) * 512) for x in w2], lay, min(255, math.ceil(thin * 4000)))
         big = len(vs) > 65535
-        head = json.dumps({'v': len(vs), 'i': len(idx), 'lo': [round(x, 5) for x in lo], 'size': [round(x, 5) for x in size], 'big': big, 'each': 20}).encode()
+        head = {'v': len(vs), 'i': len(idx), 'lo': [round(x, 5) for x in lo], 'size': [round(x, 5) for x in size], 'big': big, 'each': 20, **(extra or {})}
+        last = max(v[-1] for v in vs)
+        if last:
+            head['parts'] = [sum(v[-1] == k for v in vs) for k in range(last + 1)]
+        head = json.dumps(head).encode()
         head += b' ' * (-(len(head) + 4) % 4)
         # Babylon's front faces wind clockwise seen from outside, in left-handed axes: the kit's order, reversed.
         order = [j for i in range(0, len(idx), 3) for j in (idx[i], idx[i + 2], idx[i + 1])]

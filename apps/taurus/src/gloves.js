@@ -73,8 +73,8 @@ export async function createGloves(scene, url) {
   const hands = {};
   const mat = new ShaderMaterial('glove', scene, { vertex: 'glove', fragment: 'glove' }, {
     attributes: ['position', 'normal'],
-    uniforms: ['world', 'viewProjection', 'sunDir', 'exposure', 'cameraPosition', 'shadowMatrix', 'shadowSize', 'shadowOn', 'limbA', 'limbB', 'visitorOn', 'stray'],
-    samplers: ['shadowMap'],
+    uniforms: ['world', 'viewProjection', 'sunDir', 'exposure', 'cameraPosition', 'shadowMatrix', 'shadowSize', 'shadowOn', 'limbA', 'limbB', 'visitorOn', 'stray', 'roverMatrix', 'roverOn'],
+    samplers: ['shadowMap', 'roverMap'],
   });
   mat.backFaceCulling = false;
   const container = await LoadAssetContainerAsync(url, scene);

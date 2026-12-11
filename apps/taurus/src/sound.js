@@ -7,7 +7,7 @@ const BASE = import.meta.env.BASE_URL;
 export function createSound() {
   let ctx = null, out = null, suit = null, air = null, noise = null, cloth = null, on = true, work = 0.15;
   const clips = new Map();
-  let playing = null, wanted = null, listen = null;
+  let playing = null, wanted = null, listen = null, motor = null;
 
   const gain = (v) => { const g = ctx.createGain(); g.gain.value = v; return g; };
   const filter = (type, f, q = 0.7) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; return n; };
@@ -167,6 +167,27 @@ export function createSound() {
       if (what === 'metal') knock(0.26 * k, 150, 0.22, 0.35);
       else if (what === 'stone') knock(0.22 * k, 95, 0.13, 0.5);
       else knock(0.13 * k, 60, 0.14, 1);
+    },
+    /** The Rover's motors, up through the seat: how fast it's going (m/s) and how hard they work (0 to 1). */
+    motor(speed, load) {
+      if (!ctx || (!motor && speed < 0.05)) return;
+      if (!motor) {
+        const low = gain(0), a = ctx.createOscillator(), b = ctx.createOscillator(), rub = source();
+        a.type = 'triangle';
+        b.type = 'sawtooth';
+        const rough = gain(0);
+        chain(a, low);
+        chain(b, gain(0.3), low);
+        chain(low, filter('lowpass', 320), suit);
+        chain(rub, filter('lowpass', 110), rough, suit);
+        for (const n of [a, b, rub]) n.start();
+        motor = { low, a, b, rough };
+      }
+      const t = ctx.currentTime, go = Math.min(1, speed / 0.4);
+      motor.a.frequency.setTargetAtTime(38 + speed * 30, t, 0.08);
+      motor.b.frequency.setTargetAtTime(76.6 + speed * 60, t, 0.08);
+      motor.low.gain.setTargetAtTime(go * (0.018 + 0.028 * load), t, 0.12);
+      motor.rough.gain.setTargetAtTime(Math.min(0.11, speed * 0.032), t, 0.15);
     },
     grab: () => knock(0.14, 85, 0.12, 0.8),
     /** Each frame: how hard you're working and how fast your arms go (both 0 to 1). */

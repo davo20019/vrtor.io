@@ -39,7 +39,10 @@ The view's exposure opens by up to 85 percent toward the Sun, as a photographer'
 | What | Size | From |
 |---|---|---|
 | Lunar module | 7.0 m tall, 9.4 m across the footpads, descent stage 4.22 m across | Apollo Operations Handbook, LM 10 and subsequent (1971) |
-| Rover | 3.10 m long, wheelbase 2.29 m, track 1.83 m, wheels 81.8 x 23 cm | Boeing LRV Operations Handbook (1971) |
+| Rover | 3.10 m long, wheelbase 2.29 m, track 1.83 m, wheels 81.8 x 23 cm | Boeing LRV Operations Handbook (LS006-002-2H, 1971) |
+| Rover's crew station | seats 0.69 m up with nobody in (27 in), their backs and the console's top 1.11 to 1.13 m; fenders 5 cm clear of the wheels | same: its side and top drawings |
+| Rover's console, T handle | which dials and switches are where | same, figure 1-22; NASA/MSFC's 1971 photograph of the console and hand controller |
+| How it drives | 13 km/h on the level; both axles steer, the inner wheels more; crew's weight takes it down 3 in; full lock in about 3 s | same. Ours turns in 2.2 m to its middle: the handbook's wheel angles put our fenders in the frame |
 | Experiments | Array E: central station, RTG, LEAM, LACE, gravimeter, profiling, heat flow, geophones | ALSEP handbook; layout from Haase |
 | Flag | 1.52 x 0.91 m on a rod | NASA |
 | Gnomon | 46 cm staff | Apollo tool catalogue, by eye |
@@ -63,6 +66,8 @@ Made up: the exact run of the hoses behind the arms, the pack's back, how dirty 
 Elbows, knees and feet are worked out from the head and hands (`apps/taurus/src/pose.js`): a headset doesn't know them.
 
 ## Made up, or estimated
+- Off the 100 m square you walk, the small bumps the Rover drives over: read from the light and dark baked into the ground's picture.
+- Its dish stays as the crew left it aimed while you drive, and how hard the motors can push uphill (about 30 degrees) is kinder than the real one's.
 - Every detail of the ground under about a metre: craterlets to the steady-state count N(>D) = 0.0794 / D^2 per square metre (Trask 1966),
   stones to a power law (slope -2.3), soil texture. Blocks and roughness inside Shorty, to the look of the photographs.
 - Boot prints and wheel tracks: where they are. A print's tread and outline are after AS11-40-5878 (`prints.py`), its depth by eye. The wheel tracks near Challenger follow no map.
@@ -70,7 +75,7 @@ Elbows, knees and feet are worked out from the head and hands (`apps/taurus/src/
   (Tracy's Rock from AS17-140-21496 and 21497 on the side the crew photographed; its other sides, and the smaller pieces, are made up).
 - The shape and spread of the orange soil: about a metre wide band on the rim, from the photographs. The trench is placed by eye.
 - Where the Rover stands by Challenger, the flag's folds (after AS17-134-20384), and the gnomon at Shorty.
-- On the Rover: placed from AS17-134-20421, AS17-140-21409, AS17-143-21933, AS17-137-20979, AS17-147-22526 and AS17-146-22296, scaled on the wheels.
+- On the Rover: dressed from AS17-134-20421, AS17-140-21409, AS17-143-21933, AS17-137-20979, AS17-147-22526 and AS17-146-22296, scaled on the wheels.
   What's on the tool pallet, the bags and the straps are laid out by eye, the console's face is drawn after the handbook (not copied), and the
   television camera is left looking back, as in 20421. At every stop it's the Rover of the second day on, with the fender mended with maps.
 - Challenger's back, deck blanket, gold with white tape, and dark jet chutes are from AS17-147-22527; which foil is on the left side is a guess.
@@ -89,6 +94,7 @@ Elbows, knees and feet are worked out from the head and hands (`apps/taurus/src/
     python foil.py ../../apps/taurus/public/foil.webp    # crumpled foil's slopes; skins.py: what's printed on or woven into things
     python skins.py ../../apps/taurus/public/skins.webp
     blender -b --factory-startup -P lm.py -- ../../apps/taurus/public/models
+    blender -b --factory-startup -P rover.py -- ../../apps/taurus/public/models [rover dish veil]
     blender -b --factory-startup -P props.py -- ../../apps/taurus/public/models [names]
     python rocks.py WORK ../../apps/taurus/public [names]    # needs numpy, scipy, scikit-image, pillow; also writes rock.webp
     blender -b --factory-startup -P rockmesh.py -- WORK ../../apps/taurus/public/models [names]

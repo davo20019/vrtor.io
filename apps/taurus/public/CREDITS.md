@@ -7,7 +7,7 @@ NASA material is in the public domain in the United States. NASA does not endors
 - **Where things stand**: I. Haase and others, "Coordinates and Maps of the Apollo 17 Landing Site", Earth and Space Science (2019), https://doi.org/10.1029/2018EA000408. Positions only.
 - **The Sun and Earth's places**: worked out with astropy and the IAU's 2015 model of how the Moon turns (`assets-src/taurus/sky.py`).
 - **Earth** (`textures/earth.jpg`): VIIRS on NOAA-20, corrected reflectance, 6 April 2026, NASA GIBS / Worldview, part of NASA's Earth Science Data and Information System.
-- **The lunar module, Rover, flag, experiments, boulders and stones** (`models/`): our own (`assets-src/taurus/lm.py`, `props.py`, `rocks.py`).
+- **The lunar module, Rover, flag, experiments, boulders and stones** (`models/`): our own (`assets-src/taurus/lm.py`, `rover.py`, `props.py`, `rocks.py`).
 - **The radio** (`radio/`): NASA's recordings of Gene Cernan, Harrison Schmitt and Mission Control, December 1972, as put online by the Apollo Lunar Surface Journal, https://apollojournals.org/alsj/a17/. Cut and evened out by us. The words on the cards are ours, not the Journal's.
 - **The suit's sounds**: made in the browser (`src/sound.js`).
 - **Your gloves** (`models/glove.glb`): Astronaut Glove, NASA 3D Resources. Smoothed, given a closed fist and dressed as Apollo's were, by us. Theirs were a different shape.
