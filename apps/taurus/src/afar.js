@@ -1,7 +1,7 @@
 // The Rover and Challenger seen from a way off. Their rails, ribs and wires are thinner there than a pixel, so drawn as they
 // are they crawl and sparkle as your head moves. From `near` to `far` (m) each gives way to a picture of itself, taken from
 // where you stand much finer than the headset can show, and smoothed down to what it can.
-import { Color4, Constants, Effect, FreeCamera, Mesh, RenderTargetTexture, ShaderMaterial, Texture, Vector3, VertexData } from '@babylonjs/core';
+import { Color4, Constants, Effect, FreeCamera, Matrix, Mesh, RenderTargetTexture, ShaderMaterial, Texture, Vector3, VertexData } from '@babylonjs/core';
 
 const SIZE = 1024;
 /** Drawn only in the picture (no camera looks for it). */
@@ -82,8 +82,9 @@ export function createAfar(scene, name, { meshes, centre, half, pull, near, far,
     cam.position.copyFrom(eye);
     cam.minZ = Math.max(0.5, d - half * 2);
     cam.maxZ = d + half * 2;
-    cam.fov = 2 * Math.atan(half / d);
     cam.setTarget(c);
+    // Square, whatever shape your own view is.
+    cam.freezeProjectionMatrix(Matrix.PerspectiveFovLH(2 * Math.atan(half / d), 1, cam.minZ, cam.maxZ));
     Vector3.CrossToRef(Vector3.UpReadOnly, way, across);
     across.normalize().scaleInPlace(half);
     Vector3.CrossToRef(way, across, upward);
