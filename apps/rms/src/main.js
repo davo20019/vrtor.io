@@ -89,10 +89,10 @@ let moving = false;
 /** Looks at something from outside. On a tall screen, from further off, with the thing above the card. */
 function frame({ target: [x, y, z], alpha, beta, radius }) {
   const tall = innerWidth < innerHeight;
-  orbit.setTarget(V(x, tall ? y - radius * 0.36 : y, z));
+  orbit.setTarget(V(x, y, tall ? z + 22 : z));
   orbit.alpha = alpha;
-  orbit.beta = beta;
-  orbit.radius = radius * (tall ? 2.3 : 1);
+  orbit.beta = tall ? beta - 0.2 : beta;
+  orbit.radius = radius * (tall ? 2.4 : 1);
 }
 
 let queued = null;      // asked for while on the way somewhere else: gone to next
@@ -268,7 +268,7 @@ function content() {
   if (stop >= 0) {
     const s = STOPS[stop];
     const actions = [stop > 0 ? act('Back', () => travel(stop - 1)) : act('Overview', overview)];
-    if (stop < STOPS.length - 1) actions.push(act(`Next: ${STOPS[stop + 1].title}`, () => travel(stop + 1), { primary: true }));
+    if (stop < STOPS.length - 1) actions.push(act(innerWidth < 600 && !inXr() ? 'Next' : `Next: ${STOPS[stop + 1].title}`, () => travel(stop + 1), { primary: true }));
     else actions.push(act('Back to the ship', overview, { primary: true }));
     return { kicker: `${stop + 1} of ${STOPS.length} · ${s.kicker}`, title: s.title, body: s.text, fact: s.fact, source: s.source ?? '', actions, target: inXr() && s.at ? V(...s.at) : null };
   }
@@ -328,6 +328,11 @@ const stage = createStage({
 scene.onBeforeRenderObservable.add(() => {
   const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
   walk(dt);
+  if (active === orbit) {     // on a tall screen, above the card and never under the sea
+    const tall = innerWidth < innerHeight;
+    orbit.targetScreenOffset.set(0, tall ? orbit.radius * 0.133 : 0);
+    orbit.upperBetaLimit = tall ? 1.42 : 1.555;
+  }
   const cam = inXr() ? stage.rig.camera : active;
   place?.update(dt, cam.globalPosition, cam);
 });
