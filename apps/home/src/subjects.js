@@ -63,6 +63,8 @@ const QIN = { name: 'The Terracotta Army', code: 'qin', service: 'QIN' };
 const BOSCH = { name: 'The Garden of Earthly Delights', code: 'bosch', service: 'BOSCH' };
 // Vermeer's Girl with a Pearl Earring in the Mauritshuis (apps/pearl).
 const PEARL = { name: 'Girl with a Pearl Earring', code: 'pearl', service: 'PEARL' };
+// A spacewalk outside the International Space Station (apps/iss).
+const ISS = { name: 'Spacewalk', code: 'iss', service: 'ISS' };
 const SOUND_LAB = { name: 'Sound Lab', code: 'snd', service: 'SND' };
 const MECHANICS = { name: 'Mechanics' };
 const MATH = { name: 'Math' };
@@ -76,6 +78,14 @@ export const SUBJECTS = {
   accent: COMMUNICATION,
   acento: COMMUNICATION,
   speak: COMMUNICATION,
+
+  iss: ISS,
+  spacewalk: ISS,
+  'space-walk': ISS,
+  eva: ISS,
+  'space-station': ISS,
+  spacestation: ISS,
+  'international-space-station': ISS,
 
   rms: RMS,
   titanic: RMS,

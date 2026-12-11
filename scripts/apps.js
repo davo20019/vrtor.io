@@ -38,6 +38,7 @@ export const SUBJECTS = [
   { code: 'qin', port: 8822 },
   { code: 'bosch', port: 8823 },
   { code: 'pearl', port: 8824 },
+  { code: 'iss', port: 8825 },
 ];
 
 export const HOME = { code: 'home', port: 8790 };

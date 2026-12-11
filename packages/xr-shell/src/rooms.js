@@ -12,6 +12,7 @@ export const ROOMS = [
   { code: 'wall', name: 'Great Wall' },
   { code: 'mpc', name: 'Machu Picchu' },
   { code: 'apo', name: 'Apollo 11' },
+  { code: 'iss', name: 'Spacewalk' },
   { code: 'fly', name: 'Wright Flyer' },
   { code: 'orca', name: 'Orca' },
   { code: 'bdy', name: 'Human body' },

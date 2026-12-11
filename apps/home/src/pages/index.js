@@ -7,6 +7,7 @@ import mpc from './mpc.js';
 import rms from './rms.js';
 import apo from './apo.js';
 import spc from './spc.js';
+import iss from './iss.js';
 import moon from './moon.js';
 import hole from './hole.js';
 import sol from './sol.js';
@@ -35,5 +36,5 @@ import aif from './aif.js';
 import snd from './snd.js';
 
 export const PAGES = Object.fromEntries(
-  [giza, wall, taj, mpc, rms, apo, moon, hole, sol, spc, fly, jump, orca, bdy, hrt, cel, mona, sacre, starry, cena, david, scream, wave, sistine, bayeux, qin, bosch, pearl, saturn, cyb, rds, aif, snd].map((p) => [p.code, p]),
+  [giza, wall, taj, mpc, rms, apo, iss, moon, hole, sol, spc, fly, jump, orca, bdy, hrt, cel, mona, sacre, starry, cena, david, scream, wave, sistine, bayeux, qin, bosch, pearl, saturn, cyb, rds, aif, snd].map((p) => [p.code, p]),
 );

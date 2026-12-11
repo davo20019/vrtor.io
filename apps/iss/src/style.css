@@ -1,0 +1,31 @@
+@import '@vrtor/stage/style.css';
+
+:root { --bg: #000; }
+.loading { background: radial-gradient(circle at 50% 135%, #24486e, #05070c 55%, #000 75%); }
+
+.flight { position: fixed; top: 16px; right: 16px; margin: 0; padding: 12px 18px; display: grid; gap: 3px; min-width: 262px; background: var(--panel); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; font-size: 14px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.flight[hidden] { display: none; }
+.flight > div { display: flex; justify-content: space-between; gap: 18px; }
+.flight dt { color: var(--muted); }
+.flight dd { margin: 0; }
+.flight [data-over] { color: var(--accent); font-weight: 600; }
+
+.jets { position: fixed; right: 16px; bottom: calc(var(--bar-top, 58px) + 30px); display: none; grid-template: 'u f d' 'l b r' / 1fr 1fr 1fr; gap: 6px; }
+.jets button { width: 52px; height: 52px; font: 18px/1 system-ui, sans-serif; color: var(--text); background: var(--panel); border: 1px solid rgba(255,255,255,0.25); border-radius: 14px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.jets button:active { background: rgba(255,176,32,0.4); }
+.jets [data-jet='0,0,1'] { grid-area: f; } .jets [data-jet='0,0,-1'] { grid-area: b; }
+.jets [data-jet='-1,0,0'] { grid-area: l; } .jets [data-jet='1,0,0'] { grid-area: r; }
+.jets [data-jet='0,1,0'] { grid-area: d; } .jets [data-jet='0,-1,0'] { grid-area: u; }
+@media (pointer: coarse) { body:not(.card-open) .jets:not([hidden]) { display: grid; } }
+
+.black { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.25s linear; }
+.black.on { opacity: 1; }
+.top, .flight, .card, .bar, .vr-cta, .jets { z-index: 1; }
+.loading { z-index: 2; }
+.in-xr .flight, .in-xr .jets { display: none !important; }
+
+@media (max-width: 640px) {
+  .flight { top: 62px; left: 16px; right: 16px; min-width: 0; padding: 8px 14px; font-size: 13px; }
+  .flight > div:nth-child(2), .flight > div:nth-child(3) { display: none; }
+  .card { max-height: 52vh; overflow-y: auto; }
+}

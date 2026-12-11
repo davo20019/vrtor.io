@@ -25,6 +25,7 @@ overview.
 | Great Wall | [apps/wall/public/CREDITS.md](apps/wall/public/CREDITS.md) |
 | Starry Night, Last Supper, David, The Scream, The Great Wave, Sistine Chapel, Terracotta Army, Bayeux Tapestry, Garden of Earthly Delights, Girl with a Pearl Earring, Goya's Saturn | [assets-src/art/SOURCES.md](assets-src/art/SOURCES.md) |
 | Titanic | [apps/rms/public/CREDITS.md](apps/rms/public/CREDITS.md) |
+| Spacewalk | [apps/iss/public/CREDITS.md](apps/iss/public/CREDITS.md) |
 | Around the Moon | [apps/moon/public/CREDITS.md](apps/moon/public/CREDITS.md) |
 | Black hole | [apps/hole/public/CREDITS.md](apps/hole/public/CREDITS.md) |
 | The Solar System | [apps/sol/public/CREDITS.md](apps/sol/public/CREDITS.md) |
@@ -35,7 +36,7 @@ overview.
 
 **Public domain and CC0**: reuse freely.
 Smithsonian CC0 scans (Apollo 11 command module Columbia, 1903 Wright Flyer); NASA imagery and models
-(Perseverance, Moon, Earth, the planets, the Milky Way); Poly Haven and ambientCG textures; USGS terrain and NAIP imagery; Mapzen
+(Perseverance, the Space Station, Moon, Earth, the planets, the Milky Way); Poly Haven and ambientCG textures; USGS terrain and NAIP imagery; Mapzen
 terrain tiles; the Mona Lisa (C2RMF scan) and the Coronation of Napoleon (photograph), both
 public-domain paintings; the Starry Night, Scream, Last Supper, Great Wave, Vermeer, Bosch, Goya and Bayeux Tapestry photographs and most of the Sistine Chapel's, the paintings
 and prints round them, and the Bearded Slave (a cast's scan, Statens Museum for Kunst); the US National Park Service orca recording.

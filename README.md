@@ -23,6 +23,7 @@ visitors can see and talk to each other ([Visitors](docs/visitors.md)).
 | [`apo`](https://vrtor.io/apo) | Apollo 11 | Inside the command module Columbia, from the Smithsonian's scans, in lunar orbit ([notes](docs/subjects/apo.md)) |
 | [`fly`](https://vrtor.io/fly) | Wright Flyer | The 1903 Flyer at Kill Devil Hills, from the Smithsonian's scan |
 | [`rms`](https://vrtor.io/rms) | Titanic | The ship at real size on the night she sank, her Grand Staircase, and the wreck |
+| [`iss`](https://vrtor.io/iss) | Spacewalk | Outside the International Space Station at real size, hand over hand, above the real Earth ([notes](assets-src/iss/spec.md)) |
 | [`moon`](https://vrtor.io/moon) | Around the Moon | Artemis II's real path round the far side, beside Orion, from JPL's trajectory |
 | [`hole`](https://vrtor.io/hole) | Black hole | Light bent by Einstein's equations at every pixel, all the way in |
 | [`sol`](https://vrtor.io/sol) | The Solar System | The planets where they are today, held in your hands, at true size and true distance |
