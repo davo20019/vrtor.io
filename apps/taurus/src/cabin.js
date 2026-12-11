@@ -66,12 +66,17 @@ vec3 show(vec3 c) {
   return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
 }
 void main() {
-  vec4 t = textureGrad(sheet, vUv, dFdx(vUv) * SPREAD, dFdy(vUv) * SPREAD);
+  #ifdef NET
+  #define SOFT (SPREAD * 1.6)
+  #else
+  #define SOFT SPREAD
+  #endif
+  vec4 t = textureGrad(sheet, vUv, dFdx(vUv) * SOFT, dFdy(vUv) * SOFT);
   float there = 1.0;
   #ifdef NET
-  // Cut out softly (drawn with alpha to coverage): a hard edge to fine threads sparkles.
-  there = clamp((t.a - 0.5) * 1.3 + 0.5, 0.0, 1.0);
-  if (there < 0.06) discard;
+  // As see-through as the texture says, averages and all, or fine threads sparkle.
+  there = t.a;
+  if (there < 0.01) discard;
   #endif
   #ifdef ETCHED
   there = t.r;
@@ -178,7 +183,7 @@ export async function loadCabin(scene, spread) {
   });
   const [head, raw, ...sheets] = await Promise.all([get('cabin.json').then((r) => r.json()), get('cabin.dat').then(unzip), sheet(0), sheet(1), sheet(2)]);
   const { controls, displays, vertices: V, counts } = head, view = new DataView(raw.buffer, raw.byteOffset), EACH = 28;
-  const indices = new Uint32Array(raw.buffer.slice(raw.byteOffset + V * EACH, raw.byteOffset + V * EACH + (counts[0] + counts[1] + counts[2]) * 4));
+  const indices = new Uint32Array(raw.buffer.slice(raw.byteOffset + V * EACH, raw.byteOffset + V * EACH + counts.reduce((a, b) => a + b, 0) * 4));
   const root = new TransformNode('cabin', scene);
   root.rotationQuaternion = new Quaternion();
 
@@ -218,7 +223,7 @@ export async function loadCabin(scene, spread) {
 
   const meshes = [], materials = [], etchings = [];
   let from = 0, at = 0;
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < 4; k++) {
     const n = counts[k], own = indices.subarray(at, at + n);
     at += n;
     let lo = Infinity, hi = 0;
@@ -249,21 +254,17 @@ export async function loadCabin(scene, spread) {
     m.setVerticesData('extra', X, false, 2);
     const mat = new ShaderMaterial(`cabin-${k}`, scene, { vertex: 'cabin', fragment: 'cabin' }, {
       attributes: ['position', 'normal', 'uv', 'color', 'extra'], uniforms: ['world', 'viewProjection', 'lamps', 'lettering', 'cameraPosition'], samplers: ['sheet', 'table'],
-      defines: [k < 2 ? '#define PANEL' : '#define NET', `#define SPREAD ${spread.toFixed(3)}`],
+      needAlphaBlending: k === 3,
+      defines: [['#define PANEL', '#define PANEL', '#define PLAIN', '#define NET'][k], `#define SPREAD ${spread.toFixed(3)}`],
     });
     mat.backFaceCulling = false;
-    mat.setTexture('sheet', sheets[k]);
+    mat.setTexture('sheet', sheets[Math.min(k, 2)]);
     mat.setTexture('table', tex);
     m.material = mat;
     m.parent = root;
     m.isPickable = false;
     m.renderingGroupId = 1;
     m.alwaysSelectAsActiveMesh = true;
-    if (k === 2) {
-      const gl = scene.getEngine()._gl;
-      m.onBeforeRenderObservable.add(() => gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE));
-      m.onAfterRenderObservable.add(() => gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE));
-    }
     meshes.push(m);
     materials.push(mat);
     from = hi + 1;

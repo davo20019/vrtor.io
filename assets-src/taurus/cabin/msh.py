@@ -47,8 +47,8 @@ def main(nassp, work):
         for k in ('P', 'N', 'UV', 'T'):
             out[f'{i}{k}'] = g[k]
         meta.append(dict(name=g['name'], mat=mats[g['mat'] - 1] if g['mat'] else None, tex=texs[g['tex'] - 1].split('/')[-1][:-4] if g['tex'] else None))
-    np.savez(f'{work}/mesh.npz', **out)
-    json.dump(dict(groups=meta, colours=cols), open(f'{work}/mesh.json', 'w'))
+    np.savez(f'{work}/mesh0.npz', **out)
+    json.dump(dict(groups=meta, colours=cols), open(f'{work}/mesh0.json', 'w'))
     for t in texs:
         try:
             im = Image.open(f'{nassp}/Textures/{t}')

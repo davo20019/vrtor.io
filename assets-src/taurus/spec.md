@@ -89,24 +89,35 @@ Elbows, knees and feet are worked out from the head and hands (`apps/taurus/src/
 ## Inside Challenger (`cabin/`, `agc/`)
 No scan of Challenger's cabin exists. It's NASSP's cockpit (GPL 2), whose walls are straight-sided and whose panels, switches and labels follow the flight
 drawings. Set into our outside by its front hatch: its middle is 4.33 m up and 0.445 m forward. Checked against Grumman's close-out photographs of LM-12.
-- **The computer**: yaAGC running Luminary 210, not a picture of it. The DSKY's keys and lights are wired to it. Nothing else aboard is, so it
-  knows no engine, radar or gyros; its clock is set to 118 h 32 min.
-- **The air**: 5.0 to 0.08 psi in 180 s through one dump valve, and filled in 2 min (handbook); both run six times as fast here. The hatch is
-  0.82 by 0.76 m and opens inward: at 4.8 psi the push on it is 20 kN, about two tonnes. The CABIN light goes out at 4.6 psi and comes on again at 4.0
-  (handbook: 4.40 to 5.0, and 3.7 to 4.45).
+- **What's corrected to LM-12** (`lm12.py`, `controls.py`, `panels.py`), from Grumman's 38 close-out photographs (AS17 co-series, Apollo Lunar Surface
+  Journal), each squared up on the panel by 8 to 20 known points (misses 5 to 13 of the sheet's 1400): the breakers that were there (no isolation valves; an
+  equipment bay heater, a descent helium regulator and vent), panel 14's lunar battery switches and their guards, the heater box under panel 8, white guards on the
+  inverter and stage relay switches, white-tipped breakers, 11 stops on the power monitor and 5 on the water one, the decals, cream cloth patches and lettering.
+- **How it was left** (`LEFT` in `controls.py`): every switch, valve and breaker as the Apollo 17 LM Lunar Surface Checklist leaves it for the first walk (pages 1-4
+  to 1-8, 2-1 to 2-10). Page 2-3 hangs over the telescope, as 2-1 says to clip it; the page is NASA's scan, where exactly it hung is a guess.
+- **The computer**: yaAGC running Luminary 210, not a picture of it, in standby as the crew left it: program 06, PRO held down, STBY lit. The DSKY's keys and lights
+  are wired to it. Nothing else aboard is, so it knows no engine, radar or gyros; its clock is set to 118 h 32 min.
+- **The air**: 5.0 to 0.08 psi in 180 s through one dump valve (there are two, one in each hatch; the overhead one was used and is open), and filled in 2 min
+  (handbook), at its true speed; a button hurries it, six times. Let in and out in the checklist's order, the valves and breakers moving (2-10, 3-1, 7-1), or by hand:
+  the repress valve pours on MANUAL, or on AUTO with its breaker in when the cabin's below 3.8 psi. The hatch is 0.82 by 0.76 m and opens inward: at 4.8 psi the
+  push on it is 20 kN, about two tonnes. The CABIN light, armed by that breaker, goes out at 4.6 psi and comes on again at 4.0 (handbook: 4.40 to 5.0, and 3.7 to 4.45).
+- **Cautions and warnings**: CABIN, SUIT FAN, ECS, GLYCOL, PRE AMPS, C/W PWR, and the H2O SEP, SUIT FAN and GLYCOL component lights, by the handbook's rules.
+  With the walk's breakers pulled, ECS and PRE AMPS are lit the whole time they're out.
 - **The alarm**: 1 kHz (handbook); NASSP's recording is 3 kHz.
 - **Getting in and out**: as Cernan and Schmitt describe it in the Apollo 17 Lunar Surface Journal (117:06, 124:07 and 170:42) and Armstrong and Aldrin
   in their 1969 debriefing: a spring to the bottom rung, a stamp, hops with both feet and the hands on the rails; the hatch, pulled nearly shut, pushed
   in; head first on the belly so the backpack clears the DSKY, until the helmet meets the step (0.95 m in); arch, kneel, stand, then turn. Out feet first.
   It took Cernan about half a minute to crawl in and another minute to turn round; on a screen it's 23 seconds in all. Schmitt was in first and held the hatch: nobody is shown.
-- **Wired up**: DSKY, mission and event timers, master alarm, lamp and tone test, floodlights and dimmers, lettering lights, hatch, dump valve, repress
-  valve, cabin pressure gauge, suit fan and coolant pump with their breakers, and the breakers for the lights, timer and computer.
-  All the other switches, breakers and knobs move, and do nothing.
-- **Guesses**: where the floodlights are and how bright; the readings on the other gauges; which lamps each stop of the lamp test lights;
-  how bright the cabin looks beside the ground outside (your eye could see both; a screen can't).
-- **Not as it was**: one bag's picture comes from another mission's cabin; the hammocks, the hanging rock bag, the film camera over the right window and
-  the suits are left out; nothing is stowed on the floor. The walls behind the panels are smoother than they were. Your suit isn't drawn in here.
-    python cabin/msh.py NASSP WORK; python cabin/controls.py NASSP WORK; python cabin/textures.py WORK
+- **Wired up**: DSKY (PRO held down wakes it and puts it to sleep), mission and event timers, master alarm, lamp and tone test, floodlights and dimmers,
+  lettering lights, hatch, both dump valves, repress valve and oxygen regulators, pressure gauges, suit fan and coolant pump, the two tank and battery monitors, and
+  the breakers for all of those. The other switches, breakers and knobs move, and do nothing.
+- **Guesses**: where the floodlights are and how bright; the gauges' readings during the walk (no paper has them), and the tape meter's place at rest; which lamps
+  each stop of the lamp test lights; whether the little red power-fail lights were lit (left off); how bright the cabin looks beside the ground outside (your eye
+  could see both; a screen can't).
+- **Not as it was**: panel 8's fuel and oxidiser vent switches, panel 14's flags 4 mm off, the gauges' green bands and the master alarms' colour follow NASSP; one
+  bag's picture comes from another mission's cabin; left out, as nothing says how they hung: the hammocks, the film camera and lights tucked behind the telescope,
+  the waste bag, the rock bag and the suits. The walls behind the panels are smoother than they were. Your suit isn't drawn in here.
+    python cabin/msh.py NASSP WORK; python cabin/page.py PAGE WORK/tex/Page23.png; python cabin/lm12.py WORK; python cabin/controls.py NASSP WORK; python cabin/textures.py WORK
     blender -b --factory-startup --python cabin/cabin.py -- WORK ../../apps/taurus/public/cabin
     basisu -ktx2 -etc1s -q 220 -mipmap -mip_clamp -comp_level 2 WORK/sheet{0,1,2}.png      # to public/cabin
     agc/build.sh; node agc/test.mjs

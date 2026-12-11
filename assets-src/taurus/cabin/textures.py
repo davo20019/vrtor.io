@@ -7,6 +7,7 @@ import sys
 import cv2
 import numpy as np
 from PIL import Image, ImageFilter
+import panels
 
 work = sys.argv[1]
 S = 4096
@@ -24,7 +25,7 @@ for i, g in enumerate(meta):
 SIZE = {'zzzECS': 0.5, 'AdditionalParts': 0.34, 'AditionalParts': 0.34, 'CMVCTex1': 0.6, 'Colors': 0.5, 'CircuitBreakers': 0.4, 'LM_Interior': 0.5, 'TTCA': 0.3, 'LM_ACA': 0.4,
         'coas': 0.5, 'WaterControlModule': 0.5, 'upperhatch_vc': 0.7, 'ForwardHatch': 0.8, 'UpperHatch': 0.6, 'Rotary_LM': 0.6, 'ECS_Rotary_LMVC': 0.6, 'zzzPipeRegler': 0.4,
         'Armrest': 0.4, 'zzzBags': 0.4, 'zzzECSConnection': 0.5, 'FDAI_Ball_LM': 0.55, 'FDAI_LM': 0.5, 'zzzECSFrontConsole2': 0.7, 'zzzECS_FrontParts': 1.0, 'Hose': 0.5,
-        'LM11': 0.9, 'Ordeal': 0.5, 'HolderRahmen': 0.25, 'zzzMetalMantel': 0.35, 'LMASC': 0.5, 'redfoil': 0.5, 'zzzNet': 0.25}
+        'LM11': 0.9, 'Ordeal': 0.5, 'HolderRahmen': 0.25, 'zzzMetalMantel': 0.35, 'LMASC': 0.5, 'redfoil': 0.5, 'zzzNet': 0.25, 'Page23': 1.0}
 SKIP = {'LMVC', 'LMVC_2', 'rcs'}
 PAD = 10
 
@@ -122,8 +123,8 @@ for n, im, al, box, full in items:
     su, sv = full[0] / (box[2] - box[0]) * im.width / S, full[1] / (box[3] - box[1]) * im.height / S
     pack[n] = [su, sv, (x + PAD) / S - box[0] / full[0] * su, (y + PAD) / S - box[1] / full[1] * sv]
 json.dump(pack, open(f'{work}/pack.json', 'w'))
-load('LMVC').convert('RGB').save(f'{work}/sheet0.png')
-load('LMVC_2').convert('RGB').save(f'{work}/sheet1.png')
+panels.front(load('LMVC')).save(f'{work}/sheet0.png')
+panels.sides(load('LMVC_2')).save(f'{work}/sheet1.png')
 sheet.putalpha(alpha)
 sheet.save(f'{work}/sheet2.png')
 print('filled', round(1 - sum(0 for _ in free), 2), len(items))

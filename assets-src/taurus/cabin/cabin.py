@@ -53,6 +53,9 @@ def material(tex, mat):
     return m
 
 
+EXTRA = dict(WhiteDot=(0.93, 0.92, 0.88), GuardWhite=(0.90, 0.89, 0.86), GuardBlack=(0.10, 0.10, 0.11))
+
+
 def tint(mat):
     c = colours.get(mat, [[0.6, 0.6, 0.6, 1]])[0][:3]
     if mat == 'HatchSkin':
@@ -61,8 +64,12 @@ def tint(mat):
         c = (0.55, 0.40, 0.06)
     if mat == 'WindowsRim':
         c = (0.16, 0.16, 0.17)
-    if re.match(r'L\d\d_', mat or ''):
+    if re.match(r'L1[01]_', mat or ''):
+        c = (0.16, 0.21, 0.30)
+    elif re.match(r'L\d\d_', mat or ''):
         c = (0.18, 0.157, 0.141)
+    if mat in EXTRA:
+        c = EXTRA[mat]
     if mat == 'TempColor':
         c = (0.45, 0.43, 0.38)
     return tuple(c)
@@ -312,7 +319,7 @@ for o in objs:
             continue
         c = (1, 1, 1) if t else tint(mat)
         col[m] = (round(c[0] * 31) << 11) | (round(c[1] * 63) << 5) | round(c[2] * 31)
-        sh[m] = sheet_of(t) if t else 2
+        sh[m] = 3 if t == 'zzzNet' else sheet_of(t) if t else 2
         if sheet_of(t) == 2 or not t:
             su, sv, ou, ov = pack[t or 'white']
             u[m] = (u[m] if t else 0.5) * np.array([su, sv]) + [ou, ov]
@@ -372,7 +379,7 @@ new = seq[np.sort(f)]
 remap[new] = np.arange(len(new))
 tri = remap[tri]
 blob = blob[new]
-counts = [int((st == k).sum() * 3) for k in range(3)]
+counts = [int((st == k).sum() * 3) for k in range(4)]   # (3: the nets, on the third sheet, drawn see-through)
 raw = blob.tobytes() + tri.astype('<u4').tobytes()
 os.makedirs(out, exist_ok=True)
 open(f'{out}/cabin.dat', 'wb').write(gzip.compress(raw, 9))

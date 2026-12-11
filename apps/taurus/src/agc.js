@@ -32,7 +32,18 @@ export async function createAgc(hours) {
     x.poke(0, 0o24, (cs >> 14) & 0o37777);
     x.poke(0, 0o25, cs & 0o37777);
   }
+  /** Put to sleep, as the crew left it for a walk: program 06, then PRO held down till STBY lights. */
+  function sleep() {
+    for (const k of ['VERB', '3', '7', 'ENTR', '0', '6', 'ENTR']) { x.key(KEYS[k]); x.run(HZ >> 2); }
+    x.run(HZ * 5);
+    x.input(0o32, 0o57777);
+    for (let k = 0; k < 24 && !(out.lamps & 0o400); k++) x.run(HZ >> 1);
+    x.run(HZ >> 1);
+    x.input(0o32, 0o77777);
+    x.run(HZ);
+  }
   boot();
+  sleep();
   const two = (n) => [DIGITS[(rows[n] >> 5) & 31] ?? '', DIGITS[rows[n] & 31] ?? ''];
   return {
     /** Runs `dt` seconds of it. */
@@ -48,13 +59,15 @@ export async function createAgc(hours) {
     key(k) { if (KEYS[k] !== undefined && power) waiting.push(KEYS[k]); },
     /** PRO is wired on its own. (0 when pressed.) */
     pro(down) { x.input?.(0o32, down ? 0o57777 : 0o77777); },
+    /** Asleep: it keeps the time, and nothing else, till PRO's held down. */
+    get asleep() { return power && !!(out.lamps & 0o400); },
     type(list) { for (const k of list) this.key(k); },
     get busy() { return waiting.length > 0; },
     get power() { return power; },
     set power(v) { if (v === power) return; power = v; waiting.length = 0; if (v) boot(); else rows.fill(0); },
     /** What the display shows. Blanks are ''. */
     read() {
-      if (!power) return { prog: ['', ''], verb: ['', ''], noun: ['', ''], r: [0, 1, 2].map(() => ({ sign: '', d: ['', '', '', '', ''] })), acty: false, lamp: {}, flash: false };
+      if (!power || out.lamps & 0o400) return { prog: ['', ''], verb: ['', ''], noun: ['', ''], r: [0, 1, 2].map(() => ({ sign: '', d: ['', '', '', '', ''] })), acty: false, lamp: { STBY: power }, flash: false, dark: true };
       const sign = (p, m) => (rows[p] & 1024 ? '+' : rows[m] & 1024 ? '-' : '');
       const L = rows[12], bit = (n) => !!(L & (1 << (n - 1))), l = out.lamps;
       return {

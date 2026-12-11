@@ -6,7 +6,7 @@ import { TEXTURE_SPREAD } from '@vrtor/xr-shell';
 import { FLOOR, MIDDLE, loadCabin } from './cabin.js';
 import { createAgc } from './agc.js';
 
-const DEG = Math.PI / 180, EYE = 1.62, BASE_RATE = 6;
+const DEG = Math.PI / 180, EYE = 1.62, HURRY = 6;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const ease = (t) => t * t * (3 - 2 * t);
 /** Mission clock (hours since launch), when you are here: evening walk of 11 December 1972, Houston time. */
@@ -104,7 +104,7 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
       if (Math.abs(x) < 0.475 && y > 3.26 && y < 4.22 && z > 1.85 && z < 2.3) continue;
       // (What's drawn inside it, and can't be seen but by the hatch.)
       if (!(Math.hypot(x, y - 4.33) < 1.06 && y > 3.28 && z > -0.4 && z < 1.8)) open.push(I[i], I[i + 1], I[i + 2]);
-      if (!(Math.abs(x) < 1.05 && y > 3.25 && y < 5.62 && z > -0.4 && z < 2.02)) bare_.push(I[i], I[i + 1], I[i + 2]);
+      if (!(Math.abs(x) < 1.05 && y > 3.25 && y < 5.62 && z > -0.4 && z < 2.02) && !(Math.abs(x) < 0.5 && y > 3.25 && y < 5.62 && z > 0 && z < 2.6) && !(Math.hypot(x, y - 4.33) < 1.33 && z > -1.1 && z < 1.95)) bare_.push(I[i], I[i + 1], I[i + 2]);
     }
     shell = [open, bare_].map((keep, k) => {
       const m = lm.clone(`lm-open-${k}`, null, true);
@@ -125,7 +125,9 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
   }
 
   // ---------------------------------------------------------------- the ship's systems
-  const S = { state: new Map(), hatch: 1, hatchTo: 1, p: 0, repress: false, dump: false, alarm: false, flow: 0, test: 0, event: 0, running: false, flood: 0.7, letters: 0.35, spring: [], lit: new Map(), wasLow: true };
+  // `p`: the cabin's air (1: full, 4.8 psi); `dump`, `upper`: the two dump valves, open; `steps`: what's being done, one thing
+  // after another; `warned`: the warnings lit.
+  const S = { state: new Map(), hatch: 1, hatchTo: 1, p: 0, dump: false, upper: true, auto: false, rate: 1, steps: [], stepAt: 0, alarm: false, flow: 0, test: 0, event: 0, running: false, flood: 0, letters: 0, spring: [], lit: new Map(), low: true, warned: new Set() };
   const num = (n) => cabin.index(n);
   const val = (n) => S.state.get(num(n)) ?? 0;
   const breaker = (n) => { const i = num(n); return i < 0 || S.state.get(i) !== 0; };
@@ -137,13 +139,7 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
       if (['light', 'push'].includes(c.kind)) cabin.glow(i, 0, TINT(c.name));
       set(i, c.start ?? 0);
     });
-    put('LtgIntegralKnob', 0.6);
-    put('FloodRotary', 0.8);
-    put('FloodSwitch', 1);
-    // What the gauges read on the Moon: full enough tanks, cool coolant, no thrust.
-    for (const [n, f] of Object.entries({ LMSuitTempMeter: 0.4, LMCabinTempMeter: 0.45, LMGlycolTempMeter: 0.4, LMGlycolPressMeter: 0.45, LMOxygenQtyMeter: 0.72, LMWaterQtyMeter: 0.62, LMCO2Meter: 0.08, LMRCSATempInd: 0.45, LMRCSBTempInd: 0.45, LMRCSAPressInd: 0.47, LMRCSBPressInd: 0.47, LMRCSAQtyInd: 0.8, LMRCSBQtyInd: 0.8, EPSDCVoltMeter: 0.5, EPSDCAmMeter: 0.25, ThrustWeightInd: 0.17, TempMonitorInd: 0.5 })) needle(n, f);
-    // (Program 00, idling, and the clock: what they left it doing.)
-    agc?.type(['VERB', '3', '7', 'ENTR', '0', '0', 'ENTR', 'VERB', '1', '6', 'NOUN', '6', '5', 'ENTR']);
+    gauges();
     hatchPose();
     // The ball shows how Challenger came to rest.
     const up = Vector3.TransformNormal(Vector3.Up(), back);
@@ -156,6 +152,17 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
     }
     for (const c of cabin.controls) if (c.kind === 'needle' && c.slide) cabin.pose(num(c.name), [0, 0, 1], 0);
     drawNumbers(true);
+  }
+  /** The gauges, as they stood: most have no power while the crew's out (their breakers are pulled). */
+  function gauges() {
+    const on_ = (f, ...cb) => (cb.every(breaker) ? f : 0), far = val('QtyMonRotary'), mon = val('EPSMonitorSelectRotary');
+    const tank = far === 0 ? [0, 0] : far > 2 ? [1, 1] : [0.72, 0.62];
+    // Volts (20 to 40) and amps (0 to 120, the descent batteries' doubled) of what the monitor's on: their own two, four descent batteries, the lunar one, the two ascent ones, three buses.
+    const [v, i] = mon === 0 ? [37, 0] : mon < 5 ? [30, 10] : mon === 5 ? [30, 0] : mon < 8 ? [35, 0] : mon < 10 ? [29, 0] : [30, 0];
+    for (const [n, f] of Object.entries({ LMSuitTempMeter: on_(0.4, 'ECS_DISP_CB'), LMCabinTempMeter: on_(0.42, 'ECS_DISP_CB'), LMGlycolTempMeter: on_(0.4, 'ECS_DISP_CB'), LMGlycolPressMeter: on_(0.45, 'ECS_DISP_CB'), LMOxygenQtyMeter: on_(tank[0], 'ECS_DISP_CB'), LMWaterQtyMeter: on_(tank[1], 'ECS_DISP_CB'),
+      LMCO2Meter: on_(0.08, 'ECS_CO2_SENSOR_CB'), LMRCSATempInd: on_(0.45, 'RCS_B_TEMP_PRESS_DISP_FLAGS_CB'), LMRCSBTempInd: on_(0.45, 'RCS_B_TEMP_PRESS_DISP_FLAGS_CB'), LMRCSAPressInd: on_(0.47, 'RCS_B_TEMP_PRESS_DISP_FLAGS_CB'), LMRCSBPressInd: on_(0.47, 'RCS_B_TEMP_PRESS_DISP_FLAGS_CB'),
+      LMRCSAQtyInd: on_(0.8, 'RCS_B_PQGS_DISP_CB'), LMRCSBQtyInd: on_(0.8, 'RCS_B_PQGS_DISP_CB'), EPSDCVoltMeter: on_((v - 20) / 20, 'EPS_DISP_CB'), EPSDCAmMeter: on_(i / 120, 'EPS_DISP_CB'), ThrustWeightInd: 0.17, TempMonitorInd: on_(0.5, 'HTR_DISP_CB'),
+      ComPitchMeter: on_(0.3, 'COMM_DISP_CB'), ComYawMeter: on_(0.18, 'COMM_DISP_CB'), Panel12SignalStrengthMeter: on_(0.78, 'COMM_DISP_CB') })) needle(n, f);
   }
   const put = (n, v) => { const i = num(n); if (i >= 0) set(i, v); };
   function needle(n, f) { const i = num(n); if (i >= 0) cabin.pose(i, cabin.controls[i].axis, clamp(f, 0, 1) * (cabin.controls[i].range || 0.67)); }
@@ -186,7 +193,9 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
     const c = cabin.controls[i], a = -85 * DEG * ease(S.hatch), q = Quaternion.RotationAxis(Vector3.Up(), a), pivot = new Vector3(...c.at);
     cabin.poseQ(i, c.at, q);
     const turned = S.hatch > 0 || S.hatchTo > 0 ? -90 * DEG : 0;
-    for (const [k, axis, t] of [[h, [0, 0, 1], turned], [d, cabin.controls[d].axis, S.dump ? 30 * DEG : S.p > 0 || S.repress ? 0 : -30 * DEG]]) {
+    const u = num('upper-dump');
+    if (u >= 0) cabin.pose(u, cabin.controls[u].axis, S.upper ? 30 * DEG : 0);
+    for (const [k, axis, t] of [[h, [0, 0, 1], turned], [d, cabin.controls[d].axis, S.dump ? 30 * DEG : 0]]) {
       const own = cabin.controls[k].at, p = new Vector3(...own).subtract(pivot).applyRotationQuaternion(q).add(pivot);
       cabin.poseQ(k, own, q.multiply(Quaternion.RotationAxis(new Vector3(...axis).normalize(), t)));
       cabin.pose(k, null, 0, [p.x - own[0], p.y - own[1], p.z - own[2]]);
@@ -198,7 +207,17 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
   function use(i) {
     const c = cabin.controls[i], v = S.state.get(i) ?? 0, n = c.name;
     if (c.kind === 'hatch' || c.kind === 'hatchhandle') return hatch();
-    if (c.kind === 'dump') return air();
+    if (c.kind === 'dump' || n === 'upper-dump') {
+      // The valves themselves, by hand.
+      const k = c.kind === 'dump' ? 'dump' : 'upper';
+      S[k] = !S[k];
+      S.steps = [];
+      hatchPose();
+      sound.work('rotary');
+      if (S[k] && S.p > 0.02) say('The dump valve is open. The air is going out into space.');
+      stage().render();
+      return true;
+    }
     if (c.kind === 'upperpart') { sound.work('click'); return; }
     if (c.kind === 'toggle2') set(i, v > 0.5 ? 0 : 1);
     else if (c.kind === 'toggle3') {
@@ -213,39 +232,54 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
     if (c.spring !== undefined) S.spring.push([performance.now() + 450, i, c.spring]);
     sound.work({ breaker: 'circuit_breaker', rotary: 'rotary', knob: 'thumbwheel', wheel: 'thumbwheel', push: 'button', guard: 'guard' }[c.kind] ?? 'click');
     // ---- what it does
-    if (n.startsWith('DskySwitch')) { if (n === 'DskySwitchProceed') { agc?.pro(true); setTimeout(() => agc?.pro(false), 250); } else agc?.key(c.label); }
+    if (n.startsWith('DskySwitch')) { if (n === 'DskySwitchProceed') proceed(); else agc?.key(c.label); }
     if (n.startsWith('MasterAlarm')) S.alarm = false;
     if (n === 'LampToneTestRotary') S.test = S.state.get(i);
     if (n === 'EventTimerStartSwitch') S.running = S.state.get(i) === 1;
     if (n === 'EventTimerCtlSwitch' && S.state.get(i) === 1) { S.event = 0; }
     if (n === 'EventTimerMinuteSwitch') S.event = Math.max(0, S.event + (S.state.get(i) === 1 ? 60 : -60));
     if (n === 'EventTimerSecondSwitch') S.event = Math.max(0, S.event + (S.state.get(i) === 1 ? 1 : -1));
-    if (n === 'CabinRepressValveSwitch') S.repress = S.state.get(i) === 0 && shut();
     if (n === 'LGC_DSKY_CB' && agc) agc.power = breaker('LGC_DSKY_CB');
     if (/^(ManualEngineStart|AbortSwitch|AbortStageSwitch|EDStage)$/.test(n)) say('That would have mattered in flight. Here it moves, and nothing fires.');
+    gauges();
     drawNumbers();
     return true;
+  }
+  /** PRO: a press; or, held down, what puts the computer to sleep and wakes it (`after`: what then). */
+  function proceed(after) {
+    if (!agc) return;
+    const was = agc.asleep, long = was || agc.read().prog.join('') === '06', t0 = performance.now();
+    agc.pro(true);
+    if (!long) { setTimeout(() => agc.pro(false), 250); return; }
+    say(was ? 'You hold PRO down till the computer wakes.' : 'You hold PRO down till the computer goes to sleep, and STBY lights.');
+    const look_ = setInterval(() => {
+      if (agc.asleep === was && performance.now() - t0 < 9000) return;
+      clearInterval(look_);
+      setTimeout(() => { agc.pro(false); stage().render(); setTimeout(() => after?.(), 2500); }, 500);
+    }, 100);
   }
   const shut = () => S.hatch === 0 && S.hatchTo === 0;
   function hatch() {
     if (S.hatchTo === 0 && S.p > 0.02) { say('It will not move. The hatch opens inward, so the air in here holds it shut, with about two tonnes of push. Let the air out first.'); sound.work('click'); return false; }
     S.hatchTo = S.hatchTo ? 0 : 1;
-    S.repress = S.dump = false;
+    S.steps = [];
     sound.work(S.hatchTo ? 'hatch_open' : 'hatch_close');
     stage().render();
     return true;
   }
-  /** Lets the air in, or out. */
+  /** Lets the air in, or out, as the checklist has it (the second hatch opening and closing, pages 2-10, 3-1 and 7-1). */
   function air() {
-    if (S.p > 0.02 && !S.dump) { S.dump = true; S.repress = false; say('Letting the air out, as they did before every walk. It took them three minutes; here it is half a minute. Listen to the cabin go quiet.'); }
-    else if (!S.repress) {
-      S.dump = false;
-      S.repress = true;
-      if (!shut()) S.hatchTo = 0, sound.work('hatch_close');
-      say('Filling the cabin with oxygen, to a third of the air pressure on Earth. It took them two minutes; here it is twenty seconds. You hear the cabin only as it fills.');
-    } else S.repress = false;
-    hatchPose();
-    sound.work('rotary');
+    if (S.steps.length) { S.rate = S.rate > 1 ? 1 : HURRY; stage().render(); return true; }
+    const cb = (n, v) => () => { put(n, v); sound.work('circuit_breaker'); }, valve = (n, v) => () => { put(n, v); sound.work('rotary'); };
+    const dumps = (v) => () => { S.upper = v; S.dump = false; hatchPose(); sound.work('rotary'); };
+    S.stepAt = performance.now();
+    if (S.p > 0.02) {
+      say('Letting the air out, through the valve in the hatch over your head. They stopped at 3.5 pounds to check that their suits held, then went on: three minutes or so. Listen to the cabin go quiet.');
+      S.steps = [[null, cb('ECS_CABIN_REPRESS_CB', 0)], [null, valve('CabinRepressValveSwitch', 2)], [null, valve('PressRegAValve', 0)], [null, valve('PressRegBValve', 0)], [null, dumps(true)], [() => S.p < 3.5 / 4.8, dumps(false)], [4000, dumps(true)], [null, cb('ECS_SUIT_FAN_DP_CB', 0)], [null, cb('ECS_SUIT_FAN_2_CB', 0)], [2500, () => { S.alarm = false; sound.work('button'); }], [() => S.p === 0, () => {}]];
+    } else {
+      say('Hatch shut, dump valves shut, cabin repress to auto. The alarm is right: the air is low. Two minutes and the cabin is full of oxygen, at a third of the pressure of the air on Earth.');
+      S.steps = [[null, () => { if (S.hatchTo) { S.hatchTo = 0; sound.work('hatch_close'); } }], [shut, dumps(false)], [null, valve('CabinRepressValveSwitch', 1)], [null, cb('ECS_CABIN_REPRESS_CB', 1)], [3000, () => { S.alarm = false; sound.work('button'); }], [() => S.p > 0.8, valve('PressRegAValve', 1)], [null, valve('PressRegBValve', 1)], [() => S.p >= 1, cb('ECS_SUIT_FAN_2_CB', 1)], [null, cb('ECS_SUIT_FAN_DP_CB', 1)]];
+    }
     stage().render();
     return true;
   }
@@ -258,19 +292,44 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
       hatchPose();
       if (shut()) stage().render();
     }
-    // The cabin's air: it fills in two minutes and empties in three (5.0 to 0.08 psi), as the handbook has it.
-    const p0 = S.p;
+    if (S.steps.length) {
+      const [when, what] = S.steps[0], since = now - S.stepAt;
+      if (typeof when === 'function' ? when() && since > 500 : since > (when ?? 800)) { S.steps.shift(); S.stepAt = now; what(); gauges(); if (!S.steps.length) { S.rate = 1; stage().render(); } }
+    }
+    // The cabin's air: it fills in two minutes and empties in three (5.0 to 0.08 psi), as the handbook has it. Oxygen comes in by
+    // the repress valve (set to manual; or to auto, with its breaker in, when the cabin's low) and, slower, by the regulators.
+    const p0 = S.p, go = dt * S.rate, fills = val('CabinRepressValveSwitch'), armed = fills === 1 && breaker('ECS_CABIN_REPRESS_CB');
+    if (S.p < 3.8 / 4.8) S.auto = true;
+    else if (S.p >= 1) S.auto = false;
+    const pours = fills === 0 || (armed && S.auto), leaks = (S.dump ? 1 : 0) + (S.upper ? 1 : 0);
     if (S.hatch > 0) S.p = 0;
-    else if (S.dump) { S.p *= Math.exp((-dt * BASE_RATE) / 43.5); if (S.p < 0.016) { S.p = 0; S.dump = false; hatchPose(); stage().render(); } }
-    else if (S.repress) { S.p = Math.min(1, S.p + (dt * BASE_RATE) / 120); if (S.p >= 1) { S.repress = false; stage().render(); } }
-    S.flow += ((S.p !== p0 ? (S.dump ? Math.min(1, 0.25 + S.p) : 1) : 0) - S.flow) * (1 - Math.exp(-dt * 5));
+    else {
+      if (pours) S.p += go / 120;
+      if (val('PressRegAValve') === 1 || val('PressRegBValve') === 1) S.p += go / 400;
+      S.p = Math.min(1, S.p) * Math.exp((-go * leaks) / 43.5);
+      if (leaks && !pours && S.p < 0.016 && S.p > 0) { S.p = 0; stage().render(); }
+    }
+    S.flow += ((S.hatch === 0 && Math.abs(S.p - p0) > 1e-7 ? (S.p < p0 ? Math.min(1, 0.25 + S.p) : pours ? 1 : 0.2) : 0) - S.flow) * (1 - Math.exp(-dt * 5));
     needle('LMCabinPressMeter', S.p * 0.48);
-    needle('LMSuitPressMeter', 0.385 + Math.max(0, S.p - 0.8) * 0.5);
-    const low = S.p * 4.8 < (S.wasLow ? 4.6 : 4.0);
-    if (low && !S.wasLow && on === 'in' && breaker('LTG_MASTER_ALARM_CB')) S.alarm = true;
-    S.wasLow = low;
-    const fan = breaker(val('SuitFanRotary') === 2 ? 'ECS_SUIT_FAN_2_CB' : 'ECS_SUIT_FAN_1_CB') && val('SuitFanRotary') !== 0;
-    const pump = val('GlycolRotary') !== 0 && breaker(val('GlycolRotary') === 1 ? 'ECS_GLYCOL_PUMP_1_CB' : 'ECS_GLYCOL_PUMP_2_CB');
+    needle('LMSuitPressMeter', Math.max(val('PressRegAValve') === 0 ? 0.38 : 0.47, S.p * 0.49));
+    const fan = val('SuitFanRotary') !== 0 && breaker(val('SuitFanRotary') === 2 ? 'ECS_SUIT_FAN_2_CB' : 'ECS_SUIT_FAN_1_CB');
+    const pump = breaker(['ECS_GLYCOL_PUMP_SEC_CB', 'ECS_GLYCOL_PUMP_1_CB', 'ECS_GLYCOL_PUMP_2_CB'][val('GlycolRotary')]);
+    // ---- cautions and warnings
+    S.low = S.p * 4.8 < (S.low ? 4.6 : 4.0);
+    const cwea = breaker('INST_CWEA_CB'), dp = breaker('ECS_SUIT_FAN_DP_CB'), lit = new Set();
+    const warn = (n, is) => { if (is) lit.add(n); };
+    if (cwea) {
+      warn('Panel_01_CW_Lights_CABIN', S.low && armed);
+      warn('Panel_01_CW_Lights_SUIT_FAN', !fan && dp);
+      warn('Panel_02_CW_Lights_ECS', !fan);
+      warn('Panel_02_CW_Lights_GLYCOL', !pump);
+      warn('Panel_02_CW_Lights_PRE_AMPS', !breaker('SCS_ATCA_CB') || !breaker('CDR_SCS_ATCA_CB'));
+    } else warn('Panel_02_CW_Lights_CW_PWR', true);
+    for (const n of lit) if (n !== 'Panel_02_CW_Lights_CW_PWR' && !S.warned.has(n) && S.warned.size && on === 'in' && breaker('LTG_MASTER_ALARM_CB')) S.alarm = true;
+    S.warned = new Set(lit);
+    warn('L16_CompLight_H2Osep', !fan);
+    warn('L14_CompLight_Suit_Fan', !fan && dp);
+    warn('L13_CompLight_Glycol', !pump);
     const tone = S.alarm || S.test === 1;
     sound.cabin(on === 'in' ? { p: S.p, fan, pump, flow: S.flow, tone } : null);
     if (S.running) S.event += dt;
@@ -281,7 +340,7 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
       const n = c.name;
       let k = 0;
       if (n.startsWith('MasterAlarm')) k = S.alarm || S.test === 1;
-      else if (n === 'Panel_01_CW_Lights_CABIN') k = (low && on === 'in') || S.test === 2;
+      else if (lit.has(n)) k = true;
       else if (n.startsWith('Panel_01')) k = S.test === 2;
       else if (n.startsWith('Panel_02')) k = S.test === 3;
       else if (/^L(0|21)/.test(n)) k = S.test === 4;
@@ -298,7 +357,7 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
     const letters = breaker('INTGL_LTG_AC_CB') ? val('LtgIntegralKnob') : 0;
     S.letters += (letters - S.letters) * (1 - Math.exp(-dt * 6));
     // Your eyes open wider the less light there is.
-    const open = 1.0 + 1.1 * (1 - S.flood);
+    const open = 1.0 + 1.5 * (1 - S.flood);
     cabin.lamps(4.6 * open, 2.4 * open * ease(S.hatch), 2.3 * S.flood * open, S.letters);
     drawNumbers();
     cabin.step();
@@ -328,11 +387,11 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
   function drawNumbers(force = false) {
     const now = performance.now();
     if (!force && now - drewAt < 80) return;
-    const t = agc?.read(), h = hours(), clock = breaker('MISSION_TIMER_CB'), k = breaker('NUM_LTG_AC_CB');
+    const t = agc?.read(), h = hours(), clock = breaker('MISSION_TIMER_CB'), timed = breaker('LMP_EVT_TMR_FDAI_DC_CB'), k = breaker('NUM_LTG_AC_CB');
     const s = Math.floor(h * 3600), mt = `${String(Math.floor(s / 3600) % 1000).padStart(3, '0')}${String(Math.floor(s / 60) % 60).padStart(2, '0')}${String(s % 60).padStart(2, '0')}`;
     const e = Math.floor(S.event), et = `${String(Math.floor(e / 60) % 60).padStart(2, '0')}${String(e % 60).padStart(2, '0')}`;
     const hide = t?.flash && now % 1000 > 700;
-    const key = JSON.stringify([t, mt, et, hide, clock, k]);
+    const key = JSON.stringify([t, mt, et, hide, clock, timed, k]);
     if (!force && key === drawn) return;
     drawn = key;
     drewAt = now;
@@ -341,7 +400,7 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
     g.fillRect(0, 0, 1024, 512);
     if (!k) { cabin.numbers.update(true); return; }
     const put2 = (d, x, y, w, hh, gap) => d.forEach((c, i) => digit(g, c, x + i * gap, y, w, hh, GREEN));
-    if (t) {
+    if (t && !t.dark) {
       const tag = (txt, x, y, w, hh, lit = true) => { if (!lit) return; g.fillStyle = GREEN; g.fillRect(x, y, w, hh); g.fillStyle = '#04140a'; g.font = '700 22px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const L = txt.split('|'); L.forEach((q, i) => g.fillText(q, x + w / 2, y + hh / 2 + (i - (L.length - 1) / 2) * 26)); };
       tag('COMP|ACTY', 18, 14, 112, 108, t.acty);
       const on_ = agc.power;
@@ -358,10 +417,8 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
       });
     }
     const amber = '#dfe7d4';
-    if (clock) {
-      [...mt].forEach((c, i) => digit(g, c, 338 + i * 72 + (i > 2 ? 18 : 0) + (i > 4 ? 18 : 0), 14, 40, 54, amber));
-      [...et].forEach((c, i) => digit(g, c, 338 + i * 66 + (i > 1 ? 14 : 0), 114, 38, 54, amber));
-    }
+    if (clock) [...mt].forEach((c, i) => digit(g, c, 338 + i * 72 + (i > 2 ? 18 : 0) + (i > 4 ? 18 : 0), 14, 40, 54, amber));
+    if (timed) [...et].forEach((c, i) => digit(g, c, 338 + i * 66 + (i > 1 ? 14 : 0), 114, 38, 54, amber));
     cabin.numbers.update(true);
   }
 
@@ -444,7 +501,7 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
     stage().show();
   }
   /** The hatch as they left it when they went out: pulled nearly shut. */
-  function ajar() { S.p = 0; S.repress = S.dump = false; S.hatch = S.hatchTo = 0.12; hatchPose(); }
+  function ajar() { S.p = 0; S.steps = []; S.rate = 1; S.dump = false; S.upper = true; S.hatch = S.hatchTo = 0.12; hatchPose(); }
   function push() { if (S.hatchTo >= 1) return; S.hatchTo = 1; sound.work('hatch_open'); }
   /** In the headset, on your way through the hatch: you pull yourself along, or (`crawl`, -1 in or 1 out) are carried. */
   let crawl = 0, leaving = false, tall = 0;
@@ -677,7 +734,9 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
       const ground = inShip(tmp.set(l.x, sill(l.z), l.z)).y, roof = inShip(tmp.set(l.x, under(l.z), l.z)).y;
       me.floor = Math.min(ground, roof - tall);
       p.y = me.floor + h;
-      if (l.z < 1.9 !== shell[1].isEnabled()) look(l.z < 1.9 ? 'in' : 'porch');
+      // (A hand's breadth between the one and the other, so a head held still there doesn't flick the outside on and off.)
+      const inside = l.z < (shell[1].isEnabled() ? 2.0 : 1.9);
+      if (inside !== shell[1].isEnabled()) look(inside ? 'in' : 'porch');
       if (leaving && l.z > 2.55) { leaving = false; crawl = 0; hold.left = hold.right = null; stage().show(); }
       else if (!leaving && l.z < 1.31) { on = 'in'; crawl = 0; hold.left = hold.right = null; look('in'); tall = 0; stage().show(); }
       return true;
@@ -727,13 +786,17 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
     if (on === 'porch') return { ...where, title: 'The front porch', body: 'The way in is the square hatch at your feet, 81 cm wide, pulled nearly shut while they were out. They knelt, pushed it in, and crawled in head first on their bellies, so the backpack passed under the computer. Harrison Schmitt went in first; Gene Cernan was last off the Moon.', fact: 'Reach down, grip the edge of the hatch, and pull yourself in, hand over hand. Then keep going till you can stand.', actions: [act('Down the ladder', down), act('Crawl in', enter, { primary: true })] };
     const how = inXr() ? 'Reach for any switch, or point at it, and pull the trigger.' : 'Point at any switch and click it. Drag to look round.';
     const fact = said ?? how;
-    if (page === 1) return { ...where, title: 'The computer', fact,
-      body: 'Between the two men, below the windows. It is running the real Apollo program, Luminary 210, as it flew. You tell it a verb and a noun: verb 16, noun 65 shows the mission clock. Verb 35 lights every lamp.',
-      actions: [act('Back', () => { page = 0; stage().render(); }), act('Lamp test', () => key('VERB', '3', '5', 'ENTR')), act('Clock', () => key('KEY REL', 'VERB', '1', '6', 'NOUN', '6', '5', 'ENTR')), act('Clear', () => key('RSET', 'KEY REL'))] };
-    const full = S.p >= 1 || S.repress;
+    const back_ = act('Back', () => { page = 0; stage().render(); });
+    if (page === 1) return agc?.asleep ? { ...where, title: 'The computer', fact,
+      body: 'Between the two men, below the windows, running the real Apollo program, Luminary 210, as it flew. Before a walk they put it to sleep to save the batteries: all that is lit is STBY. They woke it by holding PRO down.',
+      actions: [back_, act('Wake it', () => proceed(() => key('RSET', 'VERB', '3', '7', 'ENTR', '0', '0', 'ENTR', 'VERB', '1', '6', 'NOUN', '6', '5', 'ENTR')), { primary: true })] }
+      : { ...where, title: 'The computer', fact,
+        body: 'It is running the real Apollo program, Luminary 210, as it flew. You tell it a verb and a noun: verb 16, noun 65 shows the mission clock. Verb 35 lights every lamp. Verb 37, 06, then PRO held down, and it sleeps.',
+        actions: [back_, act('Lamp test', () => key('VERB', '3', '5', 'ENTR')), act('Clock', () => key('KEY REL', 'VERB', '1', '6', 'NOUN', '6', '5', 'ENTR')), act('Clear', () => key('RSET', 'KEY REL'))] };
+    const busyAir = S.steps.length > 0;
     return { ...where, title: 'Inside Challenger', fact,
-      body: 'Two men lived three days in here, in about the space of a small van. Gene Cernan stood on the left, Harrison Schmitt on the right: there were no seats, to save weight. They slept in hammocks strung across where you are.',
-      actions: [act('Climb down', () => leave()), act('The computer', () => { page = 1; stage().render(); }), act(full || S.p > 0.02 ? 'Let the air out' : 'Shut the hatch, let the air in', air, { primary: true, disabled: S.dump })] };
+      body: 'Just as they left it for their first walk: most breakers pulled to save the batteries (the ones with white tips), the lights off, the computer asleep. Two men lived three days in here, standing up. Gene Cernan stood on the left, Harrison Schmitt on the right.',
+      actions: [act('Climb down', () => leave()), act('The computer', () => { page = 1; stage().render(); }), act(busyAir ? (S.rate > 1 ? 'At its true speed' : 'Hurry it along') : S.p > 0.02 ? 'Let the air out' : 'Shut the hatch, let the air in', air, { primary: true })] };
   }
   const skip = () => { if (ride) ride.t = ride.keys[ride.keys.length - 2][0]; if (ride?.keys === UP) look('in'), S.hatch = S.hatchTo = 1, hatchPose(); };
   const buttons = () => (on === 'ride' ? [act('Skip', skip)] : on === 'in' ? [act('Climb down', () => leave()), act(S.hatchTo ? 'Close the hatch' : 'Open the hatch', hatch)] : on === 'porch' ? [leaving ? act('Crawl out', () => { crawl = 1; }) : act('Crawl in', enter, { primary: true }), act('Down the ladder', down)] : on === 'ladder' ? [act('Let go', () => leave())] : []);
