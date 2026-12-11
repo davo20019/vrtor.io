@@ -28,6 +28,7 @@ import { AdaptiveResolution } from './resolution.js';
 import { steadyPicture } from './steady.js';
 import { enableWalking } from './walk.js';
 import { createComfort } from './comfort.js';
+import { hideVrProblem, showVrProblem } from './vrProblem.js';
 import { headsetLogging, headsetNote, startHeadsetLog } from './headsetLog.js';
 
 /** Eye-buffer scale over the browser's default known to work on a Quest 3 (Acento ships it). */
@@ -331,8 +332,10 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
         // A larger eye buffer that couldn't enter isn't tried again.
         if (pendingFrames) eyeBuffer.fail();
         pendingFrames = 0;
+        showVrProblem(error);
         throw error;
       }
+      hideVrProblem();
       const renderState = sessionManager.session?.renderState;
       const layer = renderState?.baseLayer ?? renderState?.layers?.[0];
       if (layer && 'fixedFoveation' in layer) layer.fixedFoveation = fov;
