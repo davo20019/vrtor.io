@@ -19,7 +19,8 @@ overview.
 | Orca | [apps/orca/public/models/CREDITS.md](apps/orca/public/models/CREDITS.md) |
 | Sound Lab | [assets-src/snd/README.md](assets-src/snd/README.md) |
 | Human body | [apps/bdy/public/models/CREDITS.md](apps/bdy/public/models/CREDITS.md) |
-| The heart, Mona Lisa, Coronation, Great Pyramid | the About text in `apps/<code>/src/content.js` |
+| The heart | the first card's text (`apps/hrt/src/anatomy.js`, `content.js`) and [assets-src/heart/spec.md](assets-src/heart/spec.md) |
+| Mona Lisa, Coronation, Great Pyramid | the About text in `apps/<code>/src/content.js` |
 | Great Wall | [apps/wall/public/CREDITS.md](apps/wall/public/CREDITS.md) |
 | Starry Night, Last Supper, David, The Scream, The Great Wave | [assets-src/art/SOURCES.md](assets-src/art/SOURCES.md) |
 | Titanic | [apps/rms/public/CREDITS.md](apps/rms/public/CREDITS.md) |
@@ -44,7 +45,7 @@ and prints round them, and the Bearded Slave (a cast's scan, Statens Museum for 
 alongside).
 
 **CC BY 4.0**: reuse with attribution.
-BodyParts3D (human body, heart, the head in the Sound Lab); the Rodero et al. average-heart CT; Ministerio de Cultura Perú's
+BodyParts3D (human body, heart, the head in the Sound Lab); the Rodero et al. average-heart CT; the real heart (Human Organ Atlas, donor LADAF-2021-17, doi:10.15151/ESRF-DC-1634390196); Ministerio de Cultura Perú's
 Machu Picchu model; the Taj Mahal model by Dinendra Neyo; "EC135" by NG; the Cafe-Misti and
 Keynote hall venues; Solar System Scope's Saturn, Venus, Neptune and cloud maps; Sentinel-2 cloudless 2016 imagery by EOX.
 

@@ -1,19 +1,18 @@
-// VRtor Heart (/hrt): a normal adult heart, beating, with every part: the four chambers' walls, the four valves
-// that open and shut, the papillary muscles and chordae that hold the mitral and tricuspid valves, and the
-// coronary arteries and veins. The shape is the average of 19 healthy adults' CT; the rest is built to published
-// measurements (assets-src/heart).
-//
-// Flat screens: orbit; click a part to name it, then "Whole ..." for what it belongs to; take it out to see it
-// alone. Headset: walk round it; put a hand on a part and squeeze the grip to take it; pull the trigger while
-// holding to take the whole of what it belongs to; let go near its place and it goes back in. The beat can be
-// slowed down or stopped, and the heart cut open to see inside.
+// VRtor Heart (/hrt), two ways to know it:
+// The real heart (real-mode.js): one man's, scanned whole, at its real size. Hold it, cut it anywhere, name what you
+// see, be asked. It opens on this.
+// The working model: a normal adult heart, beating, with every part: the four chambers' walls, the four valves that
+// open and shut, the papillary muscles and chordae that hold them, the conduction system and the coronary vessels.
+// The shape is the average of 19 healthy adults' CT; the rest is built to published measurements (assets-src/heart).
+// Click a part to name it, then "Whole ..." for what it belongs to; take it out to see it alone. The beat can be slowed
+// down or stopped, and the heart cut open to see inside. Headset: put a hand on a part and squeeze the grip to take
+// it; pull the trigger while holding to take the whole of what it belongs to; let go near its place and it goes back.
 import {
   ArcRotateCamera,
   Color3,
   Color4,
   DirectionalLight,
   Engine,
-  HemisphericLight,
   ImageProcessingConfiguration,
   LoadAssetContainerAsync,
   Matrix,
@@ -22,8 +21,6 @@ import {
   PointerEventTypes,
   Quaternion,
   Ray,
-  ReflectionProbe,
-  RenderTargetTexture,
   Scene,
   TransformNode,
   Vector3,
@@ -34,12 +31,14 @@ import { PHASES, RR, at, ecg } from './cycle.js';
 import { ABOUT, GROUP_NAME, SOURCES } from './content.js';
 import { createRoom } from './room.js';
 import { createBlood } from './blood.js';
+import { HOME, createRealMode } from './real-mode.js';
+import { createStudio } from './studio.js';
+import { sound } from './sound.js';
 import { ELEC, applyTissue } from './tissue.js';
-window.__ELEC = ELEC;
 import './style.css';
 
 const BASE = import.meta.env.BASE_URL;
-const MODEL_V = '13';
+const MODEL_V = '14';
 MeshoptCompression.Configuration = { decoder: { url: `${location.origin}${BASE}vendor/meshopt_decoder.js` } };
 
 const $ = (sel) => document.querySelector(sel);
@@ -48,8 +47,9 @@ const ui = {
   loading: $('.loading'), pct: $('.loading-pct'), retry: $('[data-retry]'),
   card: $('.card'), kicker: $('.card-kicker'), title: $('.card-title'), body: $('.card-body'), fact: $('.card-fact'),
   actions: $('.card-actions'), vr: $('[data-enter-vr]'), play: $('[data-play]'), speed: $('[data-speed]'),
-  cut: $('[data-cut]'), elec: $('[data-elec]'), blood: $('[data-blood]'), size: $('[data-size]'), back: $('[data-back]'), hint: $('.hint'),
-  ecg: $('.ecg canvas'), phase: $('.ecg-phase'),
+  cut: $('[data-cut]'), elec: $('[data-elec]'), blood: $('[data-blood]'), size: $('[data-size]'), back: $('[data-back]'),
+  ecg: $('.ecg canvas'), phase: $('.ecg-phase'), mode: $('[data-mode]'), names: $('[data-names]'), quiz: $('[data-quiz]'),
+  scan: $('[data-scan]'), sound: $('[data-sound]'), slide: $('[data-slide]'), slideRow: $('.slide'), cuts: [...document.querySelectorAll('[data-cut-at]')],
 };
 const PICKED = Color3.FromHexString('#ffb020');
 
@@ -57,50 +57,48 @@ const PICKED = Color3.FromHexString('#ffb020');
 
 const engine = new Engine(canvas, true, { xrCompatible: true, stencil: true }, true);
 const scene = new Scene(engine);
-scene.clearColor = Color4.FromHexString('#120d10ff');
+scene.clearColor = Color4.FromHexString('#121012ff');
 const ip = scene.imageProcessingConfiguration;
 ip.toneMappingEnabled = true;
-ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-ip.exposure = 1.25;
-ip.contrast = 1.1;
+// Khronos's neutral curve: the film-like one turns muscle's red-brown to crimson.
+ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_KHR_PBR_NEUTRAL;
+ip.exposure = 1.0;
+ip.contrast = 1.0;
 
 const room = createRoom(scene);
-const probe = new ReflectionProbe('env', 128, scene);
-probe.position = new Vector3(0, 1.4, 1.2);
-probe.renderList.push(...room.envMeshes);
-probe.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
-scene.environmentTexture = probe.cubeTexture;
-scene.environmentIntensity = 0.9;
-// The heart floats over the ring at the room's middle. "Big" is 8 times life size (about a metre), to walk round
-// and look into; "Life size" is its real size.
-const SIZES = { big: { scale: 8, y: 1.35 }, life: { scale: 1, y: 1.3 } };
+// Wet tissue shows what surrounds it: a studio's soft boxes (studio.js).
+scene.environmentIntensity = 0.95;
+const studio = createStudio(scene).catch((err) => console.warn('[hrt] no studio light', err));
+// The working model: "big" is 8 times life size (about a metre), to walk round and look into, standing beyond where the
+// stand is; "life" is its real size, over the stand.
+const SIZES = { big: { scale: 8, at: new Vector3(0, 1.35, -0.8), radius: 2.4 }, life: { scale: 1, at: HOME, radius: 0.36 } };
 let size = 'big';
+let mode = 'real';        // 'real' | 'model'
 
-const camera = new ArcRotateCamera('orbit', Math.PI / 2, 1.35, 2.4, new Vector3(0, SIZES.big.y, 0), scene);
+const camera = new ArcRotateCamera('orbit', Math.PI / 2, 1.4, 0.42, HOME.clone(), scene);
 camera.minZ = 0.005;
+camera.fov = 0.7;
 camera.maxZ = 100;
 camera.wheelDeltaPercentage = 0.01;
 camera.pinchDeltaPercentage = 0.004;
-camera.panningSensibility = 1500;
+camera.panningSensibility = 4000;
 camera.lowerRadiusLimit = 0.05;
-camera.upperRadiusLimit = 12;
+camera.upperRadiusLimit = 7;
 camera.inputs.attached.pointers.multiTouchPanning = true;
 camera.attachControl(canvas, true);
 
-const hemi = new HemisphericLight('hemi', new Vector3(0, 1, 0.2), scene);
-hemi.diffuse = Color3.FromHexString('#fff1ec');
-hemi.groundColor = Color3.FromHexString('#2a1e22');
-hemi.specular = Color3.Black();
-hemi.intensity = 0.9;
-const key = new DirectionalLight('key', new Vector3(0.4, -0.7, -0.6).normalize(), scene);
+// The key light, high and to the front left, as over a dissection table: the forms read, the hollows go dark.
+const key = new DirectionalLight('key', new Vector3(0.45, -0.8, -0.55).normalize(), scene);
 key.intensity = 2.2;
 key.diffuse = Color3.FromHexString('#fff4ea');
-const rim = new DirectionalLight('rim', new Vector3(-0.3, -0.2, 1).normalize(), scene);
-rim.intensity = 0.8;
-rim.diffuse = Color3.FromHexString('#d8e4ff');
+// A cool rim from behind, so the silhouette separates from the dark room.
+const rim = new DirectionalLight('rim', new Vector3(0.3, -0.35, 1).normalize(), scene);
+rim.intensity = 0.75;
+rim.diffuse = Color3.FromHexString('#d6e2ff');
 // Some light from where you look, so the inside of a cut-open chamber isn't black.
 const head = new DirectionalLight('head', new Vector3(0, 0, -1), scene);
-head.intensity = 0.55;
+head.intensity = 0.35;
+head.specular = Color3.Black();
 scene.onBeforeRenderObservable.add(() => {
   const cam = scene.activeCamera;
   if (cam) head.direction.copyFrom(cam.getForwardRay(1).direction);
@@ -109,6 +107,8 @@ scene.onBeforeRenderObservable.add(() => {
 // ---------------------------------------------------------------- the heart
 
 const holder = new TransformNode('heart', scene);
+let real = null;
+let modelReady = false;
 let meta = null;
 /** id -> { mesh, meta, home: { position, rotation } } */
 const parts = new Map();
@@ -126,7 +126,8 @@ const inXr = () => !!rig?.inXr();
 const act = (label, onClick, primary = false) => ({ label, onClick, primary });
 const branchOf = (m) => (m.group?.startsWith('coronary') ? m.name.replace(/, \d+ of \d+$/, '') : null);
 
-async function load() {
+/** The working model, loaded when it is first asked for. */
+async function loadModel() {
   const res = await fetch(`${BASE}models/heart.json?v=${MODEL_V}`);
   meta = await res.json();
   const container = await LoadAssetContainerAsync(`${BASE}models/heart.glb?v=${MODEL_V}`, scene, {
@@ -143,30 +144,39 @@ async function load() {
   }
   for (const mat of container.materials) mat.backFaceCulling = false;
   applyTissue(container.materials);
-  setSize(size);
   const heartNode = container.transformNodes.find((n) => n.name === 'heart');
   try { blood = await createBlood(scene, heartNode, `${BASE}models/flow.json?v=${MODEL_V}`); } catch (err) { console.warn('[hrt] no blood flow', err); }
   for (const p of parts.values()) p.home = { position: p.mesh.position.clone(), rotation: p.mesh.rotationQuaternion?.clone() ?? null, parent: p.mesh.parent };
+  modelReady = true;
 }
 
 function setSize(s) {
   size = s;
   const z = SIZES[s];
   holder.scaling.setAll(z.scale);
-  holder.position.set(0, z.y, 0);
+  holder.position.copyFrom(z.at);
+  room.stand.setEnabled(mode === 'real' || s === 'life');
   ui.size.textContent = s === 'big' ? 'Life size' : 'Make it big';
   if (!inXr()) {
-    camera.setTarget(new Vector3(0, z.y, 0));
-    camera.radius = s === 'big' ? 2.4 : 0.36;
+    flight = null;
+    camera.setTarget(z.at.clone());
+    camera.radius = z.radius * narrow();
   }
   setCut(cut);
 }
 
 // ---------------------------------------------------------------- the beat
 
+let lastT = null;
 function beat(dt) {
   if (playing) clock += dt * speed;
   const s = at(clock);
+  if (lastT !== null && playing) {
+    const beatSound = s.t < lastT ? 'lub' : lastT < 313 && s.t >= 313 ? 'dub' : null;
+    if (beatSound) { sound[beatSound](); real?.tick(beatSound); }
+  }
+  lastT = s.t;
+  if (mode === 'real') { real?.update(dt, s); return s; }
   ELEC.clock = s.t;
   blood?.update(playing ? dt * speed : 0, s);
   for (const p of parts.values()) {
@@ -281,6 +291,7 @@ const FLAT_HOWTO = 'Click a part to name it. Drag to turn, scroll or pinch to zo
 const XR_HOWTO = 'Walk round it. Put your hand on a part and squeeze the grip to take it out; pull the trigger while holding to take everything it belongs to. Let go near its place and it goes back. A or X opens this card.';
 
 function content() {
+  if (mode === 'real' && page !== 'cycle') return real.content();
   if (page === 'cycle') {
     const s = at(clock);
     const i = PHASES.indexOf(s.phase);
@@ -294,14 +305,14 @@ function content() {
   }
   if (!picked) {
     return {
-      kicker: 'The heart · beating',
-      title: 'A human heart, every part',
+      kicker: 'The working model · beating',
+      title: 'A heart, every part',
       body: `The average shape of 19 healthy adults' hearts from CT scans, with its four valves, the muscles and cords that hold them, and its own arteries and veins. It beats as a real heart does: the volumes, the valves' timing and the twist are measured ones.`,
       fact: inXr() ? XR_HOWTO : FLAT_HOWTO,
       actions: [
         act('The heartbeat, step by step', () => { page = 'cycle'; render(); }),
         act(cut ? 'Close it' : 'Cut it open', () => { setCut(!cut); render(); }),
-        ...(rig && !inXr() ? [act('Enter VR', enterVr, true)] : [act(inXr() ? 'Close' : 'Explore', close, true)]),
+        ...mainActions(),
       ],
       source: SOURCES,
     };
@@ -325,8 +336,14 @@ function content() {
   };
 }
 
+/** What every mode's first card ends with. */
+const mainActions = () => [rig && !inXr() ? act('Enter VR', enterVr, true) : act(inXr() ? 'Close' : 'Explore', close, true)];
+
 function tools() {
+  const other = act(mode === 'real' ? 'The working model' : 'The real heart', () => setMode(mode === 'real' ? 'model' : 'real'));
+  if (mode === 'real') return [...real.tools(), act(playing ? 'Stop the beat' : 'Let it beat', togglePlay), act(sound.on ? 'Sound off' : 'Sound on', toggleSound), other];
   return [
+    other,
     act(playing ? 'Pause' : 'Play', togglePlay),
     act(speed === 1 ? 'Slow it down' : speed === 0.25 ? 'Slower' : 'Real speed', cycleSpeed),
     act(cut ? 'Close it' : 'Cut it open', () => { setCut(!cut); render(); }),
@@ -343,13 +360,17 @@ function close() {
 }
 
 function render() {
-  if (!meta) return;
+  if (!real) return;
+  controls();
   const data = content();
   if (inXr()) {
     ui.card.hidden = true;
     if (!cardOpen) return card.hide();
     card.setContent({ ...data, tools: tools() });
-    card.place(rig.headPosition(), rig.headForward(), null);
+    // beside the real heart, not before it
+    const f = rig.headForward();
+    const beside = mode === 'real' ? Vector3.TransformNormal(f, Matrix.RotationY(-0.6)) : f;
+    card.place(rig.headPosition(), beside, null, mode === 'real' ? { distance: 1 } : {});
     return;
   }
   card.hide();
@@ -371,9 +392,76 @@ function render() {
   const src = $('.card-source');
   src.textContent = data.source ?? '';
   src.hidden = !data.source;
+}
+
+/** The page's buttons say how things are. */
+function controls() {
+  const on = (b, v) => b.setAttribute('aria-pressed', v ? 'true' : 'false');
+  for (const b of document.querySelectorAll('[data-for]')) b.hidden = b.dataset.for !== mode;
   ui.play.textContent = playing ? 'Pause' : 'Play';
   ui.speed.textContent = speed === 1 ? 'Slow it down' : speed === 0.25 ? 'Slower' : 'Real speed';
+  ui.mode.textContent = mode === 'real' ? 'Working model' : 'The real heart';
+  on(ui.sound, sound.on);
+  if (mode === 'model') return;
+  for (const b of ui.cuts) on(b, (b.dataset.cutAt || null) === real.cutId);
+  on(ui.names, real.named);
+  on(ui.quiz, real.quiz);
+  on(ui.scan, real.heart.scan > 0);
+  ui.scan.hidden = ui.slideRow.hidden = !real.cut;
 }
+function toggleSound() { sound.set(!sound.on); render(); }
+let switching = false;
+async function setMode(to) {
+  if (switching || to === mode) return;
+  if (to === 'model' && !modelReady) {
+    switching = true;
+    ui.mode.disabled = true;
+    ui.mode.textContent = 'Getting it ready…';
+    try { await loadModel(); } catch (err) { console.error('[hrt]', err); } finally { switching = false; ui.mode.disabled = false; }
+    if (!modelReady) return render();
+  }
+  mode = to;
+  page = 'part';
+  cardOpen = true;
+  holder.setEnabled(mode === 'model');
+  real.show(mode === 'real');
+  if (mode === 'model') setSize(size);
+  else {
+    unpick();
+    blood?.show(false);
+    room.stand.setEnabled(true);
+    if (!inXr()) home();
+  }
+  render();
+}
+/** How much further back a view narrower than it is tall has to stand. */
+const narrow = () => Math.max(1, 0.95 / (engine.getRenderWidth() / engine.getRenderHeight()));
+function home() {
+  camera.setTarget(HOME.clone());
+  camera.radius = 0.36 * narrow();
+}
+let flight = null;
+function fly(to) { flight = { alpha: camera.alpha, beta: camera.beta, radius: 0.36, ...to }; flight.radius *= narrow(); }
+canvas.addEventListener('pointerdown', () => (flight = null));
+canvas.addEventListener('wheel', () => (flight = null), { passive: true });
+scene.onBeforeRenderObservable.add(() => {
+  if (inXr()) return;
+  // with the card open on a wide screen, what you are looking at moves over to the side it leaves free
+  const aside = !ui.card.hidden && innerWidth > 900 && !document.body.classList.contains('xr-ready') ? 0.2 * camera.radius : 0;
+  // on a phone, up into what the buttons and the card leave free
+  const lift = innerWidth < 700 ? ((innerHeight - (ui.card.hidden ? document.querySelector('.bar') : ui.card).getBoundingClientRect().top) / innerHeight - 0.14) * camera.radius * Math.tan(camera.fov / 2) : 0;
+  camera.targetScreenOffset.y += (lift - camera.targetScreenOffset.y) * 0.12;
+  camera.targetScreenOffset.x += (aside - camera.targetScreenOffset.x) * 0.12;
+  if (!flight) return;
+  const k = Math.min(1, (engine.getDeltaTime() / 1000) * 5);
+  let turn = (flight.alpha - camera.alpha) % (Math.PI * 2);
+  if (turn > Math.PI) turn -= Math.PI * 2;
+  if (turn < -Math.PI) turn += Math.PI * 2;
+  camera.alpha += turn * k;
+  camera.beta += (flight.beta - camera.beta) * k;
+  camera.radius += (flight.radius - camera.radius) * k;
+  if (Math.abs(turn) + Math.abs(flight.beta - camera.beta) + Math.abs(flight.radius - camera.radius) < 0.004) flight = null;
+});
 
 function togglePlay() { playing = !playing; render(); }
 function toggleBlood() {
@@ -405,6 +493,11 @@ scene.onPointerObservable.add((info) => {
     const moved = Math.hypot(info.event.clientX - down.x, info.event.clientY - down.y);
     down = null;
     if (moved > 6) return;
+    if (mode === 'real') {
+      const tag = scene.pick(scene.pointerX, scene.pointerY, (x) => x.isEnabled() && !!x.metadata?.label);
+      real?.point(scene.createPickingRay(scene.pointerX, scene.pointerY, Matrix.Identity(), camera), tag?.pickedMesh);
+      return;
+    }
     const hit = scene.pick(scene.pointerX, scene.pointerY, (m) => m.isPickable && parts.has(m.name.replace(/_primitive\d+$/, '')));
     if (hit?.hit) pickMesh(hit.pickedMesh);
     else if (picked) unpick();
@@ -417,6 +510,7 @@ const holds = new Map();
 function xrPointer(info) {
   if (info.type !== PointerEventTypes.POINTERDOWN) return;
   if (info.pickInfo?.pickedMesh && card.panels.some((p) => p.mesh === info.pickInfo.pickedMesh)) return;
+  if (mode === 'real') return void (real?.cutting() || real?.point(info.pickInfo?.ray ?? new Ray(rig.headPosition(), rig.headForward()), info.pickInfo?.pickedMesh));
   const m = info.pickInfo?.pickedMesh;
   if (m && parts.has(m.name.replace(/_primitive\d+$/, ''))) pickMesh(m);
 }
@@ -455,6 +549,7 @@ function setUpHands() {
     buzz(mc, 0.3, 25);
   };
   const grab = (source, mc) => {
+    if (mode !== 'model') return;
     if (card.isCard(rig.xr.pointerSelection?.getMeshUnderPointer(source.uniqueId))) return;
     if (holds.has(source.uniqueId)) return;
     const p = partAt(handMatrix(source).getTranslation());
@@ -516,12 +611,31 @@ function setUpHands() {
 
 async function start() {
   const t0 = performance.now();
-  startHeadsetLog(() => ({ fps: Math.round(engine.getFps()), xr: inXr(), loaded: parts.size, size, cut, speed }));
-  await load();
-  headsetNote('loaded', { ms: Math.round(performance.now() - t0), parts: parts.size });
+  startHeadsetLog(() => ({ fps: Math.round(engine.getFps()), xr: inXr(), mode, loaded: !!real, size, cut, speed }));
+  const models = `${BASE}models/`;
+  real = await createRealMode({
+    scene, models, version: MODEL_V, card, inXr, close, fly, mainActions,
+    render: () => render(),
+    changed: controls,
+    openCard: () => { page = 'part'; cardOpen = true; render(); },
+    ahead: () => rig.headForward(),
+    onStand: (on) => room.stand.setEnabled(on),
+    head: () => (inXr() ? rig.headPosition() : camera.globalPosition),
+    // how far the view goes to each side of a point, in metres along `right`
+    flatRoom: (at, right) => {
+      // on the edge of the view, clip x = -w or +w
+      const m = camera.getTransformationMatrix().m, row = (v, w, c) => v.x * m[c] + v.y * m[4 + c] + v.z * m[8 + c] + w * m[12 + c];
+      const x = row(at, 1, 0), w = row(at, 1, 3), rx = row(right, 0, 0), rw = row(right, 0, 3);
+      return [(w + x) / (rx + rw), (w - x) / (rx - rw)];
+    },
+    onProgress: (e) => { if (e.total) ui.pct.textContent = `Downloading ${Math.round((e.loaded / e.total) * 100)}%`; },
+  });
+  await studio;
+  home();
+  headsetNote('loaded', { ms: Math.round(performance.now() - t0), real: true });
   try {
     if (await xrSupported()) {
-      rig = await createXr(scene, { floorMeshes: room.floors, start: { position: new Vector3(0, 0, 1.6), lookAt: new Vector3(0, 1.35, 0) }, maxResolution: 1.3 });
+      rig = await createXr(scene, { floorMeshes: room.floors, start: { position: new Vector3(0, 0, 0.62), lookAt: new Vector3(0, 1.25, 0) }, maxResolution: 1.3 });
     }
   } catch (err) {
     console.warn('[hrt] VR unavailable', err);
@@ -530,28 +644,33 @@ async function start() {
     rig.camera.minZ = 0.005;
     ui.vr.hidden = false;
     document.body.classList.add('xr-ready');
+    window.__hrt.rig = rig;
     for (const panel of card.panels) rig.mirrorPanel(panel, { interactive: true });
     let framesSinceEnter = -1;
     rig.onChange((entered) => {
       document.body.classList.toggle('in-xr', entered);
       framesSinceEnter = entered ? 0 : -1;
+      if (entered) sound.set(true);
+      else { real.putBack(); home(); }
       if (!entered) render();
     });
     rig.xr.baseExperience.sessionManager.onXRFrameObservable.add(() => {
       if (framesSinceEnter < 0 || ++framesSinceEnter < 6) return;
       framesSinceEnter = -1;
+      if (mode === 'real') real.putBack();
       cardOpen = true;
       render();
     });
     createMenuControls(scene, rig, card, { open: () => { cardOpen = true; render(); }, close });
     setUpHands();
+    real.setUpHands(rig);
   }
   continueInVr(rig, ui.vr);
   ui.pct.textContent = 'Getting the colours ready…';
   await Promise.race([scene.whenReadyAsync(), new Promise((r) => setTimeout(r, 6000))]);
   ui.loading.hidden = true;
-  ui.hint.hidden = false;
-  for (const b of [ui.play, ui.speed, ui.cut, ui.elec, ui.blood, ui.size, ui.back]) b.disabled = false;
+  for (const b of document.querySelectorAll('.bar .btn')) b.disabled = false;
+  real.heart.preload().catch(() => undefined);     // so the first cut is at once
   render();
 }
 
@@ -563,6 +682,13 @@ async function enterVr() {
 
 ui.vr.addEventListener('click', enterVr);
 $('.card-close').addEventListener('click', close);
+ui.mode.addEventListener('click', () => setMode(mode === 'real' ? 'model' : 'real'));
+for (const b of ui.cuts) b.addEventListener('click', () => { ui.slide.value = 0; page = 'part'; cardOpen = true; real.cutAt(b.dataset.cutAt || null); });
+ui.slide.addEventListener('input', () => real.slide(Number(ui.slide.value)));
+ui.names.addEventListener('click', () => { real.named = !real.named; render(); });
+ui.quiz.addEventListener('click', () => { page = 'part'; real.ask(); });
+ui.scan.addEventListener('click', () => { real.heart.scan = real.heart.scan ? 0 : 1; render(); });
+ui.sound.addEventListener('click', toggleSound);
 ui.play.addEventListener('click', togglePlay);
 ui.speed.addEventListener('click', cycleSpeed);
 ui.cut.addEventListener('click', () => { setCut(!cut); render(); });
@@ -575,7 +701,7 @@ $('[data-cycle]')?.addEventListener('click', () => { page = 'cycle'; cardOpen = 
 addEventListener('keydown', (e) => {
   if (inXr()) return;
   if (e.key === ' ') { e.preventDefault(); togglePlay(); }
-  if (e.key === 'Escape') { if (picked) unpick(); else close(); }
+  if (e.key === 'Escape') { if (mode === 'real' ? !real?.unpick() : !picked) close(); else unpick(); }
 });
 
 let last = performance.now();
@@ -595,7 +721,7 @@ start().catch((err) => {
 });
 
 // For automated checks in a browser.
-window.__hrt = { get blood() { return blood; }, scene, camera, parts, setCut, setSize, pick: (id) => pickMesh(parts.get(id)?.mesh), content: () => content(), at, get clock() { return clock; }, set clock(v) { clock = v; }, pause: () => { playing = false; } };
+window.__hrt = { fly, get real() { return real; }, setMode, get blood() { return blood; }, scene, camera, parts, setCut, setSize, pick: (id) => pickMesh(parts.get(id)?.mesh), content: () => content(), at, get clock() { return clock; }, set clock(v) { clock = v; }, pause: () => { playing = false; } };
 
 // How far up the buttons reach (they wrap onto rows on a phone), so the card stays above them.
 {

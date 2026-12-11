@@ -12,17 +12,17 @@
     gtag('config', 'G-XH9FQG8X8F');
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>The heart, beating · VRtor</title>
-  <meta name="description" content="A human heart that beats as a real one does: four chambers, four valves that open and shut, the papillary muscles and chordae that hold them, and the coronary arteries. Built from the average of 19 adults' CT scans. Take it apart in a VR headset's browser or any web browser." />
+  <title>A real human heart, in your hands · VRtor</title>
+  <meta name="description" content="A real human heart, scanned whole, to hold, cut open and learn: four chambers, valves, cords and coronary arteries, named, with quizzes for students. And a working model whose valves open and shut. In a VR headset's browser or any web browser." />
   <link rel="canonical" href="https://vrtor.io/hrt/" />
   <meta name="theme-color" content="#120d10" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <meta property="og:title" content="The heart, beating · VRtor" />
-  <meta property="og:description" content="A real human heart's shape, beating: watch the valves open and shut, cut it open, take its parts out. In VR, right in your browser." />
+  <meta property="og:title" content="A real human heart, in your hands · VRtor" />
+  <meta property="og:description" content="One man's heart, given to science and scanned whole: hold it at its real size, cut it anywhere, name what you see. In VR, right in your browser." />
   <meta property="og:url" content="https://vrtor.io/hrt/" />
 </head>
 <body>
-  <canvas id="scene" tabindex="0" aria-label="3D scene: a beating human heart"></canvas>
+  <canvas id="scene" tabindex="0" aria-label="3D scene: a real human heart"></canvas>
 
   <header class="top">
     <a class="brand" href="/">VRtor<span>Heart</span></a>
@@ -30,7 +30,7 @@
   </header>
 
   <div class="loading" role="status">
-    <p>Building the heart…</p>
+    <p>Bringing the heart…</p>
     <p class="loading-pct"></p>
     <button class="btn" type="button" data-retry hidden>Try again</button>
   </div>
@@ -47,18 +47,30 @@
 
   <button class="vr-cta" type="button" data-enter-vr hidden>
     <svg viewBox="0 0 32 20" width="40" height="25" aria-hidden="true"><path fill="currentColor" d="M4 0h24a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-6.2a3 3 0 0 1-2.6-1.6l-1.5-2.7a2 2 0 0 0-3.4 0l-1.5 2.7A3 3 0 0 1 10.2 18H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4Zm5 5.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm14 0a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/></svg>
-    <span class="vr-cta-text"><strong>Enter VR</strong><small>Hold a beating heart</small></span>
+    <span class="vr-cta-text"><strong>Enter VR</strong><small>Hold a real heart</small></span>
   </button>
 
   <nav class="bar" aria-label="Controls">
+    <div class="pick" data-for="real" role="group" aria-label="Cut the heart">
+      <button class="btn" type="button" data-cut-at="" aria-pressed="true" disabled>Whole</button>
+      <button class="btn" type="button" data-cut-at="four" aria-pressed="false" disabled>Four chambers</button>
+      <button class="btn" type="button" data-cut-at="long" aria-pressed="false" disabled>Long axis</button>
+      <button class="btn" type="button" data-cut-at="short" aria-pressed="false" disabled>Short axis</button>
+      <button class="btn" type="button" data-cut-at="valves" aria-pressed="false" disabled>Valves</button>
+    </div>
+    <div data-for="real"><label class="slide" hidden>Move the cut <input type="range" data-slide min="-35" max="35" step="0.5" value="0" /></label></div>
+    <button class="btn" type="button" data-scan data-for="real" aria-pressed="false" hidden disabled>As scanned</button>
+    <button class="btn" type="button" data-names data-for="real" aria-pressed="true" disabled>Names</button>
+    <button class="btn" type="button" data-quiz data-for="real" aria-pressed="false" disabled>Test yourself</button>
+    <button class="btn" type="button" data-cut data-for="model" aria-pressed="false" hidden disabled>Cut it open</button>
+    <button class="btn" type="button" data-elec data-for="model" aria-pressed="false" hidden disabled>Electricity</button>
+    <button class="btn" type="button" data-blood data-for="model" aria-pressed="false" hidden disabled>Blood flow</button>
+    <button class="btn" type="button" data-size data-for="model" hidden disabled>Life size</button>
+    <button class="btn" type="button" data-back data-for="model" hidden disabled>Put everything back</button>
     <button class="btn" type="button" data-play disabled>Pause</button>
     <button class="btn" type="button" data-speed disabled>Slow it down</button>
-    <button class="btn" type="button" data-cut aria-pressed="false" disabled>Cut it open</button>
-    <button class="btn" type="button" data-elec aria-pressed="false" disabled>Electricity</button>
-    <button class="btn" type="button" data-blood aria-pressed="false" disabled>Blood flow</button>
-    <button class="btn" type="button" data-size disabled>Life size</button>
-    <button class="btn" type="button" data-back disabled>Put everything back</button>
-    <p class="hint" hidden>Click a part to name it · drag to turn · scroll to zoom · space to pause</p>
+    <button class="btn" type="button" data-sound aria-pressed="false" disabled>Sound</button>
+    <button class="btn btn-mode" type="button" data-mode disabled>Working model</button>
   </nav>
 
   <script type="module" src="/src/main.js"></script>

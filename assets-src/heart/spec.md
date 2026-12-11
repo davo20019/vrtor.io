@@ -69,3 +69,31 @@ onto the CT) -> walls.py (triangle budget, coordinates kept) -> valves.py (valve
 - The aorta and pulmonary trunk now start at their ventricle, lofted through the CT stub's own sections (no
   seam), and move with it; the LV's last activated region is posterobasal, as Durrer found.
 - Not yet tested on a headset (budget: 300k triangles, 4.4 MB GLB).
+
+## The real heart (2026-12-10)
+
+/hrt opens on one real heart; the model above is its "working model". An average of 19 CTs is smooth, so however it
+was lit it looked like plastic, and cutting it showed hollow shells.
+
+| What | Source |
+|---|---|
+| The scan | Human Organ Atlas, donor LADAF-2021-17 (a man of 63; Laboratoire d'Anatomie des Alpes Francaises), whole heart, HiP-CT at 19.85 um, ESRF, doi:10.15151/ESRF-DC-1634390196, CC BY 4.0 (read at 0.3176 mm from the atlas's public bucket: real/fetch_scan.py). Fixed in formalin, 70% ethanol, agar gel |
+| The atlas | Sci. Adv. 12, eadz2240 (2026), doi:10.1126/sciadv.adz2240 |
+
+Pipeline: real/build.sh. segment.py (tissue from gel: muscle by a threshold, fat by what is left over the gel's own
+shading) -> regions.py (which chamber) -> clots.py (what was left in the chambers) -> mesh.py, simplify.mjs (420,000
+triangles, 0.08 mm off) -> register.py (turned to stand as in the chest, by 11 landmarks on the CT average) -> bake.py,
+paint.py (colours) -> real.glb; volume.py -> real-volume.bin (the solid, 0.42 mm, for the face of a cut); beat.py ->
+real-beat.bin (the CT average's calibrated beat, as a coarse displacement grid).
+
+Checks: 323 cm3 of tissue, 46 of it fat; 107 x 137 x 81 mm with its cut vessels. Quest 3, headset not worn: 84 to 90 fps with
+the heart 35 cm away, whole and cut.
+
+What isn't measured, or differs from life:
+- Colours are painted from the scan's density: X-rays see no colour.
+- The heart stopped squeezed: the left ventricle's cavity is a slit and its wall is thick. The beat starts from there,
+  at 60% of a living heart's movement, and stops when the heart is cut (the solid doesn't move).
+- The turn to the chest is within about 11 mm rms over the landmarks (one adult onto the average of 19).
+- The named places (apps/hrt/src/anatomy.js) were found by eye in the slices by someone who is not an anatomist. The venae cavae
+  aren't named: their openings weren't certain. An anatomist's check is wanted.
+- Grabbing, cutting and two-hand scaling were tried in the headset with simulated hands only.
