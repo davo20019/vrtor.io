@@ -325,6 +325,7 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
       });
     },
     async enter() {
+      hideVrProblem();
       try {
         // 'layers' is optional: a browser without it still enters, and panels stay in the eye buffer.
         await base.enterXRAsync('immersive-vr', 'local-floor', undefined, useQuadLayers ? { optionalFeatures: ['layers'] } : {});
@@ -335,7 +336,6 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
         showVrProblem(error);
         throw error;
       }
-      hideVrProblem();
       const renderState = sessionManager.session?.renderState;
       const layer = renderState?.baseLayer ?? renderState?.layers?.[0];
       if (layer && 'fixedFoveation' in layer) layer.fixedFoveation = fov;

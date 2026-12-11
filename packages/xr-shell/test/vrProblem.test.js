@@ -5,8 +5,8 @@ import { vrProblem } from '../src/vrProblem.js';
 
 const named = (name) => Object.assign(new Error('x'), { name });
 
-test('a headset that refuses the session is told to restart', () => {
-  for (const name of ['NotSupportedError', 'InvalidStateError']) assert.match(vrProblem(named(name), { headset: true }).body, /Restart the headset/);
+test('a headset that refuses the session is told to try again, then restart', () => {
+  for (const name of ['NotSupportedError', 'InvalidStateError']) assert.match(vrProblem(named(name), { headset: true }).body, /Enter VR again.*restart the headset/);
 });
 
 test('a computer is asked about its headset, not told to restart one', () => {

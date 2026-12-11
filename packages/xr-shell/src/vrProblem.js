@@ -1,6 +1,7 @@
 // When the headset's browser won't start VR, the page says so and what to do about it. Otherwise
-// Enter VR just looks dead: on 2026-12-11 a Quest's browser had got stuck and refused every site, and
-// closing its window didn't clear it (its process lives on), so every press did nothing.
+// Enter VR just looks dead. A Quest's browser refuses once if another tab is still in VR, and gets stuck
+// refusing every site if VR was asked for while the headset's "Finding position in room" was up (and it
+// then slept): closing its window doesn't clear that, as its process lives on. Seen 2026-12-11.
 
 const HEADSET = /OculusBrowser|Quest|Pico|Wolvic|Android XR|\bVR\b/i;
 
@@ -13,7 +14,7 @@ export function vrProblem(error, { headset = false } = {}) {
   if (headset && (name === 'NotSupportedError' || name === 'InvalidStateError')) {
     return {
       title: 'Your headset’s browser would not start VR',
-      body: 'It can get stuck, and then no site can open VR. Restart the headset (closing the browser is not enough), then come back here.',
+      body: 'Press Enter VR again. If it still does not start, the browser is stuck: restart the headset, then come back here.',
     };
   }
   return {
