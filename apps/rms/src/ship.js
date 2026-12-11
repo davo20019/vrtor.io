@@ -140,19 +140,26 @@ uniform sampler2D waves;
 uniform sampler2D mirror;
 ${SKY}
 float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
-// Without a mirror (in a headset): her lit rows of ports and decks, where the mirrored ray meets the plane of her side.
+// Without a mirror (in a headset): how far out her side is, narrowing to the stem and the stern, and where a mirrored ray meets it.
+float halfBeam(float z) { return 13.6 * cos(1.5708 * clamp((abs(z) - 35.0) / 99.5, 0.0, 1.0)); }
+float sideHit(vec3 p, vec3 r) {
+  float s = sign(p.x), rx = abs(r.x) < 1e-4 ? -s * 1e-4 : r.x;
+  float t = (s * 13.6 - p.x) / rx;
+  for (int i = 0; i < 5; i++) t = mix(t, (s * halfBeam(p.z + r.z * t) - p.x) / rx, 0.7);
+  return t;
+}
+// Her lit rows of ports and decks, where the ray meets her side.
 vec3 hullLights(vec3 p, vec3 r) {
-  float s = sign(p.x);
-  float t = (s * 13.6 - p.x) / (abs(r.x) < 1e-4 ? -s * 1e-4 : r.x);
-  if (t < 0.0 || abs(p.x) < 13.0) return vec3(0.0);
+  float t = sideHit(p, r);
+  if (t < 0.0) return vec3(0.0);
   vec3 h = p + r * t;
   if (h.y < 0.0 || h.y > 42.0 || abs(h.z) > 134.0) return vec3(0.0);
   float sh = h.z > 0.0 ? 2.6 * h.z * h.z / 18098.0 : 1.2 * abs(h.z * h.z * h.z) / 2434700.0;
   float y = h.y - sh;
   float row = 0.55 * exp(-pow((y - 6.3) / 0.8, 2.0)) + 0.8 * exp(-pow((y - 9.2) / 0.8, 2.0)) + 0.9 * exp(-pow((y - 12.3) / 0.8, 2.0));
-  float mid = smoothstep(-84.0, -78.0, h.z) * smoothstep(78.0, 72.0, h.z);
+  float mid = smoothstep(-96.0, -70.0, h.z) * smoothstep(90.0, 62.0, h.z);
   row += mid * (1.5 * exp(-pow((y - 14.9) / 0.9, 2.0)) + 2.4 * exp(-pow((y - 17.9) / 0.8, 2.0)) + 1.0 * exp(-pow((y - 20.6) / 0.9, 2.0)));
-  return vec3(1.0, 0.72, 0.42) * row * smoothstep(128.0, 100.0, abs(h.z)) * 0.30;
+  return vec3(1.0, 0.72, 0.42) * row * smoothstep(130.0, 88.0, abs(h.z)) * smoothstep(-0.4, 0.4, abs(p.x) - halfBeam(p.z)) * 0.30;
 }
 void main() {
   vec3 v = vW - eye;
@@ -195,11 +202,10 @@ void main() {
     float b = mix(0.16 + 0.75 * fr, fr * 1.15 + 0.04, day);
     col = mix(col, mix(deep, m.rgb / max(m.a, 0.02), clamp(b, 0.0, 1.0)), m.a);
   } else {
-    float s = sign(p.x);
-    float t = (s * 13.6 - vW.x) / (abs(r.x) < 1e-4 ? -s * 1e-4 : r.x);
+    float t = sideHit(vW, r);
     vec3 h = vW + r * t;
     float hi = mix(17.0, 23.0, smoothstep(90.0, 70.0, abs(h.z)));
-    float ship = t > 0.0 && abs(vW.x) > 12.0 ? smoothstep(136.0, 128.0, abs(h.z)) * smoothstep(hi, hi - 1.5, h.y) : 0.0;
+    float ship = t > 0.0 && abs(vW.x) > halfBeam(vW.z) - 0.4 ? smoothstep(136.0, 128.0, abs(h.z)) * smoothstep(hi, hi - 1.5, h.y) : 0.0;
     vec3 hull = mix(vec3(0.02), h.y > 11.0 ? vec3(0.66) : vec3(0.10), day);
     col = mix(col, mix(deep, hull, fr), ship);
     col += (1.0 - day) * hullLights(vW, r) * (0.25 + fr * 0.8);
