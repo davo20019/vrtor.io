@@ -15,7 +15,7 @@ An animal cell and a plant cell side by side, 150,000 times life size and to sca
 - **Parts** (`src/parts.js`): every part is a node with its own transform: take it out alone or with what it
   belongs to (a crista, its mitochondrion, all mitochondria). Membranes, fills and whole-cell networks stay
   put (`FIXED` in main.js). Mitochondria, chloroplasts and the plant's nucleus open (top half off) when taken
-  out, held or looked inside; the animal cell's nucleus is cut with the cell. Meshes over 1,500 triangles aren't pickable
+  out, held or looked inside; the animal cell's nucleus is cut with the cell. No part's mesh is pickable
   (headset pointers test every triangle each frame); `pickRay` in main.js looks at them only on a press.
 - **Text** (`src/content.js`): for each part what it is and does, a "city" comparison, its real size, a
   fact, and its Spanish name; read aloud with the browser's speech. Search takes English or Spanish.

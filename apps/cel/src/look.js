@@ -5,6 +5,9 @@
 //   film    a paler, milky edge where a surface turns away from you
 //   jelly   the further a thing is behind the animal cell's cut face, the more of the cytosol is in front of it
 //
+// A headset can't afford the full lighting at two big eyes (25 frames a second on a Quest 3): there, setLite(true) swaps
+// it for a few lines that come close to it (the UNLIT half below), with one look at the noise in place of three.
+//
 // How much light gets into each crease comes with the mesh, as its vertex colours.
 import { Color3, Constants, MaterialPluginBase, PBRMaterial, RawTexture, Texture } from '@babylonjs/core';
 
@@ -54,8 +57,40 @@ function noiseTexture(scene) {
 /** The animal cell's cytosol: what's behind its cut face (the plane z = `z`, on the side x > `x`) fades into `color`. */
 export const JELLY = { x: 0.9, z: 0, density: 0, color: Color3.FromHexString('#22343f').toLinearSpace() };
 
+/** The way to the main lamp (main.js's key light). */
+const KEY = 'vec3(-0.3304, 0.7553, 0.5665)';
+
+const LITE = `
+{
+  vec2 uv = (vCellP.xy + vCellP.z * vec2(0.61, 0.37)) / cellLook.x;
+  vec4 t = texture2D(cellNoise, uv);
+  vec3 alb = surfaceAlbedo * (1.0 + cellLook.z * (t.r - 0.5) * 2.0) * (1.0 + cellLook.w * (t.a - 0.5) * 2.0);
+  vec3 V = normalize(vEyePosition.xyz - vPositionW);
+  vec3 N = normalW * (dot(normalW, V) < 0.0 ? -1.0 : 1.0);
+  vec2 slope = (t.gb - 0.5) * (64.0 * cellLook.y / cellLook.x);
+  vec3 g = vec3(slope, dot(slope, vec2(0.61, 0.37)));
+  N = normalize(N - g + N * dot(N, g));
+  float slant = 1.0 - clamp(dot(N, V), 0.0, 1.0);
+  alb = mix(alb, cellFilm.rgb, cellFilm.a * slant * slant);
+  float open = 1.0;
+#ifdef VERTEXCOLOR
+  open = vColor.r;
+#endif
+  vec3 light = mix(vec3(0.15, 0.15, 0.16), vec3(0.42, 0.40, 0.38), N.y * 0.5 + 0.5) + vec3(0.10) * max(N.z, 0.0);
+  light += vec3(1.5, 1.39, 1.28) * max(dot(N, ${KEY}), 0.0) + vec3(0.28, 0.34, 0.42) * max(dot(N, vec3(-0.276, 0.276, -0.92)), 0.0);
+  float shine = max(dot(N, normalize(${KEY} + V)), 0.0);
+  shine *= shine; shine *= shine; shine *= shine; shine *= shine; shine *= shine;
+  float edge = slant * slant;
+  surfaceAlbedo = alb * light * LITE_LEVEL + open * (0.16 * shine + 0.10 * edge * edge);
+  float deep = (1.0 - exp(-max(0.0, cellJelly.y - vPositionW.z) * cellJelly.z)) * step(cellJelly.x, vPositionW.x);
+  surfaceAlbedo = mix(surfaceAlbedo, cellJellyColor.rgb, deep);
+}`.replaceAll('LITE_LEVEL', '0.8');
+
 const FRAGMENT = `
 #ifdef CELL_LOOK
+#ifdef UNLIT
+${LITE}
+#else
 {
   vec3 p = vCellP;
   vec3 dPx = dFdx(p), dPy = dFdy(p);
@@ -79,10 +114,11 @@ const FRAGMENT = `
   if (len2 > 1e-26) normalW = bent / sqrt(len2);
 #endif
 }
+#endif
 #endif`;
 
 const FRAGMENT_END = `
-#ifdef CELL_LOOK
+#if defined(CELL_LOOK) && !defined(UNLIT)
 {
 #ifdef VERTEXCOLOR
 #ifdef REFLECTION
@@ -177,4 +213,13 @@ export function mat(scene, key, { color, rough = 0.42, alpha = 1, glow = 0.06, s
   }
   materials.set(key, m);
   return m;
+}
+
+/** The cheap lighting, for a headset (true), or the full (false). */
+export function setLite(on) {
+  for (const m of materials.values()) {
+    m.unfreeze();
+    m.unlit = on;
+  }
+  if (on) setTimeout(() => { for (const m of materials.values()) if (m.unlit) m.freeze(); }, 4000);
 }

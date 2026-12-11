@@ -76,20 +76,29 @@ export function createLabels(scene, parts, list) {
   });
   let visible = true;
 
+  const roots = [...new Set(list.map((l) => l.cell.root))];
+  let turn = 0;
   function refresh() {
+    const all = turn++ % 6 === 0;
     const eye = scene.activeCamera?.globalPosition;
+    // Close up to one cell, the other's tags only clutter the view (and cost a headset 5 ms).
+    const far = eye ? roots.map((r) => Vector3.Distance(eye, r.getAbsolutePosition())) : roots.map(() => 1);
+    const nearest = Math.min(...far);
     for (const l of labels) {
-      const shown = visible && parts.meshesBelow(l.id).some((m) => m.isEnabled());
+      // What's in its place is gone through every few frames; what you're carrying, every frame.
+      const home = [...parts.path(l.id)].every((i) => parts.isHome(i));
+      if (home && !all && l.last) continue;
+      const shown = visible && far[roots.indexOf(l.cell.root)] < Math.max(nearest * 2, 3) && parts.meshesBelow(l.id).some((m) => m.isEnabled());
       l.plane.setEnabled(shown);
       l.line.setEnabled(shown);
       if (!shown) continue;
       const a = Vector3.TransformCoordinates(l.anchor, l.n.t.computeWorldMatrix(true));
       // Taken out, the tag sits just over the part; in place, out in the cell's opening.
-      const home = [...parts.path(l.id)].every((i) => parts.isHome(i));
       const off = home ? Vector3.TransformNormal(l.offsetLocal, l.cell.root.computeWorldMatrix(true)) : new Vector3(0, 0.12, 0);
       const p = a.add(off);
-      // Readable from across the room and not in the way up close: tags keep about the same size on screen.
-      const k = eye ? Math.min(3.2, Math.max(0.45, Vector3.Distance(eye, p) / 2.2)) : 1;
+      // Readable from across the room and not in the way up close: tags keep about the same size on screen, in steps
+      // (each step moves the tag's line, which costs an upload).
+      const k = eye ? Math.round(Math.min(3.2, Math.max(0.45, Vector3.Distance(eye, p) / 2.2)) * 6) / 6 : 1;
       l.plane.scaling.setAll(k);
       if (l.last && Vector3.DistanceSquared(l.last, p) < 1e-8 && Vector3.DistanceSquared(l.lastA, a) < 1e-8 && l.lastK === k) continue;
       l.lastK = k;
@@ -104,6 +113,7 @@ export function createLabels(scene, parts, list) {
   return {
     setVisible(v) {
       visible = v;
+      turn = 0;
       refresh();
     },
     get visible() {

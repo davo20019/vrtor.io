@@ -207,11 +207,10 @@ function builder(scene, parts, cell) {
       parts.claim(mesh, id);
       Object.assign(mesh.metadata, extra);
       if (shown) mesh.metadata.shown = shown;
-      // A headset's pointers test every triangle of every pickable mesh, every frame: the big ones are left out, and
-      // looked at only when you press (main.js, pickRay).
-      const heavy = (mesh.getTotalIndices() / 3) * Math.max(1, mesh.thinInstanceCount) > 1500;
-      mesh.isPickable = !heavy;
-      mesh.metadata.heavy = heavy;
+      // A headset's pointers test every triangle of every pickable mesh, every frame: 10 ms here. So none is, and a
+      // press looks through them itself (main.js, pickRay).
+      mesh.isPickable = false;
+      mesh.metadata.pick = true;
       return mesh;
     },
     at(id, position, rotation = null) {

@@ -24,11 +24,12 @@ import {
   Texture,
   Vector3,
 } from '@babylonjs/core';
+import '@babylonjs/loaders/glTF';      // the headset's hands are a glTF model
 import { continueInVr, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, roomsCard, xrPose, xrSupported } from '@vrtor/xr-shell';
 import { VIEW, buildCells } from './cells.js';
 import { CELL_NOTES, PARTS, SCALE_NOTE, SCAN_NOTE, about } from './content.js';
 import { createLabels } from './labels.js';
-import { JELLY } from './look.js';
+import { JELLY, setLite } from './look.js';
 import { createParts } from './parts.js';
 import { createRoom } from './room.js';
 import { PICTURE, loadScan } from './scan.js';
@@ -79,6 +80,8 @@ ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_KHR_PBR_NEUTRAL;
 ip.exposure = 1.0;
 ip.contrast = 1.1;
 scene.skipPointerMovePicking = true;
+// Nearest first: what's behind it isn't coloured in.
+scene.setRenderingOrder(0, (a, b) => a._distanceToCamera - b._distanceToCamera);
 
 /** Where each cell floats (its centre), turned so its cut-away opening faces +z, the way you come in. */
 // Babylon is left-handed: seen from +z, +x is on the left. The animal cell goes on the left, the plant on the right.
@@ -921,7 +924,7 @@ function rotateY(v, angle) {
 
 // ---------------------------------------------------------------- picking
 
-const pickable = (m) => (m.isPickable || m.metadata?.heavy) && m.isEnabled() && m.isVisible && m.metadata?.part !== undefined;
+const pickable = (m) => (m.isPickable || m.metadata?.pick) && m.isEnabled() && m.isVisible && m.metadata?.part !== undefined;
 /**
  * What a ray points at. The cut faces of the cytoplasm, the nucleoplasm and the cell sap are see-through: the
  * ray goes on to what's behind them, unless that's only the cell's far wall, when it's the jelly you chose.
@@ -1139,7 +1142,7 @@ function setUpHands() {
   });
   let frame = 0;
   scene.onBeforeRenderObservable.add(() => {
-    if (!inXr() || ++frame % 6) return;
+    if (!inXr() || ++frame % 10) return;
     for (const source of rig.xr.input.controllers) {
       if (holds.has(source.uniqueId)) continue;
       parts.highlight(`near-${source.uniqueId}`, parts.partAt(handMatrix(source).getTranslation(), HAND_REACH), HOVER);
@@ -1243,7 +1246,7 @@ async function start() {
 
   try {
     if (await xrSupported()) {
-      rig = await createXr(scene, { floorMeshes: room.floors, start: XR_SPOTS.both, maxResolution: 1.3 });
+      rig = await createXr(scene, { floorMeshes: room.floors, start: XR_SPOTS.both, maxResolution: 1.2 });
     }
   } catch (err) {
     console.warn('[cel] VR unavailable', err);
@@ -1258,6 +1261,8 @@ async function start() {
     rig.onChange((entered) => {
       document.body.classList.toggle('in-xr', entered);
       framesSinceEnter = entered ? 0 : -1;
+      setLite(entered);
+      setThin(entered);
       if (!entered) render();
     });
     rig.xr.baseExperience.sessionManager.onXRFrameObservable.add(() => {
@@ -1271,6 +1276,7 @@ async function start() {
     setUpHands();
   }
 
+  if (new URLSearchParams(location.search).has('lite')) setLite(true);      // a headset's lighting, on a screen
   continueInVr(rig, ui.vr);
   ui.pct.textContent = 'Getting the colours ready…';
   // Shaders compile on the first frames; a few seconds at most, then show the cells anyway.
@@ -1282,6 +1288,30 @@ async function start() {
   refreshBar();
   render();
 }
+
+/**
+ * A headset's savings. The faint jelly over a cut face, see-through and as wide as the view, costs a quarter of every
+ * frame; and of the cell you're not at, the bits too small to see from there aren't drawn. Both can still be pointed at.
+ */
+const SHOWN = 0x0fffffff;
+const FINE = /^(p?ribosomes|er-ribosomes|pores|strands|p?microtubules|p?actin|intermediate|golgi-vesicles|vesicles-small|plasmodesmata|perox)/;
+let thin = false, thinFrame = 0;
+function setThin(on) {
+  thin = on;
+  for (const m of scene.meshes) {
+    if (m.metadata?.cap) m.visibility = on ? 0 : 1;
+    if (!on && m.metadata?.part !== undefined) m.layerMask = SHOWN;
+  }
+}
+scene.onBeforeRenderObservable.add(() => {
+  if (!thin || thinFrame++ % 20) return;
+  const eye = scene.activeCamera.globalPosition;
+  const far = Object.fromEntries(['animal', 'plant'].map((k) => [k, Vector3.Distance(eye, AT[k]) > 4.5]));
+  for (const n of parts.nodes) {
+    if (far[n.cell] === undefined) continue;
+    for (const m of n.meshes) if (FINE.test(m.name)) m.layerMask = far[n.cell] ? 0 : SHOWN;
+  }
+});
 
 async function enterVr() {
   if (!rig || inXr()) return;

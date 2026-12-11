@@ -87,7 +87,7 @@ export function createParts(scene) {
         if (m.metadata.quiet) continue;      // a haze round other things: lit, it would hide them
         m.renderOverlay = true;
         m.overlayColor = color ?? Color3.White();
-        m.overlayAlpha = soft ? 0.22 : m.metadata.heavy ? 0.28 : 0.4;
+        m.overlayAlpha = soft ? 0.22 : m.getTotalIndices() > 4500 ? 0.28 : 0.4;
       }
     }
   }
