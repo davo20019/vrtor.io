@@ -3,7 +3,7 @@ import { Mesh, MeshBuilder, Quaternion, Vector3 } from '@babylonjs/core';
 import { LIMBS, STRAYS } from './light.js';
 import { R, carry, fly, knock } from './physics.js';
 
-/** The shadow's capsules, for a head at `head`, the ground at `floor` under it and a body facing `yaw`. */
+/** The shadow's capsules, for a head at `head`, the ground at `floor` under it and a body facing `yaw`: until the suit itself is here (suit.js), which knows better. */
 export function createFigure() {
   const a = new Float32Array(LIMBS * 4), b = new Float32Array(LIMBS * 4);
   let swing = 0;
@@ -27,18 +27,23 @@ export function createFigure() {
       set(2, [-0.1, 1.02, -0.28], [0.1, 1.02, -0.28], 0.17);
       set(3, [-0.1, 1.58, -0.27], [0.1, 1.58, -0.27], 0.16);
       set(4, [0, 1.1, -0.28], [0, 1.5, -0.28], 0.235);
-      set(5, [-0.15, 0.95, 0], [-0.17, 0.12, k], 0.125);
-      set(6, [0.15, 0.95, 0], [0.17, 0.12, -k], 0.125);
+      set(5, [-0.15, 0.95, 0], [-0.16, 0.53, k / 2], 0.125);
+      set(6, [-0.16, 0.53, k / 2], [-0.17, 0.12, k], 0.125);
+      set(7, [0.15, 0.95, 0], [0.16, 0.53, -k / 2], 0.125);
+      set(8, [0.16, 0.53, -k / 2], [0.17, 0.12, -k], 0.125);
       const arm = (i, side, hand) => {
-        set(i, [side * 0.25, 1.38, 0], [side * 0.36, 0.95, 0.20 - side * k * 0.6], 0.10);
+        const z = 0.20 - side * k * 0.6;
+        set(i, [side * 0.25, 1.38, 0], [side * 0.305, 1.165, z / 2], 0.10);
+        set(i + 1, [side * 0.305, 1.165, z / 2], [side * 0.36, 0.95, z], 0.10);
         if (hand) {
-          b[i * 4] = hand.x;
-          b[i * 4 + 1] = hand.y;
-          b[i * 4 + 2] = hand.z;
+          b[i * 4 + 4] = hand.x;
+          b[i * 4 + 5] = hand.y;
+          b[i * 4 + 6] = hand.z;
+          for (let n = 0; n < 3; n++) b[i * 4 + n] = a[i * 4 + 4 + n] = (a[i * 4 + n] + b[i * 4 + 4 + n]) / 2;
         }
       };
-      arm(7, -1, hands?.left);
-      arm(8, 1, hands?.right);
+      arm(9, -1, hands?.left);
+      arm(11, 1, hands?.right);
     },
   };
 }
@@ -51,6 +56,12 @@ export function createPrints() {
       ground = g;
       g.marks.clear();
       last = null;
+    },
+    /** One where a boot has come down. */
+    land({ x, z, yaw, left: side, way }) {
+      if (!ground) return null;
+      ground.marks.print(x, z, yaw, side);
+      return [x, z, way];
     },
     step(x, z, yaw, onGround) {
       if (!ground) return null;

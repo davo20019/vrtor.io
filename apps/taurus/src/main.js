@@ -7,6 +7,7 @@ import { loadThings, model } from './things.js';
 import { createDents, createFigure, createFloor, createPrints, createRocks } from './body.js';
 import { createDust } from './dust.js';
 import { createGloves } from './gloves.js';
+import { createSuit } from './suit.js';
 import { createBareHands } from './hands.js';
 import { G, R, carry, met, release, stop as stopAt } from './physics.js';
 import { createSky } from './sky.js';
@@ -45,11 +46,12 @@ const figure = createFigure();
 const dents = createDents();
 const dust = createDust(scene);
 const sound = createSound();
-let rig = null, rocks = null, gloves = null;
+let rig = null, rocks = null, gloves = null, suit = null;
 const inXr = () => !!rig?.inXr();
 
 // ---------------------------------------------------------------- places
-const state = { step: 0, card: 'tour', place: null, exposure: 2.2 };
+/** `seat`: what you're sitting on, if you are: { at: [x, y, z] the middle of its back edge, yaw, feet: how far below it they rest (m) }. */
+const state = { step: 0, card: 'tour', place: null, exposure: 2.2, seat: null };
 const places = new Map();
 let here = null;
 function load(name) {
@@ -91,7 +93,7 @@ async function arrive(stop) {
 }
 /** This place's Sun and shadows, for what goes with you. */
 function light() {
-  for (const m of [dust.material, gloves?.material]) {
+  for (const m of [dust.material, gloves?.material, suit?.material]) {
     if (!m || !here) continue;
     here.things.shade(m);
     m.setVector3('sunDir', new Vector3(...here.ground.site.sun));
@@ -320,14 +322,16 @@ const stage = createStage({
   hint: () => (stage.isOpen || touch ? '' : 'Drag to look · WASD to walk · Space to hop'),
   xr: () => ({ floorMeshes: [floor.mesh], near: false, ownHands: true, start: { position: new Vector3(me.x, me.floor, me.z), lookAt: new Vector3(STOPS[state.step].look[0], me.floor + EYE, STOPS[state.step].look[1]) } }),
   clip: { minZ: 0.06, maxZ: 120000 },
-  onEnter: () => { arriving = 5; sound.start(); },
-  onExit: () => { gloves?.hide(); stand(STOPS[state.step]); holding = rocks?.held ? 'flat' : null; stage.render(); },
+  onEnter: () => { arriving = 5; suit?.pose.reset(); sound.start(); },
+  onExit: () => { gloves?.hide(); suit?.pose.reset(); worn.left = worn.right = null; stand(STOPS[state.step]); holding = rocks?.held ? 'flat' : null; stage.render(); },
   onXrFrame: (r, dt) => xrFrame(r, dt),
   stats: () => ({ place: here?.name, step: state.step }),
 });
 
 // ---------------------------------------------------------------- in the headset
 let arriving = 0;
+/** What each glove is worn on, this frame (gloves.js). */
+const worn = { left: null, right: null };
 sound.onRadio(() => stage.render());
 const seenButtons = new WeakSet();
 function settle() {
@@ -416,7 +420,7 @@ function xrFrame(r, dt) {
   here.ground.centre(p.x, p.z);
   hands.left = hands.right = null;
   const tracked = rig.xr.baseExperience.featuresManager.getEnabledFeature('xr-hand-tracking'), now = performance.now();
-  const worn = { left: null, right: null };
+  worn.left = worn.right = null;
   for (const source of rig.xr.input.controllers) {
     const side = source.inputSource.handedness;
     if (side !== 'left' && side !== 'right') continue;
@@ -512,6 +516,28 @@ function tread([x, z, way], pace) {
   }
 }
 
+// ---------------------------------------------------------------- your body
+/** The suit, where your head and hands say it must be; and a glove on the end of an arm that has no hand to follow. */
+function dress(dt, pace) {
+  if (!suit) return;
+  const cam = inXr() ? rig.camera : camera, up = cam.getDirection(Vector3.Up()), { left, right } = hands;
+  const a = (v) => [v.x, v.y, v.z];
+  suit.stand({
+    head: a(head), fwd: a(forward), top: a(up), floor: me.floor, height: here.ground.height, eye: inXr() ? rig.camera.realWorldHeight : null,
+    speed: [me.vx, me.vz], up: me.up, reach: inXr() && left && right ? a(left.add(right).scaleInPlace(0.5)) : null, seat: state.seat ?? null, dt,
+  });
+  stroll += pace * dt * 4.2;
+  if (gloves) {
+    for (const [side, way] of [['left', 1], ['right', -1]]) {
+      const glove = gloves.hands[side];
+      if (!inXr() || !worn[side]) gloves.wear(side, suit.rest(side, glove, Math.sin(stroll) * way * Math.min(1, pace), dt), 0.35, dt);
+      suit.reach(side, glove);
+    }
+  }
+  suit.show(figure.a, figure.b, state.exposure);
+}
+let stroll = 0;
+
 // ---------------------------------------------------------------- each frame
 const head = new Vector3(), forward = new Vector3();
 scene.onBeforeRenderObservable.add(() => {
@@ -563,8 +589,9 @@ scene.onBeforeRenderObservable.add(() => {
   forward.copyFrom(cam.getDirection(Vector3.Forward()));
   const yaw = Math.atan2(forward.x, forward.z);
   figure.pose(head, me.floor, yaw, inXr() ? hands : null, moving, dt);
-  const trod = prints.step(head.x, head.z, yaw, !me.up);
   const pace = Math.hypot(me.vx, me.vz);
+  dress(dt, pace);
+  const trod = suit ? suit.pose.trod && prints.land(suit.pose.trod) : prints.step(head.x, head.z, yaw, !me.up);
   sound.strain(dt, clamp(pace / 2.4 + (me.up ? 0.35 : 0), 0, 1), inXr() ? clamp((palms.left.speed + palms.right.speed) / 3, 0, 1) : 0);
   if (trod) tread(trod, pace);
   if (trod) dust.puff(trod[0] + Math.sin(trod[2]) * 0.14, here.ground.height(trod[0], trod[1]) + 0.02, trod[1] + Math.cos(trod[2]) * 0.14, 1.5, [Math.sin(trod[2]) * 2, Math.cos(trod[2]) * 2], 8);
@@ -577,6 +604,7 @@ scene.onBeforeRenderObservable.add(() => {
   dust.step(dt, state.exposure);
   if (gloves) {
     gloves.material.setFloat('exposure', state.exposure);
+    if (suit) gloves.shade(figure.a, figure.b);
     gloves.dim(0.8);
   }
   const { ground, things } = here, strays = rocks?.shade;
@@ -613,6 +641,7 @@ async function begin() {
     if (speed > 0.8) dents.add(r.p.x, r.p.z, r.r, speed);
   });
   createGloves(scene, `${import.meta.env.BASE_URL}models/glove.glb`).then((g) => { gloves = g; if (here) light(); }).catch((err) => console.warn('[taurus] no gloves', err));
+  createSuit(scene, import.meta.env.BASE_URL).then((s) => { suit = s; if (here) light(); }).catch((err) => console.warn('[taurus] no suit', err));
   await arrive(STOPS[first]);
   seen = true;
   sound.tune(STOPS[first].radio?.[0]);
@@ -627,6 +656,7 @@ stage.start(begin()).then(() => {
 window.__vr = {
   scene, engine, stage, state, camera, view, me, sky, places, go, hop, rock, dust, sound, palms, glide, want, dents,
   get gloves() { return gloves; },
+  get suit() { return suit; },
   get rocks() { return rocks; },
   xrFrame,
   get here() { return here; },

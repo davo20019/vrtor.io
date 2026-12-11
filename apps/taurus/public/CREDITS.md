@@ -11,4 +11,5 @@ NASA material is in the public domain in the United States. NASA does not endors
 - **The radio** (`radio/`): NASA's recordings of Gene Cernan, Harrison Schmitt and Mission Control, December 1972, as put online by the Apollo Lunar Surface Journal, https://apollojournals.org/alsj/a17/. Cut and evened out by us. The words on the cards are ours, not the Journal's.
 - **The suit's sounds**: made in the browser (`src/sound.js`).
 - **Your gloves** (`models/glove.glb`): Astronaut Glove, NASA 3D Resources. Smoothed, given a closed fist and dressed as Apollo's were, by us. Theirs were a different shape.
+- **Your suit** (`models/suit*`): our own (`assets-src/taurus/suit`), from NASA's EMU Handbook for Apollo 15 to 17 (CSD-A-789-(1) Rev V) and checked against the mission's photographs.
 - **Tone curve**: Krzysztof Narkowicz's fit of ACES.

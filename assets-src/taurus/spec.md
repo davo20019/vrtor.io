@@ -44,6 +44,24 @@ The view's exposure opens by up to 85 percent toward the Sun, as a photographer'
 | Flag | 1.52 x 0.91 m on a rod | NASA |
 | Gnomon | 46 cm staff | Apollo tool catalogue, by eye |
 
+## Your suit (`suit/`)
+Gene Cernan's A7LB, as worn on the Moon. Axes of each limb: `suit/shape.py`. Built standing 1.66 m to the eyes and scaled to the visitor.
+
+| What | Size or look | From |
+|---|---|---|
+| Chest unit (RCU) | 6.45 in wide, 5.88 tall, 2.40 deep; mode switch at the wearer's right, oxygen gauge, five warning windows, fan switch at the left | EMU Handbook Vol I, CSD-A-789-(1) Rev V (NTRS 19730064704), fig. 2-43; photograph of its top face |
+| Pack and emergency oxygen | 66 x 46 x 25 cm, with a 20 cm box on top | same, fig. 2-34 |
+| Overshoe | 33 x 15 cm, ribbed rubber to 4 cm, 6 at the toe | same, fig. 2-9; the crews' own prints |
+| Heights of the waist, knee, bands, chest unit; widths of limbs | from AS17-134-21391, at 1.66 mm a pixel (Cernan 1.83 m tall, helmet and soles on) | AS17-134-21391, checked on 21390 and 20384 |
+| Red bands | upper arm just above the elbow, leg just above the knee | AS17-134-21391; the suit itself (National Air and Space Museum) |
+| Connectors, hoses, purge valve and its red ball, waist straps | as worn: most connectors under white cloth, hoses looped each side | AS17-134-21391; the suit itself; handbook figs 2-3, 2-12 |
+| Pockets | round flap on the right thigh, utility pocket and box on the left, checklist pocket on the right shin | AS17-134-21391; handbook fig. 2-7 |
+| Folds | the cloth cut 5 to 15% too long between its seams and left to settle over the suit (Blender's cloth solver) | `suit/folds.py` |
+
+Left out: NASA's badge, the mission patch and the name tag. The helmet isn't drawn (you are in it), though it's in your shadow.
+Made up: the exact run of the hoses behind the arms, the pack's back, how dirty each part is, where the wearer's shoulders are.
+Elbows, knees and feet are worked out from the head and hands (`apps/taurus/src/pose.js`): a headset doesn't know them.
+
 ## Made up, or estimated
 - Every detail of the ground under about a metre: craterlets to the steady-state count N(>D) = 0.0794 / D^2 per square metre (Trask 1966),
   stones to a power law (slope -2.3), soil texture. Blocks and roughness inside Shorty, to the look of the photographs.
@@ -74,3 +92,5 @@ The view's exposure opens by up to 85 percent toward the Sun, as a photographer'
     blender -b --factory-startup -P props.py -- ../../apps/taurus/public/models [names]
     python rocks.py WORK ../../apps/taurus/public [names]    # needs numpy, scipy, scikit-image, pillow; also writes rock.webp
     blender -b --factory-startup -P rockmesh.py -- WORK ../../apps/taurus/public/models [names]
+
+The suit: `suit/build.sh` (Python with numpy, scipy and pillow, then Blender).

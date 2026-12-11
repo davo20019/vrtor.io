@@ -1,6 +1,6 @@
 // Your hands: an astronaut's glove over each controller, or over your own bare hand, closing as you squeeze. Dressed as
-// Apollo's were: woven metal cloth, blue rubber fingertips, a white sleeve with the commander's red band, and the dust
-// that got into everything. On the left sleeve, as on theirs, a page to read.
+// Apollo's were: woven metal cloth, blue rubber fingertips, and the dust that got into everything. The gauntlet over the
+// wrist is the suit's (suit.js). On the left one, as on theirs, a page to read.
 import { Color3, DynamicTexture, Effect, LoadAssetContainerAsync, MeshBuilder, Quaternion, ShaderMaterial, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
 import './light.js';
 
@@ -31,6 +31,9 @@ void main() {
 Effect.ShadersStore.gloveFragmentShader = `
 #include<lunarLight>
 #include<lunarShadow>
+// (Not by the arm it's on the end of.)
+#define VISITOR_NEAR 0.16
+#include<lunarVisitor>
 varying vec3 vN;
 varying vec3 vP;
 varying vec3 vO;
@@ -51,13 +54,12 @@ void main() {
   float hand = smoothstep(-0.014, -0.004, along), tips = smoothstep(0.112, 0.118, along);
   vec3 col = mix(vec3(0.70, 0.69, 0.66), vec3(0.27, 0.26, 0.235), hand) * (0.80 + 0.24 * crease);
   col = mix(col, vec3(0.085, 0.125, 0.20) * (0.85 + 0.3 * soft(vO * 900.0)), tips);
-  col = mix(col, vec3(0.42, 0.035, 0.03), smoothstep(0.0075, 0.0065, abs(along + 0.105)));
   // Dust: most where you handle things.
   float dirt = smoothstep(0.35, 0.75, soft(vO * 46.0) * 0.6 + soft(vO * 130.0) * 0.4) * (0.25 + 0.55 * (1.0 - smoothstep(-0.04, 0.02, vO.y))) * smoothstep(-0.12, 0.06, along);
   col = mix(col, vec3(0.19, 0.182, 0.17), dirt);
   if (inside) col = vec3(0.02);
   float ndl = dot(n, sunDir);
-  float lit = ndl > 0.0 ? sunlit(vP + n * 0.02, 0.0004) : 0.0;
+  float lit = ndl > 0.0 ? sunlit(vP + n * 0.02, 0.0004) * body(vP) : 0.0;
   float back = 0.5 - 0.5 * dot(n.xz, normalize(sunDir.xz));
   vec3 bounce = SOIL * (0.55 - 0.45 * n.y) * (0.014 + 0.060 * back);
   vec3 h = normalize(sunDir + v);
@@ -71,7 +73,7 @@ export async function createGloves(scene, url) {
   const hands = {};
   const mat = new ShaderMaterial('glove', scene, { vertex: 'glove', fragment: 'glove' }, {
     attributes: ['position', 'normal'],
-    uniforms: ['world', 'viewProjection', 'sunDir', 'exposure', 'cameraPosition', 'shadowMatrix', 'shadowSize', 'shadowOn'],
+    uniforms: ['world', 'viewProjection', 'sunDir', 'exposure', 'cameraPosition', 'shadowMatrix', 'shadowSize', 'shadowOn', 'limbA', 'limbB', 'visitorOn', 'stray'],
     samplers: ['shadowMap'],
   });
   mat.backFaceCulling = false;
@@ -137,10 +139,12 @@ export async function createGloves(scene, url) {
         h.holder.position.set(0, -0.008, 0.005);
       }
       if (hand.off) h.node.position.addInPlace(hand.off);
-      if (side === 'left') plane.position.copyFrom(h.holder.position).addInPlaceFromFloats(0, 0.059, -0.07);
+      if (side === 'left') plane.position.copyFrom(h.holder.position).addInPlaceFromFloats(0, 0.084, -0.098);
       h.closed += (closed - h.closed) * (1 - Math.exp(-dt * 16));
       for (const mm of h.morphs) for (let i = 0; i < mm.numTargets; i++) mm.getTarget(i).influence = h.closed;
     },
+    /** Your shadow's capsules, which keep the Sun off your hands too. */
+    shade(a, b) { mat.setArray4('limbA', a); mat.setArray4('limbB', b); mat.setFloat('visitorOn', 1); },
     hide() { for (const s of ['left', 'right']) hands[s].node.setEnabled(false); },
     cuff({ title, rows }) {
       const g = tex.getContext();

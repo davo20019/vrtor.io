@@ -4,7 +4,7 @@ import { Effect } from '@babylonjs/core';
 import { TEXTURE_SPREAD } from '@vrtor/xr-shell';
 
 /** Capsules in the visitor's shadow. */
-export const LIMBS = 9;
+export const LIMBS = 13;
 /** Thrown rocks with a shadow. */
 export const STRAYS = 4;
 
