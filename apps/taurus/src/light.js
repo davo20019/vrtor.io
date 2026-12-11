@@ -38,21 +38,20 @@ vec3 ground(float t, vec3 n, vec3 v) {
 `;
 
 Effect.IncludesShadersStore.lunarShadow = `
-uniform sampler2D shadowMap;
+precision highp sampler2DShadow;
+uniform sampler2DShadow shadowMap;
 uniform mat4 shadowMatrix;
 uniform vec2 shadowSize;
 uniform float shadowOn;
-float depthAt(ivec2 i) { return dot(texelFetch(shadowMap, i, 0).rgb, vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0)); }
+// Smoothed over about two texels, so no edge is a stair.
 float sunlit(vec3 p, float bias) {
   vec3 q = (shadowMatrix * vec4(p, 1.0)).xyz * 0.5 + 0.5;
-  vec2 t = q.xy * shadowSize - 0.5;
-  if (shadowOn < 0.5 || t.x < 1.0 || t.y < 1.0 || t.x > shadowSize.x - 3.0 || t.y > shadowSize.y - 3.0) return 1.0;
-  ivec2 i = ivec2(floor(t));
-  vec2 f = fract(t);
+  vec2 t = 1.0 / shadowSize;
+  if (shadowOn < 0.5 || any(lessThan(q.xy, t * 2.0)) || any(greaterThan(q.xy, 1.0 - t * 2.0))) return 1.0;
   float z = q.z - bias;
-  vec4 d = vec4(depthAt(i), depthAt(i + ivec2(1, 0)), depthAt(i + ivec2(0, 1)), depthAt(i + ivec2(1, 1)));
-  d = step(vec4(z), d);
-  return mix(mix(d.x, d.y, f.x), mix(d.z, d.w, f.x), f.y);
+  vec3 o = vec3(t * 0.5, 0.0);
+  return 0.25 * (textureLod(shadowMap, vec3(q.xy + vec2(-1.2, -0.4) * o.xy, z), 0.0) + textureLod(shadowMap, vec3(q.xy + vec2(0.4, -1.2) * o.xy, z), 0.0)
+    + textureLod(shadowMap, vec3(q.xy + vec2(1.2, 0.4) * o.xy, z), 0.0) + textureLod(shadowMap, vec3(q.xy + vec2(-0.4, 1.2) * o.xy, z), 0.0));
 }
 `;
 

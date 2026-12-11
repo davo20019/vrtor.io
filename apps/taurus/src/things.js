@@ -68,25 +68,46 @@ vec3 rough(vec3 p, vec3 w, out float tone) {
 #ifdef CLOTH
 uniform sampler2D cloth;
 #endif
-vec3 hash3(vec3 p) {
-  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-  p += dot(p, p.yxz + 33.33);
-  return fract((p.xxy + p.yxx) * p.zyx);
+#ifndef ROCK
+#ifndef CLOTH
+uniform sampler2D foil;
+// Crumpled foil's slopes (foil.py) at a place on a face, and how much they vary within a pixel.
+vec3 crumple(vec2 p, vec2 dx, vec2 dy, float size) {
+  vec3 t = tiled(foil, p / size, dx / size, dy / size).rgb;
+  vec2 s = (t.rg * 2.0 - 1.0) * 1.28;
+  return vec3(s, max(0.0, t.b * 3.2768 - dot(s, s)));
 }
-// Crumpled foil: small faces divided by creases, each tipped its own way and a little curved.
-vec3 crumple(vec3 p) {
-  p -= 0.5;
-  vec3 i = floor(p), f = fract(p), tip = vec3(0.0), off = vec3(0.0);
-  float d0 = 9.0;
-  for (int k = 0; k < 8; k++) {
-    vec3 g = vec3(float(k & 1), float((k >> 1) & 1), float(k >> 2));
-    vec3 h = hash3(i + g + 100.0);
-    vec3 r = g + (h - 0.5) * 0.9 - f;
-    float d = dot(r, r);
-    if (d < d0) { d0 = d; tip = h; off = r; }
+vec3 foiled(vec3 n, out float rough) {
+  vec3 a = abs(n), dx = dFdx(vP), dy = dFdy(vP), q, across, up;
+  if (a.y > 0.7) {
+    q = crumple(vP.xz, dx.xz, dy.xz, 0.83);
+    vec3 f = crumple(vP.zx + 0.37, dx.zx, dy.zx, 0.29) * vec3(0.6, 0.6, 0.36);
+    q += vec3(f.yx, f.z);
+    across = vec3(1.0, 0.0, 0.0); up = vec3(0.0, 0.0, 1.0);
+  } else {
+    // Along the face and up it.
+    bool ew = a.z > a.x;
+    vec2 p = ew ? vP.xy : vP.zy, x = ew ? dx.xy : dx.zy, y = ew ? dy.xy : dy.zy;
+    q = crumple(p, x, y, 0.83) + crumple(p.yx + 0.37, x.yx, y.yx, 0.29).yxz * vec3(0.6, 0.6, 0.36);
+    across = ew ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0); up = vec3(0.0, 1.0, 0.0);
   }
-  return (tip - 0.5) * 0.8 - off * 0.9;
+  rough = q.z;
+  return normalize(n - across * q.x - up * q.y);
 }
+// A highlight, as wide as the surface is rough (r2: the roughness to the fourth, GGX's alpha squared).
+float shine(vec3 n, vec3 v, float r2) {
+  vec3 h = normalize(v + sunDir);
+  float c = max(dot(n, h), 0.0), k = c * c * (r2 - 1.0) + 1.0;
+  float l = max(dot(n, sunDir), 0.0);
+  return r2 / (k * k) * 0.25 * l / (max(l, max(dot(n, v), 0.0)) + 0.08);
+}
+// How much a normal turns within a pixel: that much rougher, so edges and curves gleam steadily.
+float spread(vec3 n) {
+  vec3 x = dFdx(n), y = dFdy(n);
+  return min(0.5 * (dot(x, x) + dot(y, y)), 0.16);
+}
+#endif
+#endif
 // What a mirror would show: black sky, and the sunlit ground.
 vec3 around(vec3 r, float blur) {
   float down = smoothstep(0.16 + blur, -0.30 - blur, r.y);
@@ -118,7 +139,7 @@ void main() {
   }
   #endif
   float ndl = dot(n, sunDir);
-  float lit = ndl > 0.0 || dot(flat_, sunDir) > 0.0 ? sunlit(vP + flat_ * 0.02, 0.0004) * smoothstep(-0.05, 0.12, dot(flat_, sunDir)) : 0.0;
+  float lit = ndl > 0.0 || dot(flat_, sunDir) > 0.0 ? sunlit(vP + flat_ * (0.012 + 0.022 * (1.0 - max(dot(flat_, sunDir), 0.0))), 0.00012) * smoothstep(0.0, 0.10, dot(flat_, sunDir)) : 0.0;
   #ifdef ROCK
   if (lit > 0.0) lit *= visitor(vP);
   #endif
@@ -135,30 +156,26 @@ void main() {
     float f = 0.06 + 0.94 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
     c = col * 0.05 * (max(ndl, 0.0) * lit + bounce) + around(reflect(-v, n), 0.0) * f * ao;
   } else if (kind > 0.4) {
-    bool foil = kind > 0.7;
-    vec3 m = n;
-    if (foil) {
-      float fine = length(fwidth(vO));
-      // Long creases, running up and down and leaning, with smaller ones across them.
-      vec3 q = vO + 0.05 * sin(vO.yzx * 9.0 + 2.0 * sin(vO.zxy * 5.0));
-      q = vec3(q.x + q.y * 0.35, q.y * 0.42, q.z + q.y * 0.3);
-      m = n + crumple(q * 9.0) * 0.55;
-      if (fine < 0.03) m += crumple(vec3(q.x - q.y * 0.9, q.y, q.z) * 23.0) * 0.38 * smoothstep(0.03, 0.01, fine);
-      if (fine < 0.012) m += crumple(vO * 60.0) * 0.16 * smoothstep(0.012, 0.004, fine);
-      m = normalize(m);
+    bool foil_ = kind > 0.7;
+    vec3 m;
+    float r2 = spread(n);
+    if (foil_) {
+      float var;
+      m = foiled(n, var);
+      r2 = min(r2 + 0.045 + 0.8 * var, 0.6);
     } else {
       // Thin sheet metal is never quite flat.
       m = normalize(n + 0.05 * sin(vO.yzx * 5.3 + 1.7 * sin(vO.zxy * 3.1)));
+      r2 = min(r2 + 0.10, 0.6);
     }
     vec3 r = reflect(-v, m);
-    float glint = max(dot(r, sunDir), 0.0), d = max(dot(m, sunDir), 0.0);
-    if (foil) {
+    float s = shine(m, v, r2), d = max(dot(m, sunDir), 0.0);
+    if (foil_) {
       // Film over bright metal: hardly any light of its own, all glints and reflections, the deeper for being seen in its own folds.
       vec3 deepen = col * (0.45 + 0.55 * col / max(col.r, 0.01));
-      float s = pow(glint, 60.0) * 6.0 + pow(glint, 7.0) * 0.75;
-      c = col * s * lit + deepen * (0.15 * d * lit + (around(r, 0.38) * 1.25 + bounce * 0.75) * ao);
+      c = col * s * lit * 1.1 + deepen * (0.20 * d * lit + (around(r, 0.2 + r2) * 1.25 + bounce * 0.75) * ao);
     } else {
-      c = col * ((pow(glint, 14.0) * 0.8 + 0.45 * d) * lit + (around(r, 0.0) * 0.9 + bounce * 0.5) * ao);
+      c = col * ((s * 0.5 + 0.45 * d) * lit + (around(r, 0.5 * r2) * 0.9 + bounce * 0.5) * ao);
     }
   } else {
     #ifdef CLOTH
@@ -182,12 +199,7 @@ void main() {
   gl_Position = viewProjection * (finalWorld * vec4(position, 1.0));
 }`;
 Effect.ShadersStore.castFragmentShader = `
-precision highp float;
-void main() {
-  vec3 e = fract(gl_FragCoord.z * vec3(1.0, 255.0, 65025.0));
-  e -= e.yzz * vec3(1.0 / 255.0, 1.0 / 255.0, 0.0);
-  gl_FragColor = vec4(e, 1.0);
-}`;
+void main() { gl_FragColor = vec4(1.0); }`;
 
 const models = new Map();
 /** A model's shape (kit.py's format). */
@@ -297,7 +309,9 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
     materials.push(m);
     return m;
   }
-  const made = material('made', ['GAIN 0.62']);
+  const foilTex = new Texture(`${BASE}foil.webp`, scene, { invertY: false });
+  foilTex.anisotropicFilteringLevel = 8;
+  const made = material('made', ['GAIN 0.62'], { foil: foilTex });
   const rock = material('rock', ['ROCK 1.6', 'GAIN 1.12', 'VISITOR_NEAR 0.2'], { rock: rockTex });
   const pebble = material('pebble', ['ROCK 1.5', 'GAIN 1.2', 'VISITOR_NEAR 0.2'], { rock: rockTex });
   let clothMat = null, clothTex = null, flag = null;
@@ -429,6 +443,8 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
   cam.maxZ = 130;
   cam.inputs.clear();
   const map = new RenderTargetTexture(`${name}-shadow`, { width: size[0], height: size[1] }, scene, { generateMipMaps: false, samplingMode: Texture.NEAREST_SAMPLINGMODE, type: Constants.TEXTURETYPE_UNSIGNED_BYTE, generateStencilBuffer: false });
+  // Kept as depths, which the graphics card compares and smooths for itself.
+  map.createDepthStencilTexture(Constants.LEQUAL, true, false, 1, Constants.TEXTUREFORMAT_DEPTH32_FLOAT);
   map.activeCamera = cam;
   map.clearColor = new Color4(1, 1, 1, 1);
   map.renderList = casters;
@@ -448,7 +464,7 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
   const matrix = cam.getViewMatrix(true).multiply(cam.getProjectionMatrix(true));
   /** Gives a material this place's shadows. */
   function shade(m) {
-    m.setTexture('shadowMap', map);
+    m.onBindObservable.add(() => m.getEffect()?.setDepthStencilTexture('shadowMap', map));
     m.setMatrix('shadowMatrix', matrix);
     m.setVector2('shadowSize', { x: size[0], y: size[1] });
     m.setFloat('shadowOn', 1);
@@ -477,7 +493,7 @@ export async function loadThings(scene, ground, { objects, shadow: extent }) {
       if (i >= 0) scene.customRenderTargets.splice(i, 1);
       for (const m of meshes) m.dispose();
       for (const m of [...materials, cast]) m.dispose();
-      for (const t of [map, rockTex, clothTex]) t?.dispose();
+      for (const t of [map, rockTex, foilTex, clothTex]) t?.dispose();
       cam.dispose();
     },
   };
