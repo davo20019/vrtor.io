@@ -25,10 +25,10 @@ function lines(text, font, room) {
 
 /**
  * A sign `width` metres wide. Its `root` goes where it hangs: the sign's middle on the wall, or, with `stand`, the foot
- * of its post on the floor; unturned it faces -z. `bright` is how lit its paper is (0 to 1), for a dark room.
+ * of its post on the floor; unturned it faces -z. `bright` is how lit its paper is (1 in a lit room, 0.6 in a dark one).
  * `set({ kicker, title, body, fact, actions: [{ label, onClick }] })` writes it. It starts hidden: `setEnabled(true)`.
  */
-export function createSign(scene, { name = 'sign', width = 0.55, stand = false, bright = 0.85, content }) {
+export function createSign(scene, { name = 'sign', width = 0.55, stand = false, bright = 1, content }) {
   const root = new TransformNode(name, scene);
   const text = W - 2 * PAD;
   const parts = [];      // [text, size, weight, family, color, space before]

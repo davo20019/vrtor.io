@@ -12,7 +12,7 @@ createExhibit({
   about: ABOUT, tour: TOUR, sources: SOURCES, aboutFor: () => 'painting',
   view: { target: new Vector3(0, Y, -0.07), radius: 1.35, min: 0.08, max: 7, inside: [[-3, 2.7], [0.2, 4], [-6.4, -0.05]], yaw: 1.25, pitch: [0.75, 1.95] },
   vr: { position: new Vector3(0, 0, -0.68), lookAt: new Vector3(0, Y, 0) },
-  sign: { at: [-0.63, 1.5, -0.002], width: 0.34 },
+  sign: { at: [-0.63, 1.5, -0.002], width: 0.34, bright: 0.85 },
   stopView: (s) => ({ target: h.painting.at(...s.at), radius: s.radius }),
   stopVr(s) {
     const p = h.painting.at(...s.at);
