@@ -106,6 +106,12 @@ export function createMarks(scene, site) {
       if (yours.length > 24000) yours = yours.filter((m) => m.cells.some((c) => lists.get(c)?.includes(m)));
     },
     dent(x, z, s) { yours.push(press({ x, z, a: sunAt, w: -s, hu: 0.1 * s, hv: 0.1 * s })); },
+    /** The ground before anyone walked on it (`untrodden`), or with the crew's prints back on it. */
+    trodden(on) {
+      if (on) { for (const m of crew) press(m); return; }
+      for (const m of [...crew, ...yours]) remove(m);
+      yours = [];
+    },
     /** Smooths out those you made. */
     clear() {
       for (const m of yours) remove(m);

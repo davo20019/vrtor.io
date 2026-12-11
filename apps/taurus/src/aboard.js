@@ -1,10 +1,11 @@
 // Going aboard Challenger: up the ladder, in by the hatch, and standing at the crew's windows with the cabin working
 // round you. `on`: null (outside), 'ladder' (climbing it by hand), 'ride' (carried up), 'porch' or 'in'.
-import { DynamicTexture, Matrix, Mesh, MeshBuilder, Quaternion, ShaderMaterial, Effect, Vector3, VertexData } from '@babylonjs/core';
+import { DynamicTexture, Matrix, Mesh, MeshBuilder, Quaternion, RenderTargetTexture, ShaderMaterial, Effect, TransformNode, Vector3, VertexData } from '@babylonjs/core';
 import { act } from '@vrtor/stage';
 import { TEXTURE_SPREAD } from '@vrtor/xr-shell';
 import { FLOOR, MIDDLE, loadCabin } from './cabin.js';
 import { createAgc } from './agc.js';
+import { LANDING, LIFTOFF, called, landing, liftoff } from './flight.js';
 
 const DEG = Math.PI / 180, EYE = 1.62, HURRY = 6;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -67,8 +68,10 @@ const under = (z) => {
 const sill = (z) => PORCH + (MIDDLE.y + FLOOR - PORCH) * ease(clamp((2.2 - z) / 0.2, 0, 1));
 
 /** `at()`: what's here now; the rest are main.js's own. */
-export function createAboard({ scene, engine, camera, me, view, want, sound, inXr, at, stage, rig, gloves, bare, keys, outside, buzz }) {
+export function createAboard({ scene, engine, camera, me, view, want, sound, inXr, at, stage, rig, gloves, bare, keys, outside, buzz, dust }) {
   let cabin = null, agc = null, loading = null, lm = null, shell = null, on = null, ride = null, said = null, sayUntil = 0, busy = false;
+  /** In flight (see "flying" below), and the halves Challenger comes apart into when it lifts off. */
+  let fl = null, bareKeep = null, halves = null;
   const t0 = performance.now();
   const hours = () => CLOCK + (performance.now() - t0) / 3.6e6;
   const ship = new Matrix(), back = new Matrix();
@@ -107,6 +110,7 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
       if (!(Math.abs(x) < 1.05 && y > 3.25 && y < 5.62 && z > -0.4 && z < 2.02) && !(Math.abs(x) < 0.5 && y > 3.25 && y < 5.62 && z > 0 && z < 2.6) && !(Math.hypot(x, y - 4.33) < 1.33 && z > -1.1 && z < 1.95)) bare_.push(I[i], I[i + 1], I[i + 2]);
     }
     shell = [open, bare_].map((keep, k) => {
+      if (k === 1) bareKeep = keep;
       const m = lm.clone(`lm-open-${k}`, null, true);
       m.makeGeometryUnique();
       m.setIndices(keep);
@@ -115,6 +119,8 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
       m.renderingGroupId = 1;
       return m;
     });
+    for (const m of Object.values(halves ?? {})) m.dispose();
+    halves = null;
   }
   /** What's seen of Challenger: from outside (false); with its hatch open ('porch'); or from within ('in'). */
   function look(how) {
@@ -141,8 +147,13 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
     });
     gauges();
     hatchPose();
-    // The ball shows how Challenger came to rest.
-    const up = Vector3.TransformNormal(Vector3.Up(), back);
+    ball(back);
+    for (const c of cabin.controls) if (c.kind === 'needle' && c.slide) cabin.pose(num(c.name), [0, 0, 1], 0);
+    drawNumbers(true);
+  }
+  /** The attitude balls: which way is up, seen from Challenger (`inverse`: from the world into its frame). */
+  function ball(inverse) {
+    const up = Vector3.TransformNormal(Vector3.Up(), inverse);
     for (const s of ['cdr', 'lmp']) {
       const pitch = Math.atan2(up.z, up.y), roll = Math.atan2(up.x, up.y), b = num(`fdai-ball-${s}`);
       if (b < 0) continue;
@@ -150,8 +161,6 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
       cabin.poseQ(b, c.at, r.multiply(Quaternion.RotationAxis(new Vector3(-1, 0, 0), pitch)));
       for (const k of ['roll', 'yaw']) cabin.poseQ(num(`fdai-${k}-${s}`), c.at, r);
     }
-    for (const c of cabin.controls) if (c.kind === 'needle' && c.slide) cabin.pose(num(c.name), [0, 0, 1], 0);
-    drawNumbers(true);
   }
   /** The gauges, as they stood: most have no power while the crew's out (their breakers are pulled). */
   function gauges() {
@@ -161,7 +170,7 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
     const [v, i] = mon === 0 ? [37, 0] : mon < 5 ? [30, 10] : mon === 5 ? [30, 0] : mon < 8 ? [35, 0] : mon < 10 ? [29, 0] : [30, 0];
     for (const [n, f] of Object.entries({ LMSuitTempMeter: on_(0.4, 'ECS_DISP_CB'), LMCabinTempMeter: on_(0.42, 'ECS_DISP_CB'), LMGlycolTempMeter: on_(0.4, 'ECS_DISP_CB'), LMGlycolPressMeter: on_(0.45, 'ECS_DISP_CB'), LMOxygenQtyMeter: on_(tank[0], 'ECS_DISP_CB'), LMWaterQtyMeter: on_(tank[1], 'ECS_DISP_CB'),
       LMCO2Meter: on_(0.08, 'ECS_CO2_SENSOR_CB'), LMRCSATempInd: on_(0.45, 'RCS_B_TEMP_PRESS_DISP_FLAGS_CB'), LMRCSBTempInd: on_(0.45, 'RCS_B_TEMP_PRESS_DISP_FLAGS_CB'), LMRCSAPressInd: on_(0.47, 'RCS_B_TEMP_PRESS_DISP_FLAGS_CB'), LMRCSBPressInd: on_(0.47, 'RCS_B_TEMP_PRESS_DISP_FLAGS_CB'),
-      LMRCSAQtyInd: on_(0.8, 'RCS_B_PQGS_DISP_CB'), LMRCSBQtyInd: on_(0.8, 'RCS_B_PQGS_DISP_CB'), EPSDCVoltMeter: on_((v - 20) / 20, 'EPS_DISP_CB'), EPSDCAmMeter: on_(i / 120, 'EPS_DISP_CB'), ThrustWeightInd: 0.17, TempMonitorInd: on_(0.5, 'HTR_DISP_CB'),
+      LMRCSAQtyInd: on_(0.8, 'RCS_B_PQGS_DISP_CB'), LMRCSBQtyInd: on_(0.8, 'RCS_B_PQGS_DISP_CB'), EPSDCVoltMeter: on_((v - 20) / 20, 'EPS_DISP_CB'), EPSDCAmMeter: on_(i / 120, 'EPS_DISP_CB'), ThrustWeightInd: fl ? fl.tw : 0.17, TempMonitorInd: on_(0.5, 'HTR_DISP_CB'),
       ComPitchMeter: on_(0.3, 'COMM_DISP_CB'), ComYawMeter: on_(0.18, 'COMM_DISP_CB'), Panel12SignalStrengthMeter: on_(0.78, 'COMM_DISP_CB') })) needle(n, f);
   }
   const put = (n, v) => { const i = num(n); if (i >= 0) set(i, v); };
@@ -325,7 +334,7 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
       warn('Panel_02_CW_Lights_GLYCOL', !pump);
       warn('Panel_02_CW_Lights_PRE_AMPS', !breaker('SCS_ATCA_CB') || !breaker('CDR_SCS_ATCA_CB'));
     } else warn('Panel_02_CW_Lights_CW_PWR', true);
-    for (const n of lit) if (n !== 'Panel_02_CW_Lights_CW_PWR' && !S.warned.has(n) && S.warned.size && on === 'in' && breaker('LTG_MASTER_ALARM_CB')) S.alarm = true;
+    for (const n of lit) if (!fl && n !== 'Panel_02_CW_Lights_CW_PWR' && !S.warned.has(n) && S.warned.size && on === 'in' && breaker('LTG_MASTER_ALARM_CB')) S.alarm = true;
     S.warned = new Set(lit);
     warn('L16_CompLight_H2Osep', !fan);
     warn('L14_CompLight_Suit_Fan', !fan && dp);
@@ -339,7 +348,8 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
       if (c.kind !== 'light' && !c.name.startsWith('MasterAlarm')) return;
       const n = c.name;
       let k = 0;
-      if (n.startsWith('MasterAlarm')) k = S.alarm || S.test === 1;
+      if (fl?.lamps.has(n)) k = true;
+      else if (n.startsWith('MasterAlarm')) k = S.alarm || S.test === 1;
       else if (lit.has(n)) k = true;
       else if (n.startsWith('Panel_01')) k = S.test === 2;
       else if (n.startsWith('Panel_02')) k = S.test === 3;
@@ -387,7 +397,7 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
   function drawNumbers(force = false) {
     const now = performance.now();
     if (!force && now - drewAt < 80) return;
-    const t = agc?.read(), h = hours(), clock = breaker('MISSION_TIMER_CB'), timed = breaker('LMP_EVT_TMR_FDAI_DC_CB'), k = breaker('NUM_LTG_AC_CB');
+    const t = fl ? fl.dsky : agc?.read(), h = fl ? fl.plan.get + fl.t / 3600 : hours(), clock = breaker('MISSION_TIMER_CB'), timed = breaker('LMP_EVT_TMR_FDAI_DC_CB'), k = breaker('NUM_LTG_AC_CB');
     const s = Math.floor(h * 3600), mt = `${String(Math.floor(s / 3600) % 1000).padStart(3, '0')}${String(Math.floor(s / 60) % 60).padStart(2, '0')}${String(s % 60).padStart(2, '0')}`;
     const e = Math.floor(S.event), et = `${String(Math.floor(e / 60) % 60).padStart(2, '0')}${String(e % 60).padStart(2, '0')}`;
     const hide = t?.flash && now % 1000 > 700;
@@ -403,7 +413,7 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
     if (t && !t.dark) {
       const tag = (txt, x, y, w, hh, lit = true) => { if (!lit) return; g.fillStyle = GREEN; g.fillRect(x, y, w, hh); g.fillStyle = '#04140a'; g.font = '700 22px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const L = txt.split('|'); L.forEach((q, i) => g.fillText(q, x + w / 2, y + hh / 2 + (i - (L.length - 1) / 2) * 26)); };
       tag('COMP|ACTY', 18, 14, 112, 108, t.acty);
-      const on_ = agc.power;
+      const on_ = fl ? true : agc.power;
       tag('PROG', 182, 14, 104, 30, on_);
       put2(t.prog, 190, 60, 34, 60, 52);
       tag('VERB', 18, 138, 104, 30, on_);
@@ -529,6 +539,7 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
   function enter() { if (inXr()) { push(); crawl = -1; leaving = false; stage().render(); } }
   /** Down the ladder again (`quick`: you're off somewhere else). */
   async function leave(quick = false) {
+    if (fl) { if (!quick) return; done(); }
     if (!on || (busy && !quick)) return;
     if (!quick && on === 'in' && S.hatch < 1) {
       if (S.p > 0.02) { say('The cabin is full of air. Let it out first, then open the hatch.'); return; }
@@ -574,6 +585,7 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
 
   /** Each frame, on a screen. Says whether it has put the camera somewhere. */
   function flat(dt) {
+    if (fl) { flown(dt, null); return true; }
     if (!on) return false;
     if (ride) {
       const from = ride.t, k = ride.keys, was = ride.part;
@@ -671,6 +683,7 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
   /** Each frame, in the headset. Says whether it has you. */
   function xr(r, dt, lead) {
     if (busy) return true;
+    if (fl) { flown(dt, r); handsNow(r, dt, () => {}); return true; }
     const here = at();
     if (here?.name !== 'lm') return false;
     const cam = r.camera, p = cam.position;
@@ -769,11 +782,256 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
     return true;
   }
 
+  // ---------------------------------------------------------------- flying
+  // The landing and the liftoff, from Gene Cernan's place at the left window, in their own time (flight.js has where
+  // Challenger was, second by second). The cabin goes as it went: you, and everything in it, are carried; the ground
+  // moves past the windows. In a headset it turns you as it turns, so the cabin stays still round you.
+  const CDR = new Vector3(-0.42, FLOOR + EYE, 1.05), CDR_LOOK = new Vector3(-0.4, 0.45, 2.4);
+  /** Where the ascent stage parts from the descent stage (Challenger's frame, m), and what it turns about when it leans. */
+  const PARTING = 3.25, PIVOT = new Vector3(0, 4.4, 0);
+  /** What wasn't there yet when they landed. */
+  const LATER = /rover|pole|cloth|console|heading|speed|attitude|dish|veil|flag/;
+  const flights = () => [act('Land with them · 1 min 20 s', () => fly('landing')), act('Lift off with them · 1 min', () => fly('liftoff'))];
+  /** The two halves: the ascent stage as it's seen from within, and the descent stage, left behind as the launch pad. */
+  function split() {
+    if (halves) return halves;
+    const P = lm.getVerticesData('position'), I = lm.getIndices(), y = (i) => (P[I[i] * 3 + 1] + P[I[i + 1] * 3 + 1] + P[I[i + 2] * 3 + 1]) / 3;
+    const top = [], base = [];
+    for (let i = 0; i < bareKeep.length; i += 3) {
+      const c = (P[bareKeep[i] * 3 + 1] + P[bareKeep[i + 1] * 3 + 1] + P[bareKeep[i + 2] * 3 + 1]) / 3;
+      if (c > PARTING) top.push(bareKeep[i], bareKeep[i + 1], bareKeep[i + 2]);
+    }
+    for (let i = 0; i < I.length; i += 3) if (y(i) <= PARTING) base.push(I[i], I[i + 1], I[i + 2]);
+    halves = Object.fromEntries([['up', top], ['down', base]].map(([k, keep]) => {
+      const m = lm.clone(`lm-${k}`, null, true);
+      m.makeGeometryUnique();
+      m.setIndices(keep);
+      m.setEnabled(false);
+      m.isPickable = false;
+      m.renderingGroupId = 1;
+      return [k, m];
+    }));
+    return halves;
+  }
+  /** The turn that has a camera look along `f` with `u` up. */
+  const lookQ = (f, u, out) => { const r = Vector3.Cross(u, f).normalize(), up = Vector3.Cross(f, r); return Quaternion.FromRotationMatrixToRef(Matrix.FromValues(r.x, r.y, r.z, 0, up.x, up.y, up.z, 0, f.x, f.y, f.z, 0, 0, 0, 0, 1), out); };
+  const local = (yaw, pitch) => [new Vector3(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)), new Vector3(-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch))];
+  async function fly(mode) {
+    if (fl || busy) return;
+    busy = true;
+    stage().close?.();
+    try {
+      await load();
+      fit();
+      const here = at(), { things } = here, plan = mode === 'landing' ? LANDING : LIFTOFF;
+      await here.ground.roam();
+      here.ground.aloft(true);
+      sound.hush();
+      sound.start();
+      const kept = { state: new Map(S.state), p: S.p, hatch: S.hatch, hatchTo: S.hatchTo, dump: S.dump, upper: S.upper };
+      // As it was for flight: every breaker in, the lights up, the hatch shut and the cabin full of air.
+      cabin.controls.forEach((c, i) => { if (c.kind === 'breaker') set(i, 1); });
+      put('FloodSwitch', 1); put('FloodRotary', 0.3); put('LtgIntegralKnob', 0.7); put('SuitFanRotary', 1);
+      put('EngineArmSwitch', mode === 'landing' ? 0 : 0.5);
+      Object.assign(S, { p: 1, hatch: 0, hatchTo: 0, dump: false, upper: false, steps: [], rate: 1, alarm: false, test: 0 });
+      hatchPose();
+      gauges();
+      // Hidden while flying: Challenger's picture from afar; and, landing, the Rover, the flag and all they set out.
+      const hidden = [];
+      for (const m of things.meshes) if (m.isEnabled() && (m.name.endsWith('-afar') || (mode === 'landing' && LATER.test(m.name)))) { m.setEnabled(false); hidden.push(m); }
+      // Landing, nobody had walked here yet.
+      if (mode === 'landing') here.ground.marks.trodden(false);
+      const carrier = new TransformNode('flight', scene);
+      carrier.rotationQuaternion = new Quaternion();
+      const M0 = lm.computeWorldMatrix(true).clone();
+      if (mode === 'liftoff') split();
+      const hull = mode === 'landing' ? shell[1] : halves.up;
+      on = 'in'; ride = null; crawl = 0; leaving = false;
+      look('in');
+      if (mode === 'liftoff') { shell[1].setEnabled(false); halves.up.setEnabled(true); halves.down.setEnabled(true); }
+      const moving = [cabin.root, hull];
+      for (const m of moving) m.setParent(carrier);
+      // Shadows, drawn afresh each frame, from what flies and what stays.
+      const map = things.map, casters = map.renderList, cast = lm.getMaterialForRenderPass?.(map.renderPassId);
+      const throwers = [hull, ...cabin.meshes, ...(mode === 'liftoff' ? [halves.down] : []), ...casters.filter((m) => m !== lm && m.isEnabled())];
+      if (cast) map.setMaterialForRendering([hull, ...cabin.meshes, ...(mode === 'liftoff' ? [halves.down] : [])], cast);
+      map.renderList = throwers;
+      map.refreshRate = 1;
+      fl = { plan, t: 0, rate: 1, carrier, M0, M0i: M0.clone().invert(), D: Matrix.Identity(), moving, kept, hidden, casters, map, lamps: new Set(['Panel1_Tapemeter_AltAltRate', 'Panel1_Tapemeter_RangeRangeRate']), said: null, s: null, tw: 1 / 6, eye: CDR.clone(), dsky: null };
+      dsky();
+      place();
+      if (inXr()) {
+        const at_ = cabin.world(new Vector3(CDR.x, FLOOR, CDR.z)), to = cabin.world(CDR_LOOK);
+        await rig().moveTo(at_, to, () => floors());
+      } else {
+        view.yaw = 0;
+        view.pitch = mode === 'landing' ? 0.42 : 0.12;
+        view.zoom = 1;
+        aim_();
+      }
+    } finally { busy = false; }
+    stage().show();
+  }
+  /** Challenger where the plan has it at fl.t; and how that moved it since last time. */
+  function place() {
+    const s = fl.s = (fl.plan === LANDING ? landing : liftoff)(fl.t);
+    const L = Matrix.Translation(-PIVOT.x, -PIVOT.y, -PIVOT.z).multiply(Matrix.RotationX(s.pitch)).multiply(Matrix.Translation(PIVOT.x, PIVOT.y + s.h, PIVOT.z + s.along));
+    const D = fl.M0i.multiply(L).multiply(fl.M0), moved = fl.D.clone().invert().multiply(D);
+    fl.D = D;
+    D.decompose(undefined, fl.carrier.rotationQuaternion, fl.carrier.position);
+    fl.carrier.computeWorldMatrix(true);
+    for (const m of fl.moving) m.computeWorldMatrix(true);
+    ball(fl.M0.multiply(D).invert());
+    return moved;
+  }
+  /** On a screen, your eyes where Cernan's were, looking where you've turned them in the cabin. */
+  function aim_() {
+    const p = cabin.world(fl.eye), m = cabin.root.computeWorldMatrix(true), [f, u] = local(view.yaw, view.pitch);
+    camera.position.copyFrom(p);
+    camera.rotationQuaternion ??= new Quaternion();
+    lookQ(Vector3.TransformNormal(f, m).normalize(), Vector3.TransformNormal(u, m).normalize(), camera.rotationQuaternion);
+    me.x = p.x; me.z = p.z; me.floor = p.y - EYE;
+  }
+  const events = {
+    landing: [
+      [LANDING.contact, () => { fl.lamps.add('L10_ContactLight'); fl.lamps.add('L11_ContactLight2'); sound.work('click'); }],
+      [LANDING.stop, () => { put('CDRManualEngineStop', 1); sound.work('click'); sound.engine(0, 0.5); }],
+      [LANDING.down, () => { sound.land(1.4); sound.touch('metal', 1.2); for (const c of rig()?.xr?.input.controllers ?? []) buzz(c, 0.8, 120); }],
+    ],
+    liftoff: [
+      [3, () => { put('AbortStageSwitchCover', 1); sound.work('guard'); }], [3.6, () => { put('AbortStageSwitch', 1); sound.work('button'); }],
+      [4, () => { put('EngineArmSwitch', 1); sound.work('click'); }],
+      [6, () => { const i = num('DskySwitchProceed'); if (i >= 0) { set(i, 1); S.spring.push([performance.now() + 300, i, 0]); } sound.work('button'); }],
+      [LIFTOFF.ignition, () => {
+        sound.engine(0.8, 1);
+        for (const c of rig()?.xr?.input.controllers ?? []) buzz(c, 1, 250);
+        // The blast off the descent stage's top: its foil and dust, flung out in clean arcs.
+        const top = halves.down.getBoundingInfo().boundingBox.centerWorld;
+        for (let k = 0; k < 5; k++) dust.puff(top.x + (Math.random() - 0.5) * 2, top.y + 1.4, top.z + (Math.random() - 0.5) * 2, 9, [0, 0], 50);
+      }],
+    ],
+  };
+  /** A step of the flight: where it's got to, what you see and hear, and what the cabin shows. */
+  function flown(dt, r) {
+    const was = fl.t;
+    fl.t = Math.min(fl.plan.length, fl.t + dt * fl.rate);
+    for (const [at_, f] of events[fl.plan.name]) if (at_ > was && at_ <= fl.t) f();
+    const moved = place(), s = fl.s;
+    if (r) {
+      // Carried: where you stand in your room, and which way you face, go with it.
+      const cam = r.camera, p = cam.position;
+      Vector3.TransformCoordinatesToRef(p, moved, p);
+      const f = Vector3.TransformNormal(cam.getDirection(Vector3.Forward()), moved), u = Vector3.TransformNormal(cam.getDirection(Vector3.Up()), moved);
+      lookQ(f.normalize(), u.normalize(), cam.rotationQuaternion);
+      me.x = p.x; me.z = p.z; me.floor = p.y - EYE;
+    } else aim_();
+    const landing = fl.plan === LANDING;
+    // The engine: what the thrust needles read (descent engine only), what it pushes, the acceleration gauge (lunar g's, 0 to 6).
+    const pushes = landing ? (s.firing ? (s.thrust * 43900) / LANDING.mass : s.landed ? 1.62 : 0) : s.firing ? s.accel : 1.62;
+    fl.tw = pushes / 1.62 / 6;
+    needle('EngineThrustInd', landing ? s.thrust : 0);
+    needle('CommandedThrustInd', landing ? s.thrust : 0);
+    needle('ThrustWeightInd', fl.tw);
+    sound.engine(s.firing ? (landing ? 0.22 + 0.2 * s.thrust : 0.8) : 0);
+    if (s.firing && r) for (const c of r.xr.input.controllers) buzz(c, landing ? 0.05 : 0.12, 30);
+    // The engine's blast on the ground: a sheet of dust racing out, low and straight, gone the instant it stops.
+    if (landing && s.dust > 0) {
+      const bell = Vector3.TransformCoordinates(new Vector3(0, 0.6, 0), fl.M0.multiply(fl.D)), g = at().ground.height(bell.x, bell.z);
+      const n = Math.round(s.dust * 40 * Math.min(2, dt * 60));
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * 6.283, r0 = 1 + Math.random() * (2 + 5 * s.dust), v = 20 + 40 * Math.random();
+        dust.spray(bell.x + Math.cos(a) * r0, g + 0.05, bell.z + Math.sin(a) * r0, [Math.cos(a) * v, 0.3 + 1.2 * Math.random(), Math.sin(a) * v], 1, 14);
+      }
+    }
+    dsky();
+    const said_ = called(fl.plan, fl.t);
+    if (said_ !== fl.said) { fl.said = said_; stage().render(); }
+    if (fl.t >= fl.plan.length && !fl.ending) { fl.ending = true; end(); }
+  }
+  /** The computer's display: the program it's in, and the 99 it flashed before liftoff, for the crew to proceed. */
+  function dsky() {
+    const blank = [' ', ' '], liftoff_ = fl.plan === LIFTOFF, asking = liftoff_ && fl.t < 6;
+    fl.dsky = { prog: liftoff_ ? ['1', '2'] : ['6', '6'], verb: asking ? ['9', '9'] : blank, noun: blank, r: [0, 1, 2].map(() => ({ sign: ' ', d: [' ', ' ', ' ', ' ', ' '] })), flash: asking, acty: false, dark: false, lamp: {} };
+  }
+  /** Back as it was: Challenger standing in the valley, you at the window. */
+  function done() {
+    const f = fl;
+    if (!f) return;
+    fl = null;
+    for (const m of f.moving) { m.setParent(null); m.computeWorldMatrix(true); }
+    f.carrier.dispose();
+    if (halves) { halves.up.setEnabled(false); halves.down.setEnabled(false); }
+    for (const m of f.hidden) m.setEnabled(true);
+    if (f.plan === LANDING) at().ground.marks.trodden(true);
+    at().ground.aloft(false);
+    f.map.renderList = f.casters;
+    f.map.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+    f.map.resetRefreshCounter();
+    for (const [i, v] of f.kept.state) set(i, v);
+    Object.assign(S, { p: f.kept.p, hatch: f.kept.hatch, hatchTo: f.kept.hatchTo, dump: f.kept.dump, upper: f.kept.upper, steps: [], alarm: false });
+    hatchPose();
+    ball(back);
+    gauges();
+    drawNumbers(true);
+    sound.engine(0);
+    look(on === 'in' ? 'in' : on ? 'porch' : false);
+    if (camera.rotationQuaternion) {
+      const d = camera.getDirection(Vector3.Forward());
+      camera.rotationQuaternion = null;
+      view.yaw = camera.rotation.y = Math.atan2(d.x, d.z);
+      view.pitch = camera.rotation.x = -Math.asin(clamp(d.y, -1, 1));
+    }
+  }
+  /** Ends it: a landing that's down stays down; anything else, a blink and you're back on the ground at the window. */
+  async function end() {
+    if (!fl || busy) return;
+    const landed = fl.plan === LANDING && fl.s?.landed;
+    busy = true;
+    try {
+      if (landed) {
+        done();
+        say('Contact at 113 hours, 1 minute, 58 seconds into the mission. Half a minute later, Cernan: "But we is here."');
+      } else if (inXr()) {
+        const p = inShip(new Vector3(CDR.x + MIDDLE.x, FLOOR + MIDDLE.y, CDR.z + MIDDLE.z)), l = inShip(new Vector3(CDR_LOOK.x + MIDDLE.x, CDR_LOOK.y + MIDDLE.y, CDR_LOOK.z + MIDDLE.z));
+        await rig().moveTo(p, l, () => done());
+      } else {
+        const black = document.querySelector('.black');
+        black?.classList.add('on');
+        await new Promise((ok) => setTimeout(ok, 280));
+        done();
+        const p = cabin.world(CDR);
+        camera.position.copyFrom(p);
+        aim(p, cabin.world(CDR_LOOK));
+        camera.rotation.y = view.yaw;
+        camera.rotation.x = view.pitch;
+        me.x = p.x; me.z = p.z; me.floor = p.y - EYE;
+        await new Promise((ok) => setTimeout(ok, 150));
+        black?.classList.remove('on');
+      }
+    } finally { busy = false; }
+    stage().show();
+  }
+  function flightCard() {
+    const landing = fl.plan === LANDING, s = fl.s, ft = (m) => Math.round(m / 0.3048);
+    const clock = (() => { const x = Math.floor((fl.plan.get * 3600) + fl.t); return `${Math.floor(x / 3600)}:${String(Math.floor(x / 60) % 60).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; })();
+    const body = landing
+      ? 'Gene Cernan flies the last 300 feet by hand, standing at this window, his eyes on the ground; Harrison Schmitt, at the right one, reads him the height and how fast they are coming down. The engine is under your feet. In real time: 76 seconds to contact.'
+      : 'Three days on, 14 December 1972. The descent stage stays behind as the launch pad. Schmitt reads the checklist, the computer counts down, and the ascent engine lights at the second the crew were given, 188 hours, 1 minute, 36 seconds into the mission.';
+    return {
+      kicker: `Apollo 17 · ${landing ? '11' : '14'} Dec 1972 · mission time ${clock}`,
+      title: landing ? 'Landing at Taurus-Littrow' : 'Lifting off',
+      body,
+      fact: `${fl.said ?? ''}${s ? `  Height ${ft(s.h)} ft, ${s.rate < -0.05 ? `${Math.abs(s.rate / 0.3048).toFixed(0)} ft/s down` : s.rate > 0.05 ? `${(s.rate / 0.3048).toFixed(0)} ft/s up` : 'still'}.` : ''}`,
+      actions: [act('End the flight', () => end()), act(fl.rate > 1 ? 'At true speed' : 'Twice as fast', () => { fl.rate = fl.rate > 1 ? 1 : 2; stage().render(); }, { primary: true })],
+    };
+  }
+
   // ---------------------------------------------------------------- words
   let page = 0;
   const key = (...k) => { for (const x of k) agc?.key(x); sound.work('button'); };
   function card() {
     const where = { kicker: 'Apollo 17 · Challenger' };
+    if (fl) return flightCard();
     const out = ride?.keys === DOWN || leaving;
     if (on === 'ladder' || (on === 'ride' && (ride.part ?? 'ladder') === 'ladder')) return { ...where, title: out ? 'Down the ladder' : 'Up the ladder', body: 'Nine rungs, and the lowest is about 80 cm above the pad, so they sprang up to it and stamped to shake off the dust. Gene Cernan said the rest was easy: a push with the legs, a pull with the arms.', actions: on === 'ladder' ? [act('Let go', () => leave())] : [act('Skip', skip)] };
     if (on === 'ride' || (on === 'porch' && leaving)) {
@@ -794,14 +1052,17 @@ export function createAboard({ scene, engine, camera, me, view, want, sound, inX
         body: 'It is running the real Apollo program, Luminary 210, as it flew. You tell it a verb and a noun: verb 16, noun 65 shows the mission clock. Verb 35 lights every lamp. Verb 37, 06, then PRO held down, and it sleeps.',
         actions: [back_, act('Lamp test', () => key('VERB', '3', '5', 'ENTR')), act('Clock', () => key('KEY REL', 'VERB', '1', '6', 'NOUN', '6', '5', 'ENTR')), act('Clear', () => key('RSET', 'KEY REL'))] };
     const busyAir = S.steps.length > 0;
-    return { ...where, title: 'Inside Challenger', fact,
+    return { ...where, title: 'Inside Challenger', fact, choices: flights(),
       body: 'Just as they left it for their first walk: most breakers pulled to save the batteries (the ones with white tips), the lights off, the computer asleep. Two men lived three days in here, standing up. Gene Cernan stood on the left, Harrison Schmitt on the right.',
       actions: [act('Climb down', () => leave()), act('The computer', () => { page = 1; stage().render(); }), act(busyAir ? (S.rate > 1 ? 'At its true speed' : 'Hurry it along') : S.p > 0.02 ? 'Let the air out' : 'Shut the hatch, let the air in', air, { primary: true })] };
   }
   const skip = () => { if (ride) ride.t = ride.keys[ride.keys.length - 2][0]; if (ride?.keys === UP) look('in'), S.hatch = S.hatchTo = 1, hatchPose(); };
-  const buttons = () => (on === 'ride' ? [act('Skip', skip)] : on === 'in' ? [act('Climb down', () => leave()), act(S.hatchTo ? 'Close the hatch' : 'Open the hatch', hatch)] : on === 'porch' ? [leaving ? act('Crawl out', () => { crawl = 1; }) : act('Crawl in', enter, { primary: true }), act('Down the ladder', down)] : on === 'ladder' ? [act('Let go', () => leave())] : []);
+  const buttons = () => (fl ? [act('End the flight', () => end())] : on === 'ride' ? [act('Skip', skip)] : on === 'in' ? [act('Climb down', () => leave()), act(S.hatchTo ? 'Close the hatch' : 'Open the hatch', hatch)] : on === 'porch' ? [leaving ? act('Crawl out', () => { crawl = 1; }) : act('Crawl in', enter, { primary: true }), act('Down the ladder', down)] : on === 'ladder' ? [act('Let go', () => leave())] : []);
   return {
-    load, climb, enter, arrive, down, leave, flat, xr, pointer, click, card, buttons, settle, floors, use,
+    load, climb, enter, arrive, down, leave, flat, xr, pointer, click, card, buttons, settle, floors, use, fly, flights,
+    get flying() { return fl?.plan.name ?? null; },
+    /** The flight under way (for tests: its `t` can be set). */
+    get flight() { return fl; },
     get on() { return on; },
     get inside() { return on === 'in'; },
     get cabin() { return cabin; }, get agc() { return agc; }, S,

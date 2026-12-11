@@ -4,7 +4,7 @@ import { Effect, Mesh, ShaderMaterial, VertexData } from '@babylonjs/core';
 import './light.js';
 import { G } from './physics.js';
 
-const GRAINS = 900;
+const GRAINS = 2400;
 
 Effect.ShadersStore.dustVertexShader = `
 precision highp float;
@@ -94,12 +94,12 @@ export function createDust(scene) {
       }
       dirty = true;
     },
-    /** Dust thrown off a wheel at x, y, z, at about `v` [x, y, z] (m/s). */
-    spray(x, y, z, v, count = 4) {
+    /** Dust thrown off a wheel at x, y, z, at about `v` [x, y, z] (m/s); `big`: how many times the usual wisp. */
+    spray(x, y, z, v, count = 4, big = 1) {
       for (let i = 0; i < count; i++) {
         const k = 0.35 + 0.75 * Math.random(), vy = Math.max(0.15, v[1] * k + 0.3 * (Math.random() - 0.5));
         const vx = v[0] * k + 0.35 * (Math.random() - 0.5), vz = v[2] * k + 0.35 * (Math.random() - 0.5), last = Math.min(3, (vy + Math.sqrt(vy * vy + 2 * G * 0.15)) / G);
-        const px = x + 0.18 * (Math.random() - 0.5), pz = z + 0.18 * (Math.random() - 0.5), size = 0.008 + 0.03 * Math.random() ** 2;
+        const px = x + 0.18 * (Math.random() - 0.5), pz = z + 0.18 * (Math.random() - 0.5), size = (0.008 + 0.03 * Math.random() ** 2) * big;
         for (let c = 0; c < 4; c++) {
           const o = next * 4 + c;
           from[o * 3] = px; from[o * 3 + 1] = y; from[o * 3 + 2] = pz;

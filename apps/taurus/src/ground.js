@@ -505,8 +505,8 @@ export async function loadGround(scene, name, objects = []) {
     m.disableDepthWrite = true;
     return m;
   });
-  rings('far', farS, 1440, rFar, {
-    mat: (q) => farMats[q], group: 0, cull: 45,
+  const fars = rings('far', farS, 1440, rFar, {
+    mat: (q) => farMats[q], group: 0, cull: 45, whole: true,
     // Its first ring joins the one before it, which has a quarter of its corners.
     y: (k, a, r, y) => {
       if (k > 0) return y;
@@ -589,8 +589,17 @@ export async function loadGround(scene, name, objects = []) {
     for (const m of mids) if (!m.metadata.on) { m.metadata.on = true; m.setIndices(m.metadata.all); }
   }
 
+  /**
+   * Seen from high above (`on`), as in Challenger's liftoff: the far country whole, hidden slopes and all, each part in front
+   * of what it hides; not only what can be seen from the ground, painted far to near.
+   */
+  function aloft(on) {
+    for (const m of fars) m.setIndices(on ? m.metadata.all : m.metadata.seen);
+    for (const m of farMats) { m.depthFunction = on ? Constants.LEQUAL : Constants.ALWAYS; m.disableDepthWrite = !on; }
+  }
+
   return {
-    name, site, height, stands, centre, roam, materials, meshes, marks, textures,
+    name, site, height, stands, centre, roam, aloft, materials, meshes, marks, textures,
     setEnabled(on) { for (const m of meshes) m.setEnabled(on && (m !== home?.out || hole.z > 0)); },
     dispose() {
       for (const m of meshes) m.dispose();

@@ -165,7 +165,7 @@ let pinch = 0;
 const bare = createBareHands();
 const aboard = createAboard({
   scene, engine, camera, me, view, want, sound, inXr, bare, at: () => here, stage: () => stage, rig: () => rig, gloves: () => gloves,
-  buzz: (source, v, ms) => buzz(source, v, ms), outside: { get floor() { return floor.mesh; }, settle: () => settle(), home: () => lay(0, 0) },
+  dust, buzz: (source, v, ms) => buzz(source, v, ms), outside: { get floor() { return floor.mesh; }, settle: () => settle(), home: () => lay(0, 0) },
 });
 
 for (const ev of ['pointerup', 'keydown', 'touchend']) addEventListener(ev, () => sound.start());
@@ -334,6 +334,7 @@ function content() {
   return {
     kicker: `${state.step + 1} of ${STOPS.length} · ${stop.name}`,
     title: stop.title, body: stop.body,
+    choices: stop.name === 'The lunar module' ? aboard.flights() : [],
     fact: sound.playing && stop.radio ? `On the radio, as recorded in 1972: ${stop.radio[1]}.` : rocks?.held ? HELD[inXr() ? 'xr' : 'flat'] : stop.how ? HOW[inXr() ? 'xr' : touch ? 'touch' : 'flat'] : stop.fact,
     actions: [
       ...(STOPS[state.step].name === 'The lunar module' ? [act('Climb aboard', () => aboard.climb())] : []),
@@ -358,7 +359,7 @@ const stage = createStage({
   code: 'taurus', scene, engine, content,
   bar: () => [...(stage.isOpen ? [] : [act('Tour', () => stage.show(), { primary: true })]), ...controls()],
   tools: controls,
-  hint: () => (stage.isOpen || touch ? '' : aboard.inside ? 'Drag to look · WASD to move · Click a switch' : ride.on ? 'Drag to look · WASD to drive · Space to brake' : 'Drag to look · WASD to walk · Space to hop'),
+  hint: () => (stage.isOpen || touch ? '' : aboard.flying ? 'Drag to look round' : aboard.inside ? 'Drag to look · WASD to move · Click a switch' : ride.on ? 'Drag to look · WASD to drive · Space to brake' : 'Drag to look · WASD to walk · Space to hop'),
   xr: () => ({ floorMeshes: [floor.mesh], near: false, ownHands: true, start: { position: new Vector3(me.x, me.floor, me.z), lookAt: new Vector3(STOPS[state.step].look[0], me.floor + EYE, STOPS[state.step].look[1]) } }),
   clip: { minZ: 0.06, maxZ: 120000 },
   onEnter: () => { arriving = 5; suit?.pose.reset(); sound.start(); },

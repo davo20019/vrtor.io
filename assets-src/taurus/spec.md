@@ -117,6 +117,13 @@ drawings. Set into our outside by its front hatch: its middle is 4.33 m up and 0
 - **Not as it was**: panel 8's fuel and oxidiser vent switches, panel 14's flags 4 mm off, the gauges' green bands and the master alarms' colour follow NASSP; one
   bag's picture comes from another mission's cabin; left out, as nothing says how they hung: the hammocks, the film camera and lights tucked behind the telescope,
   the waste bag, the rock bag and the suits. The walls behind the panels are smoother than they were. Your suit isn't drawn in here.
+- **Landing and liftoff** (`flight.js`): flown from Cernan's window in this cabin, at their true speed, every height and rate a call-out from the
+  Apollo Lunar Surface Journal (a17.landing.html, a17.launch.html). Landing: 300 ft at 113:00:42 to "Contact" at 113:01:58, a smooth curve through each
+  called height, the dust as they called it (first at 110 ft, a little at 80, little at 60). Liftoff: the PAD's 188:01:35.93 and 10,900 lb, the ascent
+  engine's 15,569 N at 311 s, integrated; that gives 1,420 ft at 188:02:02 (call: "coming through 1500 feet") and 950 m west at 02:16 ("right over the top
+  of Camelot", about 1 km). The stages part 3.25 m up Challenger.
+- **Guesses in the flights**: the lean after pitchover (50 degrees, reached over 5 s after 10 s straight up); the landing mass (8 t) and the forward drift
+  (2 m/s, slowing to nothing); engine stop 1 s after contact; the DSKY shows only PROG 66 or PROG 12 and the flashing VERB 99 (no paper gives the nouns).
     python cabin/msh.py NASSP WORK; python cabin/page.py PAGE WORK/tex/Page23.png; python cabin/lm12.py WORK; python cabin/controls.py NASSP WORK; python cabin/textures.py WORK
     blender -b --factory-startup --python cabin/cabin.py -- WORK ../../apps/taurus/public/cabin
     basisu -ktx2 -etc1s -q 220 -mipmap -mip_clamp -comp_level 2 WORK/sheet{0,1,2}.png      # to public/cabin

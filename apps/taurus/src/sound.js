@@ -7,7 +7,7 @@ const BASE = import.meta.env.BASE_URL;
 export function createSound() {
   let ctx = null, out = null, suit = null, air = null, noise = null, cloth = null, on = true, work = 0.15;
   const clips = new Map();
-  let playing = null, wanted = null, listen = null, motor = null;
+  let playing = null, wanted = null, listen = null, motor = null, eng = null;
 
   const gain = (v) => { const g = ctx.createGain(); g.gain.value = v; return g; };
   const filter = (type, f, q = 0.7) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; return n; };
@@ -226,6 +226,25 @@ export function createSound() {
       motor.rough.gain.setTargetAtTime(Math.min(0.11, speed * 0.032), t, 0.15);
     },
     grab: () => knock(0.14, 85, 0.12, 0.8),
+    /**
+     * A rocket engine, heard through the structure and the cabin's air (`level` 0 to 1), and its jolt when it lights or
+     * stops (`bang`). The crews said the ascent engine was a muffled roar, and the descent engine hardly heard at all.
+     */
+    engine(level, bang = 0) {
+      if (!ctx || !on) return;
+      if (!eng) {
+        eng = { low: gain(0), hiss: gain(0) };
+        const rumble = source(), roar = source();
+        chain(rumble, filter('lowpass', 90), filter('lowpass', 140), eng.low, suit);
+        chain(roar, filter('bandpass', 320, 0.6), eng.hiss, suit);
+        rumble.start(0, 0.7);
+        roar.start(0, 2.1);
+      }
+      const t = ctx.currentTime;
+      eng.low.gain.setTargetAtTime(level * 0.9, t, 0.08);
+      eng.hiss.gain.setTargetAtTime(level * 0.05, t, 0.08);
+      if (bang) knock(0.45 * bang, 38, 0.5, 1);
+    },
     /** Aboard, each frame (null: not aboard). `p`: how much of its air Challenger has, 0 to 1. */
     cabin(now) {
       if (!ctx) return;
