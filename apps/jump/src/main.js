@@ -351,6 +351,9 @@ let lastHeading = 0;
 /** Which way your torso faces (radians from north): with your head when you're free to turn. */
 let bodyYaw = 0;
 const lastPos = new Vector3();
+/** How far the last frame's fall took you, and whether the card was there for it. */
+const lastFall = new Vector3();
+let cardRides = false;
 let time = 0;
 scene.onBeforeRenderObservable.add(() => {
   if (!jumper) return;
@@ -382,8 +385,10 @@ scene.onBeforeRenderObservable.add(() => {
       cam.position.x += s.pos.x - lastPos.x;
       cam.position.y += s.pos.y - lastPos.y;
       cam.position.z += s.pos.z - lastPos.z;
-      // A card opened in the air comes along.
-      if (card?.visible) card.mesh.position.addInPlaceFromFloats(s.pos.x - lastPos.x, s.pos.y - lastPos.y, s.pos.z - lastPos.z);
+      // A card opened in the air comes along, a frame behind, as the eyes are drawn (renderedEyes).
+      if (card?.visible && cardRides) card.mesh.position.addInPlace(lastFall);
+      cardRides = !!card?.visible;
+      lastFall.set(s.pos.x - lastPos.x, s.pos.y - lastPos.y, s.pos.z - lastPos.z);
       if (jump.lowered > 0) {
         // Back up to your own height over the first seconds of freefall (you're lying on the air).
         const rise = Math.min(jump.lowered, dt * 0.6);
@@ -702,7 +707,8 @@ function showCard() {
   if (inXr()) {
     ui.card.hidden = true;
     card.setContent({ ...c, onClose: hideCard });
-    card.place(rig.headPosition(), rig.headForward(), null, { distance: 1.2, drop: 0.25, glide: false });   // no gliding there: you may be falling
+    card.place(rig.headPosition(), rig.headForward(), null, { distance: 1.2, drop: jumper.state.phase === 'exit' || jumper.state.phase === 'landed' ? 0.25 : -0.05, glide: false });   // no gliding there: you may be falling
+    cardRides = false;
     jump.offered = true;
     setLasers(true);
     return;
