@@ -17,6 +17,10 @@ import {
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { continueInVr, createCard, createMenuControls, createXr, startHeadsetLog, xrSupported } from '@vrtor/xr-shell';
+import { SUN } from './air.js';
+import { createSky } from './sky.js';
+import { createClouds } from './clouds.js';
+import { buildTrees } from './trees.js';
 import { buildTerrain } from './terrain.js';
 import { buildBuildings } from './buildings.js';
 import { createJumper, createWind, rateLanding } from './physics.js';
@@ -24,6 +28,10 @@ import { createCanopy } from './canopy.js';
 import { createHelicopter } from './helicopter.js';
 import { createBody } from './body.js';
 import { createDropzone } from './dropzone.js';
+import { createGrass } from './grass.js';
+import { createGliders } from './gliders.js';
+import { createMate } from './mate.js';
+import { createTouch } from './touch.js';
 import { createAudio } from './audio.js';
 import { createAltimeter } from './altimeter.js';
 import './style.css';
@@ -56,6 +64,8 @@ const SEATED_EYE = 0.8;
 /** The push you leave the door with: out, and a little up (m/s). */
 const PUSH_OUT = 1.8;
 const PUSH_UP = 0.4;
+/** In a headset, leaning this far out of the door (m) takes you out of it. */
+const LEAN_OUT = 0.5;
 /** `?turn=1`: under the canopy the headset's view turns with the canopy (off: you turn yourself). */
 const TURN_VIEW = params.get('turn') === '1';
 /** Debug only: `?speed=4` runs the jump four times faster. */
@@ -70,10 +80,7 @@ const ui = {
 
 const engine = new Engine($('#scene'), true, { xrCompatible: true, stencil: true }, true);
 const scene = new Scene(engine);
-const HAZE = Color3.FromHexString('#b9c9d8');
-scene.fogMode = Scene.FOGMODE_EXP2;
-scene.fogDensity = 1.6e-5;
-scene.fogColor = HAZE;
+const HAZE = Color3.FromHexString('#a9c1dd');
 scene.clearColor = new Color4(HAZE.r, HAZE.g, HAZE.b, 1);
 // Draw order: sky (0), terrain (1, its own logarithmic depth), then everything near you (2) over
 // it with a fresh depth buffer. From the air nothing near you is ever behind the ground, and the
@@ -82,7 +89,6 @@ scene.clearColor = new Color4(HAZE.r, HAZE.g, HAZE.b, 1);
 scene.onNewMeshAddedObservable.add((mesh) => {
   if (mesh.renderingGroupId === 0 && mesh.name !== 'sky' && !mesh.name.startsWith('terrain-')) mesh.renderingGroupId = 2;
 });
-const SUN = new Vector3(0.2, 0.75, -0.62).normalize();
 const sky = createSky(scene);
 // The sky, captured once, lights metal and gloss (image-based lighting): without it metallic surfaces,
 // like the altimeter's anodised case, render black.
@@ -115,6 +121,12 @@ let body = null;
 const canopy = createCanopy(scene);
 canopy.root.setEnabled(false);
 let terrain = null;
+let trees = null;
+let clouds = null;
+let grass = null;
+let gliders = null;
+let mate = null;
+let feel = null;
 let dropzone = null;
 let rig = null;
 let card = null;
@@ -148,11 +160,15 @@ function newJump() {
   const toward = { x: -Math.sin((from * Math.PI) / 180), z: -Math.cos((from * Math.PI) / 180) };
   const spot = new Vector3(TARGET.x - toward.x * 420, EXIT, TARGET.z - toward.z * 420);
   const facing = Math.atan2(EIGER.x - spot.x, EIGER.z - spot.z);
+  clouds.scatter(spot);
   heli.place(spot, facing - Math.PI / 2);
   heli.setVisible(true);
+  mate.reset({ x: TARGET.x - 45, z: TARGET.z - 40 });
   const seat = heli.seatPoint();
   jumper.reset({ x: seat.x, y: seat.y, z: seat.z }, facing);
-  jump = { said: new Set(), freefallFrom: 0, canopyFrom: 0, keys: { left: 0, right: 0 }, result: null, lowered: 0 };
+  jump = { said: new Set(), freefallFrom: 0, canopyFrom: 0, keys: { left: 0, right: 0 }, result: null, lowered: 0, seat, look: 0, dip: 0, dipSpeed: 0, birdAt: 0, sat: null, headWas: null, roll: 0 };
+  camera.rotation.z = 0;
+  camera.upVector.set(0, 1, 0);
   placeViewer(seat, facing, true);
   bodyYaw = facing;
   showCard();
@@ -186,6 +202,8 @@ function doExit() {
   if (inXr()) jump.lowered = Math.max(0, (rig.camera.realWorldHeight || EYE) - (cam.position.y - s.pos.y));
   jumper.exit({ x: Math.sin(s.heading) * PUSH_OUT, y: PUSH_UP, z: Math.cos(s.heading) * PUSH_OUT });
   jump.freefallFrom = performance.now();
+  jump.look = 1;
+  heli.leave();
   hideCard();
   log.note('exit');
 }
@@ -214,6 +232,7 @@ addEventListener('keydown', (e) => {
   }
   if (jumper.state.phase === 'canopy' && ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'KeyA', 'KeyD', 'KeyS', 'Space'].includes(e.code)) jumper.takeToggles();
 });
+$('#scene').addEventListener('pointerdown', () => { if (jump) jump.held = true; });
 addEventListener('keyup', (e) => keys.delete(e.code));
 const held = (...codes) => codes.some((c) => keys.has(c));
 
@@ -243,12 +262,14 @@ function edge(controller, id) {
   pressed.set(key, down);
   return down && !was;
 }
+/** What closes a hand: a controller's grip, or, with bare hands, a pinch. */
+const gripOf = (mc) => mc.getComponentOfType('squeeze') ?? mc.getMainComponent();
 function handsByHandedness() {
   const out = {};
   for (const c of rig.xr.input.controllers) {
     const mc = c.motionController;
     if (!mc) continue;
-    out[mc.handedness] = { controller: c, mc, pos: (c.grip ?? c.pointer).position, grip: !!mc.getComponentOfType('squeeze')?.pressed, trigger: !!mc.getMainComponent()?.pressed };
+    out[mc.handedness] = { controller: c, mc, pos: (c.grip ?? c.pointer).position, grip: !!gripOf(mc)?.pressed, trigger: !!mc.getMainComponent()?.pressed };
   }
   return out;
 }
@@ -271,7 +292,7 @@ function bodyHands() {
     const mc = c.motionController;
     if (!mc) continue;
     const node = c.grip ?? c.pointer;
-    out[mc.handedness] = { pos: node.position.clone(), rot: node.rotationQuaternion?.clone(), grip: mc.getComponentOfType('squeeze')?.value ?? 0 };
+    out[mc.handedness] = { pos: node.position.clone(), rot: node.rotationQuaternion?.clone(), grip: gripOf(mc)?.value ?? 0 };
   }
   return out;
 }
@@ -288,7 +309,7 @@ function headsetInput() {
   const result = { turn: 0, track: 0, left: 0, right: 0, hands: null };
   for (const h of [L, R]) {
     if (!h) continue;
-    if (edge(h.controller, 'xr-standard-squeeze')) h.gripEdge = true;
+    if (edge(h.controller, gripOf(h.mc)?.id)) h.gripEdge = true;
   }
   if (s.phase === 'freefall') {
     // Your body turns to face where you look, as fast as a body in freefall can turn (about a
@@ -339,6 +360,14 @@ function headsetInput() {
       };
     }
   }
+  // Leaning right out of the door, you go. (Where you sat is where your head was once the card was up.)
+  if (s.phase === 'exit' && jump.offered && s.vel) {
+    // (Put in the seat anew, or settling into it, you haven't leaned: only a head moves this slowly.)
+    if (!jump.sat || (jump.headWas && Vector3.Distance(head, jump.headWas) > 0.3)) jump.sat = head.clone();
+    jump.headWas = head.clone();
+    const out = (head.x - jump.sat.x) * Math.sin(s.heading) + (head.z - jump.sat.z) * Math.cos(s.heading);
+    if (out > LEAN_OUT) doExit();
+  }
   // Not before the card has been up: the pinch or trigger that pressed Enter VR is still held on arriving.
   if (s.phase === 'exit' && jump.offered && !card?.visible) {
     for (const h of [L, R]) if (h && edge(h.controller, 'xr-standard-trigger')) doExit();
@@ -381,7 +410,9 @@ scene.onBeforeRenderObservable.add(() => {
   // Move the viewer with the jumper: in the headset by the step (your own head moves stay yours).
   const cam = active();
   const yaw = s.heading - lastHeading;
-  heli.update(time);
+  heli.update(time, dt);
+  if (mate.update(jumper, jump.seat, { groundAt: terrain.groundAt, reference: terrain.meta.referenceElevation, wind }, time, dt)) heli.emptySeat();
+  gliders.update(time);
   if (s.phase !== 'exit') {
     if (inXr()) {
       cam.position.x += s.pos.x - lastPos.x;
@@ -401,7 +432,7 @@ scene.onBeforeRenderObservable.add(() => {
       // freefall, you turn yourself to follow it. A turned view is what makes people sick.
       if (yaw && TURN_VIEW && s.phase !== 'freefall') turnHeadset(yaw);
     } else {
-      cam.position.set(s.pos.x, s.pos.y + EYE, s.pos.z);
+      cam.position.set(s.pos.x, s.pos.y + EYE + flatHead(s, dt), s.pos.z);
       // Debug: a chase view from outside (`vrtorJump.chase = new Vector3(...)`, in the heading's frame).
       if (debug.chase) cam.position.addInPlace(debug.chase.applyRotationQuaternion(Quaternion.RotationYawPitchRoll(s.heading, 0, 0)));
       camera.rotation.y += yaw;
@@ -409,6 +440,13 @@ scene.onBeforeRenderObservable.add(() => {
       if (debug.look) camera.setTarget(new Vector3(s.pos.x, s.pos.y, s.pos.z).addInPlace(debug.look.applyRotationQuaternion(Quaternion.RotationYawPitchRoll(s.heading, 0, 0))));
     }
   }
+  const eyeAt = cam.globalPosition ?? cam.position;
+  clouds.update(eyeAt, time, dt, cam);
+  trees.update(eyeAt, jumper.aboveGround(), time);
+  grass.update(eyeAt, jumper.aboveGround());
+  castShadow(s);
+  feel?.update(s, input, time, dt, inXr() ? rig : null);
+  terrain.clock.time = time;
   vignette.set(inXr() && TURN_VIEW && s.phase !== 'freefall' ? Math.min(0.85, Math.abs(s.yawRate) * 0.9) : 0);
 
   // Your body hangs from your head: its neck goes just behind and below your eyes, found from
@@ -447,11 +485,62 @@ scene.onBeforeRenderObservable.add(() => {
   audio.update({
     airspeed: s.phase === 'exit' || s.phase === 'landed' ? Math.hypot(w.x, w.z) : air,
     canopy: s.phase === 'canopy' || s.phase === 'landed' ? 1 : s.phase === 'opening' ? s.inflation : 0,
+    falling: s.phase === 'freefall' ? 1 : s.phase === 'opening' ? 1 - s.inflation : 0,
+    ears: earsIn(cam, s, w, air),
     flutter: Math.min(1, Math.abs(s.brakeL - s.brakeR) + s.stall + (s.phase === 'opening' ? 1 : 0)),
     heliDistance: heli.root.isEnabled() ? Vector3.Distance(heliPos, cam.position) : Infinity,
   });
   updateReadouts(w);
 });
+
+/** How far each ear is turned into the air going past, -1..1. */
+const earRight = new Vector3();
+function earsIn(cam, s, w, air) {
+  if (air < 1) return [0, 0];
+  cam.getDirectionToRef(Vector3.RightReadOnly, earRight);
+  const into = (earRight.x * (s.vel.x - w.x) + earRight.y * (s.vel.y - w.y) + earRight.z * (s.vel.z - w.z)) / air;
+  return [-into, into];
+}
+
+/** Your canopy's shadow on the ground: below and away from the sun. Coming up to meet you, it tells you how high you are. */
+function castShadow(s) {
+  const open = s.phase === 'canopy' ? 1 : s.phase === 'opening' ? s.inflation : 0;
+  const top = s.pos.y + 8.6;
+  let ground = terrain.groundAt(s.pos.x, s.pos.z);
+  let x = s.pos.x, z = s.pos.z;
+  for (let i = 0; i < 2; i++) {
+    x = s.pos.x - (SUN.x / SUN.y) * (top - ground);
+    z = s.pos.z - (SUN.z / SUN.y) * (top - ground);
+    ground = terrain.groundAt(x, z);
+  }
+  terrain.shadow.at.set(x, z, Math.sin(s.heading), Math.cos(s.heading));
+  terrain.shadow.look.set(top - ground, open, 0, 0);
+}
+
+/**
+ * A flat screen's head: after the exit your gaze goes down to the ground coming up, the wind buffets you, the horizon leans
+ * as you turn, your knees give on landing. (Only there: in a headset your head is your own, and moving it for you is what
+ * makes people sick.)
+ */
+function flatHead(s, dt) {
+  if (jump.look > 0) {
+    // Let go of as soon as you look about for yourself.
+    jump.look = Math.max(0, jump.look - dt / 2.6);
+    if (!jump.held) camera.rotation.x += (0.62 - camera.rotation.x) * Math.min(1, dt * 1.6);
+  }
+  const speed = Math.min(1, Math.hypot(s.vel.x, s.vel.y, s.vel.z) / 55);
+  const shake = s.phase === 'freefall' ? speed : s.phase === 'opening' ? 1.6 * (1 - s.inflation) + 0.2 : 0;
+  const lean = s.phase === 'freefall' ? -s.yawRate * 0.14 : s.phase === 'landed' ? 0 : -s.bank * 0.55;
+  const roll = lean + 0.0035 * shake * (Math.sin(time * 13.1) + Math.sin(time * 21.7 + 1));
+  jump.roll += (roll - jump.roll) * Math.min(1, dt * 5);
+  // By the way up, not `rotation.z`: Babylon turns the way up only when that changes, and left the horizon crooked after.
+  const ahead = camera.getDirection(Vector3.Forward());
+  Vector3.Up().rotateByQuaternionToRef(Quaternion.RotationAxis(ahead, jump.roll), camera.upVector);
+  // A spring for the neck and knees: pulled by the opening, pushed by the landing.
+  jump.dipSpeed += (-jump.dip * 60 - jump.dipSpeed * 9 - (s.phase === 'opening' ? s.load * 0.55 : 0)) * dt;
+  jump.dip += jump.dipSpeed * dt;
+  return jump.dip + 0.006 * shake * Math.sin(time * 17.3);
+}
 
 function turnHeadset(yaw) {
   const cam = rig.camera;
@@ -469,21 +558,29 @@ function onPhase(from, to) {
     const l = jumper.state.landing;
     const rating = rateLanding(l);
     audio.thud(l.sink);
+    jump.dipSpeed = -Math.min(3.2, 0.7 + l.sink * 0.55);
+    feel?.land(l.sink);
+    if (l.canopy) setTimeout(() => audio.settle(), 900);
     jump.result = { ...l, rating, freefall: jump.canopyFrom ? (jump.canopyFrom - jump.freefallFrom) / 1000 : null, canopy: jump.canopyFrom ? (performance.now() - jump.canopyFrom) / 1000 : null };
     log.note('landed', { sink: +l.sink.toFixed(2), speed: +l.speed.toFixed(2), distance: Math.round(l.distance), grade: rating.grade });
     setTimeout(showCard, 2500);
   }
 }
 
-/** The audible altimeter and the radio instructor on the ground. */
+/** The audible altimeter, the radio instructor on the ground, and what you can hear of the town. */
 function callouts() {
   const s = jumper.state;
   const agl = jumper.aboveGround();
+  if ((s.phase === 'canopy' || s.phase === 'landed') && agl < 160 && time > jump.birdAt) {
+    if (jump.birdAt) audio.bird();
+    jump.birdAt = time + 1.5 + Math.random() * 5;
+  }
   if (s.phase === 'freefall') {
     if (agl < PULL + 300) once('wave', () => audio.beep(3));
     if (agl < PULL) once('pull', () => { audio.beep(1, true); instruct('pull', inXr() ? 'Pull! Reach to your hip and squeeze a grip.' : touch ? 'Pull! Tap Pull.' : 'Pull! Press Space.'); });
   }
   if (s.phase === 'canopy') {
+    if (agl < 620) once('bells', () => audio.bells());
     if (agl < 300) once('300', () => { audio.beep(2); instruct('pattern', 'Three hundred metres. Fly toward the target and turn into the wind by one hundred.'); });
     if (agl < 100) once('100', () => { audio.beep(1); instruct('final', 'Final. Hands up, full flight, no more turns.'); });
     if (agl < 3.6 && -s.vel.y > 2) once('flare', () => instruct('flare', 'Flare! Flare!'));
@@ -676,7 +773,7 @@ function cardContent() {
       kicker: 'Interlaken · 4,000 m',
       title: 'Ready in the door',
       body: inXr()
-        ? 'Freefall: turn your head and body to turn; both hands down at your hips track forward. By 1,500 m reach to your hip and squeeze a grip to pull. Under the canopy, squeeze both grips to take your toggles: pull one down to turn and turn yourself with the canopy, both to slow down, and flare at about 3 m. Land on the orange X.'
+        ? 'Press Jump, or lean right out of the door. Freefall: turn your head and body to turn; both hands down at your hips track forward. By 1,500 m reach to your hip and squeeze a grip to pull. Under the canopy, squeeze both grips to take your toggles: pull one down to turn and turn yourself with the canopy, both to slow down, and flare at about 3 m. Land on the orange X.'
         : touch ? 'In freefall hold a side to turn, and tap Pull by 1,500 m. Under the canopy hold a side to turn, and both to slow down and to flare, at about 3 m. Land on the orange X.'
         : 'Freefall: A/D or arrows turn, W tracks forward. Space pulls: do it by 1,500 m. Under the canopy, A/D pull the left and right toggles, S both: turn, slow down, and flare at about 3 m. Land on the orange X.',
       fact: `Wind on the ground: ${wind.ground.toFixed(1)} m/s from ${compass(wind.from)}. The windsock by the target shows it.`,
@@ -753,45 +850,19 @@ ui.action.addEventListener('click', () => {
   else if (phase === 'landed') newJump();
 });
 
-// Sky: a clear zenith fading to the haze at the horizon, and the haze below it, where the
-// 256 km square ends far under the horizon line.
-function createSky(scene) {
-  const mesh = MeshBuilder.CreateSphere('sky', { diameter: 1000, segments: 32, sideOrientation: Mesh.BACKSIDE }, scene);
-  const mat = new StandardMaterial('sky', scene);
-  mat.disableLighting = true;
-  mat.diffuseColor = Color3.Black();
-  mat.emissiveColor = Color3.White();
-  mat.backFaceCulling = false;
-  mesh.material = mat;
-  mesh.isPickable = false;
-  mesh.infiniteDistance = true;
-  mesh.applyFog = false;
-  mesh.renderingGroupId = 0;
-  const zenith = Color3.FromHexString('#3d78b8');
-  const glow = Color3.FromHexString('#fff2d8');
-  const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
-  const colors = new Float32Array((positions.length / 3) * 4);
-  for (let i = 0, j = 0; i < positions.length; i += 3, j += 4) {
-    const len = Math.hypot(positions[i], positions[i + 1], positions[i + 2]);
-    const x = positions[i] / len;
-    const y = positions[i + 1] / len;
-    const z = positions[i + 2] / len;
-    const haze = Math.pow(1 - Math.max(0, y), 5);
-    const g = Math.max(0, x * SUN.x + y * SUN.y + z * SUN.z);
-    const scatter = 0.12 * Math.pow(g, 8) + 0.4 * Math.pow(g, 64);
-    for (const [k, key] of ['r', 'g', 'b'].entries()) colors[j + k] = Math.min(1, zenith[key] + (HAZE[key] - zenith[key]) * haze + glow[key] * scatter);
-    colors[j + 3] = 1;
-  }
-  mesh.setVerticesData(VertexBuffer.ColorKind, colors);
-  return mesh;
-}
-
 async function start() {
   try {
     terrain = await buildTerrain(scene, (k) => (ui.pct.textContent = `${Math.round(k * 60)}%`));
     dropzone = createDropzone(scene, { target: TARGET, groundAt: terrain.groundAt });
-    [heli, body] = await Promise.all([createHelicopter(scene), createBody(scene), buildBuildings(scene, terrain, { sun })]);
-    if (params.has('debug')) window.vrtorJump = { scene, camera, terrain, get jumper() { return jumper; }, canopy, heli, Vector3, debug };
+    let buildings;
+    [heli, body, buildings, trees] = await Promise.all([createHelicopter(scene), createBody(scene), buildBuildings(scene, terrain), buildTrees(scene, terrain)]);
+    clouds = createClouds(scene, terrain);
+    grass = createGrass(scene, terrain);
+    gliders = createGliders(scene, terrain);
+    mate = await createMate(scene);
+    terrain.setShade(clouds.shade);
+    buildings.setShade(clouds.shade);
+    if (params.has('debug')) window.vrtorJump = { scene, camera, terrain, get jumper() { return jumper; }, canopy, heli, clouds, mate, gliders, Vector3, debug };
     await scene.whenReadyAsync();
     ui.pct.textContent = '100%';
     ui.loading.hidden = true;
@@ -799,7 +870,7 @@ async function start() {
     engine.runRenderLoop(() => scene.render());
     addEventListener('resize', () => engine.resize());
     if (await xrSupported()) {
-      rig = await createXr(scene, { floorMeshes: [] });
+      rig = await createXr(scene, { floorMeshes: [], near: false, ownHands: true });
       if (rig) {
         rig.camera.minZ = camera.minZ;
         rig.camera.maxZ = camera.maxZ;
@@ -808,6 +879,7 @@ async function start() {
         // Teleport needs a floor; here you move by falling.
         rig.xr.teleportation?.detach();
         vignette.attach(rig.camera);
+        feel = createTouch(rig);
         createMenuControls(scene, rig, card, { open: showCard, close: hideCard, follow: false });
         rig.xr.input.onControllerAddedObservable.add((controller) => {
           controller.onMotionControllerInitObservable.add((mc) => {
@@ -826,6 +898,7 @@ async function start() {
             // Into the headset where the flat-screen view was: back in the door if not jumped yet.
             const s = jumper.state;
             const feet = new Vector3(s.pos.x, s.pos.y, s.pos.z);
+            jump.sat = null;
             placeViewer(feet, s.heading, s.phase === 'exit');
             if (s.phase === 'exit' || s.phase === 'landed') setTimeout(showCard, 400);
           } else {

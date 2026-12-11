@@ -77,7 +77,7 @@ modified Copernicus Sentinel data 2026); Everest's far mountains (Copernicus DEM
 **ODbL**: OpenStreetMap-derived data (`apps/mpc/public/models/citadel-*.json`,
 `apps/cyb/public/bigsur/map.json`, `apps/wall/public/site/site.json`, `apps/giza/public/site`, whose buildings are Microsoft's); share-alike for derived databases.
 
-**swisstopo free geodata (OGD)**: Parachute terrain, imagery and buildings; attribution required.
+**swisstopo free geodata (OGD)**: Parachute terrain, imagery and buildings, and the trees found in its aerial photos; attribution required.
 
 **CC BY-NC 3.0: non-commercial only.**
 CAST's Machu Picchu laser scans (the six close-ups and the three buildings placed in the walk) and the

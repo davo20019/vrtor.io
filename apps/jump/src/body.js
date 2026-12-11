@@ -14,7 +14,7 @@ import {
   Color3, LoadAssetContainerAsync, MeshBuilder, PBRMaterial, Quaternion, Space, TransformNode, Vector3,
 } from '@babylonjs/core';
 
-const MODEL = `${import.meta.env.BASE_URL}models/jumper.glb`;
+const MODELS = `${import.meta.env.BASE_URL}models/`;
 /** Where the risers meet the harness, in the shoulders' frame (x right, y up, z forward). */
 export const RISER_BASE = { x: 0.11, y: 0.03, front: 0.15, rear: 0.12 };
 
@@ -33,8 +33,9 @@ const HANDS = {
   standing: [0.2, -0.58, 0.04],
 };
 
-export async function createBody(scene) {
-  const container = await LoadAssetContainerAsync(MODEL, scene);
+/** `model`: whose body (models/<model>.glb); `other`: someone else's, carried by this node, head and all. */
+export async function createBody(scene, { model = 'jumper', other = null } = {}) {
+  const container = await LoadAssetContainerAsync(`${MODELS}${model}.glb`, scene);
   container.addAllToScene();
   const nodes = new Map(container.transformNodes.map((n) => [n.name, n]));
   const bone = (name) => {
@@ -46,13 +47,14 @@ export async function createBody(scene) {
   for (const mesh of container.meshes) {
     mesh.isPickable = false;
     mesh.alwaysSelectAsActiveMesh = true;
-    if (mesh.material && /head|opacity/i.test(mesh.material.name)) head.push(mesh);
+    if (!other && mesh.material && /head|opacity/i.test(mesh.material.name)) head.push(mesh);
   }
 
   // The heading's frame at your shoulders -> the avatar turned to face +z, shoulders at the origin.
   const frame = new TransformNode('jumper-body', scene);
   const align = new TransformNode('jumper-align', scene);
   align.parent = frame;
+  frame.parent = other;
   for (const n of container.rootNodes) n.parent = align;
   const at = (n) => {
     n.computeWorldMatrix(true);
@@ -147,6 +149,7 @@ export async function createBody(scene) {
   /** The torso's frame (x right, y up, z out of the chest), at the shoulders. */
   const torso = new TransformNode('jumper-torso', scene);
   torso.rotationQuaternion = new Quaternion();
+  torso.parent = other;
   const part = (mesh, material, parent = torso) => {
     mesh.material = material;
     mesh.parent = parent;
@@ -195,7 +198,7 @@ export async function createBody(scene) {
   strap('chest-strap', [-0.13, -0.2, 0.175], [0.13, -0.2, 0.175], 0.03);
   // Leg straps: placed round each thigh every frame.
   const legStraps = Object.values(legs).map((leg) => {
-    const m = part(MeshBuilder.CreateTorus('leg-strap', { diameter: 0.215, thickness: 0.04, tessellation: 18 }, scene), webbing, null);
+    const m = part(MeshBuilder.CreateTorus('leg-strap', { diameter: 0.215, thickness: 0.04, tessellation: 18 }, scene), webbing, other);
     m.rotationQuaternion = new Quaternion();
     return { leg, mesh: m };
   });

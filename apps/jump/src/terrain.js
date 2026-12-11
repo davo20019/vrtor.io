@@ -2,7 +2,12 @@
 // centred on the landing, from 256 km across down to 1 km, each sharper than the one around it.
 // Every square has a hole where the next finer one sits; the prep script bends each square's
 // edge onto its outer neighbour, so they meet without cracks.
-import { Color3, Mesh, StandardMaterial, Texture, VertexData } from '@babylonjs/core';
+//
+// What the photos can't show is added as they're drawn: the air in between (air.js), the clouds' shadows and your own
+// canopy's, the sun on the lakes, and, close to, the grain of grass and gravel the photo's 24 cm pixels blur together.
+import { DynamicTexture, Effect, Mesh, ShaderMaterial, Texture, Vector4, VertexData } from '@babylonjs/core';
+import { AIR_UNIFORMS, SOFT, bindAir } from './air.js';
+import { SHADE_EXTENT } from './clouds.js';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -26,26 +31,41 @@ export async function buildTerrain(scene, onProgress) {
   /** Each square's aerial photo, by level name (the buildings' roofs use them too). */
   const textures = {};
 
-  const meshes = levels.map((level, i) => {
+  const grain = grainTexture(scene);
+  /** Your canopy's shadow: where (x, z), the way it faces (sin, cos); how far off it falls (m), how strong. */
+  const shadow = { at: new Vector4(0, 0, 0, 1), look: new Vector4(0, 0, 0, 0) };
+  const clock = { time: 0 };
+  const materials = [];
+  const meshes = levels.flatMap((level, i) => {
     const inner = levels[i + 1];
-    const mesh = gridMesh(scene, level, heights[i], inner ? inner.extent / 2 : 0);
     const texture = new Texture(`${BASE}terrain/${level.texture}`, scene, false, false, Texture.TRILINEAR_SAMPLINGMODE);
     texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
     texture.anisotropicFilteringLevel = anisotropy;
     textures[level.name] = texture;
-    // The aerial photos already hold the day's light and shadow, so they're shown as they are.
-    const mat = new StandardMaterial(`terrain-${level.name}`, scene);
-    mat.disableLighting = true;
-    mat.diffuseColor = Color3.Black();
-    mat.specularColor = Color3.Black();
-    mat.emissiveTexture = texture;
-    // Near hands and 100 km ridges in one depth buffer: logarithmic depth keeps both sharp.
-    mat.useLogarithmicDepth = true;
-    mesh.material = mat;
-    mesh.isPickable = false;
-    mesh.renderingGroupId = 1;
-    mesh.freezeWorldMatrix();
-    return mesh;
+    const mat = new ShaderMaterial(`terrain-${level.name}`, scene, { vertex: 'jumpTerrain', fragment: 'jumpTerrain' }, {
+      attributes: ['position', 'uv'],
+      uniforms: ['viewProjection', 'shadowAt', 'shadowLook', 'time', ...AIR_UNIFORMS],
+      samplers: ['photo', 'grain', 'shade'],
+      // Only the near squares are ever close enough to show their grain, or lakes' glitter.
+      defines: [...(i >= 3 ? ['#define CLOSE'] : []), ...(i >= 1 ? ['#define LAKES'] : [])],
+    });
+    mat.backFaceCulling = false;
+    mat.setTexture('photo', texture);
+    mat.setTexture('grain', grain);
+    bindAir(mat, scene, (effect) => {
+      effect.setVector4('shadowAt', shadow.at);
+      effect.setVector4('shadowLook', shadow.look);
+      effect.setFloat('time', clock.time);
+    });
+    materials.push(mat);
+    // In sixteen pieces, so the ones behind you aren't drawn.
+    return gridMeshes(scene, level, heights[i], inner ? inner.extent / 2 : 0).map((mesh) => {
+      mesh.material = mat;
+      mesh.isPickable = false;
+      mesh.renderingGroupId = 1;
+      mesh.freezeWorldMatrix();
+      return mesh;
+    });
   });
 
   /** Height above the landing (m) of the ground at local east/north, from the finest square that covers it. */
@@ -65,59 +85,167 @@ export async function buildTerrain(scene, onProgress) {
     return 0;
   }
 
-  return { meshes, groundAt, meta, textures };
+  return {
+    meshes, groundAt, meta, textures, shadow, clock,
+    /** The clouds' shadows (clouds.js). */
+    setShade: (texture) => materials.forEach((m) => m.setTexture('shade', texture)),
+  };
 }
 
-/** A size x size grid of heights (rows south to north), without the cells inside `hole` (half-width, m). */
-function gridMesh(scene, level, heights, hole) {
+/** The grid of heights (rows south to north) in 4 x 4 pieces, without the cells inside `hole` (half-width, m). */
+function gridMeshes(scene, level, heights, hole) {
   const { extent, size } = level;
   const n = size - 1;
-  const positions = new Float32Array(size * size * 3);
-  const uvs = new Float32Array(size * size * 2);
-  for (let row = 0; row < size; row++) {
-    for (let col = 0; col < size; col++) {
-      const k = row * size + col;
-      positions[k * 3] = (col / n - 0.5) * extent;
-      positions[k * 3 + 1] = heights[k];
-      positions[k * 3 + 2] = (row / n - 0.5) * extent;
-      // The texture has north at the top, and KTX2 textures aren't flipped on upload.
-      uvs[k * 2] = col / n;
-      uvs[k * 2 + 1] = 1 - row / n;
+  const PIECES = 4;
+  const step = n / PIECES;
+  const meshes = [];
+  for (let pr = 0; pr < PIECES; pr++) {
+    for (let pc = 0; pc < PIECES; pc++) {
+      const w = step + 1;
+      const positions = new Float32Array(w * w * 3);
+      const uvs = new Float32Array(w * w * 2);
+      for (let r = 0; r < w; r++) {
+        for (let c = 0; c < w; c++) {
+          const row = pr * step + r, col = pc * step + c, k = r * w + c;
+          positions[k * 3] = (col / n - 0.5) * extent;
+          positions[k * 3 + 1] = heights[row * size + col];
+          positions[k * 3 + 2] = (row / n - 0.5) * extent;
+          // The texture has north at the top, and KTX2 textures aren't flipped on upload.
+          uvs[k * 2] = col / n;
+          uvs[k * 2 + 1] = 1 - row / n;
+        }
+      }
+      const indices = [];
+      for (let r = 0; r < step; r++) {
+        for (let c = 0; c < step; c++) {
+          const x = ((pc * step + c + 0.5) / n - 0.5) * extent;
+          const z = ((pr * step + r + 0.5) / n - 0.5) * extent;
+          if (Math.abs(x) < hole && Math.abs(z) < hole) continue;
+          const a = r * w + c, b = a + 1, d = a + w;
+          indices.push(a, b, d, b, d + 1, d);
+        }
+      }
+      if (!indices.length) continue;
+      const data = new VertexData();
+      data.positions = positions;
+      data.indices = w * w > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
+      data.uvs = uvs;
+      const mesh = new Mesh(`terrain-${level.name}-${pr}${pc}`, scene);
+      data.applyToMesh(mesh);
+      meshes.push(mesh);
     }
   }
-  const indices = [];
-  for (let row = 0; row < n; row++) {
-    for (let col = 0; col < n; col++) {
-      const x = ((col + 0.5) / n - 0.5) * extent;
-      const z = ((row + 0.5) / n - 0.5) * extent;
-      if (Math.abs(x) < hole && Math.abs(z) < hole) continue;
-      const a = row * size + col;
-      const b = a + 1;
-      const c = a + size;
-      const d = c + 1;
-      indices.push(a, c, b, b, c, d);
-    }
-  }
-  const index = new Uint32Array(indices);
-  const normals = new Float32Array(positions.length);
-  VertexData.ComputeNormals(positions, index, normals);
-  // Face the sky whatever winding this engine treats as front (the corner vertex is never in the hole).
-  if (normals[1] < 0) flip(index, normals);
-  const data = new VertexData();
-  data.positions = positions;
-  data.indices = index;
-  data.normals = normals;
-  data.uvs = uvs;
-  const mesh = new Mesh(`terrain-${level.name}`, scene);
-  data.applyToMesh(mesh);
-  return mesh;
+  return meshes;
 }
 
-function flip(index, normals) {
-  for (let i = 0; i < index.length; i += 3) {
-    const t = index[i + 1];
-    index[i + 1] = index[i + 2];
-    index[i + 2] = t;
+/** Blades and stalks from above, in grey (half is no change), repeating. */
+function grainTexture(scene) {
+  const n = 512;
+  const tex = new DynamicTexture('grain', { width: n, height: n }, scene, true);
+  const ctx = tex.getContext();
+  ctx.fillStyle = '#6a6a6a';
+  ctx.fillRect(0, 0, n, n);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 16000; i++) {
+    const x = Math.random() * n, y = Math.random() * n, a = Math.random() * 6.283, l = 4 + Math.random() * 7;
+    const v = Math.round(60 + 105 * (i / 16000) + Math.random() * 40);
+    ctx.strokeStyle = `rgba(${v},${v},${v},0.75)`;
+    ctx.lineWidth = 1 + Math.random() * 1.6;
+    // Drawn again across the edges, so it repeats without a seam.
+    for (const ox of x < 24 ? [0, n] : x > n - 24 ? [0, -n] : [0]) {
+      for (const oy of y < 24 ? [0, n] : y > n - 24 ? [0, -n] : [0]) {
+        ctx.beginPath();
+        ctx.moveTo(x + ox, y + oy);
+        ctx.lineTo(x + ox + Math.cos(a) * l, y + oy + Math.sin(a) * l);
+        ctx.stroke();
+      }
+    }
   }
-  for (let i = 0; i < normals.length; i++) normals[i] = -normals[i];
+  tex.update(true);
+  tex.wrapU = tex.wrapV = Texture.WRAP_ADDRESSMODE;
+  tex.anisotropicFilteringLevel = 8;
+  return tex;
 }
+
+Effect.ShadersStore.jumpTerrainVertexShader = `
+precision highp float;
+attribute vec3 position;
+attribute vec2 uv;
+uniform mat4 viewProjection;
+varying vec3 vPos;
+varying vec2 vUv;
+varying float vFragmentDepth;
+void main() {
+  vPos = position;
+  vUv = uv;
+  gl_Position = viewProjection * vec4(position, 1.0);
+  vFragmentDepth = 1.0 + gl_Position.w;
+}`;
+
+Effect.ShadersStore.jumpTerrainFragmentShader = `
+#extension GL_EXT_frag_depth : enable
+precision highp float;
+#include<jumpAir>
+uniform float logDepth;
+uniform float time;
+uniform vec4 shadowAt;
+uniform vec4 shadowLook;
+uniform sampler2D photo;
+uniform sampler2D grain;
+uniform sampler2D shade;
+varying vec3 vPos;
+varying vec2 vUv;
+varying float vFragmentDepth;
+void main() {
+  vec3 color = texture2D(photo, vUv, ${SOFT}).rgb;
+  vec3 toEye = eye - vPos;
+  float d = length(toEye);
+  // The woods in the photos are almost black from the air: opened up a little, as the eye does.
+  color = mix(color, sqrt(max(color, 0.0)), 0.16);
+
+#ifdef LAKES
+  // Lakes and rivers: level, low, and turquoise. They mirror the sky at a slant and glitter under the sun.
+  float water = smoothstep(0.10, 0.22, min(color.g, color.b) - color.r) * (1.0 - smoothstep(14.0, 40.0, vPos.y));
+  if (water > 0.01) {
+    vec3 look = toEye / d;
+    float fine = 1.0 - smoothstep(300.0, 2500.0, d);
+    vec2 w = vec2(sin(vPos.x * 0.21 + vPos.z * 0.13 + time * 0.9) + sin(vPos.x * 0.37 - vPos.z * 0.29 - time * 1.3),
+                  sin(vPos.z * 0.23 - vPos.x * 0.11 + time * 1.1) + sin(vPos.z * 0.41 + vPos.x * 0.27 + time * 1.5)) * 0.012 * fine;
+    vec3 n = normalize(vec3(w.x, 1.0, w.y));
+    float f = 0.02 + 0.98 * pow(1.0 - max(dot(look, n), 0.0), 5.0);
+    float s = max(dot(reflect(-look, n), sunDir), 0.0);
+    color = mix(color, airGlow(-look), water * f * 0.8);
+    color += vec3(1.0, 0.96, 0.86) * water * (0.16 * pow(s, 14.0) + 0.5 * pow(s, 160.0));
+  }
+#endif
+
+  // The sunlight a cloud keeps off the ground; what's left is the sky's, bluer.
+  vec2 cu = vec2(vPos.x / ${SHADE_EXTENT}.0 + 0.5, vPos.z / ${SHADE_EXTENT}.0 + 0.5);
+  float clouded = min(texture2D(shade, cu).r, 1.0);
+  color *= mix(vec3(1.0), vec3(0.56, 0.60, 0.68), clouded);
+
+#ifdef CLOSE
+  if (d < 420.0) {
+    float green = smoothstep(0.0, 0.10, color.g - max(color.r, color.b));
+    float g1 = texture2D(grain, vPos.xz * 0.67).r - 0.46;
+    float g2 = texture2D(grain, vPos.zx * 0.117 + 0.37).r - 0.46;
+    float near = 1.0 - smoothstep(6.0, 60.0, d);
+    float mid = 1.0 - smoothstep(60.0, 420.0, d);
+    color *= 1.0 + mix(0.5, 1.15, green) * near * g1 + mix(0.35, 0.6, green) * mid * g2;
+    // Some blades catch the sun, some are dry.
+    color += vec3(0.07, 0.055, 0.0) * green * near * g2;
+  }
+#endif
+
+  // Your canopy's shadow, blurred at its edges by the sun's width over the distance it falls.
+  if (shadowLook.y > 0.0) {
+    vec2 q = vPos.xz - shadowAt.xy;
+    float across = q.x * shadowAt.w - q.y * shadowAt.z;
+    float along = q.x * shadowAt.z + q.y * shadowAt.w;
+    float w = 0.15 + shadowLook.x * 0.0047;
+    float s = (1.0 - smoothstep(3.6 - w, 3.6 + w, abs(across))) * (1.0 - smoothstep(1.35 - w, 1.35 + w, abs(along + 0.03 * across * across)));
+    color *= 1.0 - 0.5 * s * shadowLook.y * (1.0 - clouded);
+  }
+  gl_FragColor = vec4(throughAir(color, vPos), 1.0);
+  gl_FragDepthEXT = log2(vFragmentDepth) * logDepth * 0.5;
+}`;

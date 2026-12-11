@@ -12,6 +12,9 @@ Download the avatars (Export/<name>.fbx and Textures/*color*, *normal*) into
 Output:
   apps/jump/public/models/jumper.glb            you: skinned, posed live by src/body.js
   ~/vrtor-data/rocketbox/out/<role>.glb         the others, for prepare-jump-helicopter.py
+
+The second jumper also jumps on their own (src/mate.js): apps/jump/public/models/jumper-2.glb is out/jumper-2.glb put
+through Blender once more, without the loader's icosphere, pictures at 512 px as WebP (quality 80), Draco on, skin kept.
 """
 import subprocess,sys,json
 from pathlib import Path

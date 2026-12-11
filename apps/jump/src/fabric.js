@@ -17,11 +17,10 @@ export const NAVY_UV = [0.75, 0.95];
 
 const W = 2048;
 const H = 1024;
-const NAVY = '#14275a';
-const WHITE = '#e8e6df';
-const RED = '#a81c22';
+/** Your canopy's dyes. */
+const DYES = { NAVY: '#14275a', WHITE: '#e8e6df', RED: '#a81c22' };
 /** Each cell's colour, left tip to right tip; the nose panel is navy across the span. */
-const CELL_COLORS = [RED, WHITE, NAVY, WHITE, NAVY, WHITE, NAVY, WHITE, RED];
+const cellColors = ({ NAVY, WHITE, RED }) => [RED, WHITE, NAVY, WHITE, NAVY, WHITE, NAVY, WHITE, RED];
 const NOSE_PANEL = 0.16;
 /** Chordwise seams of the top and bottom skins (chord fraction). */
 const PANEL_SEAMS = [NOSE_PANEL, 0.42, 0.7];
@@ -113,7 +112,8 @@ void main() {
   gl_FragColor = vec4(pow(color, vec3(1.0 / 2.2)), 1.0);
 }`;
 
-function paint() {
+function paint({ NAVY, WHITE, RED }) {
+  const CELL_COLORS = cellColors({ NAVY, WHITE, RED });
   const albedo = document.createElement('canvas');
   albedo.width = W;
   albedo.height = H;
@@ -211,8 +211,8 @@ function paint() {
   return { albedo, detail };
 }
 
-export function createFabric(scene) {
-  const { albedo, detail } = paint();
+export function createFabric(scene, colors = DYES) {
+  const { albedo, detail } = paint(colors);
   const anisotropy = Math.min(8, scene.getEngine().getCaps().maxAnisotropy || 1);
   const texture = (name, canvas) => {
     const t = new DynamicTexture(name, canvas, scene, true, Texture.TRILINEAR_SAMPLINGMODE);

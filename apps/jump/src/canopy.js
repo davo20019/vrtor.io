@@ -56,9 +56,9 @@ function airfoil(x) {
 const XS = Array.from({ length: NC }, (_, i) => (1 - Math.cos((Math.PI * i) / (NC - 1))) / 2);
 const XS_LOW = XS.map((x) => MOUTH + (1 - MOUTH) * x);
 
-export function createCanopy(scene) {
+export function createCanopy(scene, { colors } = {}) {
   const root = new TransformNode('canopy', scene);
-  const mat = createFabric(scene);
+  const mat = createFabric(scene, colors);
 
   // One mesh: top skin, bottom skin and ribs, each cell its own patch so colours stay crisp.
   const topCount = CELLS * (K + 1) * NC;
@@ -153,6 +153,7 @@ export function createCanopy(scene) {
         Matrix.ComposeToRef(scale, turn, mid, tmpMatrix);
         tmpMatrix.copyToArray(matrices, i * 16);
       },
+      mesh,
       update: () => mesh.thinInstanceBufferUpdated('matrix'),
     };
   };
@@ -219,12 +220,14 @@ export function createCanopy(scene) {
   slider.alwaysSelectAsActiveMesh = true;
 
   // A dome, open side into the wind.
-  const pilot = MeshBuilder.CreateSphere('pilot-chute', { diameter: 0.9, segments: 12, slice: 0.5 }, scene);
+  const pilot = MeshBuilder.CreateSphere('pilot-chute', { diameter: 0.62, segments: 12, slice: 0.5 }, scene);
   pilot.scaling.y = 0.7;
   navy(pilot);
   pilot.material = mat;
   pilot.parent = root;
   pilot.isPickable = false;
+
+  const rigging = [suspension.mesh, brakes.mesh, lowerCords.mesh, brakeCords.mesh, stabilizers, slider, pilot, ...risers.flatMap((r) => [r.mesh, r.link]), ...toggles];
 
   const tmp = { p: new Vector3() };
   /** Where a point on the wing is: span s -1..1, chord x 0..1, airfoil height y (chord units). */
@@ -278,6 +281,8 @@ export function createCanopy(scene) {
             const tail = Math.max(0, (x - 0.82) / 0.18);
             y += fill * (tail * tail * 0.006 * Math.sin(time * 11 + s * 17 + x * 5) * (0.4 + 0.6 * across)
               + Math.max(0, Math.abs(s) - 0.7) * across * 0.012 * Math.sin(time * 3.1 + s * 4));
+            // On the ground, in folds.
+            if (shape.heap) y += shape.heap * 0.9 * (Math.sin(s * 23 + x * 9) * Math.sin(x * 14 - s * 5) + 0.6 * Math.sin(s * 47 + x * 21)) * (lower ? 0.2 : 1);
             wingPoint(s, x, y, shape, p);
             positions[i * 3] = p.x;
             positions[i * 3 + 1] = p.y;
@@ -351,7 +356,12 @@ export function createCanopy(scene) {
         brakeR: j.brakeR,
         flutter: Math.min(1, Math.abs(j.brakeL - j.brakeR) + Math.max(0, (j.brakeL + j.brakeR) / 2 - 0.5) + j.stall),
         lift: 0,
+        heap: j.phase === 'landed' ? smooth(state.collapse) : 0,
       };
+      if (shape.heap) {
+        shape.chord *= 1 - 0.3 * shape.heap;
+        shape.spread *= 1 - 0.25 * shape.heap;
+      }
       // Bag and lines on the way out: the packed canopy rides up the bridle.
       if (j.phase === 'opening' && j.sincePull < LINE_STRETCH_S) shape.radius = LINE * (0.05 + 0.95 * stretch);
       writeWing(shape, time);
@@ -364,7 +374,7 @@ export function createCanopy(scene) {
       let flatten = 1;
       if (j.phase === 'landed') {
         if (!collapseFrom) collapseFrom = { pitch, roll };
-        state.collapse = Math.min(1, state.collapse + 1 / 160);
+        state.collapse = Math.min(1, state.collapse + 1 / 200);
         const k = smooth(state.collapse);
         pitch = collapseFrom.pitch * (1 - k) + Math.sin(Math.PI * k) * 0.9;
         roll = collapseFrom.roll * (1 - k);
@@ -380,6 +390,10 @@ export function createCanopy(scene) {
       const toBody = Matrix.Compose(new Vector3(1, flatten, 1), rot, offset);
       const body = (v) => Vector3.TransformCoordinatesToRef(v, toBody, v);
 
+      // On the grass its lines lie slack among the blades: nothing is left standing.
+      const down = j.phase === 'landed' && state.collapse > 0.3;
+      for (const m of rigging) if (m.isEnabled() === down) m.setEnabled(!down);
+      if (down) return;
       const lines = suspension.lines;
       let n = 0;
       let cord = 0;
@@ -426,12 +440,15 @@ export function createCanopy(scene) {
       const extracting = j.phase === 'opening' && j.sincePull < LINE_STRETCH_S;
       const pc = extracting
         ? new Vector3(0, 1 + 9 * j.sincePull, -0.5)
-        : top.add(new Vector3(0, 0.9 * flatten, -2.4 - 1.2 * state.collapse));
+        : top.add(new Vector3(0.1 * Math.sin(time * 1.9), (-0.35 + 0.08 * Math.sin(time * 3.3)) * flatten, -3.1));
       if (j.phase === 'landed') pc.y = Math.max(pc.y, -shoulder + 0.3);
       lines[n][0].copyFrom(top);
       lines[n][1].copyFrom(pc);
       pilot.position.copyFrom(pc);
-      pilot.rotation.x = extracting ? 0 : -1.25 * flatten - 1.5 * (1 - flatten);
+      // Once its work is done it collapses, and trails behind the tail.
+      const limp = extracting ? 0 : j.phase === 'opening' ? smooth((j.sincePull - 2.2) / 1.6) : 1;
+      pilot.scaling.set(1 - 0.45 * limp, 0.7 + 0.5 * limp, 1 - 0.45 * limp);
+      pilot.rotation.x = extracting ? 0 : -1.5 + 0.1 * Math.sin(time * 4.1);
       suspension.update(lines);
       lowerCords.update();
       brakeCords.update();

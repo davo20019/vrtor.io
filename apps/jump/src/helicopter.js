@@ -46,6 +46,9 @@ export async function createHelicopter(scene) {
   disc.rotation.x = Math.PI / 2;
   disc.isPickable = false;
 
+  const mate = [...container.transformNodes, ...container.meshes].find((n) => n.name === 'jumper-2');
+  /** Seconds since the last of you left, or -1 while it waits. */
+  let gone = -1;
   const local = (p) => new Vector3(p[0], p[1], p[2]);
   const turn = new Quaternion();
   const toWorld = (p) => {
@@ -58,7 +61,15 @@ export async function createHelicopter(scene) {
     /** Hovers at `position` (the skids' bottom) with its nose toward `heading` (radians from north). */
     place(position, heading) {
       root.position.copyFrom(position);
-      root.rotation.y = heading;
+      root.rotation.set(0, heading, 0);
+      gone = -1;
+      mate?.setEnabled(true);
+    },
+    /** The other jumper has gone. */
+    emptySeat: () => mate?.setEnabled(false),
+    /** Everyone's out: it noses over and drops away home. */
+    leave() {
+      if (gone < 0) gone = 0;
     },
     /** World position of the cabin floor in the open doorway, where you sit. */
     seatPoint: () => toWorld(local(meta.floor)),
@@ -66,9 +77,20 @@ export async function createHelicopter(scene) {
      * Turns the rotor. The helicopter holds a steady hover: you sit in it, and any sway of the cabin
      * around you (or of you with it) is motion your body doesn't feel, which makes people sick.
      */
-    update(time) {
+    update(time, dt = 0) {
       Quaternion.RotationAxisToRef(Vector3.Up(), time * 7.3, turn);
       spin.multiplyToRef(turn, rotor.rotationQuaternion);
+      if (gone < 0) return;
+      gone += dt;
+      if (gone < 5) return;
+      const t = gone - 5, ease = Math.min(1, t / 4);
+      const speed = Math.min(55, t * 4);
+      const h = root.rotation.y;
+      root.rotation.x = 0.16 * ease;
+      root.rotation.z = -0.22 * Math.sin(Math.min(Math.PI, t * 0.35));
+      root.rotation.y = h + dt * 0.1 * ease;
+      root.position.addInPlaceFromFloats(Math.sin(h) * speed * dt, -9 * ease * dt, Math.cos(h) * speed * dt);
+      if (gone > 70) root.setEnabled(false);
     },
     setVisible(visible) {
       root.setEnabled(visible);
