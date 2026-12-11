@@ -8,6 +8,8 @@ import { clamp } from './eclipse.js';
 
 const HEADSET = /OculusBrowser|Quest|Pico|Wolvic|Android XR|\bVR\b/i.test(navigator.userAgent || '');
 const BASE = import.meta.env.BASE_URL;
+/** How much softer a leaf's outline is read than its colours, in mipmap levels (see the LEAF part below). */
+const LEAF_BLUR = 1.5;
 
 Effect.ShadersStore.siteVertexShader = `
 precision highp float;
@@ -53,6 +55,7 @@ void main() {
 
 Effect.ShadersStore.siteFragmentShader = `
 precision highp float;
+#define LEAF_UPTO 6.0
 varying vec3 vP;
 varying vec3 vN;
 varying vec2 vUV;
@@ -179,8 +182,12 @@ void main() {
   ao = vC.a;
 #endif
 #ifdef LEAF
-  vec4 t = texture2D(map, vUV);
-  alpha = clamp((t.a - 0.42) / max(fwidth(t.a), 1e-3) + 0.5, 0.0, 1.0);
+  vec4 t = tile(map, vUV);
+  // The outline from a softer copy (LEAF_BLUR mipmap levels): leaves a pixel wide stripe and sparkle read sharp.
+  // Only up to where the whole leaves are a few pixels: beyond, a softer copy loses them (far bushes go to holes).
+  float lod = log2(max(length(dFdx(vUV)), length(dFdy(vUV))) * 1024.0);   // tex/plants.webp is 1024 square
+  float cut = texture2D(map, vUV, clamp(LEAF_UPTO - lod, 0.0, ${LEAF_BLUR.toFixed(1)})).a;
+  alpha = clamp((cut - 0.42) / max(fwidth(cut), 1e-3) + 0.5, 0.0, 1.0);
   if (alpha < 0.02) discard;
   albedo = lin(t.rgb);
   if (vUV.x < 0.5 || vUV.y < 0.5) albedo = mix(vec3(dot(albedo, vec3(0.33))), albedo, 0.8) * vec3(0.62, 0.60, 0.55);
