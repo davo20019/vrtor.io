@@ -1,6 +1,7 @@
 // The subjects' pages are complete: every subject listed on the home page has one, and each has what
 // search engines, link previews and readers need. Run: npm test -w @vrtor/home
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { PAGES } from '../src/pages/index.js';
@@ -16,6 +17,18 @@ test('every subject on the home page has its own page', () => {
   const listed = new Set([...home.matchAll(/class="place" href="\/([a-z]+)\/"/g)].map((m) => m[1]));
   assert.ok(listed.size >= 23);
   for (const code of listed) assert.ok(PAGES[code], `no page for /${code}/: add apps/home/src/pages/${code}.js (docs/adding-a-subject.md)`);
+});
+
+// Card images are cached for a day under their URL, so a new picture needs a new URL: ?v= is the start of
+// its SHA-256. After replacing a card image, set its ?v= to what this test asks for.
+test('every card image on the home page is addressed by its content', () => {
+  const home = readFileSync(pub('/index.html'), 'utf8');
+  const cards = [...home.matchAll(/src="\/assets\/cards\/([^"?]+)(?:\?v=([^"]*))?"/g)];
+  assert.ok(cards.length >= 23);
+  for (const [, file, v] of cards) {
+    const want = createHash('sha256').update(readFileSync(pub(`/assets/cards/${file}`))).digest('hex').slice(0, 8);
+    assert.equal(v, want, `/assets/cards/${file} needs ?v=${want}`);
+  }
 });
 
 for (const p of pages) {

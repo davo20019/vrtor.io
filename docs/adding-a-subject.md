@@ -64,7 +64,9 @@ people see and talk to each other in your subject.
 
 When it is ready to be listed:
 
-- a card in `apps/home/public/index.html` with an image in `apps/home/public/assets/cards/`
+- a card in `apps/home/public/index.html` with an image in `apps/home/public/assets/cards/`, its address ending in
+  `?v=` and the first 8 characters of the image's SHA-256 (`npm test -w @vrtor/home` says what it should be; change it
+  whenever the image changes, or phones keep showing the old one for a day)
 - its page: `apps/home/src/pages/<code>.js`, added to `apps/home/src/pages/index.js`. It is what people and search
   engines get at `vrtor.io/<code>/` before the 3D; copy `giza.js` for the shape. Its pictures go in
   `apps/home/public/assets/pages/<code>/` (`scripts/page-images.sh` makes them from screenshots). The sitemap
