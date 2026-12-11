@@ -29,6 +29,7 @@ overview.
 | Around the Moon | [apps/moon/public/CREDITS.md](apps/moon/public/CREDITS.md) |
 | Black hole | [apps/hole/public/CREDITS.md](apps/hole/public/CREDITS.md) |
 | The Solar System | [apps/sol/public/CREDITS.md](apps/sol/public/CREDITS.md) |
+| Dinosaurs | [apps/dino/public/CREDITS.md](apps/dino/public/CREDITS.md) |
 | The universe | [apps/uni/public/CREDITS.md](apps/uni/public/CREDITS.md) |
 | Deep sea | [apps/deep/public/CREDITS.md](apps/deep/public/CREDITS.md) |
 | Total eclipse | [apps/ecl/public/CREDITS.md](apps/ecl/public/CREDITS.md) |
