@@ -179,7 +179,7 @@ export function createBatches(scene, frame, meshes, surface = null) {
   let headset = false;
   // What muscle covers, while it's all on: it can't be seen but past an edge, so it's drawn with the fewest.
   const COVERED = new Set(['heart', 'valve', 'liver', 'bile', 'stomach', 'gut', 'kidney', 'spleen', 'pancreas', 'bladder', 'gland', 'bronchus', 'brain', 'whitematter', 'node']);
-  let clothed = false;
+  let clothed = false, covered = false;
   scene.onBeforeRenderObservable.add(() => {
     const eye = scene.activeCamera?.globalPosition;
     if (!eye) return;
@@ -233,7 +233,7 @@ export function createBatches(scene, frame, meshes, surface = null) {
     clothed = muscles.filter((q) => q.on).length > muscles.length * 0.97;
     const whole = skin.length > 0 && skin.every((q) => q.mesh.isEnabled() && q.mesh.isWorldMatrixFrozen && atHome(q));
     // Not before the skin can be drawn: till its shader is compiled it isn't, and the body would be a pair of eyes and teeth.
-    const covered = whole && skinReady();
+    covered = whole && skinReady();
     waiting = whole && !covered;
     for (const b of batches) {
       if (b.hi >= 0) {
@@ -246,5 +246,15 @@ export function createBatches(scene, frame, meshes, surface = null) {
     }
   }
   sync();
-  return { sync, batches: batches.map((b) => b.mesh), setHeadset: (on) => (headset = on), levels: () => batches.map((b) => [b.mesh.name, b.level, b.size]) };
+  const partOf = new Map(parts.map((q) => [q.mesh, q]));
+  return {
+    sync,
+    batches: batches.map((b) => b.mesh),
+    /** Whether a part can be seen at all: not one the whole skin covers. */
+    seen: (m) => !covered || !partOf.get(m)?.on || SURFACE.has(m.material.name.slice(7)),
+    covered: () => covered,
+    /** Whether a part is drawn by its batch (at home, still and unlit) rather than as itself. */
+    inBatch: (m) => !!partOf.get(m)?.on,
+    setHeadset: (on) => (headset = on), levels: () => batches.map((b) => [b.mesh.name, b.level, b.size]),
+  };
 }

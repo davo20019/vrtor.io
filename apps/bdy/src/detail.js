@@ -157,6 +157,9 @@ const FRAGMENT_MAIN = `
 #ifdef NORMAL
   // The relief's slope along the surface, from its slope in the body's space (Mikkelsen's derivative bump).
   vec3 dWx = dFdx(vPositionW), dWy = dFdy(vPositionW);
+  // (A part drawn larger than life has a relief as much higher.)
+  float grown = sqrt(dot(dWx, dWx) / max(dot(dBx, dBx), 1e-14));
+  amp *= grown;
   float dhx = dot(g, dBx) * amp, dhy = dot(g, dBy) * amp;
   vec3 r1 = cross(dWy, normalW), r2 = cross(normalW, dWx);
   float det = dot(dWx, r1);

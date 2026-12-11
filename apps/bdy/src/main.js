@@ -7,7 +7,9 @@
 // that level. Headset: walk round it, put a hand in and squeeze the grip to take hold of the part under your
 // hand; pull the trigger while holding to take the whole of what it belongs to instead (the leaflet, then the
 // valve, then the heart). Let go anywhere and it stays in the air; let go near where it belongs and it goes
-// back in. Layers peel the body: skin, muscles, organs, skeleton.
+// back in. Layers peel the body: skin, muscles, organs, skeleton. What a hand touches or holds has its name beside it
+// (labels.js); a part can be pulled larger with both hands (hands.js), or opened up into its named pieces (open.js);
+// and the body can be cut through (slice.js), or shown in its outline in glass (glass.js).
 import {
   ArcRotateCamera,
   Color3,
@@ -30,6 +32,11 @@ import { QUIZ, TOURS } from './tours.js';
 import { setLite } from './tissues.js';
 import { createRoom, PLINTH_TOP } from './room.js';
 import { createStudio } from './studio.js';
+import { createGlass } from './glass.js';
+import { createHands } from './hands.js';
+import { createLabels } from './labels.js';
+import { createOpener } from './open.js';
+import { createSlice, CUTS } from './slice.js';
 import './style.css';
 
 const BASE = import.meta.env.BASE_URL;
@@ -49,6 +56,7 @@ const ui = {
   vr: $('[data-enter-vr]'),
   layers: [...document.querySelectorAll('[data-layer]')],
   systems: $('[data-systems]'),
+  inside: $('[data-inside]'),
   learn: $('[data-learn]'),
   back: $('[data-back]'),
   hint: $('.hint'),
@@ -127,12 +135,22 @@ const card = createCard(scene, { name: 'body-card', width: 0.8, height: 0.4 });
 let cardOpen = true;
 /** The node the card is about (null: the welcome). */
 let picked = null;
-/** The card's page: 'part' | 'systems' | 'people' | 'rooms'. */
+/** The card's page: 'part' | 'systems' | 'inside' | 'people' | 'rooms'. */
 let page = 'part';
 let layer = 'muscles';
 let note = '';
 
 const inXr = () => !!rig?.inXr();
+const eye = () => (inXr() ? rig.camera.globalPosition : camera.globalPosition);
+const labels = createLabels(scene, eye);
+/** Opening a part up (open.js), cutting the body (slice.js) and its glass outline (glass.js); made once it's loaded. */
+let opener = null, slice = null, glass = null, hands = null;
+let glassWanted = false;
+/** The glass: when it's asked for, and round a part shown alone where it lies. Not over the skin itself. */
+function refreshGlass() {
+  const alone = body.isolated() !== null;
+  glass?.set(alone ? !opener.open : glassWanted && !body.systemOn('skin'));
+}
 const name = (id) => body.nodes[id].name;
 const partCount = (id) => [...body.below(id)].filter((i) => body.nodes[i].el).length;
 
@@ -149,11 +167,18 @@ const LAYERS = {
 };
 function setLayer(id) {
   layer = id;
+  closeOpen();
   body.isolate(null);
   for (const s of body.systems) body.setSystem(s.id, !LAYERS[id].off.includes(s.id));
-  if (picked !== null && !visible(picked)) picked = null;
+  if (picked !== null && !visible(picked)) unmark();
+  refreshGlass();
   refreshBar();
   render();
+}
+/** Nothing's chosen any more. */
+function unmark() {
+  picked = null;
+  body.highlight('picked', null);
 }
 function visible(id) {
   return body.meshesBelow(id).some((m) => m.isEnabled());
@@ -161,6 +186,7 @@ function visible(id) {
 function toggleSystem(id) {
   body.setSystem(id, !body.systemOn(id));
   layer = null;
+  refreshGlass();
   refreshBar();
   render();
 }
@@ -181,7 +207,8 @@ function pick(id) {
   page = 'part';
   note = '';
   cardOpen = true;
-  body.highlight('picked', id, PICKED);
+  // Lit faintly: it's to be looked at.
+  body.highlight('picked', id, PICKED, 0.16);
   // On a phone the card covers the bottom of the screen: the chosen part comes to the middle, above it.
   if (phone() && !inXr()) look(body.centreOf(id), camera.radius);
   render();
@@ -189,7 +216,11 @@ function pick(id) {
 function climb() {
   if (picked === null) return;
   const up = body.parentOf(picked);
-  if (up !== null && up !== 0) pick(up);
+  if (up === null || up === 0) return;
+  // In the hand, the hand takes the whole; opened up, the whole is opened instead.
+  if (hands?.climbHeld(picked)) return;
+  if (opener.open && opener.canOpen(up)) return openUp(up);
+  pick(up);
 }
 function unpick() {
   picked = null;
@@ -258,6 +289,13 @@ scene.onBeforeRenderObservable.add(() => {
   if (Vector3.Distance(camera.target, flight.target) < 0.002 && Math.abs(camera.radius - flight.radius) < 0.002) flight = null;
 });
 function putBack(id) {
+  if (opener.open && (isUnder(id, opener.open.root) || isUnder(opener.open.root, id))) {
+    const root = isUnder(opener.open.root, id) ? id : opener.open.root;
+    opener.forget();
+    body.isolate(null);
+    refreshGlass();
+    id = root;
+  }
   body.putBack(id, () => {
     refreshBar();
     render();
@@ -266,17 +304,80 @@ function putBack(id) {
   render();
 }
 function putAllBack() {
+  opener.forget();
   body.putAllBack();
   body.showAll();
   body.isolate(null);
+  slice.set(null);
   if (layer) setLayer(layer);
+  refreshGlass();
   note = '';
   setTimeout(refreshBar, 700);
   render();
 }
+/** Opens a part up: out in front of the viewer, grown, its pieces spread apart and named (open.js). */
+function openUp(id) {
+  if (!opener.canOpen(id)) return;
+  body.isolate(id);
+  picked = id;
+  page = 'part';
+  cardOpen = true;
+  body.highlight('picked', null);
+  let f, centre;
+  if (inXr()) {
+    f = rig.headForward();
+    centre = opener.open ? opened.centre : rig.headPosition().add(f.scale(0.95));
+    if (opener.open) f = opened.f;
+    else centre.y -= 0.12;
+  } else {
+    f = camera.target.subtract(camera.globalPosition);
+    f.y = 0;
+    f.normalize();
+    centre = opener.open ? opened.centre : body.centreOf(id);
+  }
+  opened = { centre, f };
+  const right = Vector3.Cross(Vector3.UpReadOnly, f);
+  if (inXr()) opener.spread(id, centre.clone(), right, { far: 0.95, done: render });
+  else {
+    // All of it in view, in what the card leaves of the window.
+    const t = 2 * Math.tan(camera.fov / 2), covered = phone() ? 0 : Math.min(0.5, 345 / canvas.clientWidth);
+    const high = t * (phone() ? 0.44 : 0.72), wide = t * engine.getAspectRatio(camera) * (1 - covered) * 0.9;
+    const far = Math.max(0.95 / high, Math.min(1.4, (0.95 * wide) / high) / wide);
+    const room = opener.spread(id, centre.clone(), right, { far, small: phone() ? 0.42 : 0.6, across: far * wide * (phone() ? 0.8 : 0.95), up: 0.95, done: render });
+    const r = Math.max(room.up / high, room.across / wide);
+    look(centre.subtract(right.scale((covered / 2) * t * engine.getAspectRatio(camera) * r)).add(Vector3.UpReadOnly.scale(phone() ? -0.18 * t * r : 0)), r);
+  }
+  refreshGlass();
+  refreshBar();
+  render();
+}
+/** Where a part was opened up, and which way the viewer faced. */
+let opened = null;
+/** Its pieces back together, where it is. */
+function together() {
+  opener.together(render);
+  refreshGlass();
+  render();
+}
+/** Whatever's opened up goes back where it belongs. */
+function closeOpen() {
+  if (!opener?.open) return;
+  const { root } = opener.open;
+  opener.forget();
+  body.putBack(root);
+}
+/** A part that's out, larger or smaller. */
+function resize(id, k) {
+  const now = body.scaleOf(id) * k;
+  if (now < 0.25 || now > 40 || size(id) * k > 2) return;
+  body.grow(id, k, render);
+}
+
 /** "Show only this" (or everything again, with null). */
 function showOnly(id) {
+  if (id === null) closeOpen();
   body.isolate(id);
+  refreshGlass();
   if (id !== null && !inXr()) look(body.centreOf(id), Math.max(0.35, Math.min(2.2, size(id) * 1.8)));
   refreshBar();
   render();
@@ -295,6 +396,7 @@ function showPart(id) {
 }
 
 function hidePart(id) {
+  if (opener.open && isUnder(opener.open.id, id)) closeOpen(), body.isolate(null), refreshGlass();
   body.hide(id);
   picked = null;
   body.highlight('picked', null);
@@ -360,14 +462,17 @@ function startTour(t) {
 /** Sets the scene for the current stop: its layer, only its parts, any lifted out of the way, the view on them. */
 function showStop() {
   const s = tour.stops[tour.i];
+  opener.forget();
   body.putAllBack();
   if (s.layer) setLayer(s.layer);
   const only = ids(s.only);
   if (only.length) body.isolate(only);
+  refreshGlass();
   // Lifted straight up, a little apart: out of the way, still in view.
   ids(s.out).forEach((id, k) => body.sendTo(id, body.centreOf(id).add(new Vector3((k - 1) * 0.12, 0.2, 0.05))));
   picked = body.idOf(s.pick);
-  body.highlight('picked', picked, PICKED);
+  // The whole of what's shown isn't lit: that would only colour it.
+  body.highlight('picked', only.length === 1 && only[0] === picked ? null : picked, PICKED, 0.2);
   if (!inXr()) {
     const box = union(only.length ? only : [picked]);
     look(box.centre, Math.max(0.35, Math.min(2.6, box.size * 1.5)));
@@ -550,7 +655,7 @@ function endQuiz() {
 
 // ---------------------------------------------------------------- the card
 
-const XR_HOWTO = 'Put your hand on a part and squeeze the grip to take it. While holding, pull the trigger to take the whole of what it belongs to. Let go anywhere and it stays; let go where it belongs and it goes back in. Left stick walks, right stick teleports and turns. Point at this card and squeeze the grip to move it; A or X brings it back in front of you.';
+const XR_HOWTO = 'Touch a part and squeeze the grip to take it; with bare hands, pinch it. The trigger takes the whole of what it belongs to. Squeeze with your other hand too and pull apart to make it bigger. Let go anywhere and it stays; let go where it belongs and it goes back in. Left stick walks, right stick teleports and turns. A or X brings this card back.';
 const FLAT_HOWTO = 'Tap or click a part to choose it; it lights up. Drag the chosen part to pull it out. Drag anywhere else to turn the body; pinch or scroll to zoom. To go up to the head or down to the feet: the slider on the right, two fingers on a phone, or right-drag with a mouse.';
 
 const act = (label, onClick, primary = false) => ({ label, onClick, primary });
@@ -583,6 +688,20 @@ function content() {
       ],
     };
   }
+  if (page === 'inside') {
+    const cut = (kind) => act(`${slice.kind === kind ? '●' : '○'}  Cut ${CUTS[kind].label.toLowerCase()}`, () => { slice.set(slice.kind === kind ? null : kind); render(); }, slice.kind === kind);
+    const glassy = act(`${glassWanted ? '●' : '○'}  Glass skin`, () => { glassWanted = !glassWanted; refreshGlass(); render(); }, glassWanted);
+    const choices = [glassy, ...Object.keys(CUTS).map(cut)];
+    const step = (d) => () => { slice.depth += d; render(); };
+    const actions = [...(slice.kind ? [act('Less', step(-0.06)), act('Deeper', step(0.06))] : []), act('Done', () => { page = 'part'; render(); }, true)];
+    return {
+      kicker: 'See inside',
+      title: slice.kind ? `Cut ${CUTS[slice.kind].label.toLowerCase()}` : 'Cut it open',
+      body: 'Cut through the body to see how it fits together, or show its outline in glass round the organs or the skeleton.',
+      fact: !slice.kind ? '' : inXr() ? 'Take the gold knob at the edge of the cut and move it.' : 'Drag the gold knob at the edge of the cut, or use the buttons.',
+      ...(inXr() ? { choices, actions } : { actions: [...choices, ...actions] }),
+    };
+  }
   if (picked === null) {
     return {
       kicker: `Human body · ${body.count.toLocaleString('en')} parts`,
@@ -602,14 +721,18 @@ function content() {
   const sys = body.systems.find((s) => s.id === body.systemOf(id));
   const count = partCount(id);
   const home = [...body.below(id)].every((i) => body.isHome(i));
+  const isOpen = opener.open?.id === id;
   const up = body.parentOf(id);
   const actions = [];
   if (up !== null && up !== 0) actions.push(act(up === sys?.node ? `All ${sys.name.toLowerCase()}` : `Whole ${name(up).toLowerCase()}`, climb));
-  actions.push(home ? act('Take it out', () => takeOut(id), true) : act('Put it back', () => putBack(id), true));
+  if (isOpen) actions.push(act('Put it together', together, true));
+  else if (opener.canOpen(id)) actions.push(act('Open it up', () => openUp(id), true));
+  actions.push(home ? act('Take it out', () => takeOut(id), !opener.canOpen(id)) : act('Put it back', () => putBack(id), !isOpen && !opener.canOpen(id)));
+  if (!home && !isOpen) actions.push(act('Bigger', () => resize(id, 1.5)), act('Smaller', () => resize(id, 1 / 1.5)));
   const alone = body.isolated() === id;
-  actions.push(act(alone ? 'Show everything' : 'Show only this', () => showOnly(alone ? null : id)));
+  if (!isOpen) actions.push(act(alone ? 'Show everything' : 'Show only this', () => showOnly(alone ? null : id)));
   if (canSpeak()) actions.push(act('Hear it', () => speak(n.name.replace(/, (\d+ of \d+|main part)$/, ''))));
-  if (!inXr()) actions.push(act('Hide', () => hidePart(id)));
+  if (!isOpen) actions.push(act('Hide', () => hidePart(id)));
   // Looked at a part mid-tour or mid-quiz: the way back first.
   if (tour) actions.unshift(act('Back to tour', () => { page = 'tour'; render(); }));
   else if (quiz) actions.unshift(act('Back to quiz', () => { page = 'quiz'; render(); }));
@@ -623,7 +746,8 @@ function content() {
     : info.text;
   const whole = up !== null && up !== 0 ? (up === sys?.node ? `all the ${sys.name.toLowerCase()}` : `the whole ${name(up).toLowerCase()}`) : null;
   const howto = inXr()
-    ? `Squeeze the grip on it to take it in your hand${whole ? `; pull the trigger while holding to take ${whole}` : ''}.`
+    ? isOpen ? 'Take any piece in your hand. With both hands on one, pull them apart to make it bigger.' : `Squeeze the grip on it to take it in your hand${whole ? `; pull the trigger while holding to take ${whole}` : ''}. Squeeze with the other hand too and pull apart to make it bigger.`
+    : isOpen ? 'Click a piece to learn what it is; drag the chosen one to move it.'
     : 'Drag it to pull it out; drag anywhere else to turn the view.';
   return {
     kicker: sys ? `${sys.name}${n.el ? '' : ` · ${count} parts`}` : 'Human body',
@@ -643,11 +767,18 @@ function tools() {
   if (page === 'people' || page === 'rooms') return [];
   return [
     ...Object.entries(LAYERS).map(([id, l]) => act(l.label, () => setLayer(id), layer === id)),
+    act('See inside', openInside),
     act('Systems', () => { page = 'systems'; cardOpen = true; render(); }),
     act('Learn', openLearn),
     act('Put all back', putAllBack),
     act('Rooms', () => { page = 'rooms'; cardOpen = true; render(); }),
   ];
+}
+
+function openInside() {
+  page = 'inside';
+  cardOpen = true;
+  render();
 }
 
 function peopleAction() {
@@ -750,12 +881,30 @@ function cancelDrag() {
   if (!drag) return;
   const d = drag;
   drag = null;
+  if (d.mode === 'knob') camera.attachControl(canvas, true);
   if (d.mode !== 'part') return;
   if (d.started) body.drop(d.hold);
   camera.attachControl(canvas, true);
   refreshBar();
   render();
 }
+
+/** The mouse has moved, with no button down: what's under it is found once, in the next frame. */
+let hovering = false;
+canvas.addEventListener('pointerleave', () => {
+  hovering = false;
+  body?.highlight('hover', null);
+  labels.remove('hover');
+});
+scene.onBeforeRenderObservable.add(() => {
+  if (!hovering || !body || inXr()) return;
+  hovering = false;
+  const hit = scene.pick(scene.pointerX, scene.pointerY);
+  const mesh = hit?.pickedMesh, id = mesh ? (body.nodeOfMesh(mesh) ?? null) : null;
+  body.highlight('hover', id, HOVER);
+  nameAt('hover', id, hit?.pickedPoint);
+  canvas.style.cursor = mesh && mesh === slice.knob ? 'move' : id === null ? '' : picked !== null && isUnder(id, picked) ? 'grab' : 'pointer';
+});
 
 scene.onPointerObservable.add((info) => {
   if (!body) return;
@@ -765,14 +914,17 @@ scene.onPointerObservable.add((info) => {
   const id = pickedMesh ? body.nodeOfMesh(pickedMesh) : null;
   if (type === PointerEventTypes.POINTERMOVE) {
     if (drag) return dragMove(event);
-    if (event.pointerType === 'mouse') {
-      body.highlight('hover', id, HOVER);
-      canvas.style.cursor = id === null ? '' : picked !== null && isUnder(id, picked) ? 'grab' : 'pointer';
-    }
+    if (event.pointerType === 'mouse') hovering = !event.buttons;
     return;
   }
   if (type === PointerEventTypes.POINTERDOWN && event.button === 0 && event.isPrimary !== false && fingers.size <= 1) {
     const down = { x: event.clientX, y: event.clientY };
+    if (pickedMesh && pickedMesh === slice.knob) {
+      camera.detachControl();
+      const at = slice.knob.getAbsolutePosition().clone();
+      drag = { mode: 'knob', at, plane: Plane.FromPositionAndNormal(at, camera.getForwardRay().direction.scale(-1)) };
+      return;
+    }
     const onChosen = picked !== null && (id !== null && isUnder(id, picked) ? info.pickInfo.pickedPoint.clone() : nearChosen(event));
     if (onChosen) {
       // On the chosen part (or close enough for a fingertip): it moves, the view doesn't.
@@ -787,6 +939,7 @@ scene.onPointerObservable.add((info) => {
   if (type === PointerEventTypes.POINTERUP && drag) {
     const d = drag;
     drag = null;
+    if (d.mode === 'knob') return void camera.attachControl(canvas, true);
     if (d.mode === 'part') {
       camera.attachControl(canvas, true);
       if (d.started) {
@@ -839,6 +992,15 @@ const isUnder = (id, group) => {
 
 function dragMove(event) {
   const d = drag;
+  if (d.mode === 'knob') {
+    const ray = scene.createPickingRay(scene.pointerX, scene.pointerY, Matrix.Identity(), camera);
+    const t = ray.intersectsPlane(d.plane);
+    if (t === null) return;
+    const at = ray.origin.add(ray.direction.scale(t));
+    slice.move(at.subtract(d.at));
+    d.at = at;
+    return;
+  }
   const far = Math.hypot(event.clientX - d.down.x, event.clientY - d.down.y) >= tapSlop(event);
   if (d.mode === 'tap') {
     if (far) d.moved = true;
@@ -860,98 +1022,53 @@ function dragMove(event) {
 
 // ---------------------------------------------------------------- headset: point, and take hold
 
-const HAND_REACH = 0.03;            // m, around the hand's centre
-const holds = new Map();            // controller uniqueId -> { hold, id, mc }
+/** Shows the name of node `id` at a point in the world (null: none). Not while the quiz is asking for it. */
+function nameAt(key, id, at) {
+  if (id === null || !at || (page === 'quiz' && quiz && !quiz.answered) || labels.keys.includes(`open-${id}`)) return labels.remove(key);
+  const p = at.clone();
+  labels.set(key, { text: labelOf(id), sub: localOf(id), at: () => p, lift: () => 0.02, small: inXr() ? 1 : 0.75 });
+}
+const labelOf = (id) => name(id).replace(/, (\d+ of \d+|main part)$/, '');
+/** Its name in the visitor's own language, if it isn't English and there is one. */
+const localOf = (id) => learn?.about(id).local?.name ?? null;
 
 /** Trigger on a part: choose it (the card names it). A controller that's holding uses its trigger to climb. */
 function xrPointer(info) {
   if (info.type !== PointerEventTypes.POINTERDOWN) return;
   const controller = rig?.xr.pointerSelection?.getXRControllerByPointerId(info.event.pointerId);
-  if (controller && holds.has(controller.uniqueId)) return;
+  if (controller && hands?.busy(controller)) return;
   const id = info.pickInfo?.pickedMesh ? body.nodeOfMesh(info.pickInfo.pickedMesh) : null;
-  if (id !== null) pick(id);
+  if (id !== null && id !== undefined) pick(id);
 }
-
-function handMatrix(source) {
-  const n = source.grip ?? source.pointer;
-  n.computeWorldMatrix(true);
-  return Matrix.Compose(Vector3.One(), n.absoluteRotationQuaternion.clone(), n.getAbsolutePosition().clone());
-}
-const buzz = (mc, v, ms) => { try { mc?.pulse(v, ms); } catch {} };
 
 function setUpHands() {
-  const grab = (source, mc) => {
-    // A grip with the ray on the card moves the card (xr-shell menu.js), not a part.
-    if (card.isCard(rig.xr.pointerSelection?.getMeshUnderPointer(source.uniqueId))) return;
-    if (holds.has(source.uniqueId)) return;
-    const hand = handMatrix(source);
-    const at = hand.getTranslation();
-    let id = body.partAt(at, HAND_REACH);
-    if (id === null) {
-      const mesh = rig.xr.pointerSelection?.getMeshUnderPointer(source.uniqueId);
-      id = mesh ? body.nodeOfMesh(mesh) : null;
-    }
-    if (id === null) return;
-    holds.set(source.uniqueId, { hold: body.take(id, hand), id, mc });
-    body.highlight(`hand-${source.uniqueId}`, id, PICKED);
-    buzz(mc, 0.3, 25);
+  const held = (id) => {
     picked = id;
     page = 'part';
     note = '';
+    body.highlight('picked', null);
+    labels.clear('held');
+    if (!labels.keys.includes(`open-${id}`)) labels.tag('held', body, id, { text: labelOf(id), sub: localOf(id), small: 0.8 });
     render();
   };
-  const climbHold = (source) => {
-    const h = holds.get(source.uniqueId);
-    if (!h) return;
-    const up = body.parentOf(h.id);
-    if (up === null || up === 0) return buzz(h.mc, 0.6, 80);
-    body.drop(h.hold);
-    h.id = up;
-    h.hold = body.take(up, handMatrix(source));
-    body.highlight(`hand-${source.uniqueId}`, up, PICKED);
-    buzz(h.mc, 0.5, 40);
-    picked = up;
-    render();
-  };
-  const letGo = (source) => {
-    const h = holds.get(source.uniqueId);
-    if (!h) return;
-    holds.delete(source.uniqueId);
-    body.highlight(`hand-${source.uniqueId}`, null);
-    const where = body.drop(h.hold);
-    if (where === 'home') buzz(h.mc, 0.4, 30);
-    note = where === 'home' ? 'Back in its place.' : '';
-    refreshBar();
-    render();
-  };
-  rig.xr.input.onControllerAddedObservable.add((source) => {
-    source.onMotionControllerInitObservable.add((mc) => {
-      mc.getComponent('xr-standard-squeeze')?.onButtonStateChangedObservable.add((c) => {
-        if (!c.changes.pressed) return;
-        if (c.pressed) grab(source, mc);
-        else letGo(source);
-      });
-      mc.getComponent('xr-standard-trigger')?.onButtonStateChangedObservable.add((c) => {
-        if (c.changes.pressed && c.pressed && holds.has(source.uniqueId)) climbHold(source);
-      });
-    });
-  });
-  rig.xr.input.onControllerRemovedObservable.add(letGo);
-  scene.onBeforeRenderObservable.add(() => {
-    for (const [uid, h] of holds) {
-      const source = rig.xr.input.controllers.find((c) => c.uniqueId === uid);
-      if (source) body.follow(h.hold, handMatrix(source));
-    }
-  });
-  // Hovering a hand over a part lights it, so you know what a squeeze will take.
-  let frame = 0;
-  scene.onBeforeRenderObservable.add(() => {
-    if (!inXr() || ++frame % 6) return;
-    for (const source of rig.xr.input.controllers) {
-      if (holds.has(source.uniqueId)) continue;
-      const at = handMatrix(source).getTranslation();
-      body.highlight(`near-${source.uniqueId}`, body.partAt(at, HAND_REACH), HOVER);
-    }
+  hands = createHands(scene, rig, {
+    body, card, eye, inXr,
+    handles: [{ mesh: slice.knob, move: (by) => slice.move(by) }],
+    on: {
+      hover(key, id, at, touching) {
+        body.highlight(`near-${key}`, touching ? id : null, HOVER);
+        nameAt(`near-${key}`, id, at);
+      },
+      took: held,
+      climbed: held,
+      resized: render,
+      letGo(id, where) {
+        labels.remove('held');
+        note = where === 'home' ? 'Back in its place.' : '';
+        refreshBar();
+        render();
+      },
+    },
   });
 }
 
@@ -1007,6 +1124,9 @@ async function start() {
     },
   });
   await studio;
+  opener = createOpener({ body, labels, nameOf: labelOf, noteOf: localOf });
+  slice = createSlice(scene, { setCut: body.setCut, middle: PLINTH_TOP + 0.85 });
+  glass = createGlass(scene, body.batches.batches, body.batches.levels());
   setLayer(layer);
   stage('layer');
   learn = await loadLearning(body, MODEL_V);
@@ -1052,7 +1172,11 @@ async function start() {
       document.body.classList.toggle('in-xr', entered);
       // Two eyes at 72-90 Hz: the clear coat's second specular lobe is the first thing to go.
       setLite(scene, entered);
+      slice.refresh();
       body.batches.setHeadset(entered);
+      if (!entered) hands?.drop();
+      labels.clear('near');
+      labels.remove('hover');
       framesSinceEnter = entered ? 0 : -1;
       if (!entered) render();
     });
@@ -1071,7 +1195,7 @@ async function start() {
   ui.loading.hidden = true;
   ui.hint.hidden = false;
   document.querySelector('.height').hidden = false;
-  for (const b of [...ui.layers, ui.systems, ui.learn, ui.back]) b.disabled = false;
+  for (const b of [...ui.layers, ui.systems, ui.inside, ui.learn, ui.back]) b.disabled = false;
   refreshBar();
   render();
   stage('ready');
@@ -1148,6 +1272,7 @@ $('.card-close').addEventListener('click', close);
 for (const b of ui.layers) b.addEventListener('click', () => setLayer(b.dataset.layer));
 ui.systems.addEventListener('click', () => { page = page === 'systems' ? 'part' : 'systems'; cardOpen = true; render(); });
 ui.learn.addEventListener('click', openLearn);
+ui.inside.addEventListener('click', () => (page === 'inside' ? (page = 'part', render()) : openInside()));
 ui.back.addEventListener('click', putAllBack);
 ui.retry.addEventListener('click', () => location.reload());
 addEventListener('keydown', (e) => {
@@ -1177,4 +1302,4 @@ start().catch((err) => {
 });
 
 // For automated checks in a browser.
-window.__bdy = { scene, camera, get body() { return body; }, pick, takeOut, putAllBack, setLayer, content: () => content(), startTour: (i) => startTour(TOURS[i]), startQuiz, get state() { return { page, tour: tour && { id: tour.t.id, i: tour.i, n: tour.stops.length }, quiz: quiz && { n: quiz.n, score: quiz.score, q: quiz.q && { type: quiz.q.type, name: quiz.q.name, ids: quiz.q.ids } } }; } };
+window.__bdy = { scene, camera, get body() { return body; }, pick, takeOut, putAllBack, putBack, openUp, together, setLayer, showOnly, openInside, labels, get opener() { return opener; }, get slice() { return slice; }, get glass() { return glass; }, get hands() { return hands; }, content: () => content(), startTour: (i) => startTour(TOURS[i]), startQuiz, get state() { return { page, tour: tour && { id: tour.t.id, i: tour.i, n: tour.stops.length }, quiz: quiz && { n: quiz.n, score: quiz.score, q: quiz.q && { type: quiz.q.type, name: quiz.q.name, ids: quiz.q.ids } } }; } };

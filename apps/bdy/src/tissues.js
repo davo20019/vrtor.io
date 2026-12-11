@@ -5,6 +5,7 @@
 // nerves a dull cream, cartilage bluish and glassy. Colours are sRGB hex.
 import { Color3, PBRMaterial } from '@babylonjs/core';
 import { addDetail } from './detail.js';
+import { addCut } from './slice.js';
 
 /** The surface each tissue has close up (detail.js); a tissue not listed is smooth. */
 const SURFACE = {
@@ -112,6 +113,7 @@ export function createTissues(scene, { lite = false } = {}) {
       if (name === 'skin') look.crease = [0.7, 1.1, 1.25];
       addDetail(m, SURFACE[name], look);
     }
+    addCut(m);
     mats[name] = m;
   }
   return mats;
