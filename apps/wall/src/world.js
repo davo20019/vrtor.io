@@ -57,6 +57,9 @@ export async function buildWorld(engine, onProgress) {
   };
   const matte = (name, options) => { const m = new StandardMaterial(name, scene); m.specularColor = Color3.Black(); Object.assign(m, options); return m; };
   const brick = matte('brick', { diffuseTexture: tex('tex/brick_albedo.jpg'), bumpTexture: tex('tex/brick_normal.jpg'), backFaceCulling: false });
+  // Half-depth mortar: at full depth its sunlit and shaded edges are a pixel wide a few metres off and sparkle as the
+  // head moves (1.66% of the stair view; 0.75% at half, which still reads as relief).
+  brick.bumpTexture.level = 0.5;
   const floor = matte('paving', { diffuseTexture: tex('tex/paving_albedo.jpg', 6.16 / 3.2, 3.52 / 3.2), bumpTexture: tex('tex/paving_normal.jpg', 6.16 / 3.2, 3.52 / 3.2), backFaceCulling: false });
   const skylineMat = matte('skyline', { diffuseColor: Color3.FromHexString('#5a4d3a'), backFaceCulling: false });
 
