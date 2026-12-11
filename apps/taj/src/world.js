@@ -29,7 +29,7 @@ export const VIEWS = [
   { name: "The great door", stand: V(0, PLINTH_Y, -45), at: V(0, PLINTH_Y + 11, -28) },
   { name: "Under a minaret", stand: V(-37, PLINTH_Y, -36), at: V(-47.7, PLINTH_Y + 24, -47.7) },
   { name: "Beside the water", stand: V(4.7, 0, -112), at: V(0, 40, 0) },
-  { name: "Inside the tomb", stand: V(0, HALL_Y, -7.4), at: V(0, HALL_Y + 1.5, 0) },
+  { name: "Inside the tomb", stand: V(0, HALL_Y, -9.4), at: V(0, HALL_Y + 2.6, 0) },
   { name: "At the great gate", stand: V(0, 0, -345), at: V(0, 24, 0) },
   { name: "The mosque", stand: V(-86, TERRACE_Y, -14), at: V(-127, 11, 0) },
 ];
