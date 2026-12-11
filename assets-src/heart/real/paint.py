@@ -32,7 +32,7 @@ atr, art_wall = share(np.isin(R_, (3, 4)), 12), share(np.isin(R_, (5, 6)) & (fat
 art_wall = np.clip(art_wall * 1.6 - 0.2, 0, 1) * (P[:, 0] < 222)
 ok = vent | (fatmm > 1)
 show = np.where(hit < 9, 1 - (hit - 0.5) / 3.2, 0) * out * ok; art = smooth((wall - 3000) / 700)
-num = show * art; 
+num = show * art;
 for _ in range(4): show = .5 * show + .5 * (W @ show); num = .5 * num + .5 * (W @ num)
 art = num / np.maximum(show, 1e-3); show = smooth(show * 1.5)
 # ---- the colour
