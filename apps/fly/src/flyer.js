@@ -16,7 +16,7 @@ import {
 } from '@babylonjs/core';
 import { faceViewer } from '@vrtor/xr-shell';
 import '@babylonjs/loaders/glTF';
-import { steadyWires } from './wires.js';
+import { roundWires, steadyWires } from './wires.js';
 import { RAIL, heightAt } from './world.js';
 
 const BASE = import.meta.env.BASE_URL;
@@ -57,6 +57,7 @@ export async function loadFlyer(scene, stopsData, { shadows, onProgress } = {}) 
   container.meshes[0].parent = root;
   const meshes = container.meshes.filter((m) => m.getTotalVertices() > 0);
   for (const m of meshes) {
+    roundWires(m);
     m.isPickable = false;
     shadows?.addShadowCaster(m);
     m.receiveShadows = true;
