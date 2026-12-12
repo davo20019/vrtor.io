@@ -17,9 +17,9 @@ export default {
   do: [
     { title: 'Snorkel the lava', text: 'Float at the surface over channels one to four metres deep, between walls of black lava cut under at the waterline.' },
     { title: 'Find the sharks resting', text: 'Whitetip reef sharks lie on the sand in a cave under the lava, side by side, as they do here by day.' },
-    { title: 'Meet the locals', text: 'Green turtles graze the rock, a sea lion comes to look at you, penguins dart by, eagle rays fly the channels.' },
-    { title: 'Lift your head', text: 'Come up to see the arches, the candelabra cacti and the lava field around you.' },
-    { title: 'Dive Darwin\'s Pillars', text: 'Hold the rock at 18 m on the ocean side while hammerheads hang off the ledge in layers.' },
+    { title: 'Meet the locals', text: 'Green turtles graze the rock, a sea lion comes to look at you, penguins dart by, eagle rays fly the channels and a seahorse holds on to the mangrove roots.' },
+    { title: 'Lift your head', text: 'Come up to see the arches, the candelabra cacti, the prickly pears and the red mangroves on the lava around you.' },
+    { title: 'Dive Darwin\'s Pillars', text: 'Hold the rock at 18 m on the ocean side while hammerheads hang off the ledge in layers, bigeye trevally mill overhead and creolefish fill the blue.' },
     { title: 'Wait for the whale shark', text: 'From July to December the biggest fish in the sea passes here. It comes by within a few metres of the ledge.' },
   ],
   factsTitle: 'The two places in numbers',

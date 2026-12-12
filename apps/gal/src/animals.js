@@ -29,7 +29,8 @@ export const SPECIES = {
   barberfish: { mode: 'fish', wave: [0.02, -0.06, 0.12, 0.9], hz: 3, speed: 0.25 },
   angelfish: { mode: 'fish', wave: [0.02, -0.06, 0.12, 0.9], hz: 2.2, speed: 0.3 },
   surgeonfish: { mode: 'fish', wave: [0.02, -0.07, 0.14, 0.9], hz: 2.6, speed: 0.4 },
-  trevally: { mode: 'fish', wave: [0.015, -0.07, 0.16, 1.0], hz: 2.4, speed: 0.8 },
+  // Milling at about half a body length a second: 1.5 Hz (Hunter & Zweifel 1971 fit, animals.md B.3).
+  trevally: { mode: 'fish', wave: [0.015, -0.07, 0.16, 1.05], hz: 1.5, speed: 0.33 },
   sergeant: { mode: 'fish', wave: [0.02, -0.06, 0.12, 0.9], hz: 3.2, speed: 0.3 },
   creolefish: { mode: 'fish', wave: [0.02, -0.06, 0.13, 0.9], hz: 3, speed: 0.3 },
 };
@@ -59,10 +60,12 @@ uniform float span;
 uniform vec4 hinge[4];
 uniform vec4 axis[4];
 uniform vec4 reach[4];
+uniform vec3 eye;
 varying vec3 vP;
 varying vec3 vN;
 varying vec3 vQ;
 varying vec3 vM;
+varying float vPart;
 
 vec3 turn(vec3 v, vec3 k, float a) {
   float c = cos(a), s = sin(a);
@@ -96,6 +99,7 @@ void main() {
 #endif
   vQ = position;
   vM = normal;
+  vPart = part;
 #ifdef MODE_FISH
   undulate(p, n, ph, amp);
 #endif
@@ -139,6 +143,15 @@ void main() {
   if (part > 0.5) p.x += 0.0015 * sin(ph * 6.2831853 + p.y * 120.0);
 #endif
   vec4 wp = w4 * vec4(p, 1.0);
+#ifdef SP_SEALION
+  // Whiskers (part 5) are a few millimetres thick: drawn only near enough to be wider than a pixel, and drawn back
+  // into the muzzle further off, so they never shimmer.
+  if (part > 4.5) {
+    float near_ = smoothstep(2.4, 1.4, length(eye - wp.xyz));
+    vec3 pad = vec3(0.0, -0.01 * len, zHead - 0.03 * len);
+    wp = w4 * vec4(pad + (p - pad) * near_, 1.0);
+  }
+#endif
   vP = wp.xyz;
   vN = normalize(mat3(w4) * n);
   gl_Position = viewProjection * wp;
@@ -149,6 +162,7 @@ varying vec3 vP;
 varying vec3 vN;
 varying vec3 vQ;
 varying vec3 vM;
+varying float vPart;
 uniform float len;
 uniform float zHead;
 uniform vec3 tint;
@@ -220,8 +234,41 @@ vec3 pattern(vec3 q, float s) {
   c = mix(mix(skin, plastron, smoothstep(-0.2, -0.7, vM.y) * step(abs(q.x), 0.3 * len)), scute, shell);
 #endif
 #ifdef SP_SEALION
-  c = counter(hex(5260842.0) * (0.9 + 0.2 * mottle), hex(9073732.0), -0.1 * len, 0.06 * len);
-  c *= 0.85 + 0.15 * smoothstep(zHead - 0.15 * len, zHead, q.z);
+  {
+    // Wet adult female (animals.md 2.3): back #463a30 to a tan throat and belly #8a6e52, the fur streaked along the
+    // body; muzzle and the ring round the eye paler; black flippers, nose and eyes; pale whiskers.
+    float t = (zHead - q.z) / len;
+    float streak = noise(vec2(q.z * 9.0, atan(q.x, q.y) * 6.0)) * 0.5 + noise(vec2(q.z * 30.0, atan(q.x, q.y) * 22.0)) * 0.5;
+    vec3 back = hex(4602416.0) * (0.85 + 0.25 * streak);
+    vec3 belly = hex(9072210.0) * (0.9 + 0.15 * streak);
+    c = counter(back, belly, -0.35, 0.35);
+    // Paler on the head and neck, darker toward the rump.
+    c *= 0.88 + 0.22 * smoothstep(0.45, 0.12, t);
+    vec3 tan_ = hex(10651230.0);
+    float muzzle = smoothstep(0.065, 0.035, t);
+    c = mix(c, tan_ * (0.9 + 0.2 * streak), muzzle * 0.8);
+    // The eyes: large and dark, set high on the side of the head; a paler ring round each.
+    vec3 E = vec3(sign(q.x) * 0.029 * len, 0.020 * len, zHead - 0.072 * len);
+    float de = length(q - E) / len;
+    c = mix(c, tan_, smoothstep(0.02, 0.012, de) * 0.3);
+    c = mix(c, hex(1315860.0), smoothstep(0.0108, 0.0098, de));
+    // A wet glint, up and forward on each eye.
+    c = mix(c, vec3(0.75), smoothstep(0.0028, 0.0018, length(q - E - vec3(sign(q.x) * 0.004, 0.004, 0.004) * len) / len));
+    // Nose pad and nostrils, and the line of the mouth along the muzzle's side.
+    c = mix(c, hex(2763042.0), smoothstep(0.018, 0.01, t) * smoothstep(-0.016 * len, -0.004 * len, q.y));
+    float mouth = smoothstep(0.0025 * len, 0.0, abs(q.y + 0.014 * len + 0.06 * (t - 0.02) * len)) * step(t, 0.055) * step(0.008, t);
+    c = mix(c, hex(2104348.0), mouth);
+    // Whisker pads: rows of dark pores.
+    float pores = spots(vec2(q.z, q.y) * 1.0, 0.007 * len, 0.18) * smoothstep(0.012, 0.02, t) * smoothstep(0.05, 0.04, t) * step(q.y, 0.004 * len) * step(-0.02 * len, q.y);
+    c *= 1.0 - 0.4 * pores;
+    // Ears: dark.
+    // Ears: the little pinnae stand out from the head's side; a shade darker.
+    float ear = smoothstep(0.035 * len, 0.040 * len, abs(q.x)) * smoothstep(0.108, 0.116, t) * smoothstep(0.15, 0.14, t) * smoothstep(0.008 * len, 0.016 * len, q.y);
+    c *= 1.0 - 0.35 * ear;
+    float part_ = floor(vPart + 0.5);
+    if (part_ > 0.5 && part_ < 4.5) c = hex(3025447.0) * (0.85 + 0.25 * noise(q.xz * 40.0));
+    if (part_ > 4.5) c = hex(15789280.0);
+  }
 #endif
 #ifdef SP_PENGUIN
   vec3 black = hex(2368548.0), white = hex(15724524.0);
@@ -243,7 +290,10 @@ vec3 pattern(vec3 q, float s) {
   c = mix(hex(15327437.0), hex(10781540.0) * (0.85 + 0.3 * mottle), smoothstep(-0.15, 0.15, vM.y));
 #endif
 #ifdef SP_SEAHORSE
-  c = mix(hex(13150278.0), hex(7690042.0), smoothstep(0.3, 0.7, noise(q.zy * 160.0))) * (0.8 + 0.4 * noise(q.xy * 400.0));
+  // The orange-ochre morph (animals.md C.1: trunk #c07040 to #c54d25, head shaded #965a27), darker saddles, and the
+  // fine white specks of its papillae.
+  c = mix(hex(12611648.0), hex(9853479.0), smoothstep(0.3, 0.7, noise(q.zy * 160.0))) * (0.8 + 0.4 * noise(q.xy * 400.0));
+  c = mix(c, hex(15526360.0), step(0.93, hash(floor(q.zy * 900.0))) * 0.7);
 #endif
 #ifdef SP_BARBERFISH
   c = mix(hex(15592148.0), hex(16303952.0), smoothstep(-0.2, 0.6, vM.y));
@@ -266,18 +316,80 @@ vec3 pattern(vec3 q, float s) {
   c = mix(c, hex(1381653.0), plates);
 #endif
 #ifdef SP_TREVALLY
-  c = counter(hex(6847888.0), hex(14212331.0), 0.05 * len, 0.02 * len);
-  c += 0.25 * pow(max(0.0, 1.0 - abs(vM.x)), 4.0) * vec3(0.6, 0.65, 0.7);
-  c = mix(c, hex(13148716.0), smoothstep(0.85, 0.95, (zHead - q.z) / len) * 0.4);
+  {
+    // FAO WCP: silvery olive to iridescent blue-green above, silvery below; a row of dark scutes along the straight
+    // lateral line from 0.50 TL; a small black spot at the top of the gill cover; second dorsal, anal and tail
+    // grey-black, the dorsal lobe white-tipped. Photo samples in animals.md B.3.
+    float t = (zHead - q.z) / len;
+    // The fish's own back and belly line at t (its profile in animals.py), to tell the fins from the body.
+    float top = t < 0.3 ? mix(0.0, 0.142, smoothstep(0.0, 0.3, t)) : t < 0.5 ? mix(0.142, 0.11, (t - 0.3) / 0.2) : t < 0.7 ? mix(0.11, 0.05, (t - 0.5) / 0.2) : mix(0.05, 0.025, clamp((t - 0.7) / 0.1, 0.0, 1.0));
+    float bot = t < 0.3 ? -0.096 * smoothstep(0.0, 0.3, t) : t < 0.5 ? mix(-0.096, -0.075, (t - 0.3) / 0.2) : t < 0.7 ? mix(-0.075, -0.03, (t - 0.5) / 0.2) : mix(-0.03, -0.004, clamp((t - 0.7) / 0.1, 0.0, 1.0));
+    float mid = 0.5 * (top + bot) * len;
+    c = counter(hex(6253943.0) * (0.85 + 0.25 * mottle), hex(14212835.0), 0.1, 0.25);
+    // Iridescent silver flank: brighter where it faces you.
+    c += 0.18 * pow(max(0.0, 1.0 - abs(vM.y)), 3.0) * vec3(0.62, 0.68, 0.74);
+    float scutes = smoothstep(0.012 * len, 0.006 * len, abs(q.y - (mid + 0.004 * len))) * smoothstep(0.49, 0.53, t) * step(t, 0.86);
+    c = mix(c, hex(3356737.0), scutes * 0.85);
+    float spot = smoothstep(0.012, 0.008, length(vec2(t - 0.2, q.y / len - 0.06)));
+    c = mix(c, hex(1315860.0), spot);
+    float fin = max(step(top * len + 0.004 * len, q.y), step(q.y, bot * len - 0.004 * len)) * step(0.4, t);
+    fin = max(fin, smoothstep(0.83, 0.86, t));
+    c = mix(c, hex(3820624.0) * (0.9 + 0.2 * mottle), fin);
+    // The white tip of the second dorsal's lobe.
+    c = mix(c, hex(15263976.0), step(0.215 * len, q.y) * step(t, 0.53));
+  }
 #endif
 #ifdef SP_SERGEANT
-  float t = (zHead - q.z) / len;
-  c = mix(hex(15067336.0), hex(15190853.0), smoothstep(-0.1, 0.5, vM.y));
-  float bar = step(0.5, fract(t * 5.5 + 0.2)) * step(0.15, t) * step(t, 0.78) * smoothstep(-0.3 * len, 0.0, q.y);
-  c = mix(c, hex(1710367.0), bar * 0.9);
+  {
+    // Wild Galápagos colours (Commons, Delso, Las Bachas; STRI): a bright yellow back, silvery green-white flanks;
+    // five black bars at 0.33, 0.49, 0.62, 0.74 and 0.85 SL measured on the FAO drawing (here as fractions of TL,
+    // SL 0.79 TL), a little wider than the gaps at the top and fading out low on the flank; a faint sixth on the tail's
+    // root; a black spot at the pectoral's base.
+    float t = (zHead - q.z) / len;
+    float y = q.y / len;
+    c = mix(hex(10075075.0), hex(14931968.0), smoothstep(0.08, 0.2, y));
+    c = mix(c, hex(4625286.0), smoothstep(0.2, 0.12, t) * 0.4);
+    float bars = 0.0;
+    for (int b = 0; b < 5; b++) {
+      float x = b == 0 ? 0.261 : b == 1 ? 0.388 : b == 2 ? 0.490 : b == 3 ? 0.585 : 0.672;
+      float w = mix(0.022, 0.038, smoothstep(-0.12, 0.2, y));
+      bars = max(bars, smoothstep(w + 0.006, w, abs(t - x - y * 0.06)));
+    }
+    bars *= smoothstep(-0.16, -0.06, y);
+    bars = max(bars, 0.45 * smoothstep(0.03, 0.02, abs(t - 0.751)) * step(abs(y - 0.02), 0.06));
+    c = mix(c, hex(1389615.0), bars);
+    c = mix(c, hex(1710109.0), smoothstep(0.014, 0.008, length(vec2(t - 0.235, y + 0.01))));
+    c = mix(c, hex(4090486.0), smoothstep(0.79, 0.84, t) * 0.8);
+  }
 #endif
 #ifdef SP_CREOLEFISH
-  c = mix(hex(13256754.0), hex(9381686.0), smoothstep(-0.2, 0.5, vM.y)) * (0.85 + 0.3 * mottle);
+  {
+    // True pigment, from a flash photo (iNat 428457513): a dusky grey-green back, salmon flanks and a pink-lilac belly,
+    // the head warmer; dorsal dusky, the tail wine-red with an orange-red margin. 3 pale spots along the upper back
+    // under the dorsal and 2 on the top of the tail's root (FAO 1993, RLS, STRI); a blue spot in the pectoral's
+    // armpit. The water takes the reds away at depth: at the ledge it reads purple-brown, as in natural-light photos.
+    float t = (zHead - q.z) / len;
+    float y = q.y / len;
+    c = mix(hex(12030116.0), hex(16093820.0), smoothstep(-0.11, -0.02, y));
+    c = mix(c, hex(11241854.0), smoothstep(-0.02, 0.06, y));
+    c = mix(c, hex(5595754.0), smoothstep(0.05, 0.11, y));
+    c = mix(c, hex(13929080.0), smoothstep(0.2, 0.1, t) * 0.6 * step(y, 0.07));
+    c *= 0.88 + 0.22 * mottle;
+    // Fins: dorsal dusky above the back, the tail wine-red edged orange-red.
+    c = mix(c, hex(5722971.0), smoothstep(0.145, 0.16, y) * step(0.25, t) * step(t, 0.74));
+    float tail = smoothstep(0.74, 0.78, t);
+    float rim = smoothstep(0.12, 0.155, abs(y)) + smoothstep(0.95, 0.99, t);
+    c = mix(c, mix(hex(9261144.0), hex(11751753.0), clamp(rim, 0.0, 1.0)), tail);
+    // Spots: three on the back, two on the tail's root.
+    float sp = 9.0;
+    sp = min(sp, length(vec2(t - 0.36, y - 0.118)));
+    sp = min(sp, length(vec2(t - 0.47, y - 0.112)));
+    sp = min(sp, length(vec2(t - 0.58, y - 0.090)));
+    sp = min(sp, length(vec2(t - 0.68, y - 0.050)));
+    sp = min(sp, length(vec2(t - 0.73, y - 0.032)));
+    c = mix(c, hex(12236976.0), smoothstep(0.009, 0.006, sp) * step(0.0, vM.y + 0.3));
+    c = mix(c, hex(3368652.0), smoothstep(0.012, 0.007, length(vec2(t - 0.235, y + 0.03))) * step(0.04 * len, abs(q.x)));
+  }
 #endif
   return c * tint;
 }

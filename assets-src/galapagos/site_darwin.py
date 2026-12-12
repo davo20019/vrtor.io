@@ -220,9 +220,20 @@ def build():
   bearing = np.degrees(np.arctan2(X, Z)) % 360
   sand = np.maximum(sand, np.clip(np.cos(np.radians(bearing - 200)), 0, 1) ** 2 * (y0 < -16))
   Y = boulders(X, Z, y0, sand)
+  # What covers the bottom, per vertex (0 rock to 100 sand): sand lies where no boulder stands, in the gaps between
+  # them and on the open flats, never on their tops (refs yt_uw_2023_diver_boulders_sand, yt_uw_encrusted_boulders).
+  gap = np.clip(1 - (Y - y0) / 0.12, 0, 1)
+  from scipy.ndimage import gaussian_filter, minimum_filter
+  # Down in a pocket among boulders: below the boulder tops around it.
+  pocket = np.clip((gaussian_filter(Y, 1.5 / STEP) - Y) / 0.4, 0, 1)
+  cover = np.clip(np.maximum(sand, 0.85 * pocket * (fbm(X.shape, 6 / STEP, 9) > 0.42)) * gap, 0, 1)
+  cover = gaussian_filter(cover, 0.6)
   # Under the pillars the stacks take over.
   v, f = heightfield_mesh(X, Z, Y, 110000)
   n = normals(v, f)
+  jj = np.clip(np.round((v[:, 0] - X0) / STEP).astype(int), 0, X.shape[1] - 1)
+  ii = np.clip(np.round((v[:, 2] - Z0) / STEP).astype(int), 0, X.shape[0] - 1)
+  vcover = np.round(cover[ii, jj] * 100).astype(np.int8)
   # Into squares 50 m across.
   cen = v[f].mean(1)
   kx = np.floor((cen[:, 0] - X0) / 52.5).astype(int)
@@ -233,7 +244,7 @@ def build():
       if not len(sel):
         continue
       used, inv = np.unique(sel, return_inverse=True)
-      pack.add(f'floor-{a}-{b}', v[used], inv.reshape(-1, 3), n[used])
+      pack.add(f'floor-{a}-{b}', v[used], inv.reshape(-1, 3), n[used], extra=vcover[used], meta={'cover': True})
   sv, sf, sn = stacks()
   pack.add('pillars', sv, sf, sn)
   iv, iff, inn = island()

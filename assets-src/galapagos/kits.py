@@ -178,6 +178,8 @@ def flippered(m, step=None):
                      'amp': fl['amp'], 'offset': fl.get('offset', 0.0), 'out': [round(float(a), 4) for a in al_n],
                      'blend': round(side * fl.get('reach', 0.04) * L, 4)})
   meta = {'length': L, 'hinges': hinges}
+  if m.get('whiskers'):
+    meta['whiskers'] = True
   # Label vertices by which flipper's field is nearest zero (and close to it).
   def parts(v):
     from scipy.interpolate import RegularGridInterpolator

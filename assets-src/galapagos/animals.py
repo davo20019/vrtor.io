@@ -13,7 +13,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 from kits import cephalofoil, fish, flippered, ray, seahorse  # noqa: E402
-from sdf import Pack, mesh, smin  # noqa: E402
+from sdf import Pack, mesh, normals, smin  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / 'apps/gal/public/models/animals.bin'
@@ -309,13 +309,19 @@ TURTLE = {
 # flippers 0.20 SL fanning to 0.10 SL. Strokes about 1 Hz, clapping the fore-flippers in under the chest, then gliding.
 SEALION = {
   'TL': 1.5,
+  # A dog-like head (refs sealion_underwater_keats, sealion_delso_dd27): the muzzle sits low and steps up to the
+  # forehead at the eyes (0.07 SL); the crown to the ears at 0.13 SL (head 0.13 SL, Blakeway 2021 refs); the neck is
+  # long and as thick as the head, then the body swells to its girth 0.40 back (Feldkamp 1987).
   'profile': [
-    (0.000, 0.010, -0.010, 0.012),
-    (0.030, 0.030, -0.024, 0.030),
-    (0.070, 0.045, -0.038, 0.045),
-    (0.110, 0.052, -0.044, 0.049),
-    (0.160, 0.060, -0.054, 0.058),
-    (0.250, 0.080, -0.080, 0.080),
+    (0.000, 0.002, -0.012, 0.006),
+    (0.015, 0.012, -0.020, 0.014),
+    (0.035, 0.020, -0.026, 0.020),
+    (0.055, 0.030, -0.030, 0.026),
+    (0.075, 0.040, -0.034, 0.033),
+    (0.100, 0.045, -0.040, 0.040),
+    (0.130, 0.047, -0.046, 0.044),
+    (0.170, 0.053, -0.056, 0.052),
+    (0.250, 0.074, -0.080, 0.074),
     (0.400, 0.090, -0.090, 0.090),
     (0.550, 0.081, -0.076, 0.079),
     (0.700, 0.056, -0.050, 0.053),
@@ -324,13 +330,19 @@ SEALION = {
     (0.920, 0.010, -0.010, 0.022),
     (0.950, 0.004, -0.004, 0.008),
   ],
-  'box_x': 0.34, 'box_up': 0.14, 'box_down': 0.2, 'resolution': 190, 'blend': 0.012,
+  # The ear pinnae: small rolled flaps, about 4 cm, lying back along the head behind the eyes (otariids, "eared seals").
+  'shell': lambda x, y, z, L: sealion_ears(x, y, z, L),
+  'shell_blend': 0.004,
+  'whiskers': True,
+  'box_x': 0.34, 'box_up': 0.14, 'box_down': 0.2, 'resolution': 280, 'blend': 0.012,
   'flippers': [
     {'outline': [(0.0, 0.020), (0.08, 0.016), (0.18, -0.008), (0.26, -0.048), (0.245, -0.072), (0.15, -0.080),
                  (0.06, -0.075), (0.0, -0.058)],
      'root': (0.075, -0.045, 0.21), 'along': (1, -0.35, -0.25), 'ahead': (0, 0.1, 1), 'thick': 0.008, 'edge': 0.02,
      'axis': (0, 0.2, 1), 'amp': 0.9, 'reach': 0.05},
-    {'outline': [(0.0, 0.030), (0.10, 0.040), (0.20, 0.052), (0.205, -0.048), (0.10, -0.030), (0.0, -0.030)],
+    # Hind flippers: five long toes fanning out, their webbed trailing edge scalloped between the toe tips.
+    {'outline': [(0.0, 0.030), (0.10, 0.040), (0.20, 0.052), (0.212, 0.032), (0.198, 0.014), (0.213, -0.004),
+                 (0.198, -0.022), (0.212, -0.038), (0.205, -0.048), (0.10, -0.030), (0.0, -0.030)],
      'root': (0.030, -0.012, 0.86), 'along': (0.18, 0, -1), 'ahead': (0, 1, 0), 'thick': 0.005, 'edge': 0.012,
      'axis': (1, 0, 0), 'amp': 0.18, 'offset': 0.8, 'reach': 0.04},
   ],
@@ -448,6 +460,88 @@ SURGEONFISH = reef(0.33, [
     'root': (0.065, 0.01, 0.24), 'along': (0.3, -0.1, -1), 'ahead': (0, 1, 0.2), 'thick': 0.006, 'edge': 0.02})
 
 
+# Bigeye trevally, Caranx sexfasciatus, 0.65 m TL (58 cm FL; common 60 cm FL, FAO WCP). Measured on Smith-Vaniz 1999's
+# FAO drawing (animals.md Part B.3), as fractions of TL (TL = 1.12 FL): deepest 0.24 TL at 0.28 to 0.34; head 0.22;
+# a low spiny first dorsal at 0.28; the sickle second dorsal from 0.42, its lobe 0.14 TL; the anal from 0.46; the
+# peduncle 0.028 deep at 0.79, with the scutes; a deeply forked tail 0.20 tip to tip, the fork 0.10 deep; a long
+# falcate pectoral, 0.27 TL, from 0.23. Width 0.144 TL (Caranx hippos, Khalid et al. 2020).
+TREVALLY = reef(0.65, [
+  (0.000, 0.000, -0.012, 0.006),
+  (0.040, 0.040, -0.030, 0.030),
+  (0.080, 0.075, -0.048, 0.048),
+  (0.140, 0.110, -0.068, 0.062),
+  (0.220, 0.135, -0.090, 0.070),
+  (0.300, 0.142, -0.096, 0.072),
+  (0.400, 0.132, -0.090, 0.068),
+  (0.500, 0.110, -0.075, 0.058),
+  (0.600, 0.080, -0.052, 0.045),
+  (0.700, 0.050, -0.030, 0.032),
+  (0.785, 0.025, -0.004, 0.022),
+  (0.840, 0.028, -0.005, 0.012),
+], [
+  ([(0.277, 0.130), (0.29, 0.172), (0.33, 0.180), (0.39, 0.150), (0.40, 0.128)], 0.005, 0.012),
+  ([(0.42, 0.122), (0.44, 0.200), (0.47, 0.245), (0.50, 0.238), (0.52, 0.170), (0.60, 0.110), (0.70, 0.070),
+    (0.75, 0.045), (0.74, 0.030), (0.60, 0.072), (0.45, 0.110)], 0.005, 0.012),
+  ([(0.46, -0.078), (0.48, -0.150), (0.51, -0.185), (0.54, -0.178), (0.56, -0.120), (0.64, -0.065), (0.72, -0.025),
+    (0.745, -0.010), (0.73, 0.000), (0.60, -0.048), (0.48, -0.072)], 0.005, 0.012),
+  ([(0.83, 0.022), (0.88, 0.060), (0.95, 0.100), (1.00, 0.115), (0.97, 0.070), (0.905, 0.012), (0.97, -0.050),
+    (0.995, -0.085), (0.94, -0.070), (0.87, -0.030), (0.83, 0.000)], 0.005, 0.012),
+], {'outline': [(0.0, 0.022), (0.08, 0.012), (0.18, -0.004), (0.27, -0.020), (0.20, -0.026), (0.10, -0.036),
+                (0.03, -0.040), (0.0, -0.026)],
+    'root': (0.066, -0.020, 0.232), 'along': (0.22, -0.05, -1), 'ahead': (0, 1, 0.1), 'thick': 0.004, 'edge': 0.012},
+  {'section': 2.3, 'box_up': 0.3, 'box_down': 0.25, 'resolution': 200})
+
+
+# Panamic sergeant major, Abudefduf troschelii, 0.16 m TL (max 20 to 23 cm, FishBase / SFTEP; common 10 cm). From
+# FishBase's morphometrics on the FAO drawing: body depth 0.46 TL, head 0.22, eye 0.31 of the head; SL 0.79 TL and
+# FL 0.87, so the fork is 0.13 TL deep; dorsal from 0.24 TL, one continuous fin (XIII spines and 12 to 13 rays) over
+# most of the back; anal from 0.50; long paddle-shaped pectorals from 0.23 (plants.md, part 2).
+SERGEANT = reef(0.16, [
+  (0.000, 0.010, -0.012, 0.006),
+  (0.050, 0.075, -0.050, 0.030),
+  (0.120, 0.165, -0.110, 0.050),
+  (0.220, 0.250, -0.170, 0.062),
+  (0.330, 0.275, -0.190, 0.066),
+  (0.450, 0.265, -0.185, 0.063),
+  (0.560, 0.225, -0.155, 0.055),
+  (0.660, 0.160, -0.100, 0.042),
+  (0.740, 0.095, -0.045, 0.028),
+  (0.790, 0.070, -0.022, 0.018),
+], [
+  ([(0.24, 0.245), (0.27, 0.320), (0.40, 0.360), (0.55, 0.350), (0.66, 0.330), (0.76, 0.270), (0.79, 0.170),
+    (0.72, 0.150), (0.45, 0.265)], 0.008, 0.02),
+  ([(0.50, -0.180), (0.54, -0.250), (0.64, -0.270), (0.74, -0.220), (0.78, -0.110), (0.70, -0.085), (0.58, -0.150)],
+   0.008, 0.02),
+  ([(0.77, 0.070), (0.85, 0.140), (0.98, 0.215), (1.00, 0.185), (0.87, 0.024), (1.00, -0.115), (0.98, -0.150),
+    (0.85, -0.075), (0.77, -0.010)], 0.006, 0.02),
+], {'outline': [(0.0, 0.02), (0.10, 0.018), (0.20, -0.01), (0.23, -0.05), (0.18, -0.08), (0.07, -0.075), (0.0, -0.045)],
+    'root': (0.055, -0.01, 0.235), 'along': (0.3, -0.1, -1), 'ahead': (0, 1, 0.2), 'thick': 0.006, 'edge': 0.02})
+
+# Pacific creolefish, Paranthias colonus, 0.30 m TL (commonly 30 to 32 cm, max 36: SFTEP, FishBase). FishBase's
+# morphometrics on a 25 cm fish: depth 0.28 TL, head 0.22, eye 0.042; SL 0.75 TL and FL 0.84, the fork 0.16 TL deep
+# and its middle rays under half the lobes; dorsal from 0.25 (IX spines and 19 to 20 rays, continuous, the soft part
+# rounded), anal from 0.49 (straight margin), pectoral from 0.225 about as long as the head. Fusiform, back and belly
+# about equally curved, width half the depth; the mouth small and turned up (Heemstra 1991, FAO 1993).
+CREOLEFISH = reef(0.30, [
+  (0.000, 0.012, -0.006, 0.006),
+  (0.040, 0.048, -0.034, 0.026),
+  (0.100, 0.092, -0.074, 0.046),
+  (0.200, 0.132, -0.118, 0.062),
+  (0.300, 0.142, -0.134, 0.068),
+  (0.420, 0.132, -0.124, 0.064),
+  (0.540, 0.104, -0.096, 0.052),
+  (0.640, 0.068, -0.060, 0.038),
+  (0.720, 0.042, -0.034, 0.024),
+  (0.760, 0.036, -0.028, 0.016),
+], [
+  ([(0.25, 0.138), (0.27, 0.200), (0.33, 0.210), (0.44, 0.190), (0.52, 0.200), (0.62, 0.180), (0.70, 0.120),
+    (0.72, 0.050), (0.64, 0.066), (0.44, 0.130)], 0.006, 0.02),
+  ([(0.49, -0.110), (0.52, -0.175), (0.60, -0.185), (0.70, -0.130), (0.72, -0.040), (0.64, -0.060)], 0.006, 0.02),
+  ([(0.74, 0.036), (0.82, 0.080), (0.96, 0.150), (1.00, 0.165), (0.93, 0.090), (0.837, 0.004), (0.93, -0.085),
+    (1.00, -0.160), (0.96, -0.145), (0.82, -0.075), (0.74, -0.028)], 0.005, 0.02),
+], {'outline': [(0.0, 0.025), (0.10, 0.022), (0.18, -0.005), (0.21, -0.045), (0.16, -0.075), (0.06, -0.07), (0.0, -0.045)],
+    'root': (0.058, -0.02, 0.225), 'along': (0.3, -0.1, -1), 'ahead': (0, 1, 0.2), 'thick': 0.005, 'edge': 0.02})
+
 # Pacific seahorse, Hippocampus ingens, 0.18 m tall uncurled (adults 0.15 to 0.23 m; Lourie 2004, Jordan & Evermann).
 # Head at right angles to the body, the snout HL/2.3, a five-pointed coronet, trunk 11 rings and tail 39, the tail
 # longer than head and body together and curled round a mangrove root. H here is the height as it holds on: 0.11 m.
@@ -461,6 +555,65 @@ SEAHORSE = {
   'crown': (0.03, 0.47),
   'dorsal': [(-0.10, 0.04), (-0.155, 0.02), (-0.16, -0.07), (-0.11, -0.10)],
 }
+
+
+def sealion_ears(x, y, z, L):
+  """Both ear pinnae: capsules 0.026 L long and 0.0045 L thick, from just behind the crown's side, pointing back and a
+  little down."""
+  out = np.full(x.shape, 1e3)
+  for side in (1, -1):
+    a = np.array((side * 0.036 * L, 0.026 * L, L * (0.5 - 0.118)))
+    b = a + np.array((side * 0.004 * L, -0.006 * L, -0.026 * L))
+    ab = b - a
+    t = np.clip(((x - a[0]) * ab[0] + (y - a[1]) * ab[1] + (z - a[2]) * ab[2]) / ab.dot(ab), 0, 1)
+    d = np.sqrt((x - a[0] - t * ab[0]) ** 2 + (y - a[1] - t * ab[1]) ** 2 + (z - a[2] - t * ab[2]) ** 2)
+    out = np.minimum(out, d - 0.0045 * L * (1 - 0.5 * t))
+  return out
+
+
+def whiskers(L, seed=4):
+  """The sea lion's vibrissae as thin tapered cones (part 5): rows on each muzzle pad, the longest at the back and
+  bottom of the pad, curving back and a little down (refs sealion_underwater_keats). The longest California sea lion
+  whiskers measure 90.7 +- 11.3 mm and 0.84 mm across (Ginter et al. 2012, PLoS One 7: e34481, table 2): here the
+  longest reach 0.055 L (8 cm on this 1.5 m female); they are drawn 2 mm thick so a headset can still show them."""
+  rng = np.random.default_rng(seed)
+  verts, faces = [], []
+  sides = 4
+  for side in (1, -1):
+    for row in range(4):
+      for k in range(5):
+        s = 0.018 + 0.008 * k + 0.003 * row
+        yy = (-0.004 - 0.005 * row) * L
+        # On the pad's surface: the muzzle's half width at s, a little inside.
+        hw = (0.014 + (0.020 - 0.014) * (s - 0.015) / 0.02) * L * 0.92
+        root = np.array((side * hw, yy, L * (0.5 - s)))
+        length = L * (0.016 + 0.005 * k + 0.004 * row) * (0.85 + 0.3 * rng.random())
+        d = np.array((side * 0.75, -0.25 - 0.08 * row, -0.6)) + 0.12 * (rng.random(3) - 0.5)
+        d /= np.linalg.norm(d)
+        bendv = np.array((0, -0.25, -0.35))
+        r0 = 0.0006 * L * (0.8 + 0.4 * rng.random())
+        segs = 4
+        base = len(verts)
+        for i in range(segs + 1):
+          t = i / segs
+          c = root + length * (d * t + bendv * t * t * 0.5)
+          tan = d + bendv * t
+          tan /= np.linalg.norm(tan)
+          u = np.cross(tan, (0, 1, 0)); u /= np.linalg.norm(u)
+          w = np.cross(tan, u)
+          r = r0 * (1 - 0.85 * t)
+          for j in range(sides):
+            a = 2 * np.pi * j / sides
+            verts.append(c + r * (np.cos(a) * u + np.sin(a) * w))
+        for i in range(segs):
+          for j in range(sides):
+            a0 = base + i * sides + j
+            a1 = base + i * sides + (j + 1) % sides
+            b0, b1 = a0 + sides, a1 + sides
+            faces += [(a0, a1, b1), (a0, b1, b0)]
+  v = np.array(verts)
+  f = np.array(faces)
+  return v, f
 
 
 SPECIES = {
@@ -477,15 +630,18 @@ SPECIES = {
   'angelfish': lambda: fish(ANGELFISH),
   'surgeonfish': lambda: fish(SURGEONFISH),
   'seahorse': lambda: seahorse(SEAHORSE),
+  'trevally': lambda: fish(TREVALLY),
+  'sergeant': lambda: fish(SERGEANT),
+  'creolefish': lambda: fish(CREOLEFISH),
 }
 
 
 # Triangles for each, by how big it is on screen and how many are drawn at once (the Quest draws about 300 to 500
 # thousand a frame at its frame rate): a school of hammerheads or of reef fish costs its count times this.
 TRIANGLES = {
-  'whaleshark': 9000, 'hammerhead': 3200, 'galapagos': 3500, 'whitetip': 3500, 'eagleray': 3000, 'cownose': 1600,
-  'turtle': 3500, 'sealion': 4000, 'penguin': 2000, 'barberfish': 900, 'angelfish': 1000, 'surgeonfish': 900,
-  'seahorse': 1500,
+  'whaleshark': 9000, 'hammerhead': 2600, 'galapagos': 3500, 'whitetip': 3500, 'eagleray': 3000, 'cownose': 1600,
+  'turtle': 3500, 'sealion': 6500, 'penguin': 2000, 'barberfish': 900, 'angelfish': 1000, 'surgeonfish': 900,
+  'seahorse': 1500, 'trevally': 700, 'creolefish': 350, 'sergeant': 600,
 }
 
 
@@ -497,7 +653,14 @@ def build(names):
     print(f'  grid {g.shape}, step {g.step * 1000:.1f} mm')
     tris = meta.pop('triangles', TRIANGLES.get(name, 9000))
     v, faces, n = mesh(g, f, tris)
-    pack.add(name, v, faces, n, extra=parts(v), meta=meta)
+    extra = parts(v)
+    if meta.pop('whiskers', False):
+      wv, wf = whiskers(meta['length'])
+      wn = normals(wv, wf)
+      faces = np.r_[faces, wf + len(v)]
+      v, n = np.r_[v, wv], np.r_[n, wn]
+      extra = np.r_[extra, np.full(len(wv), 5)]
+    pack.add(name, v, faces, n, extra=extra, meta=meta)
   OUT.parent.mkdir(parents=True, exist_ok=True)
   pack.save(OUT)
 

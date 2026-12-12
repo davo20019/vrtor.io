@@ -74,7 +74,7 @@ const up = (h) => new Vector3(0, h, 0);
 function spot(name) {
   const t = places.tuneles;
   const d = places.darwin;
-  if (['start', 'arch', 'cave', 'turtle', 'sealion', 'rays', 'penguins', 'above'].includes(name)) {
+  if (['start', 'arch', 'cave', 'turtle', 'sealion', 'rays', 'penguins', 'mangroves', 'above'].includes(name)) {
     if (!t) return null;
     const start = t.start;
     const nearest = [...t.places.arches].sort((a, b) => Math.hypot(a.mid[0] - start.x, a.mid[1] - start.z) - Math.hypot(b.mid[0] - start.x, b.mid[1] - start.z))[0];
@@ -110,6 +110,14 @@ function spot(name) {
         if (name === 'sealion') return { eye: start.clone(), look: start.add(arch.subtract(start).normalize().scale(3)).add(up(-0.6)) };
         const who = t.animals.all.find((x) => x.node?.name === (name === 'rays' ? 'eagleray-0' : 'penguin-0'));
         return { eye: start.clone(), look: who.node.position.clone(), follow: who.node, near: name === 'rays' ? 3.5 : 2.2 };
+      }
+      case 'mangroves': {
+        // Face down at the edge of the nearest islet, the seahorse on a root a little below and in front.
+        const s = t.life.seahorse?.node.position;
+        const p = t.plants.perch;
+        if (!s || !p) return { eye: start.clone(), look: arch };
+        const eye = new Vector3(s.x + p.dir.x * 1.2, SNORKEL_EYE, s.z + p.dir.z * 1.2);
+        return { eye, look: s.add(up(-0.02)) };
       }
       case 'above':
         return { eye: new Vector3(start.x, 0.3, start.z), look: arch.add(up(1)) };

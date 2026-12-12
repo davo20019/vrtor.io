@@ -15,7 +15,14 @@ uniform mat4 world;
 uniform mat4 viewProjection;
 varying vec3 vP;
 varying vec3 vN;
+#ifdef COVER
+attribute float cover;
+varying float vCover;
+#endif
 void main() {
+#ifdef COVER
+  vCover = cover / 100.0;
+#endif
   vec4 w = world * vec4(position, 1.0);
   vP = w.xyz;
   vN = normalize(mat3(world) * normal);
@@ -26,6 +33,17 @@ const FRAGMENT = `
 varying vec3 vP;
 varying vec3 vN;
 uniform float shade;
+#ifdef COVER
+varying float vCover;
+#endif
+/** How much sand lies here (0 to 1), from the builder; without it, a guess from the slope. */
+float coverAt(float up) {
+#ifdef COVER
+  return smoothstep(0.25, 0.7, vCover);
+#else
+  return smoothstep(0.95, 0.99, up) * 0.4;
+#endif
+}
 ${COMMON}
 vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
 
@@ -81,8 +99,10 @@ vec3 rock(vec3 p, vec3 n) {
   c = mix(c, srgb(vec3(0.55, 0.55, 0.50)), smoothstep(0.7, 0.8, fbm3(p * 2.3 + 1.0)) * 0.5);
   c *= 0.75 + 0.5 * f * detail + 0.25 * (1.0 - detail);
   vec3 sand = srgb(vec3(0.60, 0.60, 0.54)) * (0.85 + 0.25 * noise(p.xz * 3.0));
-  float hollow = smoothstep(0.93, 0.985, up) * smoothstep(0.62, 0.72, noise(p.xz * 0.11 + 3.0));
-  return mix(c, sand, hollow);
+  // Shell grit and rubble at the sand's edge, against the rock.
+  float s = coverAt(up);
+  sand = mix(sand, srgb(vec3(0.42, 0.42, 0.38)) * (0.7 + 0.6 * noise(p.xz * 14.0)), smoothstep(0.7, 0.2, s) * 0.6);
+  return mix(c, sand, s);
 #else
   if (y > 0.35) {
     // Dry: grey basalt, rust-brown in places on top, crusted pale grey-green with salt and lichen, pitted with holes.
@@ -148,12 +168,13 @@ void main() {
 }`;
 
 let done = false;
-export function rockMaterial(look, { darwin = false, shade = 0 } = {}) {
+export function rockMaterial(look, { darwin = false, shade = 0, cover = false } = {}) {
   if (!done) {
     shader('galRock', VERTEX, FRAGMENT);
     done = true;
   }
-  const m = look.make('galRock', { attributes: ['position', 'normal'], uniforms: ['shade'], defines: darwin ? ['#define DARWIN'] : [] });
+  const defines = [darwin && '#define DARWIN', cover && '#define COVER'].filter(Boolean);
+  const m = look.make('galRock', { attributes: cover ? ['position', 'normal', 'cover'] : ['position', 'normal'], uniforms: ['shade'], defines });
   m.setFloat('shade', shade);
   return m;
 }

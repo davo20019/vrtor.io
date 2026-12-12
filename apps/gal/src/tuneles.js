@@ -74,9 +74,9 @@ export async function buildTuneles(scene, animalPack, { onProgress } = {}) {
     return b > 5 ? null : b;
   };
 
-  const plants = buildPlants(scene, look, places, root);
+  const plants = buildPlants(scene, look, { ...places, bedAt }, root);
   const animals = createAnimals(scene, animalPack, look);
-  const life = tunelesLife(scene, animals, { ...places, bedAt }, root);
+  const life = tunelesLife(scene, animals, { ...places, bedAt, perch: plants.perch }, root);
   look.apply();
 
   const start = places.start;

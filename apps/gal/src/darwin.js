@@ -41,11 +41,15 @@ export async function buildDarwin(scene, animalPack, { onProgress } = {}) {
     fetch(`${BASE}models/darwin-places.json`).then((r) => r.json()),
   ]);
   const rock = rockMaterial(look, { darwin: true });
+  const floor = rockMaterial(look, { darwin: true, cover: true });
   const ground = [];
   for (const name of site.names) {
     const m = new Mesh(name, scene);
-    site.get(name).data.applyToMesh(m);
-    m.material = rock;
+    const piece = site.get(name);
+    piece.data.applyToMesh(m);
+    // The floor knows where its sand is (site_darwin.py), per vertex.
+    if (piece.entry.cover) m.setVerticesData('cover', piece.part, false, 1);
+    m.material = piece.entry.cover ? floor : rock;
     m.parent = root;
     m.isPickable = false;
     ground.push(m);

@@ -269,11 +269,32 @@ export function tunelesLife(scene, animals, places, root) {
   fishSchool(animals, add, root, 'surgeonfish', 26, loop(waterRing(bedAt, start.x + 1, start.z - 2, 5, -1.2, 9, 0.4, 1, 2)), 0.32, 1.2);
   fishCloud(animals, add, root, 'barberfish', 9, new Vector3(cave.x + out.x * (cave.mouth + 1.5), cave.floor + 1.0, cave.z + out.z * (cave.mouth + 1.5)), 1.4);
   fishCloud(animals, add, root, 'angelfish', 3, new Vector3(start.x - 3, -1.3, start.z + 3), 2.2);
+  // Panamic sergeant majors: loose groups along the lava walls in the shallows (tuneles.md: 43 records in the reef-fish
+  // counts, the commonest after parrotfish and wrasse).
+  // They crowd round a rock in a tight group, closer than half a body length (iNat 10338919, Isabela).
+  for (const [k, n] of [[0, 30], [1, 18]]) {
+    const ring = waterRing(bedAt, start.x + [-4, 5][k], start.z + [4, 3][k], 2.0, -0.9, 6, 0.5, 1, k);
+    const c = ring.reduce((a, b) => a.add(b), new Vector3()).scale(1 / ring.length);
+    fishCloud(animals, add, root, 'sergeant', n, c, 0.9);
+  }
+
+  // A Pacific seahorse holding on to a red mangrove root with its tail, under the surface at the mangrove islet
+  // (tuneles.md: "on mangrove roots", about 15 cm, one to a few a tour). It faces along the islet's edge, the root
+  // running through the curl of its tail.
+  let seahorse = null;
+  if (places.perch) {
+    const { at, dir } = places.perch;
+    const a = animals.one('seahorse', { name: 'seahorse', parent: root });
+    a.node.position.set(at.x, at.y + 0.045, at.z);
+    a.node.rotation.y = Math.atan2(-dir.z, dir.x);
+    seahorse = a;
+  }
 
   return {
     resting,
     grazers,
     sealion,
+    seahorse,
     update(dt, eye) {
       for (const f of actors) f(dt, eye);
     },
@@ -370,6 +391,57 @@ export function darwinLife(scene, animals, places, root) {
     whale.bend = turn * 3;
     whale.node.rotation.z = -turn * 0.3;
   });
+
+  // Bigeye trevally: a slow mill out in the blue over the edge of the ledge, a ring 7 m across and 3 m deep, all going
+  // round the same way about a body length apart (schools "sometimes over 1,500"; spacing about 1 BL; darwin.md and
+  // animals.md B.3).
+  {
+    const nt = 90;
+    const mill = animals.school('trevally', nt, { parent: root, sizes: 0.12 });
+    const c = eye.add(sea.scale(9)).add(up(7));
+    const f = Array.from({ length: nt }, () => ({ r: 2.2 + rand() * 2.6, a: rand() * TAU, y: (rand() - 0.5) * 3.2, w: 0.09 + rand() * 0.03, ph: rand() * TAU }));
+    const q = new Vector3();
+    let tt = 0;
+    add((dt) => {
+      tt += dt;
+      for (let i = 0; i < nt; i++) {
+        const o = f[i];
+        o.a += dt * o.w;
+        const r = o.r + 0.4 * Math.sin(tt * 0.2 + o.ph);
+        q.set(c.x + Math.sin(o.a) * r, c.y + o.y + 0.5 * Math.sin(o.a * 2 + o.ph), c.z + Math.cos(o.a) * r);
+        const h = Math.atan2(Math.cos(o.a), -Math.sin(o.a));
+        mill.set(i, q, h, 0.08 * Math.sin(tt * 0.7 + o.ph), -0.25);
+      }
+      mill.commit();
+    });
+  }
+
+  // The "wall of fish": Pacific creolefish hanging in the current over the ledge and up off the reef, picking plankton,
+  // all facing into the water that comes from the south-east (darwin.md: schools "large enough to block out the sun",
+  // 18 % of the fish biomass; the predominant current from the south-east).
+  {
+    const nc = 200;
+    const wall = animals.school('creolefish', nc, { parent: root, sizes: 0.15 });
+    const into = Math.atan2(0.707, -0.707);
+    const f = Array.from({ length: nc }, () => {
+      const o = eye.add(along.scale((rand() - 0.5) * 28)).add(sea.scale(2 + rand() * 9)).add(up(1.5 + rand() ** 0.8 * 10));
+      ground(o, 1.2);
+      return { o, ph: rand() * TAU, h: into + (rand() - 0.5) * 0.5 };
+    });
+    const q = new Vector3();
+    let tt = 0;
+    add((dt) => {
+      tt += dt;
+      for (let i = 0; i < nc; i++) {
+        const o = f[i];
+        // Holding station: small darts forward to pick, then drifting back.
+        const dart = 0.25 * Math.max(0, Math.sin(tt * 0.4 + o.ph)) ** 6;
+        q.set(o.o.x + Math.sin(o.h) * dart + 0.15 * Math.sin(tt * 0.3 + o.ph), o.o.y + 0.12 * Math.sin(tt * 0.5 + o.ph * 2), o.o.z + Math.cos(o.h) * dart);
+        wall.set(i, q, o.h + 0.15 * Math.sin(tt * 0.2 + o.ph), 0.05 * Math.sin(tt * 0.6 + o.ph), 0);
+      }
+      wall.commit();
+    });
+  }
 
   // The cleaning station over your head: barberfish and king angelfish; surgeonfish grazing the boulders; turtles and
   // eagle rays along the slope.
