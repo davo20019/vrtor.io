@@ -3,6 +3,7 @@
 // resting in the cave, turtles grazing the turf, eagle rays through the channels, golden rays over the sand, a sea lion
 // that comes to look, penguins and the fish of the turf.
 import { Mesh, TransformNode, Vector3, VertexData } from '@babylonjs/core';
+import { buildShore, joinShore } from './shore.js';
 import { nestingPair } from './boobies.js';
 import { coastlineMap } from './coastline.js';
 import { createLook } from './water.js';
@@ -42,22 +43,26 @@ export async function buildTuneles(scene, animalPack, { onProgress } = {}) {
   const root = new TransformNode('tuneles', scene);
   const look = createLook(scene, TUNELES_WATER);
   look.whileEnabled(() => root.isEnabled());
-  const [site, places] = await Promise.all([
+  const [site, places, coast] = await Promise.all([
     loadPack(`${BASE}models/tuneles.bin`, onProgress),
     fetch(`${BASE}models/tuneles-places.json`).then((r) => r.json()),
+    loadPack(`${BASE}models/coast.bin`),
   ]);
 
   const rock = rockMaterial(look);
   const ground = [];
   for (const name of site.names.filter((n) => n.startsWith('site-'))) {
     const m = new Mesh(name, scene);
-    site.get(name).data.applyToMesh(m);
+    const { data } = site.get(name);
+    joinShore(data);
+    data.applyToMesh(m);
     m.material = rock;
     m.parent = root;
     m.isPickable = false;
     ground.push(m);
   }
-  const surface = buildSurface(scene, look);
+  const shore = buildShore(scene, look, coast, root);
+  const surface = buildSurface(scene, look, { radius: 1750 });
   surface.dome.parent = root;
   surface.sea.parent = root;
 
@@ -78,10 +83,10 @@ export async function buildTuneles(scene, animalPack, { onProgress } = {}) {
   };
 
   const birds = nestingPair(scene, look, ground, root);
-  const plants = buildPlants(scene, look, { ...places, bedAt }, root);
+  const plants = buildPlants(scene, look, { ...places, bedAt, ground }, root);
   const animals = createAnimals(scene, animalPack, look);
   const life = tunelesLife(scene, animals, { ...places, bedAt, perch: plants.perch }, root);
-  look.state.coast = coastlineMap(scene, ground, life);
+  look.state.coast = coastlineMap(scene, ground, life, [...places.cacti, ...plants.scrub]);
   look.apply();
 
   const start = places.start;
@@ -99,6 +104,7 @@ export async function buildTuneles(scene, animalPack, { onProgress } = {}) {
     start: new Vector3(start.x, SNORKEL_EYE, start.z),
     show(on) { root.setEnabled(on); },
     update(dt, eye) {
+      shore.update(eye);
       animals.tick(dt);
       life.update(dt, eye);
     },

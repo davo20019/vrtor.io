@@ -2,7 +2,7 @@
 // soft shadows under resting wildlife. Bake once so both eyes can share it.
 import { RawTexture, Texture } from '@babylonjs/core';
 
-export function coastlineMap(scene, ground, life = null) {
+export function coastlineMap(scene, ground, life = null, plants = []) {
   const size = life ? 1024 : 256, scale = size / 128;
   const heightScale = life ? 64 : 8;
   const pixels = new Uint8Array(size * size * 4);
@@ -52,6 +52,24 @@ export function coastlineMap(scene, ground, life = null) {
         const d = (along / (shark ? 0.54 : 0.42)) ** 2 + (side / (shark ? 0.16 : 0.34)) ** 2;
         const o = (j * size + k) * 4 + 3;
         pixels[o] = Math.max(pixels[o], 225 * Math.exp(-d));
+      }
+    }
+  }
+  // On dry lava the same channel can store low vegetation shadows.
+  for (const plant of plants) {
+    const x = col(plant.x), y = row(plant.z);
+    const length = plant.radius ?? (plant.kind === 'candelabra' ? 2.2 + plant.size * 2.8 : 1.1);
+    const width = plant.radius ?? (plant.kind === 'candelabra' ? .17 : .48);
+    const radius = width * scale;
+    for (let step = 0; step <= length * scale; step++) {
+      const cx = x - .86 * step, cy = y - .42 * step;
+      for (let j = Math.floor(cy - radius); j <= cy + radius; j++) {
+        for (let k = Math.floor(cx - radius); k <= cx + radius; k++) {
+          const o = (j * size + k) * 4;
+          if (pixels[o] < 30) continue;
+          const d = ((k - cx) ** 2 + (j - cy) ** 2) / (radius * radius);
+          pixels[o + 3] = Math.max(pixels[o + 3], 170 * Math.exp(-2.2 * d));
+        }
       }
     }
   }

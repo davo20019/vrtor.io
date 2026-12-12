@@ -244,7 +244,7 @@ function mangroveIslet(out, m, bedAt, rand, detail = 1, ground = out) {
   // where the prop roots go in, then down to the bottom.
   const height = (rho, a) => {
     const n = 0.12 * Math.sin(a * 5 + m.x) + 0.08 * Math.sin(a * 11 + m.z);
-    const r = rho + n * 0.3;
+    const r = rho + Math.min(1, rho) * (n + .15 * Math.sin(3 * a + m.z));
     if (r < 0.6) return M.top + n;
     if (r < 1.0) return M.top + ((-M.bank * 0.6 - M.top) * (r - 0.6)) / 0.4 + n;
     if (r < 1.5) return -M.bank * 0.6 + ((-M.bank + M.bank * 0.6) * (r - 1.0)) / 0.5 + n * 0.5;
@@ -257,11 +257,11 @@ function mangroveIslet(out, m, bedAt, rand, detail = 1, ground = out) {
   {
     const rings = 16, seg = 32, base = ground.p.length / 3;
     for (let i = 0; i <= rings; i++) {
-      const rho = 2.1 * (i / rings) ** 1.2;
+      const rho = 2.5 * (i / rings) ** 1.2;
       for (let j = 0; j <= seg; j++) {
         const a = (j / seg) * Math.PI * 2;
         const x = c.x + Math.cos(a) * rho * rx, z = c.z + Math.sin(a) * rho * rz;
-        ground.p.push(x, islet(x, z), z);
+        ground.p.push(x, i === rings ? -5 : islet(x, z), z);
         ground.n.push(0, 1, 0);
         ground.uv.push(x, z);
         ground.k.push(KIND.rock);
@@ -360,6 +360,26 @@ export function buildPlants(scene, look, places, root) {
     const far = Math.hypot(m.x - start.x, m.z - start.z) > 70 ? 0.5 : 1;
     perch = mangroveIslet(out, m, bedAt, rand, far, rock) ?? perch;
   }
+  // Small, uneven groups of dry scrub rooted in cracks on the lava.
+  // Sample the actual surface to keep them off bridge edges and open water.
+  const scrub = [];
+  const seed = mulberry(92);
+  for (const mesh of places.ground) {
+    const p = mesh.getVerticesData('position'), n = mesh.getVerticesData('normal');
+    for (let j = 0; j < p.length; j += 3) {
+      if (p[j + 1] < 0.82 || n[j + 1] < 0.92 || seed() > 0.008) continue;
+      const base = new Vector3(p[j], p[j + 1], p[j + 2]);
+      const radius = 0.23 + seed() * 0.54;
+      scrub.push({ x: base.x, z: base.z, radius });
+      for (let k = 0; k < 5; k++) {
+        const angle = seed() * Math.PI * 2;
+        const offset = radius * seed() * 0.67;
+        const r = radius * (0.32 + seed() * 0.36);
+        const at = base.add(new Vector3(Math.sin(angle) * offset, r * 0.21, Math.cos(angle) * offset));
+        blob(out, at, r, r * 0.92, r * 0.89, AXES, KIND.scrub, 0.37, seed, { seg: 7, rings: 4 });
+      }
+    }
+  }
   const islets = new Mesh('mangrove-islets', scene);
   const rd = new VertexData();
   rd.positions = rock.p;
@@ -380,7 +400,7 @@ export function buildPlants(scene, look, places, root) {
   mesh.material = plantMaterial(look, P.shader);
   mesh.parent = root;
   mesh.isPickable = false;
-  return { mesh, islets, perch, triangles: (out.i.length + rock.i.length) / 3 };
+  return { mesh, islets, perch, scrub, triangles: (out.i.length + rock.i.length) / 3 };
 }
 
 function mulberry(a) {

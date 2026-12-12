@@ -87,7 +87,11 @@ vec3 through_(vec3 c, vec3 p) {
   }
   if (wet <= 0.0) {
     // Air: a little haze far off.
+#ifdef LAGOON
+    return mix(c, skyColor * .68, 1. - exp(-max(0., r - 65.) * .00052));
+#else
     return mix(c, skyColor * 0.9, 1.0 - exp(-r * 0.0012));
+#endif
   }
 
   vec3 seen = water(eye.y < surface ? w : vec3(w.x, -abs(w.y), w.z), max(surface - (eye.y < surface ? eye.y : p.y), 0.0));

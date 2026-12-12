@@ -19,6 +19,17 @@ vec3 skyAt(vec3 w) {
   float cover = smoothstep(0.72, 1.0, cl) * smoothstep(0.02, 0.14, h);
   vec3 cloud = mix(vec3(0.62, 0.66, 0.72), vec3(1.05, 1.04, 1.0), smoothstep(0.7, 1.1, cl + 0.3 * dot(w, sunDir)));
   c = mix(c, cloud * (0.8 + 0.4 * s), cover * 0.92);
+#ifdef LAGOON
+  // A distant, hazy volcanic skyline inland. Its profile is illustrative.
+  if (h < .12) {
+    vec2 dir = normalize(w.xz);
+    float inland = smoothstep(-.12, .89, dot(dir, vec2(-.38,.925)));
+    float ridge = inland * (.057 + .025 * noise(dir * 5.) + .006 * noise(dir * 31.));
+    float foothills = inland * (.012 + .015 * noise(dir * 12.) + .005 * noise(dir * 52.));
+    c = mix(c, vec3(.255,.351,.423) + h * 1.45, inland * (1. - smoothstep(ridge-.001, ridge+.003,h)));
+    c = mix(c, vec3(.143,.222,.23) + h * 2., inland * (1. - smoothstep(foothills-.001, foothills+.002,h)));
+  }
+#endif
   return c;
 }
 `;
@@ -61,8 +72,11 @@ void main() {
   if (eye.y >= surface) {
     if (w.y > 0.0) c = skyAt(w);
     else {
-      // Far below the horizon: the open sea, darker.
+#ifdef LAGOON
+      c = mix(vec3(.338,.442,.598), vec3(.143,.222,.23), smoothstep(-.12,.89,dot(w.xz,vec2(-.38,.925))));
+#else
       c = mix(skyAt(reflect(w, vec3(0.0, 1.0, 0.0))) * 0.25, waterLevel * 0.6, 0.5);
+#endif
     }
   } else {
     float d = surface - eye.y;
@@ -143,12 +157,27 @@ void main() {
     // Under the surface you're looking down into: the water's own colour, a little light from below.
     vec3 under = water(vec3(w.x, -abs(w.y), w.z), 0.5) * 0.9;
     float a = F;
-    // Far off the sea is all mirror.
+#ifdef LAGOON
+    // From above, let the reef show through the water. Only the shallow
+    // grazing angles near the horizon approach a full sky reflection.
+    float aerial = smoothstep(2., 30., eye.y);
+    a *= 1. - .55 * aerial;
+    float horizon = smoothstep(470., 910., r);
+    c = mix(c, vec3(.15,.245,.31), horizon);
+    a = mix(a, 1., horizon);
+#else
     a = mix(a, 1.0, smoothstep(60.0, 400.0, r) * 0.6);
+#endif
     // Alpha already weights the mirror by Fresnel. Weighting twice
     // hides the reflections at all but the shallowest angles.
     vec3 col = mix(under, c, 0.88);
+#ifdef LAGOON
+    float inland = smoothstep(-.12, .89, dot(w.xz, vec2(-.38,.925)));
+    vec3 limit = mix(skyColor * .65, vec3(.143,.222,.23), inland);
+    gl_FragColor = screen(mix(col, limit, smoothstep(550., 1460., r)), min(1., a + .055 * smoothstep(0., 6., r)));
+#else
     gl_FragColor = screen(mix(col, skyColor * 0.9, 1.0 - exp(-r * 0.0012)), clamp(a + 0.08 * smoothstep(0.0, 6.0, r), 0.0, 1.0));
+#endif
   } else {
     float up = dot(-w, -n);
     float out_ = 1.334 * sqrt(max(0.0, 1.0 - up * up));

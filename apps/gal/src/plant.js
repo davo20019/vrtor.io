@@ -4,7 +4,7 @@
 import { COMMON, REFRACTION, shader } from './water.js';
 
 /** What each vertex is (the `kind` attribute). */
-export const KIND = { stem: 0, pad: 1, bark: 2, root: 3, leaves: 4, rock: 5, fruit: 6 };
+export const KIND = { stem: 0, pad: 1, bark: 2, root: 3, leaves: 4, rock: 5, fruit: 6, scrub: 7 };
 
 const VERTEX = `
 attribute vec3 position;
@@ -121,6 +121,12 @@ void main() {
     base *= mix(0.38, 1.0, smoothstep(-0.6, 0.6, n.y));
     base += hex(LEAF_YOUNG) * 0.24 * max(0.0, -dot(n, sunDir)) * leaf;
     n = bumped(n, vP, leaf * 0.05, near_ * keep3(vP * 18.0));
+    base *= vec3(.55, .68, .54);
+  } else if (k > 6.5) {
+    float clump = noise3(vP * 3.6);
+    float leaf = mix(.5, noise3(vP * 28.), keep3(vP * 28.));
+    base = mix(vec3(.033,.029,.012), vec3(.169,.15,.067), clump);
+    base *= (.25 + leaf) * (.54 + .46 * n.y);
   } else if (k > 5.5) {
     base = hex(FRUIT) * (0.95 + 0.3 * (noise(vUV * 60.0) - 0.5) * keep2(vUV * 60.0));
   } else {

@@ -6,6 +6,7 @@
 // - under water: green algal turf over most rock, darker brown-green on boulders, red algae in patches, orange cup
 //   coral on cave ceilings; sand pale and rippled in the open, coarse and dark green-grey under ledges.
 // Darwin: basalt boulders under olive turf, pink coralline crusts and hydroid tufts.
+import { COASTAL_LIGHT } from './shore.js';
 import { COMMON, REFRACTION, shader } from './water.js';
 
 const VERTEX = `
@@ -48,6 +49,9 @@ float coverAt(float up) {
 #endif
 }
 ${COMMON}
+#ifdef LAGOON
+${COASTAL_LIGHT}
+#endif
 vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
 
 /** Cracks between cooling blocks: 1 on a crack. */
@@ -167,6 +171,15 @@ vec3 bumped(vec3 n, vec3 p, float h, float k) {
 void main() {
   vec3 n0 = normalize(vN);
   float far = length(vP - eye);
+#ifdef LAGOON
+  float aerial = smoothstep(2.2, 11.0, eye.y);
+  if (aerial >= 1.) {
+    vec3 overview = coastalLight(vP, n0, 0.);
+    if (vP.y > .5) overview *= 1. - columnAt(vP.xz).a;
+    gl_FragColor = screen(overview, 1.);
+    return;
+  }
+#endif
   // The lava's own relief, finer than the mesh: lumps, blisters and gas holes; faded out with distance before it
   // can shimmer.
   float sand = smoothstep(0.83, 0.96, n0.y) * (1.0 - smoothstep(-1.4, -0.7, vP.y));
@@ -197,7 +210,12 @@ void main() {
   // Overhangs and the insides of caves get little of the sky.
   float open = clamp(0.35 + 0.65 * n.y, 0.15, 1.0);
   c *= mix(1.0, open, step(vP.y, surface));
-  gl_FragColor = screen(through_(c, vP), 1.0);
+  c = through_(c, vP);
+#ifdef LAGOON
+  if (aerial > 0.) c = mix(c, coastalLight(vP, n0, 0.), aerial);
+  if (vP.y > .5) c *= 1. - column.a;
+#endif
+  gl_FragColor = screen(c, 1.0);
 }`;
 
 let done = false;

@@ -201,9 +201,9 @@ class Pack:
     self.index = {}
     self.offset = 0
 
-  def add(self, name, v, f, n, extra=None, meta=None):
+  def add(self, name, v, f, n, extra=None, meta=None, bounds=None):
     v = np.asarray(v, np.float64)
-    lo, hi = v.min(0), v.max(0)
+    lo, hi = (v.min(0), v.max(0)) if bounds is None else np.asarray(bounds, float)
     span = np.maximum(hi - lo, 1e-6)
     q = np.round((v - lo) / span * 65534 - 32767).astype(np.int16)
     nn = np.round(np.clip(n, -1, 1) * 127).astype(np.int8)

@@ -1,0 +1,53 @@
+{
+ "inner": {
+  "vertices": 27868,
+  "vertexOffset": 0,
+  "indexOffset": 278680,
+  "indices": 164058,
+  "index32": false,
+  "lo": [
+   -1050.0,
+   -28.0,
+   -1050.0
+  ],
+  "hi": [
+   1050.0,
+   5.0,
+   1050.0
+  ]
+ },
+ "shelf": {
+  "vertices": 39084,
+  "vertexOffset": 606796,
+  "indexOffset": 997636,
+  "indices": 229854,
+  "index32": false,
+  "lo": [
+   -1050.0,
+   -28.0,
+   -1050.0
+  ],
+  "hi": [
+   1050.0,
+   5.0,
+   1050.0
+  ]
+ },
+ "reef": {
+  "vertices": 44347,
+  "vertexOffset": 1457344,
+  "indexOffset": 1900816,
+  "indices": 262323,
+  "index32": false,
+  "lo": [
+   -1050.0,
+   -28.0,
+   -1050.0
+  ],
+  "hi": [
+   1050.0,
+   5.0,
+   1050.0
+  ]
+ }
+}
