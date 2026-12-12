@@ -22,6 +22,7 @@ export const ROOMS = [
   { code: 'taj', name: 'Taj Mahal', group: 'far' },
   { code: 'ecl', name: 'Total eclipse', group: 'far' },
   { code: 'deep', name: 'Deep sea', group: 'far' },
+  { code: 'gal', name: 'Galápagos', group: 'far' },
   { code: 'sistine', name: 'Sistine Chapel', group: 'art' },
   { code: 'cena', name: 'The Last Supper', group: 'art' },
   { code: 'mona', name: 'Mona Lisa', group: 'art' },

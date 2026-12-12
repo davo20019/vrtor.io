@@ -1,0 +1,495 @@
+// Where the animals are and what they do, as snorkellers and divers meet them (assets-src/galapagos/tuneles.md,
+// darwin.md and animals.md):
+// - Los Túneles: whitetip reef sharks resting on the sand in a cave, five or six together; green turtles grazing the
+//   turf on the rock and coming up to breathe; spotted eagle rays in pairs through the channels; golden cownose rays in
+//   a school over the sand; a sea lion that comes to look at you; penguins darting near the surface; surgeonfish
+//   grazing in a school, barberfish and king angelfish about the rock.
+// - Darwin: a school of scalloped hammerheads in the blue off the ledge, in two or three layers, a few coming close to
+//   be cleaned; Galápagos sharks patrolling the slope; a whale shark passing a few metres off the ledge (July to
+//   December); barberfish and king angelfish at the cleaning station over your head; turtles and eagle rays.
+import { Vector3 } from '@babylonjs/core';
+
+const TAU = Math.PI * 2;
+const rand = mulberry(7);
+
+/** A closed path through points: position at any distance along it (Catmull-Rom). */
+function loop(points) {
+  const pts = points.map((p) => p.clone());
+  const n = pts.length;
+  const at = (i, t, out = new Vector3()) => {
+    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+    // Catmull-Rom.
+    const t2 = t * t, t3 = t2 * t;
+    const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+    return out.set(f(p0.x, p1.x, p2.x, p3.x), f(p0.y, p1.y, p2.y, p3.y), f(p0.z, p1.z, p2.z, p3.z));
+  };
+  const segs = [];
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    let l = 0, prev = at(i, 0);
+    for (let k = 1; k <= 12; k++) {
+      const q = at(i, k / 12);
+      l += Vector3.Distance(prev, q);
+      prev = q;
+    }
+    segs.push(Math.max(l, 1e-3));
+    total += Math.max(l, 1e-3);
+  }
+  function sample(d, out = new Vector3()) {
+    d = ((d % total) + total) % total;
+    let i = 0;
+    while (i < n - 1 && d > segs[i]) d -= segs[i++];
+    return at(i, Math.min(1, d / segs[i]), out);
+  }
+  return { total, sample };
+}
+
+const tmpA = new Vector3();
+const tmpB = new Vector3();
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** Puts a node at distance d along a path, facing along it; returns how sharply it is turning (for the bend). */
+function follow(node, path, d, lead = 0.6) {
+  path.sample(d, node.position);
+  path.sample(d + lead, tmpA);
+  path.sample(d + 2 * lead, tmpB);
+  const h0 = Math.atan2(tmpA.x - node.position.x, tmpA.z - node.position.z);
+  const h1 = Math.atan2(tmpB.x - tmpA.x, tmpB.z - tmpA.z);
+  node.rotation.y = h0;
+  node.rotation.x = -Math.atan2(tmpA.y - node.position.y, Math.hypot(tmpA.x - node.position.x, tmpA.z - node.position.z));
+  return wrap(h1 - h0);
+}
+
+/** Points round a centre that stay in water at least `depth` under height y (bedAt null is lava), dropping any
+ * whose way to the next crosses the lava. */
+function waterRing(bedAt, cx, cz, r, y, count, depth, squash = 1, seed = 0) {
+  const out = [];
+  for (let k = 0; k < count; k++) {
+    const a = (k / count) * TAU + seed;
+    for (const f of [1, 0.85, 1.15, 0.7, 1.3, 0.55, 1.5, 0.4]) {
+      const x = cx + Math.sin(a) * r * f, z = cz + Math.cos(a) * r * f * squash;
+      const b = bedAt(x, z);
+      if (b !== null && b < y - depth) {
+        out.push(new Vector3(x, y, z));
+        break;
+      }
+    }
+  }
+  const kept = out.filter((p, i) => {
+    const q = out[(i + 1) % out.length];
+    for (let t = 0.2; t < 1; t += 0.2) if (bedAt(p.x + (q.x - p.x) * t, p.z + (q.z - p.z) * t) === null) return false;
+    return true;
+  });
+  if (kept.length >= 3) return kept;
+  // Nowhere clear: a small circle on the spot.
+  return [0, 1, 2, 3, 4, 5].map((k) => new Vector3(cx + Math.sin(k) * 2, y, cz + Math.cos(k) * 2));
+}
+
+// ------------------------------------------------------------------ Los Túneles
+
+export function tunelesLife(scene, animals, places, root) {
+  const { bedAt } = places;
+  const start = new Vector3(places.start.x, 0, places.start.z);
+  const actors = [];
+  const add = (f) => actors.push(f);
+
+  // Whitetips resting on the sand in the cave, side by side, gills working (a slow ripple along the body).
+  const cave = places.cave;
+  const out = new Vector3(cave.out[0], 0, cave.out[1]);
+  const side = new Vector3(out.z, 0, -out.x);
+  const resting = [];
+  for (let k = 0; k < 5; k++) {
+    const a = animals.one('whitetip', { name: `whitetip-${k}`, scale: 0.85 + rand() * 0.3, parent: root });
+    const across = (k - 2) * 0.55 + (rand() - 0.5) * 0.3;
+    // Under the overhang, from the mouth to 2.5 m in, where a snorkeller looking down and in can see them.
+    const back = cave.mouth - 0.3 - rand() * 2.2;
+    const x = cave.x + side.x * across + out.x * back, z = cave.z + side.z * across + out.z * back;
+    a.node.position.set(x, Math.max(cave.floor, bedAt(x, z) ?? cave.floor) + 0.14 + (k % 2) * 0.04, z);
+    // Heads into the cave, roughly parallel.
+    a.node.rotation.y = Math.atan2(-out.x, -out.z) + (rand() - 0.5) * 0.6;
+    a.node.rotation.z = (rand() - 0.5) * 0.15;
+    a.pace = 0.05;
+    a.hz = 0.35;
+    resting.push(a);
+  }
+  // Two more cruising slowly round the channels near the bottom.
+  for (let k = 0; k < 2; k++) {
+    const a = animals.one('whitetip', { name: `whitetip-c${k}`, parent: root });
+    const path = loop(waterRing(bedAt, start.x + 3, start.z - 4, 9 + k * 5, -1.9, 10, 0.5, 0.8, k * 2));
+    let d = rand() * path.total;
+    add((dt) => {
+      d += dt * 0.45;
+      a.bend = follow(a.node, path, d) * 2;
+      a.node.position.y = Math.max(a.node.position.y, (bedAt(a.node.position.x, a.node.position.z) ?? -2) + 0.35);
+    });
+  }
+
+  // Green turtles: three grazing the turf, head down; two swimming, coming up now and then to breathe.
+  const grazers = [];
+  for (let k = 0; k < 3; k++) {
+    const a = animals.one('turtle', { name: `turtle-g${k}`, scale: 0.85 + rand() * 0.2, parent: root });
+    let x = start.x, z = start.z;
+    for (let tries = 0; tries < 60; tries++) {
+      const b = rand() * TAU, r = 3 + k * 3 + tries * 0.3;
+      x = start.x + Math.sin(b) * r;
+      z = start.z + Math.cos(b) * r;
+      const bed = bedAt(x, z);
+      if (bed !== null && bed < -1.4) break;
+    }
+    a.node.position.set(x, (bedAt(x, z) ?? -2) + 0.22, z);
+    const base = rand() * TAU;
+    a.node.rotation.set(0.35, base, 0);
+    a.pace = 0.1;
+    grazers.push(a);
+    let t = rand() * 10;
+    add((dt) => {
+      t += dt;
+      a.node.rotation.y = base + 0.15 * Math.sin(t * 0.3);
+      a.node.rotation.x = 0.35 + 0.05 * Math.sin(t * 1.7);
+    });
+  }
+  for (let k = 0; k < 2; k++) {
+    const a = animals.one('turtle', { name: `turtle-s${k}`, scale: 0.95, parent: root });
+    const path = loop(waterRing(bedAt, start.x - 2, start.z + 2, 7 + k * 6, -1.0, 9, 0.6, 1.1, 1 + k));
+    let d = rand() * path.total;
+    let t = rand() * 60;
+    add((dt) => {
+      t += dt;
+      d += dt * 0.35;
+      const turn = follow(a.node, path, d, 0.8);
+      // About once a minute, up to the surface for a breath and down again.
+      const breath = Math.max(0, Math.sin((t / 70) * TAU)) ** 6;
+      a.node.position.y = -1.0 + breath * 0.85;
+      a.node.rotation.x -= breath * 0.3 * Math.cos((t / 70) * TAU);
+      a.node.rotation.z = -turn * 0.6;
+      a.pace = 0.6 + breath;
+    });
+  }
+
+  // A pair of spotted eagle rays flying the channels.
+  {
+    const path = loop(waterRing(bedAt, start.x, start.z - 6, 16, -1.5, 14, 0.4, 0.75, 0.3));
+    let d = 0;
+    const pair = [0, 1].map((k) => animals.one('eagleray', { name: `eagleray-${k}`, scale: k ? 0.9 : 1.0, parent: root }));
+    add((dt) => {
+      d += dt * 0.9;
+      pair.forEach((a, k) => {
+        const turn = follow(a.node, path, d - k * 2.4, 1.2);
+        a.node.position.y += k * 0.35;
+        a.node.rotation.z = -turn * 1.2;
+      });
+    });
+  }
+
+  // Golden cownose rays: a school over the sand, wingtip to wingtip.
+  {
+    const n = 14;
+    const school = animals.school('cownose', n, { parent: root, sizes: 0.1 });
+    const path = loop(waterRing(bedAt, start.x + 6, start.z + 6, 8, -1.6, 10, 0.5, 1, 0.8));
+    const offs = Array.from({ length: n }, (_, i) => new Vector3((i % 4 - 1.5) * 0.95, (rand() - 0.5) * 0.4, -Math.floor(i / 4) * 0.8));
+    let d = 0;
+    const p = new Vector3();
+    const node = { position: new Vector3(), rotation: new Vector3() };
+    add((dt) => {
+      d += dt * 0.55;
+      for (let i = 0; i < n; i++) {
+        const turn = follow(node, path, d + offs[i].z, 1.0);
+        const h = node.rotation.y;
+        p.set(node.position.x + Math.cos(h) * offs[i].x, node.position.y + offs[i].y, node.position.z - Math.sin(h) * offs[i].x);
+        school.set(i, p, h, node.rotation.x, -turn * 1.2);
+      }
+      school.commit();
+    });
+  }
+
+  // The sea lion: comes to look at you, circles, darts off and comes back.
+  const sealion = animals.one('sealion', { name: 'sealion', parent: root });
+  {
+    const a = sealion;
+    const vel = new Vector3();
+    const want = new Vector3();
+    a.node.position.set(start.x + 12, -1.2, start.z + 8);
+    let t = 0;
+    add((dt, eye) => {
+      t += dt;
+      const near = eye && eye.y < 1.5 && Vector3.Distance(eye, a.node.position) < 40;
+      if (near) {
+        const dash = Math.max(0, Math.sin(t * 0.21)) ** 8;
+        const r = 1.8 + dash * 6;
+        const ang = t * 0.9;
+        want.set(eye.x + Math.sin(ang) * r, Math.min(-0.5, eye.y - 0.4 + 0.5 * Math.sin(t * 0.7)), eye.z + Math.cos(ang) * r);
+      } else {
+        want.set(start.x + Math.sin(t * 0.3) * 6, -1.0, start.z + Math.cos(t * 0.3) * 6);
+      }
+      const b = bedAt(want.x, want.z);
+      if (b !== null) want.y = Math.max(want.y, b + 0.4);
+      // A spring toward where it wants to be: quick and smooth, as they are.
+      tmpA.copyFrom(want).subtractInPlace(a.node.position).scaleInPlace(2.2 * dt);
+      vel.addInPlace(tmpA);
+      vel.scaleInPlace(Math.exp(-dt * 1.6));
+      const sp = vel.length();
+      if (sp > 3.5) vel.scaleInPlace(3.5 / sp);
+      a.node.position.addInPlace(vel.scale(dt));
+      if (sp > 0.05) {
+        const h = Math.atan2(vel.x, vel.z);
+        const dh = wrap(h - a.node.rotation.y);
+        a.node.rotation.y += dh * Math.min(1, dt * 6);
+        a.node.rotation.x = -Math.atan2(vel.y, Math.hypot(vel.x, vel.z)) * 0.8;
+        // They roll into turns, and spin belly up for fun.
+        a.node.rotation.z = -dh * 1.5 + Math.max(0, Math.sin(t * 0.37)) ** 10 * Math.PI;
+        a.bend = dh * 3;
+      }
+      a.pace = Math.min(2, 0.3 + sp);
+    });
+  }
+
+  // Penguins: dashes just under the surface, then a rest floating on it.
+  for (let k = 0; k < 2; k++) {
+    const a = animals.one('penguin', { name: `penguin-${k}`, parent: root });
+    const path = loop(waterRing(bedAt, start.x - 8 + k * 3, start.z - 10, 6 + k * 2, -0.35, 8, 0.5, 1, k * 3));
+    let d = rand() * path.total;
+    let t = rand() * 20;
+    add((dt) => {
+      t += dt;
+      if (Math.sin((t / 24) * TAU) > -0.3) {
+        d += dt * 1.8;
+        const turn = follow(a.node, path, d, 0.5);
+        a.node.position.y = -0.35 + 0.12 * Math.sin(t * 2);
+        a.node.rotation.z = -turn;
+        a.pace = 1.8;
+      } else {
+        a.node.position.y += (0.0 - a.node.position.y) * Math.min(1, dt * 2);
+        a.node.rotation.x *= 0.95;
+        a.pace = 0.15;
+      }
+    });
+  }
+
+  // Reef fish: yellowtail surgeonfish grazing along the rock in a school, barberfish and king angelfish near the cave.
+  fishSchool(animals, add, root, 'surgeonfish', 26, loop(waterRing(bedAt, start.x + 1, start.z - 2, 5, -1.2, 9, 0.4, 1, 2)), 0.32, 1.2);
+  fishCloud(animals, add, root, 'barberfish', 9, new Vector3(cave.x + out.x * (cave.mouth + 1.5), cave.floor + 1.0, cave.z + out.z * (cave.mouth + 1.5)), 1.4);
+  fishCloud(animals, add, root, 'angelfish', 3, new Vector3(start.x - 3, -1.3, start.z + 3), 2.2);
+
+  return {
+    resting,
+    grazers,
+    sealion,
+    update(dt, eye) {
+      for (const f of actors) f(dt, eye);
+    },
+  };
+}
+
+// ------------------------------------------------------------------ Darwin
+
+export function darwinLife(scene, animals, places, root) {
+  const { heightAt, eye } = places;
+  const t0 = places.theatre;
+  const sea = new Vector3(t0.seaward[0], 0, t0.seaward[1]);
+  const along = new Vector3(sea.z, 0, -sea.x);
+  const actors = [];
+  const add = (f) => actors.push(f);
+  const ground = (q, over) => {
+    const h = heightAt(q.x, q.z);
+    if (h !== null) q.y = Math.max(q.y, h + over);
+    return q;
+  };
+
+  // The hammerheads: a school in the blue off the ledge, milling on a long loop in two or three layers, each 2 to 8 m
+  // from the next; a few turn in close over the ledge to the cleaners.
+  const n = 36;
+  const school = animals.school('hammerhead', n, { parent: root, sizes: 0.12 });
+  const centre = eye.add(sea.scale(16));
+  const fish = Array.from({ length: n }, (_, i) => ({
+    lane: (rand() - 0.5) * 12,
+    layer: [-1, 0, 1][i % 3] * 3.2 + (rand() - 0.5) * 1.5,
+    phase: rand() * TAU,
+    speed: 0.022 + rand() * 0.004,
+    close: i < 3,
+  }));
+  const p = new Vector3();
+  let t = 0;
+  add((dt) => {
+    t += dt;
+    for (let i = 0; i < n; i++) {
+      const f = fish[i];
+      f.phase += dt * f.speed;
+      // An ellipse 34 m along the ledge and 14 m out; the near side 6 m off the rock.
+      const a = f.phase;
+      const R = 17 + f.lane * 0.5, r = 7 + f.lane * 0.25;
+      const x = Math.sin(a) * R;
+      let z = Math.cos(a) * r;
+      if (f.close) z -= Math.max(0, -Math.cos(a)) ** 4 * 8;
+      p.set(centre.x + along.x * x + sea.x * z, centre.y + f.layer - 1 + Math.sin(a * 2 + i) * 0.8, centre.z + along.z * x + sea.z * z);
+      ground(p, 1.5);
+      const dx = Math.cos(a) * R, dz = -Math.sin(a) * r;
+      const h = Math.atan2(along.x * dx + sea.x * dz, along.z * dx + sea.z * dz);
+      // Adults swim rolled to one side much of the time (Royer et al. 2020).
+      school.set(i, p, h, 0, 0.35 * Math.sin(t * 0.05 + i));
+    }
+    school.commit();
+  });
+
+  // Galápagos sharks patrolling along the slope below the ledge.
+  for (let k = 0; k < 3; k++) {
+    const a = animals.one('galapagos', { name: `galapagos-${k}`, scale: 0.9 + rand() * 0.2, parent: root });
+    const pts = [];
+    for (let j = 0; j < 8; j++) {
+      const s = (j / 8) * TAU;
+      const q = eye.add(along.scale(Math.sin(s) * (30 + k * 6))).add(sea.scale(10 + Math.cos(s) * 8 + k * 3));
+      q.y = eye.y - 4 - k * 2.5;
+      pts.push(ground(q, 2));
+    }
+    const path = loop(pts);
+    let d = rand() * path.total;
+    add((dt) => {
+      d += dt * 0.75;
+      const turn = follow(a.node, path, d, 1.5);
+      a.bend = turn * 2;
+      a.node.rotation.z = -turn * 0.8;
+    });
+  }
+
+  // The whale shark: a slow pass along the edge of the ledge, 4 m off, then away into the blue and round again
+  // (one lap about six minutes).
+  const whale = animals.one('whaleshark', { name: 'whaleshark', parent: root });
+  const up = (h) => new Vector3(0, h, 0);
+  const wpath = loop([
+    eye.add(along.scale(-90)).add(sea.scale(12)),
+    eye.add(along.scale(-30)).add(sea.scale(5)).add(up(1.5)),
+    eye.add(sea.scale(4.5)).add(up(1.8)),
+    eye.add(along.scale(30)).add(sea.scale(5.5)).add(up(2)),
+    eye.add(along.scale(90)).add(sea.scale(15)),
+    eye.add(along.scale(70)).add(sea.scale(75)).add(up(-6)),
+    eye.add(along.scale(-70)).add(sea.scale(75)).add(up(-6)),
+  ]);
+  let wd = wpath.total * 0.9;
+  add((dt) => {
+    wd += dt * 0.9;
+    const turn = follow(whale.node, wpath, wd, 4);
+    whale.bend = turn * 3;
+    whale.node.rotation.z = -turn * 0.3;
+  });
+
+  // The cleaning station over your head: barberfish and king angelfish; surgeonfish grazing the boulders; turtles and
+  // eagle rays along the slope.
+  fishCloud(animals, add, root, 'barberfish', 18, eye.add(sea.scale(1.5)).add(up(1.8)), 2.5);
+  fishCloud(animals, add, root, 'angelfish', 6, eye.add(along.scale(3)).add(up(1.2)), 3);
+  {
+    const pts = [];
+    for (let j = 0; j < 8; j++) {
+      const s = (j / 8) * TAU;
+      const q = eye.add(along.scale(Math.sin(s) * 10)).add(sea.scale(-6 + Math.cos(s) * 4));
+      q.y = -1000;
+      pts.push(ground(q, 1.2));
+    }
+    fishSchool(animals, add, root, 'surgeonfish', 30, loop(pts), 0.35, 1.5);
+  }
+  for (let k = 0; k < 2; k++) {
+    const a = animals.one('turtle', { name: `turtle-${k}`, parent: root });
+    const pts = [];
+    for (let j = 0; j < 6; j++) {
+      const s = (j / 6) * TAU;
+      const q = eye.add(along.scale(Math.sin(s) * (14 + k * 8))).add(sea.scale(-8 + Math.cos(s) * 6));
+      q.y = -1000;
+      pts.push(ground(q, 2.5 + k));
+    }
+    const path = loop(pts);
+    let d = rand() * path.total;
+    add((dt) => {
+      d += dt * 0.35;
+      const turn = follow(a.node, path, d, 1);
+      a.node.rotation.z = -turn * 0.6;
+    });
+  }
+  {
+    const pts = [];
+    for (let j = 0; j < 8; j++) {
+      const s = (j / 8) * TAU;
+      const q = eye.add(along.scale(Math.sin(s) * 26)).add(sea.scale(2 + Math.cos(s) * 12));
+      q.y = eye.y + 3 + Math.sin(s * 2) * 2;
+      pts.push(ground(q, 2));
+    }
+    const path = loop(pts);
+    const rays = [0, 1, 2].map((k) => animals.one('eagleray', { name: `eagleray-${k}`, scale: 1 + k * 0.08, parent: root }));
+    let d = 0;
+    add((dt) => {
+      d += dt * 0.9;
+      rays.forEach((a, k) => {
+        const turn = follow(a.node, path, d - k * 3, 1.5);
+        a.node.position.y += k * 0.6;
+        a.node.rotation.z = -turn * 1.2;
+      });
+    });
+  }
+
+  return {
+    whale,
+    school,
+    /** Sends the whale shark past now: it comes into sight and passes in about a minute. */
+    whaleNow() {
+      wd = 20;
+    },
+    update(dt, at) {
+      for (const f of actors) f(dt, at);
+    },
+  };
+}
+
+// ------------------------------------------------------------------ shared
+
+/** A school following a path: fish spread across and along it, each wandering a little. */
+function fishSchool(animals, add, root, species, n, path, speed, spread) {
+  const school = animals.school(species, n, { parent: root, sizes: 0.15 });
+  const offs = Array.from({ length: n }, () => new Vector3((rand() - 0.5) * spread * 2, (rand() - 0.5) * spread * 0.6, (rand() - 0.5) * spread * 3));
+  const ph = offs.map(() => rand() * TAU);
+  const node = { position: new Vector3(), rotation: new Vector3() };
+  const p = new Vector3();
+  let d = 0, t = 0;
+  add((dt) => {
+    d += dt * speed;
+    t += dt;
+    for (let i = 0; i < n; i++) {
+      const o = offs[i];
+      const turn = follow(node, path, d + o.z, 0.4);
+      const h = node.rotation.y + 0.3 * Math.sin(t * 0.7 + ph[i]);
+      const wx = o.x + 0.3 * Math.sin(t * 0.5 + ph[i]);
+      p.set(node.position.x + Math.cos(node.rotation.y) * wx, node.position.y + o.y + 0.15 * Math.sin(t * 0.9 + ph[i]), node.position.z - Math.sin(node.rotation.y) * wx);
+      school.set(i, p, h, 0, -turn * 0.5);
+    }
+    school.commit();
+  });
+  return school;
+}
+
+/** Fish milling about one place (a cleaning station, a rock), each on its own slow wandering orbit. */
+function fishCloud(animals, add, root, species, n, centre, radius) {
+  const school = animals.school(species, n, { parent: root, sizes: 0.15 });
+  const f = Array.from({ length: n }, () => ({ r: radius * (0.3 + rand() * 0.7), a: rand() * TAU, w: (0.15 + rand() * 0.2) * (rand() < 0.5 ? -1 : 1), y: (rand() - 0.5) * radius * 0.5, ph: rand() * TAU }));
+  const p = new Vector3();
+  let t = 0;
+  add((dt) => {
+    t += dt;
+    for (let i = 0; i < n; i++) {
+      const o = f[i];
+      o.a += dt * o.w;
+      const r = o.r * (1 + 0.2 * Math.sin(t * 0.3 + o.ph));
+      p.set(centre.x + Math.sin(o.a) * r, centre.y + o.y + 0.2 * Math.sin(t * 0.6 + o.ph), centre.z + Math.cos(o.a) * r);
+      // Along the circle, whichever way it goes round.
+      const h = Math.atan2(Math.cos(o.a), -Math.sin(o.a)) + (o.w < 0 ? Math.PI : 0);
+      school.set(i, p, h, 0.1 * Math.sin(t + o.ph), 0);
+    }
+    school.commit();
+  });
+  return school;
+}
+
+function mulberry(a) {
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}

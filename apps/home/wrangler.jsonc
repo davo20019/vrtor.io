@@ -55,6 +55,7 @@
     { "binding": "ECL", "service": "vrtor-ecl" },
     { "binding": "UNI", "service": "vrtor-uni" },
     { "binding": "DEEP", "service": "vrtor-deep" },
+    { "binding": "GAL", "service": "vrtor-gal" },
     { "binding": "DINO", "service": "vrtor-dino" },
     { "binding": "TAURUS", "service": "vrtor-taurus" },
     { "binding": "PEAK", "service": "vrtor-peak" },

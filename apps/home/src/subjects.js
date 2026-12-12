@@ -71,6 +71,8 @@ const ECL = { name: 'Total eclipse', code: 'ecl', service: 'ECL' };
 const UNI = { name: 'The universe', code: 'uni', service: 'UNI' };
 // The floor of the deep sea: an octopus garden, a hot vent and a whale's skeleton (apps/deep).
 const DEEP = { name: 'Deep sea', code: 'deep', service: 'DEEP' };
+// Snorkelling Los Túneles on Isabela and diving Darwin's Pillars, in the Galápagos (apps/gal).
+const GAL = { name: 'Galápagos', code: 'gal', service: 'GAL' };
 // A Triceratops and a woolly mammoth, from the Smithsonian's scans (apps/dino).
 const DINO = { name: 'Dinosaurs', code: 'dino', service: 'DINO' };
 // Apollo 17's landing site on the Moon, at real size (apps/taurus).
@@ -119,6 +121,15 @@ export const SUBJECTS = {
   ocean: DEEP,
   octopus: DEEP,
   'whale-fall': DEEP,
+
+  gal: GAL,
+  galapagos: GAL,
+  tuneles: GAL,
+  darwin: GAL,
+  hammerheads: GAL,
+  snorkel: GAL,
+  snorkeling: GAL,
+  diving: GAL,
 
   dino: DINO,
   dinosaur: DINO,

@@ -1,0 +1,308 @@
+{
+ "floor-0-0": {
+  "vertices": 1838,
+  "vertexOffset": 0,
+  "indexOffset": 18380,
+  "indices": 10524,
+  "index32": false,
+  "lo": [
+   -60.0,
+   -37.98171,
+   -140.0
+  ],
+  "hi": [
+   -6.25,
+   -23.04096,
+   -86.2208
+  ]
+ },
+ "floor-0-1": {
+  "vertices": 3356,
+  "vertexOffset": 39428,
+  "indexOffset": 72988,
+  "indices": 19437,
+  "index32": false,
+  "lo": [
+   -60.0,
+   -29.78226,
+   -88.60137
+  ],
+  "hi": [
+   -6.6071,
+   -2.14902,
+   -33.97413
+  ]
+ },
+ "floor-0-2": {
+  "vertices": 4127,
+  "vertexOffset": 111864,
+  "indexOffset": 153136,
+  "indices": 24051,
+  "index32": false,
+  "lo": [
+   -60.0,
+   -13.81407,
+   -35.98032
+  ],
+  "hi": [
+   -6.16089,
+   -0.8225,
+   18.3248
+  ]
+ },
+ "floor-0-3": {
+  "vertices": 4632,
+  "vertexOffset": 201240,
+  "indexOffset": 247560,
+  "indices": 27177,
+  "index32": false,
+  "lo": [
+   -60.0,
+   -11.49196,
+   16.82938
+  ],
+  "hi": [
+   -6.4591,
+   -0.56211,
+   70.0
+  ]
+ },
+ "floor-1-0": {
+  "vertices": 2885,
+  "vertexOffset": 301916,
+  "indexOffset": 330768,
+  "indices": 16680,
+  "index32": false,
+  "lo": [
+   -8.63117,
+   -42.65664,
+   -140.0
+  ],
+  "hi": [
+   46.577,
+   -22.88069,
+   -86.28305
+  ]
+ },
+ "floor-1-1": {
+  "vertices": 4409,
+  "vertexOffset": 364128,
+  "indexOffset": 408220,
+  "indices": 25623,
+  "index32": false,
+  "lo": [
+   -8.30733,
+   -28.319,
+   -88.63038
+  ],
+  "hi": [
+   45.83562,
+   -1.41937,
+   -34.02281
+  ]
+ },
+ "floor-1-2": {
+  "vertices": 3385,
+  "vertexOffset": 459468,
+  "indexOffset": 493320,
+  "indices": 19491,
+  "index32": false,
+  "lo": [
+   -8.40309,
+   -7.97987,
+   -36.21231
+  ],
+  "hi": [
+   45.89264,
+   -0.28224,
+   18.48512
+  ]
+ },
+ "floor-1-3": {
+  "vertices": 4728,
+  "vertexOffset": 532304,
+  "indexOffset": 579584,
+  "indices": 27624,
+  "index32": false,
+  "lo": [
+   -8.51714,
+   -21.21937,
+   16.11358
+  ],
+  "hi": [
+   45.52476,
+   -0.50824,
+   70.0
+  ]
+ },
+ "floor-2-0": {
+  "vertices": 2612,
+  "vertexOffset": 634832,
+  "indexOffset": 660952,
+  "indices": 15015,
+  "index32": false,
+  "lo": [
+   43.95599,
+   -54.30717,
+   -140.0
+  ],
+  "hi": [
+   98.50585,
+   -28.23579,
+   -86.44694
+  ]
+ },
+ "floor-2-1": {
+  "vertices": 4482,
+  "vertexOffset": 690984,
+  "indexOffset": 735804,
+  "indices": 26010,
+  "index32": false,
+  "lo": [
+   44.16339,
+   -50.12593,
+   -88.90968
+  ],
+  "hi": [
+   98.39437,
+   -7.76314,
+   -33.55259
+  ]
+ },
+ "floor-2-2": {
+  "vertices": 5313,
+  "vertexOffset": 787824,
+  "indexOffset": 840956,
+  "indices": 30918,
+  "index32": false,
+  "lo": [
+   44.1952,
+   -35.76773,
+   -36.05229
+  ],
+  "hi": [
+   98.00214,
+   -3.07788,
+   18.37977
+  ]
+ },
+ "floor-2-3": {
+  "vertices": 5388,
+  "vertexOffset": 902792,
+  "indexOffset": 956672,
+  "indices": 31491,
+  "index32": false,
+  "lo": [
+   44.08713,
+   -40.52784,
+   16.55569
+  ],
+  "hi": [
+   98.39414,
+   -3.75555,
+   70.0
+  ]
+ },
+ "floor-3-0": {
+  "vertices": 1764,
+  "vertexOffset": 1019656,
+  "indexOffset": 1037296,
+  "indices": 10143,
+  "index32": false,
+  "lo": [
+   96.41669,
+   -86.81327,
+   -140.0
+  ],
+  "hi": [
+   150.0,
+   -48.10884,
+   -86.69344
+  ]
+ },
+ "floor-3-1": {
+  "vertices": 2001,
+  "vertexOffset": 1057584,
+  "indexOffset": 1077596,
+  "indices": 11436,
+  "index32": false,
+  "lo": [
+   96.24328,
+   -69.48659,
+   -88.72713
+  ],
+  "hi": [
+   150.0,
+   -35.20416,
+   -33.87976
+  ]
+ },
+ "floor-3-2": {
+  "vertices": 3137,
+  "vertexOffset": 1100468,
+  "indexOffset": 1131840,
+  "indices": 18099,
+  "index32": false,
+  "lo": [
+   96.57383,
+   -58.94471,
+   -36.02384
+  ],
+  "hi": [
+   150.0,
+   -26.50887,
+   19.0911
+  ]
+ },
+ "floor-3-3": {
+  "vertices": 2819,
+  "vertexOffset": 1168040,
+  "indexOffset": 1196232,
+  "indices": 16275,
+  "index32": false,
+  "lo": [
+   96.23104,
+   -64.30782,
+   16.45772
+  ],
+  "hi": [
+   150.0,
+   -29.77646,
+   70.0
+  ]
+ },
+ "pillars": {
+  "vertices": 24006,
+  "vertexOffset": 1228784,
+  "indexOffset": 1468844,
+  "indices": 144000,
+  "index32": false,
+  "lo": [
+   -26.54225,
+   -7.51851,
+   -47.39594
+  ],
+  "hi": [
+   29.10865,
+   29.22447,
+   31.29635
+  ]
+ },
+ "island": {
+  "vertices": 672,
+  "vertexOffset": 1756844,
+  "indexOffset": 1763564,
+  "indices": 3456,
+  "index32": false,
+  "lo": [
+   -1730.17517,
+   -12.0,
+   409.42112
+  ],
+  "hi": [
+   -426.87704,
+   165.0,
+   1691.32279
+  ]
+ }
+}

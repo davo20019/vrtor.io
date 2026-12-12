@@ -1,0 +1,159 @@
+// The lava, the sand and what grows on them, from where a point is (above the water, in the splash zone, under it)
+// and which way it faces. Colours from photographs and video frames of Los Túneles (assets-src/galapagos/tuneles.md):
+// - dry tops warm brown to rust, cracked into blocks 0.5 to 2 m; vertical faces crusted pale grey with salt and lichen;
+//   white guano streaks on ledges;
+// - the waterline: black, wet rock;
+// - under water: green algal turf over most rock, darker brown-green on boulders, red algae in patches, orange cup
+//   coral on cave ceilings; sand pale and rippled in the open, coarse and dark green-grey under ledges.
+// Darwin: basalt boulders under olive turf, pink coralline crusts and hydroid tufts.
+import { COMMON, shader } from './water.js';
+
+const VERTEX = `
+attribute vec3 position;
+attribute vec3 normal;
+uniform mat4 world;
+uniform mat4 viewProjection;
+varying vec3 vP;
+varying vec3 vN;
+void main() {
+  vec4 w = world * vec4(position, 1.0);
+  vP = w.xyz;
+  vN = normalize(mat3(world) * normal);
+  gl_Position = viewProjection * w;
+}`;
+
+const FRAGMENT = `
+varying vec3 vP;
+varying vec3 vN;
+uniform float shade;
+${COMMON}
+vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
+
+/** Cracks between cooling blocks: 1 on a crack. */
+float cracks(vec2 p, float size) {
+  vec2 g = p / size;
+  vec2 i = floor(g), f = fract(g);
+  float best = 9.0, second = 9.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 o = vec2(float(x), float(y));
+    vec2 c = o + vec2(hash(i + o), hash(i + o + 5.3)) * 0.8 + 0.1;
+    float d = length(c - f);
+    if (d < best) { second = best; best = d; } else if (d < second) second = d;
+  }
+  float e = second - best;
+  float aa = fwidth(e) * 1.5 + 0.004;
+  return 1.0 - smoothstep(0.02, 0.02 + aa + 0.03, e);
+}
+
+vec3 rock(vec3 p, vec3 n) {
+#ifdef CACTUS
+  // Ribbed grey-green stems, paler on the ribs.
+  float rib = 0.5 + 0.5 * sin(atan(n.x, n.z) * 9.0);
+  return srgb(mix(vec3(0.30, 0.36, 0.25), vec3(0.44, 0.48, 0.36), rib * 0.6 + 0.3 * noise3(p * 6.0)));
+#endif
+  float y = p.y - surface;
+  float up = n.y;
+  float far = length(p - eye);
+  float detail = exp(-far * 0.03);
+  float m = fbm3(p * 0.9);
+  float f = noise3(p * 6.0);
+#ifdef DARWIN
+  if (y > 0.4) {
+    // The pillars above the water: layered tuff and lava, ochre to tan in the sun, grey-brown in shade, bands 0.5 to
+    // 2 m, white guano down the faces from the ledges, dark and wet for the lowest few metres, green scrub on top.
+    float band = (sin(p.y * 4.5 + 2.0 * sin(p.y * 0.37)) * 0.5 + 0.5) * (0.5 + 0.5 * noise(p.xz * 0.2 + p.y * 0.1));
+    vec3 c = mix(srgb(vec3(0.42, 0.30, 0.20)), srgb(vec3(0.62, 0.47, 0.31)), band * 0.6 + 0.4 * m);
+    c *= 0.8 + 0.3 * fbm3(p * 0.15 + 5.0);
+    c *= 0.8 + 0.35 * f * detail + 0.2 * (1.0 - detail);
+    float guano = smoothstep(0.7, 0.85, noise(vec2(p.x * 0.5 + p.z * 0.5, p.y * 0.08) * 3.0)) * smoothstep(-0.2, 0.3, 1.0 - abs(up)) * smoothstep(10.0, 22.0, p.y) + smoothstep(0.55, 0.8, up) * smoothstep(0.4, 0.7, noise(p.xz * 0.7)) * 0.8;
+    c = mix(c, srgb(vec3(0.85, 0.84, 0.80)), guano * 0.75);
+    c = mix(c, srgb(vec3(0.30, 0.34, 0.22)) * (0.8 + 0.4 * f), smoothstep(0.75, 0.9, up) * smoothstep(8.0, 14.0, p.y));
+    return c * mix(0.3, 1.0, smoothstep(0.4, 4.0, y));
+  }
+  if (y > -0.6) return srgb(vec3(0.06, 0.06, 0.06)) * (0.8 + 0.4 * f);
+  // Rounded basalt boulders (refs yt_uw_encrusted_boulders, yt_uw_2025-02_divers_holding_on_boulders): crusted
+  // purple-pink with coralline algae over grey-green turf, paler barnacle patches; pale sand only in the hollows.
+  vec3 turf = srgb(vec3(0.34, 0.37, 0.30)) * (0.7 + 0.5 * m);
+  vec3 coral = srgb(vec3(0.50, 0.36, 0.42)) * (0.8 + 0.4 * m);
+  vec3 basalt = srgb(vec3(0.20, 0.20, 0.21));
+  vec3 c = mix(basalt, turf, smoothstep(-0.5, 0.2, up) * 0.85);
+  c = mix(c, coral, smoothstep(0.42, 0.62, fbm3(p * 0.6 + 7.0)) * 0.85);
+  c = mix(c, srgb(vec3(0.55, 0.55, 0.50)), smoothstep(0.7, 0.8, fbm3(p * 2.3 + 1.0)) * 0.5);
+  c *= 0.75 + 0.5 * f * detail + 0.25 * (1.0 - detail);
+  vec3 sand = srgb(vec3(0.60, 0.60, 0.54)) * (0.85 + 0.25 * noise(p.xz * 3.0));
+  float hollow = smoothstep(0.93, 0.985, up) * smoothstep(0.62, 0.72, noise(p.xz * 0.11 + 3.0));
+  return mix(c, sand, hollow);
+#else
+  if (y > 0.35) {
+    // Dry: grey basalt, rust-brown in places on top, crusted pale grey-green with salt and lichen, pitted with holes.
+    vec3 grey = mix(srgb(vec3(0.33, 0.32, 0.30)), srgb(vec3(0.42, 0.40, 0.37)), m);
+    vec3 rust = srgb(vec3(0.40, 0.32, 0.26));
+    vec3 c = mix(grey, rust, smoothstep(0.55, 0.8, fbm3(p * 0.25 + 4.0)) * smoothstep(0.4, 0.9, up) * 0.7);
+    float lichen = smoothstep(0.45, 0.7, fbm3(p * 1.7 + 2.0) + 0.15 * (1.0 - abs(up)));
+    c = mix(c, srgb(vec3(0.56, 0.57, 0.52)), lichen * 0.5);
+    c *= 0.8 + 0.4 * f * detail + 0.2 * (1.0 - detail);
+    // Gas holes and hollows: dark pits.
+    float pit = smoothstep(0.72, 0.8, noise3(p * 3.0 + 9.0));
+    c *= 1.0 - 0.6 * pit * detail;
+    c *= 1.0 - 0.3 * cracks(p.xz, 1.4) * smoothstep(0.6, 0.9, up) * detail;
+    // Darker and wetter toward the waterline.
+    return c * mix(0.35, 1.0, smoothstep(0.35, 0.9, y));
+  }
+  if (y > -0.35) {
+    // The splash zone: black wet rock, a thin band of pale barnacles, green slime at the bottom of it.
+    vec3 c = srgb(vec3(0.07, 0.07, 0.07)) * (0.8 + 0.4 * f);
+    c = mix(c, srgb(vec3(0.38, 0.37, 0.34)), smoothstep(0.12, 0.0, abs(y - 0.15)) * smoothstep(0.5, 0.8, fbm3(p * 5.0)) * 0.5);
+    c = mix(c, srgb(vec3(0.20, 0.32, 0.12)), smoothstep(-0.1, -0.3, y));
+    return c;
+  }
+  // Under water: turf on rock, red algae in patches, sand where it's flat and low.
+  vec3 turf = mix(srgb(vec3(0.20, 0.30, 0.13)), srgb(vec3(0.33, 0.37, 0.18)), m) * (0.7 + 0.6 * f * detail + 0.3 * (1.0 - detail));
+  vec3 c = mix(srgb(vec3(0.16, 0.17, 0.13)), turf, smoothstep(-0.6, 0.2, up));
+  c = mix(c, srgb(vec3(0.42, 0.14, 0.12)), smoothstep(0.7, 0.78, fbm3(p * 0.5 + 11.0)) * 0.7);
+  // Cave ceilings: orange cup coral.
+  c = mix(c, srgb(vec3(0.85, 0.42, 0.10)), smoothstep(-0.4, -0.8, up) * smoothstep(0.55, 0.75, noise3(p * 4.0)) * 0.9);
+  float flat_ = smoothstep(0.80, 0.94, up);
+  float low = smoothstep(-0.9, -1.3, y);
+  vec3 sand = srgb(vec3(0.68, 0.68, 0.58)) * (0.85 + 0.2 * noise(p.xz * 2.0));
+  // Ripples in the open sand.
+  sand *= 0.92 + 0.08 * sin(dot(p.xz, vec2(2.6, 1.1)) * 3.0 + 2.0 * noise(p.xz * 0.6)) * detail;
+  vec3 coarse = srgb(vec3(0.30, 0.33, 0.27)) * (0.7 + 0.6 * noise(p.xz * 30.0) * detail + 0.3 * (1.0 - detail));
+  sand = mix(sand, coarse, shade);
+  return mix(c, sand, flat_ * low * smoothstep(0.35, 0.6, fbm3(p * 0.35 + 3.0) + 0.25));
+#endif
+}
+
+/** The normal tilted by a height field h over the surface (surface-gradient bump, from screen derivatives). */
+vec3 bumped(vec3 n, vec3 p, float h, float k) {
+  vec3 dpx = dFdx(p), dpy = dFdy(p);
+  vec3 r1 = cross(dpy, n), r2 = cross(n, dpx);
+  float det = dot(dpx, r1);
+  vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+  return normalize(abs(det) * n - k * g);
+}
+
+void main() {
+  vec3 n0 = normalize(vN);
+  float far = length(vP - eye);
+  // The lava's own relief, finer than the mesh: lumps, blisters and gas holes; faded out with distance before it
+  // can shimmer.
+  float h = 0.35 * noise3(vP * 1.6) + 0.18 * noise3(vP * 4.3 + 3.1) + 0.06 * noise3(vP * 11.0 + 7.7);
+  vec3 n = bumped(n0, vP, h, exp(-far * 0.09) * smoothstep(0.05, 0.25, abs(dot(n0, normalize(eye - vP)))));
+  vec3 base = rock(vP, n0);
+  vec3 c = lit(base, n, vP);
+  // Overhangs and the insides of caves get little of the sky.
+  float open = clamp(0.35 + 0.65 * n.y, 0.15, 1.0);
+  c *= mix(1.0, open, step(vP.y, surface));
+  gl_FragColor = screen(through_(c, vP), 1.0);
+}`;
+
+let done = false;
+export function rockMaterial(look, { darwin = false, shade = 0 } = {}) {
+  if (!done) {
+    shader('galRock', VERTEX, FRAGMENT);
+    done = true;
+  }
+  const m = look.make('galRock', { attributes: ['position', 'normal'], uniforms: ['shade'], defines: darwin ? ['#define DARWIN'] : [] });
+  m.setFloat('shade', shade);
+  return m;
+}

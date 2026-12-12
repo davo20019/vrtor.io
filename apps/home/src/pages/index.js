@@ -41,7 +41,8 @@ import cyb from './cyb.js';
 import rds from './rds.js';
 import aif from './aif.js';
 import snd from './snd.js';
+import gal from './gal.js';
 
 export const PAGES = Object.fromEntries(
-  [giza, wall, taj, mpc, rms, apo, iss, moon, hole, sol, spc, fly, jump, orca, bdy, hrt, cel, mona, sacre, starry, cena, david, scream, wave, sistine, bayeux, qin, bosch, pearl, saturn, cyb, rds, ecl, uni, deep, dino, taurus, peak, brain, aif, snd].map((p) => [p.code, p]),
+  [giza, wall, taj, mpc, rms, apo, iss, moon, hole, sol, spc, fly, jump, orca, bdy, hrt, cel, mona, sacre, starry, cena, david, scream, wave, sistine, bayeux, qin, bosch, pearl, saturn, cyb, rds, ecl, uni, deep, gal, dino, taurus, peak, brain, aif, snd].map((p) => [p.code, p]),
 );
