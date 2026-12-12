@@ -45,13 +45,32 @@ export function coastlineMap(scene, ground, life = null, plants = []) {
     }
     const cos = Math.cos(node.rotation.y), sin = Math.sin(node.rotation.y);
     const shark = species === 'whitetip';
+    if (!shark) {
+      // The snout is half a metre ahead of the centre, often on a slope.
+      // Leave room for the chin at the low point of the grazing stroke.
+      const at = (side,forward) => {
+        const u = Math.round(x+scale*s*(cos*side+sin*forward));
+        const v = Math.round(y+scale*s*(cos*forward-sin*side));
+        return pixels[(v*size+u)*4+2]/32;
+      };
+      for (const [side,forward,drop] of [[0,.47,.254],[-.56,.15,.205],[.56,.15,.205]]) {
+        const floor = at(side,forward);
+        if (floor && Math.abs(floor-depth)<.5) node.position.y = Math.max(node.position.y,s*drop-floor);
+      }
+    }
     for (let j = Math.floor(y - scale); j <= y + scale; j++) {
       for (let k = Math.floor(x - scale); k <= x + scale; k++) {
         const along = ((k - x) * sin + (j - y) * cos) / (scale * s);
         const side = ((k - x) * cos - (j - y) * sin) / (scale * s);
         const d = (along / (shark ? 0.54 : 0.42)) ** 2 + (side / (shark ? 0.16 : 0.34)) ** 2;
         const o = (j * size + k) * 4 + 3;
-        pixels[o] = Math.max(pixels[o], 225 * Math.exp(-d));
+        let shadow = 225 * Math.exp(-d);
+        if (!shark) {
+          const chin = (side/.104)**2+((along-.46)/.174)**2;
+          const wing = ((Math.abs(side)-.41)/.29)**2+((along-.18+.43*(Math.abs(side)-.41))/.13)**2;
+          shadow = Math.max(shadow,208*Math.exp(-chin),140*Math.exp(-wing));
+        }
+        pixels[o] = Math.max(pixels[o],shadow);
       }
     }
   }

@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+from swimmers import turtle, surgeonfish
 from kits import cephalofoil, fish, flippered, ray, seahorse  # noqa: E402
 from sdf import Pack, mesh, normals, smin  # noqa: E402
 
@@ -270,40 +271,6 @@ COWNOSE = {
 
 # ------------------------------------------------------------------ turtle, sea lion, penguin
 
-# East Pacific green ("black") turtle, an adult of SCL 0.80 m (Galápagos adults 0.75 to 0.90). Carapace 0.81 of SCL
-# wide, the body 0.37 of SCL high (Delgado-Trejo et al. 2024), widest 40 % back, high-vaulted, falling in over the
-# rear flippers. Front flipper 0.60 of SCL, chord a quarter of its length; rear flipper 0.25 of SCL. L here is nose to
-# tail, 1.05 m, so SCL is 0.76 L. Stroke: 0.24 Hz, a downstroke and a long glide (van der Geest 2022).
-TURTLE = {
-  'TL': 1.05,
-  'profile': [
-    (0.000, 0.008, -0.006, 0.010),
-    (0.030, 0.034, -0.026, 0.040),
-    (0.080, 0.044, -0.034, 0.058),
-    (0.130, 0.040, -0.040, 0.050),
-    (0.170, 0.090, -0.070, 0.170),
-    (0.250, 0.140, -0.098, 0.262),
-    (0.350, 0.165, -0.110, 0.302),
-    (0.465, 0.172, -0.112, 0.309),
-    (0.600, 0.158, -0.104, 0.284),
-    (0.750, 0.115, -0.082, 0.205),
-    (0.880, 0.052, -0.040, 0.090),
-    (0.930, 0.020, -0.020, 0.030),
-    (1.000, 0.004, -0.004, 0.004),
-  ],
-  'section': 2.6, 'box_x': 0.75, 'box_up': 0.22, 'box_down': 0.2, 'resolution': 170, 'blend': 0.015,
-  'flippers': [
-    {'outline': [(0.0, 0.0), (0.10, 0.012), (0.24, -0.008), (0.37, -0.050), (0.457, -0.118), (0.43, -0.130),
-                 (0.32, -0.118), (0.19, -0.106), (0.07, -0.096), (0.0, -0.080)],
-     'root': (0.20, -0.03, 0.27), 'along': (1, -0.12, -0.32), 'ahead': (0, 0.05, 1), 'thick': 0.012, 'edge': 0.03,
-     'axis': (0, 0.15, 1), 'amp': 0.85, 'reach': 0.06},
-    {'outline': [(0.0, 0.0), (0.08, 0.020), (0.16, -0.010), (0.185, -0.070), (0.15, -0.140), (0.07, -0.135),
-                 (0.0, -0.10)],
-     'root': (0.12, -0.05, 0.80), 'along': (0.65, -0.15, -0.75), 'ahead': (0, 0, 1), 'thick': 0.010, 'edge': 0.02,
-     'axis': (0, 1, 0), 'amp': 0.22, 'offset': 1.6, 'reach': 0.04},
-  ],
-}
-
 # Galápagos sea lion, an adult female of standard length 1.5 m (Blakeway et al. 2021: 1.45 to 1.60 m, 57 to 77 kg).
 # Fineness 5.5, thickest 40 % back (Feldkamp 1987); fore-flippers 0.26 SL with chord 0.3 of their length; hind
 # flippers 0.20 SL fanning to 0.10 SL. Strokes about 1 Hz, clapping the fore-flippers in under the chest, then gliding.
@@ -436,29 +403,6 @@ ANGELFISH = reef(0.25, [
   ([(0.19, -0.18), (0.30, -0.30), (0.42, -0.42), (0.36, -0.30), (0.26, -0.20)], 0.006, 0.02),
 ], {'outline': [(0.0, 0.02), (0.09, 0.01), (0.17, -0.03), (0.20, -0.07), (0.15, -0.10), (0.06, -0.08), (0.0, -0.05)],
     'root': (0.060, 0.02, 0.21), 'along': (0.3, -0.1, -1), 'ahead': (0, 1, 0.2), 'thick': 0.006, 'edge': 0.02})
-
-# Yellowtail surgeonfish, Prionurus laticlavius, 0.33 m (the Galápagos mean): Gilbert & Starks 1904 Pl. XXV
-# silhouette; head 0.20 to 0.24 TL, depth 0.42 to 0.45 TL, dorsal of nearly even height, caudal emarginate (fork
-# 4 to 5 % TL), three keeled plates on the peduncle at 0.69, 0.73 and 0.77 TL.
-SURGEONFISH = reef(0.33, [
-  (0.000, 0.000, -0.010, 0.006),
-  (0.050, 0.090, -0.030, 0.035),
-  (0.100, 0.165, -0.050, 0.055),
-  (0.200, 0.230, -0.095, 0.068),
-  (0.300, 0.265, -0.110, 0.072),
-  (0.400, 0.275, -0.115, 0.070),
-  (0.500, 0.265, -0.105, 0.064),
-  (0.600, 0.235, -0.090, 0.055),
-  (0.700, 0.180, -0.055, 0.040),
-  (0.750, 0.125, -0.025, 0.030),
-  (0.800, 0.085, 0.015, 0.022),
-], [
-  ([(0.19, 0.20), (0.24, 0.28), (0.40, 0.33), (0.60, 0.29), (0.74, 0.21), (0.77, 0.14), (0.70, 0.15), (0.40, 0.25)], 0.008, 0.02),
-  ([(0.45, -0.10), (0.50, -0.155), (0.62, -0.14), (0.74, -0.08), (0.76, -0.02), (0.70, -0.04), (0.55, -0.09)], 0.008, 0.02),
-  ([(0.78, 0.07), (0.86, 0.13), (1.00, 0.21), (0.955, 0.045), (1.00, -0.12), (0.86, -0.04), (0.78, 0.02)], 0.006, 0.02),
-], {'outline': [(0.0, 0.02), (0.10, 0.015), (0.18, -0.02), (0.21, -0.06), (0.16, -0.085), (0.06, -0.07), (0.0, -0.04)],
-    'root': (0.065, 0.01, 0.24), 'along': (0.3, -0.1, -1), 'ahead': (0, 1, 0.2), 'thick': 0.006, 'edge': 0.02})
-
 
 # Bigeye trevally, Caranx sexfasciatus, 0.65 m TL (58 cm FL; common 60 cm FL, FAO WCP). Measured on Smith-Vaniz 1999's
 # FAO drawing (animals.md Part B.3), as fractions of TL (TL = 1.12 FL): deepest 0.24 TL at 0.28 to 0.34; head 0.22;
@@ -623,12 +567,12 @@ SPECIES = {
   'whaleshark': lambda: fish(WHALESHARK),
   'eagleray': lambda: ray(EAGLERAY),
   'cownose': lambda: ray(COWNOSE),
-  'turtle': lambda: flippered(TURTLE),
+  'turtle': turtle,
   'sealion': lambda: flippered(SEALION),
   'penguin': lambda: flippered(PENGUIN),
   'barberfish': lambda: fish(BARBERFISH),
   'angelfish': lambda: fish(ANGELFISH),
-  'surgeonfish': lambda: fish(SURGEONFISH),
+  'surgeonfish': surgeonfish,
   'seahorse': lambda: seahorse(SEAHORSE),
   'trevally': lambda: fish(TREVALLY),
   'sergeant': lambda: fish(SERGEANT),
@@ -640,7 +584,7 @@ SPECIES = {
 # thousand a frame at its frame rate): a school of hammerheads or of reef fish costs its count times this.
 TRIANGLES = {
   'whaleshark': 9000, 'hammerhead': 2600, 'galapagos': 3500, 'whitetip': 3500, 'eagleray': 3000, 'cownose': 1600,
-  'turtle': 3500, 'sealion': 6500, 'penguin': 2000, 'barberfish': 900, 'angelfish': 1000, 'surgeonfish': 900,
+  'sealion': 6500, 'penguin': 2000, 'barberfish': 900, 'angelfish': 1000,
   'seahorse': 1500, 'trevally': 700, 'creolefish': 350, 'sergeant': 600,
 }
 
@@ -649,6 +593,10 @@ def build(names):
   pack = Pack()
   for name in names:
     print(name)
+    if name in ('turtle', 'surgeonfish'):
+      v, faces, n, extra, meta = SPECIES[name]()
+      pack.add(name, v, faces, n, extra=extra, meta=meta)
+      continue
     g, f, parts, meta = SPECIES[name]()
     print(f'  grid {g.shape}, step {g.step * 1000:.1f} mm')
     tris = meta.pop('triangles', TRIANGLES.get(name, 9000))

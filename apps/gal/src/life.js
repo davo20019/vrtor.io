@@ -143,20 +143,31 @@ export function tunelesLife(scene, animals, places, root) {
     const base = rand() * TAU;
     a.node.rotation.set(0.35, base, 0);
     a.pace = 0.1;
-    a.beat = 0.24;
+    a.beat = 0.13;
+    a.tint = [[1,1,1],[.76,.8,.74],[1.24,1.12,.93]][k];
     grazers.push(a);
     let t = rand() * 10;
     add((dt) => {
       t += dt;
       a.node.rotation.y = base + 0.15 * Math.sin(t * 0.3);
-      a.node.rotation.x = 0.35 + 0.05 * Math.sin(t * 1.7);
+      a.node.rotation.x = 0.31 + 0.037 * Math.sin(t * 1.7);
     });
   }
-  for (let k = 0; k < 2; k++) {
+  // Keep a full flipper span clear of the lava through the bends, with
+  // one swimmer on either side of the main channel.
+  const routes = [
+    [[23.7,-25.1],[24,-27.3],[22,-30],[19,-30.7],[18,-28.5],[20,-26.4]],
+    [[25.4,-22.8],[25.5,-20.8],[23,-18.5],[19,-18.1],[16.5,-20],[18,-21.5],[21,-22.3]],
+  ];
+  const swimmers = [];
+  for (let k = 0; k < routes.length; k++) {
     const a = animals.one('turtle', { name: `turtle-s${k}`, scale: 0.95, parent: root });
-    const path = loop(waterRing(bedAt, start.x - 2, start.z + 2, 7 + k * 6, -1.0, 9, 0.6, 1.1, 1 + k));
+    swimmers.push(a.node);
+    const path = loop(routes[k].map(([x,z]) => new Vector3(x, -1, z)));
+    // The northern turtle glides into view as the snorkel visit begins.
     let d = rand() * path.total;
     let t = rand() * 60;
+    if (k===0) { d = -3.45; t = 40; }
     add((dt) => {
       t += dt;
       d += dt * 0.35;
@@ -176,7 +187,7 @@ export function tunelesLife(scene, animals, places, root) {
     // and the trailing animal even at the narrow end of the channel.
     const path = loop([[19,-26],[22,-27],[24,-25],[24,-21],[21,-18],[18,-19],[17,-23]]
       .map(([x,z]) => new Vector3(x, -1.08, z)));
-    let d = 0;
+    let d = 10;
     cues.rays = (distance = 0) => { d = distance; };
     const pair = [0, 1].map((k) => animals.one('eagleray', { name: `eagleray-${k}`, scale: k ? 0.9 : 1.0, parent: root }));
     add((dt) => {
@@ -196,7 +207,7 @@ export function tunelesLife(scene, animals, places, root) {
     const path = loop([[18,-23],[19,-26],[22,-27],[23,-24],[23,-20],[20,-18],[18,-20]]
       .map(([x,z]) => new Vector3(x, -1.72, z)));
     const offs = Array.from({ length: n }, (_, i) => new Vector3((i % 4 - 1.5) * 0.95, (rand() - 0.5) * 0.4, -Math.floor(i / 4) * 0.8));
-    let d = 0;
+    let d = 12;
     cues.golden = (distance = 3.6) => { d = distance; };
     const p = new Vector3();
     const node = { position: new Vector3(), rotation: new Vector3() };
@@ -298,7 +309,9 @@ export function tunelesLife(scene, animals, places, root) {
   }
 
   // Reef fish: yellowtail surgeonfish grazing along the rock in a school, barberfish and king angelfish near the cave.
-  fishSchool(animals, add, root, 'surgeonfish', 26, loop(waterRing(bedAt, start.x + 1, start.z - 2, 5, -1.2, 9, 0.4, 1, 2)), 0.32, 1.2);
+  const reef = [[23.8,-24.6],[23.1,-27.8],[20.8,-30],[18.5,-28],[19,-25],[21,-22.5],[23.4,-22.2]];
+  fishSchool(animals, add, root, 'surgeonfish', 26,
+    loop(reef.map(([x,z]) => new Vector3(x, -1.23, z))), .32, 1.05, swimmers);
   fishCloud(animals, add, root, 'barberfish', 9, new Vector3(cave.x + out.x * (cave.mouth + 1.5), cave.floor + 1.0, cave.z + out.z * (cave.mouth + 1.5)), 1.4);
   fishCloud(animals, add, root, 'angelfish', 3, new Vector3(start.x - 3, -1.3, start.z + 3), 2.2);
   // Panamic sergeant majors: loose groups along the lava walls in the shallows (tuneles.md: 43 records in the reef-fish
@@ -578,7 +591,7 @@ export function darwinLife(scene, animals, places, root) {
 // ------------------------------------------------------------------ shared
 
 /** A school following a path: fish spread across and along it, each wandering a little. */
-function fishSchool(animals, add, root, species, n, path, speed, spread) {
+function fishSchool(animals, add, root, species, n, path, speed, spread, swimmers = []) {
   const school = animals.school(species, n, { parent: root, sizes: 0.15 });
   const offs = Array.from({ length: n }, () => new Vector3((rand() - 0.5) * spread * 2, (rand() - 0.5) * spread * 0.6, (rand() - 0.5) * spread * 3));
   const ph = offs.map(() => rand() * TAU);
@@ -594,7 +607,19 @@ function fishSchool(animals, add, root, species, n, path, speed, spread) {
       const h = node.rotation.y + 0.3 * Math.sin(t * 0.7 + ph[i]);
       const wx = o.x + 0.3 * Math.sin(t * 0.5 + ph[i]);
       p.set(node.position.x + Math.cos(node.rotation.y) * wx, node.position.y + o.y + 0.15 * Math.sin(t * 0.9 + ph[i]), node.position.z - Math.sin(node.rotation.y) * wx);
-      school.set(i, p, h, 0, -turn * 0.5);
+      // Dip under an approaching turtle and rise again behind it. Use the
+      // horizontal distance so even a head-on pass stays continuous.
+      let pitch = 0;
+      for (const { position: q } of swimmers) {
+        const dx = q.x-p.x, dz = q.z-p.z;
+        const r = Math.hypot(dx,dz);
+        if (r>=1.9) continue;
+        const u = Math.min(1,(1.9-r)/1.17);
+        const drop = Math.max(0,node.position.y-q.y+.87);
+        p.y -= drop*u*u*(3-2*u);
+        pitch += drop*3*u*(1-u)*(dx*Math.sin(h)+dz*Math.cos(h))/Math.max(.1,r);
+      }
+      school.set(i, p, h, pitch, -turn * 0.5);
     }
     school.commit();
   });

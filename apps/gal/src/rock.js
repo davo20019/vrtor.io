@@ -36,6 +36,7 @@ ${COASTAL_LIGHT}
 // The ledge is uneven. Project the silhouette along the sun ray onto the
 // actual lava at each fragment to avoid a floating decal or a shadow map.
 uniform vec4 perch0, perch1;
+uniform vec3 grazing[3];
 float segment(vec2 p, vec2 a, vec2 b) {
   vec2 d = b-a;
   return length(p-a-d*clamp(dot(p-a,d)/max(.00001,dot(d,d)),0.,1.));
@@ -203,6 +204,16 @@ void main() {
   sand *= smoothstep(0.95, 0.99, n0.y) * 0.4;
 #endif
   vec4 fine = relief(vP * 32.), coarse = relief(vP * 13.);
+#ifdef LAGOON
+  // Irregular grazing patches break up the sand. Use the same mask for
+  // the basalt relief and the algae so the stone reads in raking light.
+  float dist = min(distance(vP,grazing[0]),min(distance(vP,grazing[1]),distance(vP,grazing[2])));
+  vec2 at = mat2(.8,.6,-.6,.8)*vP.xz;
+  float grit = (noise(at*117.)-.5)*keep2(at*117.);
+  float turf = (1.-smoothstep(.75,2.9,dist))*(1.-smoothstep(-1.4,-.6,vP.y));
+  float grassy = turf*smoothstep(.21,.61,noise(at*2.38)+.41*coarse.w+.33*fine.w+.18*grit);
+  sand *= 1.-grassy;
+#endif
   float pores = fine.w, chips = coarse.w;
   vec4 ridges = relief(vP * 5.3);
   vec3 g = .30 * relief(vP * 1.6).xyz + .53 * smoothstep(-.05,.05, ridges.w+.02) * ridges.xyz
@@ -214,6 +225,11 @@ void main() {
   vec3 base = rock(vP, n0);
   float pit = smoothstep(0.12, 0.33, pores + 0.36 * chips);
   base *= mix(1.0 + 0.62 * chips - 0.49 * pit, 1.0 + 0.45 * pores, sand);
+#ifdef LAGOON
+  vec3 algae = mix(vec3(.039,.035,.031),vec3(.23,.217,.058),smoothstep(-.12,.32,chips+.38*pores));
+  base = mix(base,algae*(1.+1.29*pores+grit*.64),grassy*.9);
+  base *= 1.+.67*grit*smoothstep(.45,.9,n0.y)*(1.-smoothstep(-.9,-.4,vP.y));
+#endif
   vec3 c = lit(base, n, vP);
 #ifdef LAGOON
   vec4 column = columnAt(vP.xz);
@@ -243,7 +259,7 @@ export function rockMaterial(look, { darwin = false, shade = 0 } = {}) {
     done = true;
   }
   const defines = [darwin && '#define DARWIN'].filter(Boolean);
-  const m = look.make('galRock', { attributes: ['position', 'normal'], uniforms: ['shade','perch0','perch1'], defines });
+  const m = look.make('galRock', { attributes: ['position', 'normal'], uniforms: ['shade','perch0','perch1','grazing'], defines });
   m.setFloat('shade', shade);
   return m;
 }

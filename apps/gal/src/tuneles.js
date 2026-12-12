@@ -86,6 +86,8 @@ export async function buildTuneles(scene, animalPack, { onProgress } = {}) {
   const plants = buildPlants(scene, look, { ...places, bedAt, ground }, root);
   const animals = createAnimals(scene, animalPack, look);
   const life = tunelesLife(scene, animals, { ...places, bedAt, perch: plants.perch }, root);
+  // The turtles graze patches of algal turf on exposed basalt.
+  rock.setArray3('grazing', life.grazers.flatMap(a => a.node.position.asArray()));
   look.state.coast = coastlineMap(scene, ground, life, [...places.cacti, ...plants.scrub]);
   look.apply();
 

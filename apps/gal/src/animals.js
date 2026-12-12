@@ -7,7 +7,8 @@
 // - turtles, sea lions and penguins: the flippers turn about their roots (parts 1 to 4 of the mesh), with a little
 //   twist on each stroke; the body may undulate a little as well.
 // Colours are worked out in the fragment shader from where on the body a point is, so spots stay sharp up close.
-import { Matrix, Mesh, Quaternion, TransformNode, Vector3, Vector4 } from '@babylonjs/core';
+import { Matrix, Mesh, Quaternion, Texture, TransformNode, Vector3, Vector4 } from '@babylonjs/core';
+import { SWIMMERS } from './swimmers.js';
 import { COMMON, REFRACTION, shader } from './water.js';
 
 /**
@@ -20,7 +21,7 @@ export const SPECIES = {
   whaleshark: { mode: 'fish', wave: [0.012, -0.05, 0.13, 1.1], hz: 0.22, speed: 0.9 },
   galapagos: { mode: 'fish', wave: [0.02, -0.08, 0.17, 1.0], hz: 0.6, speed: 0.75 },
   whitetip: { mode: 'fish', wave: [0.025, -0.09, 0.19, 0.95], hz: 0.75, speed: 0.55 },
-  turtle: { mode: 'flipper', wave: [0, 0, 0, 1], hz: 0.32, speed: 0.4 },
+  turtle: { mode: 'flipper', wave: [0, 0, 0, 1], hz: 0.26, speed: 0.4 },
   sealion: { mode: 'flipper', wave: [0.008, -0.02, 0.05, 1.2], hz: 0.9, speed: 2.0 },
   penguin: { mode: 'flipper', wave: [0, 0, 0, 1], hz: 2.2, speed: 1.6 },
   eagleray: { mode: 'ray', flap: 0.42, hz: 0.45, speed: 0.9 },
@@ -28,7 +29,7 @@ export const SPECIES = {
   seahorse: { mode: 'still', hz: 9, speed: 0 },
   barberfish: { mode: 'fish', wave: [0.02, -0.06, 0.12, 0.9], hz: 3, speed: 0.25 },
   angelfish: { mode: 'fish', wave: [0.02, -0.06, 0.12, 0.9], hz: 2.2, speed: 0.3 },
-  surgeonfish: { mode: 'fish', wave: [0.02, -0.07, 0.14, 0.9], hz: 2.6, speed: 0.4 },
+  surgeonfish: { mode: 'fish', wave: [0.005, -0.028, 0.079, 0.95], hz: 1.85, speed: 0.4 },
   // Milling at about half a body length a second: 1.5 Hz (Hunter & Zweifel 1971 fit, animals.md B.3).
   trevally: { mode: 'fish', wave: [0.015, -0.07, 0.16, 1.05], hz: 1.5, speed: 0.33 },
   sergeant: { mode: 'fish', wave: [0.02, -0.06, 0.12, 0.9], hz: 3.2, speed: 0.3 },
@@ -101,6 +102,17 @@ void main() {
   vQ = position;
   vM = normal;
   vPart = part;
+#ifdef SP_SURGEONFISH
+  if (part==4. || part==5.) {
+    float side = part==4. ? 1. : -1.;
+    vec3 pivot = len*vec3(side*.062,.040,.265);
+    float stroke = smoothstep(.0,.13,(pivot.z-p.z)/len);
+    vec3 k = vec3(0.,1.,0.);
+    float angle = -side*stroke*(.23+.33*sin(ph));
+    p = pivot + turn(p-pivot,k,angle);
+    n = turn(n,k,angle);
+  }
+#endif
 #ifdef MODE_FISH
   undulate(p, n, ph, amp);
 #endif
@@ -121,6 +133,16 @@ void main() {
 #endif
 #ifdef MODE_FLIPPER
   undulate(p, n, ph, amp);
+#ifdef SP_TURTLE
+  // A quick power stroke, a longer recovery and a pause at full extension.
+  ph += .39*sin(ph);
+  if (part>=6.) {
+    float look = (.048*sin(ph*.49)+.035)*smoothstep(.24,.375,p.z/len);
+    vec3 pivot = len*vec3(0.,0.,.284);
+    p = pivot + turn(p-pivot,vec3(1,0,0),look);
+    n = turn(n,vec3(1,0,0),look);
+  }
+#endif
   int k = int(part + 0.5) - 1;
   if (k >= 0 && k < 4) {
     vec3 h = hinge[k].xyz;
@@ -134,6 +156,13 @@ void main() {
     n = turn(n, out_, tw);
     q = turn(q, axis[k].xyz, a);
     n = turn(n, axis[k].xyz, a);
+#ifdef SP_TURTLE
+    if (k<2) {
+      float sweep = sign(h.x)*(.11-.29*cos(ph))*amp*wgt;
+      q = turn(q,vec3(0,1,0),sweep);
+      n = turn(n,vec3(0,1,0),sweep);
+    }
+#endif
     p = h + q;
   }
 #endif
@@ -189,6 +218,7 @@ float spots(vec2 q, float pitch, float r, float footprint) {
   return mix(1.0 - smoothstep(rr - aa, rr + aa, d), 3.14 * r * r, smoothstep(0.2, 0.65, width));
 }
 
+${SWIMMERS}
 vec3 pattern(vec3 q, float s, float footprint) {
   vec3 c = vec3(0.5);
   float mottle = noise(q.xz * 6.0 + q.y * 3.0) * 0.5 + noise(q.zy * 23.0) * 0.5;
@@ -224,26 +254,6 @@ vec3 pattern(vec3 q, float s, float footprint) {
   // The white tips: the top of the first dorsal and of the upper tail lobe.
   float tip = smoothstep(0.075 * len, 0.095 * len, q.y) + smoothstep(zHead - 0.95 * len, zHead - 0.99 * len, q.z) * step(0.02 * len, q.y);
   c = mix(c, hex(16251388.0), clamp(tip, 0.0, 1.0));
-#endif
-#ifdef SP_TURTLE
-  float shell = smoothstep(-0.02, 0.06, vM.y) * step(0.0, q.y - 0.02 * len);
-  vec3 scute = mix(hex(3815472.0), hex(11040600.0), smoothstep(0.25, 0.86, noise(q.xz * 12.0)));
-  // Central vertebral scutes, staggered side plates, and a narrow marginal row.
-  vec2 shellUV = vec2(abs(q.x), q.z) / len;
-  float width = max(0.16, 0.32 - 0.8 * shellUV.y * shellUV.y);
-  float across = shellUV.x / width;
-  float row = shellUV.y * 6.0 + 0.5;
-  float border = 0.32 + 0.09 * cos(row * 6.283);
-  vec2 cell = vec2(across - border, row + step(border, across) * 0.5);
-  if (across > 0.84) cell = vec2(across - 0.84, row * 2.3);
-  // Streaks radiating on each scute.
-  float ray = 0.5 + 0.5 * sin(atan(cell.x - 0.2, fract(cell.y) - 0.5) * 17.0);
-  scute *= 0.8 + 0.35 * ray * noise(q.xz * 30.0);
-  float seams = 1.0 - smoothstep(0.003, 0.026, min(abs(cell.x), abs(fract(cell.y + 0.5) - 0.5)));
-  scute *= 1.0 - 0.45 * seams;
-  vec3 skin = mix(hex(4210238.0), hex(9408399.0), smoothstep(0.0, -0.5, vM.y)) * (0.85 + 0.3 * noise(q.xz * 40.0));
-  vec3 plastron = hex(12171705.0);
-  c = mix(mix(skin, plastron, smoothstep(-0.2, -0.7, vM.y) * step(abs(q.x), 0.3 * len)), scute, shell);
 #endif
 #ifdef SP_SEALION
   {
@@ -320,13 +330,6 @@ vec3 pattern(vec3 q, float s, float footprint) {
   c = mix(c, hex(16119285.0), smoothstep(0.012, 0.0, abs(t - 0.36) - 0.015) * smoothstep(0.3 * len, 0.1 * len, abs(q.y)));
   c = mix(c, hex(16762388.0), smoothstep(0.82, 0.86, t));
   c = mix(c, hex(14714918.0), smoothstep(0.12, 0.06, t) * 0.6);
-#endif
-#ifdef SP_SURGEONFISH
-  float t = (zHead - q.z) / len;
-  c = hex(6514556.0) * (0.85 + 0.3 * mottle);
-  c = mix(c, hex(16766243.0), smoothstep(0.83, 0.87, t));
-  float plates = spots(vec2(q.z, q.y), 0.04 * len, 0.22, footprint) * smoothstep(0.62, 0.66, t) * smoothstep(0.84, 0.8, t);
-  c = mix(c, hex(1381653.0), plates);
 #endif
 #ifdef SP_TREVALLY
   {
@@ -416,6 +419,11 @@ void main() {
   vec3 dx = dFdx(vQ), dy = dFdy(vQ);
   float footprint = max(length(dx), length(dy));
   float foot = footprint / len;
+#ifdef SP_TURTLE
+  vec3 base = greenTurtle(vQ/len,s,foot)*tint;
+#elif defined(SP_SURGEONFISH)
+  vec3 base = yellowtail(vQ/len,s,foot)*tint;
+#else
   vec3 base = pattern(vQ, s, footprint);
   if (foot > 0.001) {
     vec3 a = 0.33 * (dx + dy), b = 0.33 * (dx - dy);
@@ -423,6 +431,7 @@ void main() {
                           + pattern(vQ + b, s, footprint) + pattern(vQ - b, s, footprint));
     base = mix(base, filtered, smoothstep(0.001, 0.003, foot));
   }
+#endif
   // Fine, body-locked mottling dissolves before the markings get subpixel.
   float skin = (noise3(vQ * 48.0) - 0.5) * (1.0 - smoothstep(0.003, 0.012, foot * len));
   vec3 c = lit(base * (1.0 + 0.24 * skin), n, vP);
@@ -430,6 +439,9 @@ void main() {
   // Wet skin: a soft sheen toward the light, a dark rim at the edge.
   vec3 h = normalize(v + sunDir);
   c += sunColor * pow(max(dot(n, h), 0.0), 40.0) * 0.05 * exp(-absorb * max(surface - vP.y, 0.0));
+#if defined(SP_TURTLE) || defined(SP_SURGEONFISH)
+  if (vPart>6.5) c += .46*waterUp*pow(max(dot(n,h),0.),58.);
+#endif
   gl_FragColor = screen(through_(c, vP), 1.0);
 }`;
 
@@ -455,9 +467,15 @@ export function createAnimals(scene, pack, look) {
     const sp = SPECIES[species];
     const m = look.make('galAnimal', {
       attributes: ['position', 'normal', 'part', ...(instanced ? ['world0', 'world1', 'world2', 'world3', 'school'] : [])],
+      samplers: species === 'turtle' ? ['carapace'] : [],
       uniforms,
       defines: [`#define MODE_${sp.mode.toUpperCase()}`, `#define SP_${species.toUpperCase()}`],
     });
+    if (species === 'turtle') {
+      const map = new Texture(import.meta.env.BASE_URL + 'models/carapace.webp', scene, false, false);
+      map.wrapU = map.wrapV = Texture.CLAMP_ADDRESSMODE;
+      m.setTexture('carapace', map);
+    }
     m.backFaceCulling = false;
     const e = pack.get(species).entry;
     const len = e.length ?? e.hi[2] - e.lo[2];

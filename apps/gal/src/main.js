@@ -103,7 +103,13 @@ function spot(name) {
         const g = t.life.grazers[0].node.position;
         const eye = new Vector3(g.x + 1.3, SNORKEL_EYE, g.z + 1.3);
         if (t.bedAt(eye.x, eye.z) === null) eye.set(g.x, SNORKEL_EYE, g.z);
-        return { eye, look: g.clone() };
+        // Frame the whole stroke above the phone's tour sheet.
+        const look = g.clone();
+        if (!inXr() && engine.getRenderHeight()>engine.getRenderWidth()) {
+          look.x += .42;
+          look.z += .42;
+        }
+        return { eye, look };
       }
       case 'sealion':
         return { eye: new Vector3(21, SNORKEL_EYE, -23), look: new Vector3(20.8, -0.8, -25.5) };
@@ -391,6 +397,9 @@ async function start() {
   await ensurePlace(here);
   setPlace(here);
   const first = spot(here === 'darwin' ? 'ledge' : 'start');
+  // Look into the channel for the opening swim. The first numbered
+  // stop still faces the arch that it describes.
+  if (here === 'tuneles') first.look.set(22.4, -1.51, -25.45);
   jumpCamera(first);
 
   let refreshBar = () => {};
