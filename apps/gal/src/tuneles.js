@@ -13,6 +13,7 @@ import { loadPack } from './pack.js';
 import { createAnimals } from './animals.js';
 import { buildPlants } from './plants.js';
 import { tunelesLife } from './life.js';
+import { tunelesBedLife } from './bedlife.js';
 
 const BASE = import.meta.env.BASE_URL;
 /** Your eyes when snorkelling: face down, just under the surface. */
@@ -86,6 +87,10 @@ export async function buildTuneles(scene, animalPack, { onProgress } = {}) {
   const plants = buildPlants(scene, look, { ...places, bedAt, ground }, root);
   const animals = createAnimals(scene, animalPack, look);
   const life = tunelesLife(scene, animals, { ...places, bedAt, perch: plants.perch }, root);
+  // Urchins and sea stars on the lava where the tour goes.
+  const centres = [{ x: places.start.x, z: places.start.z, r: 35 }, { x: 21, z: -23, r: 14 },
+    ...life.grazers.map((a) => ({ x: a.node.position.x, z: a.node.position.z, r: 8 }))];
+  tunelesBedLife(scene, look, root, ground, centres, bedAt);
   // The turtles graze patches of algal turf on exposed basalt.
   rock.setArray3('grazing', life.grazers.flatMap(a => a.node.position.asArray()));
   look.state.coast = coastlineMap(scene, ground, life, [...places.cacti, ...plants.scrub]);

@@ -6,8 +6,12 @@
 // - under water: green algal turf over most rock, darker brown-green on boulders, red algae in patches, orange cup
 //   coral on cave ceilings; sand pale and rippled in the open, coarse and dark green-grey under ledges.
 // Darwin: basalt boulders under olive turf, pink coralline crusts and hydroid tufts.
+// The fine detail comes from one small tiling texture (crust.js) in two rotated scales and a third seen from above,
+// filtered by its mipmaps far off: about 7 texture reads a pixel instead of a few hundred noise hashes (the lava
+// covers most of the view at Los Túneles, and this shader was most of the cost of a frame there).
 import { COASTAL_LIGHT } from './shore.js';
 import { COMMON, REFRACTION, shader } from './water.js';
+import { crustTexture } from './crust.js';
 
 const VERTEX = `
 attribute vec3 position;
@@ -30,6 +34,7 @@ const FRAGMENT = `
 varying vec3 vP;
 varying vec3 vN;
 uniform float shade;
+uniform sampler2D crust;
 ${COMMON}
 #ifdef LAGOON
 ${COASTAL_LIGHT}
@@ -60,7 +65,6 @@ float birdShade(vec4 perch, float size) {
 }
 #endif
 vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
-
 /** Cracks between cooling blocks: 1 on a crack. */
 float cracks(vec2 p, float size) {
   vec2 g = p / size;
@@ -78,111 +82,92 @@ float cracks(vec2 p, float size) {
 }
 
 /** 1 while a pattern of coordinate x spans a few pixels a cycle, 0 as it nears one: finer detail sparkles as the head moves. */
-float keep3(vec3 x) { vec3 w = fwidth(x); return 1.0 - smoothstep(0.18, 0.45, max(w.x, max(w.y, w.z))); }
 float keep2(vec2 x) { vec2 w = fwidth(x); return 1.0 - smoothstep(0.18, 0.45, max(w.x, w.y)); }
 
-vec3 rock(vec3 p, vec3 n) {
-#ifdef CACTUS
-  // Ribbed grey-green stems, paler on the ribs.
-  float rib = 0.5 + 0.5 * sin(atan(n.x, n.z) * 9.0);
-  return srgb(mix(vec3(0.30, 0.36, 0.25), vec3(0.44, 0.48, 0.36), rib * 0.6 + 0.3 * noise3(p * 6.0)));
-#endif
-  float y = p.y - surface + (noise3(p * 3.0) - 0.5) * 0.14;
+vec4 tri(vec3 p, vec3 w) {
+  return texture2D(crust, p.zy) * w.x + texture2D(crust, p.xz) * w.y + texture2D(crust, p.xy) * w.z;
+}
+vec3 weights(vec3 n) { vec3 w = n*n; w *= w; return w / dot(w, vec3(1.)); }
+
+/**
+ * The colour of the ground at p facing n. a: the crust texture at 0.6 m (R patches, G specks, B fuzz, A lumps);
+ * b: at 2.4 m, turned; m: at 11 m, from above (which way the community goes over a few metres).
+ */
+vec3 rock(vec3 p, vec3 n, vec4 a, vec4 b, vec4 m) {
+  float y = p.y - surface + (b.a - 0.5) * 0.2;
   float up = n.y;
-  float far = length(p - eye);
-  float detail = exp(-far * 0.03);
-  float m = fbm3(p * 0.9);
-  float f = mix(0.5, noise3(p * 6.0), keep3(p * 6.0));
 #ifdef DARWIN
+  // Long streaks down the faces (guano) and level bands (strata): the texture stretched one way.
+  float streak = texture2D(crust, vec2((p.x + p.z) * 0.12, p.y * 0.012)).r;
+  float strata = texture2D(crust, vec2((p.x - p.z) * 0.015, p.y * 0.11)).a;
   if (y > 0.4) {
     // The pillars above the water: layered tuff and lava, ochre to tan in the sun, grey-brown in shade, bands 0.5 to
     // 2 m, white guano down the faces from the ledges, dark and wet for the lowest few metres, green scrub on top.
-    float band = (sin(p.y * 3.2 + 2.0 * sin(p.y * 0.37) + 5.0 * m + 0.08 * p.x) * 0.5 + 0.5) * (0.5 + 0.5 * noise(p.xz * 0.2 + p.y * 0.1));
-    vec3 c = mix(srgb(vec3(0.42, 0.30, 0.20)), srgb(vec3(0.62, 0.47, 0.31)), band * 0.6 + 0.4 * m);
-    float strata = fbm3(p * vec3(0.5, 0.19, 0.5) + 5.0);
+    float band = (sin(p.y * 3.2 + 2.0 * sin(p.y * 0.37) + 5.0 * b.a + 0.08 * p.x) * 0.5 + 0.5) * (0.5 + 0.5 * m.b);
+    vec3 c = mix(srgb(vec3(0.42, 0.30, 0.20)), srgb(vec3(0.62, 0.47, 0.31)), band * 0.6 + 0.4 * b.a);
     c *= 0.44 + 1.05 * strata;
-    c *= 1.0 - 0.42 * cracks(p.xz + p.y * 0.17 + m * 0.65, 3.6) * keep2(p.xz / 3.6);
-    c *= 0.8 + 0.35 * f * detail + 0.2 * (1.0 - detail);
-    float guano = smoothstep(0.7, 0.85, noise(vec2(p.x * 0.5 + p.z * 0.5, p.y * 0.08) * 3.0)) * smoothstep(-0.2, 0.3, 1.0 - abs(up)) * smoothstep(10.0, 22.0, p.y) + smoothstep(0.55, 0.8, up) * smoothstep(0.4, 0.7, noise(p.xz * 0.7)) * 0.8;
+    c *= 1.0 - 0.42 * cracks(p.xz + p.y * 0.17 + b.a * 0.65, 3.6) * keep2(p.xz / 3.6);
+    c *= 0.8 + 0.35 * a.b;
+    float guano = streak * smoothstep(-0.2, 0.3, 1.0 - abs(up)) * smoothstep(10.0, 22.0, p.y) + smoothstep(0.55, 0.8, up) * m.r * 0.8;
     c = mix(c, srgb(vec3(0.85, 0.84, 0.80)), guano * 0.75);
-    c = mix(c, srgb(vec3(0.30, 0.34, 0.22)) * (0.8 + 0.4 * f), smoothstep(0.75, 0.9, up) * smoothstep(8.0, 14.0, p.y));
+    c = mix(c, srgb(vec3(0.30, 0.34, 0.22)) * (0.8 + 0.4 * a.b), smoothstep(0.75, 0.9, up) * smoothstep(8.0, 14.0, p.y));
     return c * mix(0.3, 1.0, smoothstep(0.4, 4.0, y));
   }
-  if (y > -0.6) return srgb(vec3(0.06, 0.06, 0.06)) * (0.8 + 0.4 * f);
-  // Rounded basalt boulders (refs yt_uw_encrusted_boulders, yt_uw_2025-02_divers_holding_on_boulders): crusted
-  // purple-pink with coralline algae over grey-green turf, paler barnacle patches; pale sand only in the hollows.
-  vec3 turf = srgb(vec3(0.34, 0.37, 0.30)) * (0.7 + 0.5 * m);
-  vec3 coral = srgb(vec3(0.50, 0.36, 0.42)) * (0.8 + 0.4 * m);
-  vec3 basalt = srgb(vec3(0.20, 0.20, 0.21));
-  vec3 c = mix(basalt, turf, smoothstep(-0.5, 0.2, up) * 0.85);
-  c = mix(c, coral, smoothstep(0.42, 0.62, fbm3(p * 0.6 + 7.0)) * 0.85);
-  c = mix(c, srgb(vec3(0.55, 0.55, 0.50)), smoothstep(0.7, 0.8, fbm3(p * 2.3 + 1.0)) * 0.5);
-  c *= 0.75 + 0.5 * f * detail + 0.25 * (1.0 - detail);
-  vec3 sand = srgb(vec3(0.60, 0.60, 0.54)) * (0.85 + 0.25 * noise(p.xz * 3.0));
-  // Shell grit and rubble at the sand's edge, against the rock.
-  float s = (smoothstep(0.95, 0.99, up) * 0.4);
-  sand = mix(sand, srgb(vec3(0.42, 0.42, 0.38)) * (1.0 + 0.6 * (noise(p.xz * 14.0) - 0.5) * keep2(p.xz * 14.0)), smoothstep(0.7, 0.2, s) * 0.6);
-  return mix(c, sand, s);
+  if (y > -0.6) return srgb(vec3(0.06, 0.06, 0.06)) * (0.8 + 0.4 * a.b);
+  // Under water the pillars' walls (refs yt_uw_2024_vertical_rock_wall_Stanley): olive turf where it faces up,
+  // pink coralline and maroon crust down the faces, crowded with barnacles.
+  vec3 turf = vec3(0.10, 0.09, 0.04) * (0.8 + 0.4 * b.b);
+  vec3 sides = mix(vec3(0.11, 0.075, 0.085), vec3(0.30, 0.10, 0.17), a.r);
+  sides = mix(sides, vec3(0.13, 0.025, 0.035), b.r * 0.7);
+  vec3 c = mix(sides, turf, smoothstep(-0.3, 0.55, up + 0.7 * (b.a - 0.5)));
+  c = mix(c, vec3(0.46, 0.45, 0.41), a.g * 0.45);
+  c *= 0.72 + 0.56 * a.a;
+  vec3 sand = vec3(0.60, 0.57, 0.49) * (0.8 + 0.3 * a.b);
+  return mix(c, sand, smoothstep(0.95, 0.99, up) * 0.4);
 #else
   if (y > 0.35) {
-    // Dry: grey basalt, rust-brown in places on top, crusted pale grey-green with salt and lichen, pitted with holes.
-    vec3 grey = mix(srgb(vec3(0.33, 0.32, 0.30)), srgb(vec3(0.42, 0.40, 0.37)), m);
+    // Dry: grey basalt, rust-brown in places on top, crusted pale grey-green with salt and lichen, pitted with holes,
+    // broken by fractures that wrap down the sides.
+    vec3 grey = mix(srgb(vec3(0.33, 0.32, 0.30)), srgb(vec3(0.42, 0.40, 0.37)), b.a);
     vec3 rust = srgb(vec3(0.40, 0.32, 0.26));
-    vec3 c = mix(grey, rust, smoothstep(0.55, 0.8, fbm3(p * 0.25 + 4.0)) * smoothstep(0.4, 0.9, up) * 0.7);
-    float lichen = smoothstep(0.45, 0.7, fbm3(p * 1.7 + 2.0) + 0.15 * (1.0 - abs(up)));
+    vec3 c = mix(grey, rust, smoothstep(0.45, 0.8, m.a) * smoothstep(0.4, 0.9, up) * 0.35);
+    // Darker mottling a metre or so across, as the refs' lava is never one grey.
+    c *= 1.0 - 0.3 * b.r - 0.15 * smoothstep(0.3, 0.7, m.r);
+    float lichen = clamp(b.r + 0.4 * a.r, 0.0, 1.0) * (0.6 + 0.4 * (1.0 - abs(up)));
     c = mix(c, srgb(vec3(0.56, 0.57, 0.52)), lichen * 0.5);
-    c *= 0.8 + 0.4 * f * detail + 0.2 * (1.0 - detail);
-    // Gas holes and hollows: dark pits.
-    float pit = smoothstep(0.72, 0.8, noise3(p * 3.0 + 9.0));
-    c *= 1.0 - 0.6 * pit * detail;
-    // Fractures wrap down the sides of the lava, with smaller chips at the edges.
-    float chipsWarp = noise3(p * 8.0) * keep3(p * 8.0);
-    vec2 plane = p.xz + p.y * vec2(0.67, -0.83) + 0.085 * vec2(f, m);
-    c *= 1.0 - 0.52 * cracks(plane + 0.055 * chipsWarp, 0.94) * detail * keep2(plane);
-    // Fine grey crystals and vesicles break up the smoother lava between fissures.
-    vec3 stone = vec3(.8*p.x-.6*p.z, p.y, .6*p.x+.8*p.z);
-    float grit = (noise3(stone*107.)-.5)*keep3(stone*107.);
-    float vesicles = (noise3(stone*47.+.34*f)-.5)*keep3(stone*47.);
-    c *= 1. + .84*grit + .41*vesicles - .46*smoothstep(.19,.34,vesicles-.29*grit);
+    c *= 0.78 + 0.44 * a.b;
+    // Gas holes: dark pits.
+    c *= 1.0 - 0.5 * a.g - 0.7 * b.g;
+    vec2 plane = p.xz + p.y * vec2(0.67, -0.83) + 0.085 * vec2(a.b, b.a);
+    c *= 1.0 - 0.4 * cracks(plane, 0.94) * (1.0 - smoothstep(0.06, 0.16, length(fwidth(plane))));
     // Darker and wetter toward the waterline.
     return c * mix(0.27, 0.72, smoothstep(0.35, 0.9, y));
   }
   if (y > -0.35) {
     // The splash zone: black wet rock, a thin band of pale barnacles, green slime at the bottom of it.
-    vec3 c = srgb(vec3(0.07, 0.07, 0.07)) * (0.8 + 0.4 * f);
-    c = mix(c, srgb(vec3(0.38, 0.37, 0.34)), smoothstep(0.12, 0.0, abs(y - 0.15)) * smoothstep(0.5, 0.8, fbm3(p * 5.0)) * 0.5);
+    vec3 c = srgb(vec3(0.07, 0.07, 0.07)) * (0.8 + 0.4 * a.b);
+    c = mix(c, srgb(vec3(0.38, 0.37, 0.34)), smoothstep(0.12, 0.0, abs(y - 0.15)) * a.g);
     c = mix(c, srgb(vec3(0.20, 0.32, 0.12)), smoothstep(-0.1, -0.3, y));
     return c;
   }
-  // Under water: turf on rock, red algae in patches, sand where it's flat and low.
-  vec3 turf = mix(srgb(vec3(0.20, 0.30, 0.13)), srgb(vec3(0.33, 0.37, 0.18)), m) * (0.7 + 0.6 * f * detail + 0.3 * (1.0 - detail));
-  vec3 c = mix(srgb(vec3(0.16, 0.17, 0.13)), turf, smoothstep(-0.6, 0.2, up));
-  c = mix(c, srgb(vec3(0.42, 0.14, 0.12)), smoothstep(0.7, 0.78, fbm3(p * 0.5 + 11.0)) * 0.7);
-  // Cave ceilings: orange cup coral.
-  c = mix(c, srgb(vec3(0.85, 0.42, 0.10)), smoothstep(-0.4, -0.8, up) * smoothstep(0.55, 0.75, noise3(p * 4.0)) * 0.9);
+  // Under water (refs turtle-grazing-green-turf-02, reef-algae-boulders-fish-school-01, eagleray-over-algae-floor-01):
+  // a carpet of short fuzzy turf over the lava, yellow-green to olive, dark in the gaps between tufts; darker and
+  // browner on the sides; red algae in patches; orange cup coral on cave ceilings; pale sand where flat and low.
+  vec3 tufts = mix(vec3(0.085, 0.11, 0.025), vec3(0.19, 0.21, 0.055), 0.6 * b.b + 0.4 * m.g);
+  vec3 turf = mix(vec3(0.045, 0.058, 0.018), tufts, 0.35 + 0.65 * a.b) * (0.85 + 0.3 * m.b);
+  vec3 c = mix(vec3(0.055, 0.058, 0.035) * (0.7 + 0.6 * a.b), turf, smoothstep(-0.6, 0.25, up));
+  c = mix(c, vec3(0.30, 0.07, 0.06) * (0.7 + 0.6 * a.b), b.r * m.g * 0.6);
+  c = mix(c, vec3(0.72, 0.28, 0.05), smoothstep(-0.4, -0.8, up) * a.r * 0.9);
   float flat_ = smoothstep(0.80, 0.94, up);
   float low = smoothstep(-0.9, -1.3, y);
-  vec3 sand = srgb(vec3(0.68, 0.68, 0.58)) * (0.85 + 0.2 * noise(p.xz * 2.0));
-  // Ripples in the open sand.
-  sand *= 0.92 + 0.08 * sin(dot(p.xz, vec2(2.6, 1.1)) * 3.0 + 2.0 * noise(p.xz * 0.6)) * detail;
-  vec3 coarse = srgb(vec3(0.30, 0.33, 0.27)) * (1.0 + 0.6 * (noise(p.xz * 30.0) - 0.5) * detail * keep2(p.xz * 30.0));
+  vec3 sand = vec3(0.58, 0.57, 0.47) * (0.82 + 0.22 * a.b);
+  sand = mix(sand, vec3(0.74, 0.73, 0.65), a.g * 0.5);
+  // Ripples in the open sand, about 0.7 m apart.
+  sand *= 0.92 + 0.08 * sin(dot(p.xz, vec2(2.6, 1.1)) * 3.0 + 6.0 * m.a) * keep2(p.xz * 1.3);
+  vec3 coarse = vec3(0.12, 0.14, 0.10) * (0.7 + 0.6 * a.b);
   sand = mix(sand, coarse, shade);
-  return mix(c, sand, flat_ * low * smoothstep(0.35, 0.6, fbm3(p * 0.35 + 3.0) + 0.25));
+  return mix(c, sand, flat_ * low * smoothstep(0.35, 0.6, m.a + 0.25));
 #endif
-}
-
-// Value noise and its analytic gradient. Differentiating a height field
-// that already uses fwidth for filtering gave grid artifacts on mobile.
-vec4 relief(vec3 p) {
-  vec3 i = floor(p), t = fract(p), f = t*t*(3.-2.*t);
-  vec4 a = vec4(hash3(i), hash3(i+vec3(0,1,0)), hash3(i+vec3(0,0,1)), hash3(i+vec3(0,1,1)));
-  vec4 b = vec4(hash3(i+vec3(1,0,0)), hash3(i+vec3(1,1,0)), hash3(i+vec3(1,0,1)), hash3(i+vec3(1)));
-  vec4 x = mix(a,b,f.x);
-  vec2 y = mix(x.xz,x.yw,f.y);
-  vec4 dx = b-a;
-  vec3 g = vec3(mix(mix(dx.x,dx.y,f.y),mix(dx.z,dx.w,f.y),f.z),
-                mix(x.y-x.x,x.w-x.z,f.z), y.y-y.x);
-  return vec4(g*6.*t*(1.-t), mix(y.x,y.y,f.z)-.5) * keep3(p);
 }
 
 void main() {
@@ -197,38 +182,32 @@ void main() {
     return;
   }
 #endif
-  // The lava's own relief, finer than the mesh: lumps, blisters and gas holes; faded out with distance before it
-  // can shimmer.
+  mat3 turn = mat3(.80,.48,.36, -.60,.64,.48, 0.,-.60,.80);
+  vec4 a = tri(vP / .6, weights(n0));
+  vec4 b = tri(turn * vP / 2.4 + .3, weights(turn * n0));
+  vec4 m = texture2D(crust, vP.xz / 11. + .5);
   float sand = smoothstep(0.83, 0.96, n0.y) * (1.0 - smoothstep(-1.4, -0.7, vP.y));
 #ifdef DARWIN
   sand *= smoothstep(0.95, 0.99, n0.y) * 0.4;
 #endif
-  vec4 fine = relief(vP * 32.), coarse = relief(vP * 13.);
 #ifdef LAGOON
-  // Irregular grazing patches break up the sand. Use the same mask for
-  // the basalt relief and the algae so the stone reads in raking light.
+  // Thicker turf round where the turtles graze.
   float dist = min(distance(vP,grazing[0]),min(distance(vP,grazing[1]),distance(vP,grazing[2])));
-  vec2 at = mat2(.8,.6,-.6,.8)*vP.xz;
-  float grit = (noise(at*117.)-.5)*keep2(at*117.);
   float turf = (1.-smoothstep(.75,2.9,dist))*(1.-smoothstep(-1.4,-.6,vP.y));
-  float grassy = turf*smoothstep(.21,.61,noise(at*2.38)+.41*coarse.w+.33*fine.w+.18*grit);
+  float grassy = turf*smoothstep(.3,.62, .7*b.b + .3*m.b + .12*(a.b-.5));
   sand *= 1.-grassy;
 #endif
-  float pores = fine.w, chips = coarse.w;
-  vec4 ridges = relief(vP * 5.3);
-  vec3 g = .30 * relief(vP * 1.6).xyz + .53 * smoothstep(-.05,.05, ridges.w+.02) * ridges.xyz
-         + .44 * coarse.xyz + .51 * fine.xyz;
-  float ripple = dot(vP.xz, vec2(22.0, 8.0)) + 4.0 * noise(vP.xz * 1.5);
-  g = mix(g, vec3(.132,0.,.048)*cos(ripple)*keep2(vP.xz*4.) + .128*fine.xyz, sand);
+  // The rock's own relief, finer than the mesh: lumps, blisters, tufts; the texture's mipmaps average it far off.
+  vec3 g = vec3(a.a - .5, a.b - .5, b.a - .5) * .9 + vec3(b.b - .5, 0., a.r - .5) * .3;
+  float ripple = dot(vP.xz, vec2(22.0, 8.0)) + 6.0 * m.b;
+  g = mix(g, vec3(.132,0.,.048)*cos(ripple)*keep2(vP.xz*4.) + .25*(a.xyz - .5), sand);
   float strength = exp(-far*.09)*smoothstep(.05,.25,abs(dot(n0,normalize(eye-vP))));
   vec3 n = normalize(n0-strength*(g-n0*dot(g,n0)));
-  vec3 base = rock(vP, n0);
-  float pit = smoothstep(0.12, 0.33, pores + 0.36 * chips);
-  base *= mix(1.0 + 0.62 * chips - 0.49 * pit, 1.0 + 0.45 * pores, sand);
+  vec3 base = rock(vP, n0, a, b, m);
+  base *= mix(.78 + .44 * a.a, .9 + .2 * a.a, sand);
 #ifdef LAGOON
-  vec3 algae = mix(vec3(.039,.035,.031),vec3(.23,.217,.058),smoothstep(-.12,.32,chips+.38*pores));
-  base = mix(base,algae*(1.+1.29*pores+grit*.64),grassy*.9);
-  base *= 1.+.67*grit*smoothstep(.45,.9,n0.y)*(1.-smoothstep(-.9,-.4,vP.y));
+  vec3 algae = mix(vec3(.05,.065,.02), vec3(.21,.23,.06), .3 + .7*a.b);
+  base = mix(base, algae * (.85 + .3*b.b), grassy*.85);
 #endif
   vec3 c = lit(base, n, vP);
 #ifdef LAGOON
@@ -259,7 +238,8 @@ export function rockMaterial(look, { darwin = false, shade = 0 } = {}) {
     done = true;
   }
   const defines = [darwin && '#define DARWIN'].filter(Boolean);
-  const m = look.make('galRock', { attributes: ['position', 'normal'], uniforms: ['shade','perch0','perch1','grazing'], defines });
+  const m = look.make('galRock', { attributes: ['position', 'normal'], uniforms: ['shade','perch0','perch1','grazing'], samplers: ['crust'], defines });
   m.setFloat('shade', shade);
+  m.setTexture('crust', crustTexture(m.getScene()));
   return m;
 }
