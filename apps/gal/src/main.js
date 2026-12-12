@@ -121,8 +121,15 @@ function spot(name) {
       }
       case 'above':
         return { eye: new Vector3(start.x, 0.3, start.z), look: arch.add(up(1)) };
-      case 'birds':
-        return { eye: new Vector3(28.3, 1.85, -21.8), look: arch.add(up(1.05)) };
+      case 'birds': {
+        // Keep the wingtips inside a narrow phone and the feet above the sheet.
+        const aspect = engine.getRenderWidth()/engine.getRenderHeight();
+        const distance = inXr() ? 2.45 : Math.max(2.45, 1.76/aspect);
+        const centre = new Vector3(31.88, 2.07, -21.8);
+        const lift = aspect < 1 && window.innerHeight < 760 ? .19 : .145;
+        const aim = inXr() ? centre : centre.add(up(-lift*distance));
+        return { eye: centre.add(new Vector3(-distance, .32*distance, 0)), look: aim };
+      }
     }
   }
   if (!d) return null;

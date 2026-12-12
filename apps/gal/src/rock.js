@@ -33,6 +33,30 @@ uniform float shade;
 ${COMMON}
 #ifdef LAGOON
 ${COASTAL_LIGHT}
+// The ledge is uneven. Project the silhouette along the sun ray onto the
+// actual lava at each fragment to avoid a floating decal or a shadow map.
+uniform vec4 perch0, perch1;
+float segment(vec2 p, vec2 a, vec2 b) {
+  vec2 d = b-a;
+  return length(p-a-d*clamp(dot(p-a,d)/max(.00001,dot(d,d)),0.,1.));
+}
+float birdShade(vec4 perch, float size) {
+  vec3 delta = (vP - perch.xyz) / size;
+  if (perch.y < 1. || abs(delta.y) > .24 || dot(delta.xz,delta.xz) > 1.) return 0.;
+  vec2 f = vec2(sin(perch.w),cos(perch.w));
+  vec2 slope = sunDir.xz/sunDir.y;
+  vec2 p = delta.xz - slope*delta.y;
+  vec2 breast = f*.052 - slope*.286;
+  vec2 rump = -f*.165 - slope*.19;
+  vec2 head = f*.117 - slope*.51;
+  float body = 1.-smoothstep(.074,.17,segment(p,breast,rump));
+  float tail = 1.-smoothstep(.024,.089,segment(p,rump,-f*.385-slope*.092));
+  float neck = 1.-smoothstep(.028,.118,segment(p,breast,head));
+  float bill = 1.-smoothstep(.0,.071,segment(p,head,f*.31-slope*.474));
+  vec2 feet = vec2(abs(dot(delta.xz,vec2(f.y,-f.x)))-.06, (dot(delta.xz,f)-.05)*.63);
+  float contact = 1.-smoothstep(.018,.078,length(feet));
+  return 1.-(1.-.77*contact)*(1.-.73*max(max(body,tail),max(neck,bill*.68)));
+}
 #endif
 vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
 
@@ -114,8 +138,13 @@ vec3 rock(vec3 p, vec3 n) {
     float chipsWarp = noise3(p * 8.0) * keep3(p * 8.0);
     vec2 plane = p.xz + p.y * vec2(0.67, -0.83) + 0.085 * vec2(f, m);
     c *= 1.0 - 0.52 * cracks(plane + 0.055 * chipsWarp, 0.94) * detail * keep2(plane);
+    // Fine grey crystals and vesicles break up the smoother lava between fissures.
+    vec3 stone = vec3(.8*p.x-.6*p.z, p.y, .6*p.x+.8*p.z);
+    float grit = (noise3(stone*107.)-.5)*keep3(stone*107.);
+    float vesicles = (noise3(stone*47.+.34*f)-.5)*keep3(stone*47.);
+    c *= 1. + .84*grit + .41*vesicles - .46*smoothstep(.19,.34,vesicles-.29*grit);
     // Darker and wetter toward the waterline.
-    return c * mix(0.35, 1.0, smoothstep(0.35, 0.9, y));
+    return c * mix(0.27, 0.72, smoothstep(0.35, 0.9, y));
   }
   if (y > -0.35) {
     // The splash zone: black wet rock, a thin band of pale barnacles, green slime at the bottom of it.
@@ -141,13 +170,18 @@ vec3 rock(vec3 p, vec3 n) {
 #endif
 }
 
-/** The normal tilted by a height field h over the surface (surface-gradient bump, from screen derivatives). */
-vec3 bumped(vec3 n, vec3 p, float h, float k) {
-  vec3 dpx = dFdx(p), dpy = dFdy(p);
-  vec3 r1 = cross(dpy, n), r2 = cross(n, dpx);
-  float det = dot(dpx, r1);
-  vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-  return normalize(max(abs(det), 1e-12) * n - k * g);
+// Value noise and its analytic gradient. Differentiating a height field
+// that already uses fwidth for filtering gave grid artifacts on mobile.
+vec4 relief(vec3 p) {
+  vec3 i = floor(p), t = fract(p), f = t*t*(3.-2.*t);
+  vec4 a = vec4(hash3(i), hash3(i+vec3(0,1,0)), hash3(i+vec3(0,0,1)), hash3(i+vec3(0,1,1)));
+  vec4 b = vec4(hash3(i+vec3(1,0,0)), hash3(i+vec3(1,1,0)), hash3(i+vec3(1,0,1)), hash3(i+vec3(1)));
+  vec4 x = mix(a,b,f.x);
+  vec2 y = mix(x.xz,x.yw,f.y);
+  vec4 dx = b-a;
+  vec3 g = vec3(mix(mix(dx.x,dx.y,f.y),mix(dx.z,dx.w,f.y),f.z),
+                mix(x.y-x.x,x.w-x.z,f.z), y.y-y.x);
+  return vec4(g*6.*t*(1.-t), mix(y.x,y.y,f.z)-.5) * keep3(p);
 }
 
 void main() {
@@ -168,14 +202,15 @@ void main() {
 #ifdef DARWIN
   sand *= smoothstep(0.95, 0.99, n0.y) * 0.4;
 #endif
-  float pores = (noise3(vP * 32.0) - 0.5) * keep3(vP * 32.0);
-  float chips = (noise3(vP * 13.0) - 0.5) * keep3(vP * 13.0);
-  float h = 0.19 * noise3(vP * 1.6) * keep3(vP * 1.6)
-          + 0.10 * abs(noise3(vP * 5.3) - 0.48) * keep3(vP * 5.3)
-          + 0.034 * chips + 0.016 * pores;
+  vec4 fine = relief(vP * 32.), coarse = relief(vP * 13.);
+  float pores = fine.w, chips = coarse.w;
+  vec4 ridges = relief(vP * 5.3);
+  vec3 g = .30 * relief(vP * 1.6).xyz + .53 * smoothstep(-.05,.05, ridges.w+.02) * ridges.xyz
+         + .44 * coarse.xyz + .51 * fine.xyz;
   float ripple = dot(vP.xz, vec2(22.0, 8.0)) + 4.0 * noise(vP.xz * 1.5);
-  h = mix(h, 0.006 * sin(ripple) * keep2(vP.xz * 4.0) + pores * 0.004, sand);
-  vec3 n = bumped(n0, vP, h, exp(-far * 0.09) * smoothstep(0.05, 0.25, abs(dot(n0, normalize(eye - vP)))));
+  g = mix(g, vec3(.132,0.,.048)*cos(ripple)*keep2(vP.xz*4.) + .128*fine.xyz, sand);
+  float strength = exp(-far*.09)*smoothstep(.05,.25,abs(dot(n0,normalize(eye-vP))));
+  vec3 n = normalize(n0-strength*(g-n0*dot(g,n0)));
   vec3 base = rock(vP, n0);
   float pit = smoothstep(0.12, 0.33, pores + 0.36 * chips);
   base *= mix(1.0 + 0.62 * chips - 0.49 * pit, 1.0 + 0.45 * pores, sand);
@@ -183,6 +218,7 @@ void main() {
 #ifdef LAGOON
   vec4 column = columnAt(vP.xz);
   float clearance = abs(vP.y + column.b * 7.97);
+  if (vP.y > 1.) c *= 1. - max(birdShade(perch0,1.), birdShade(perch1,.93));
   c *= 1.0 - column.a * (1.0 - smoothstep(0.16, 0.6, clearance));
 #endif
   // Wet faces glint just above the waterline.
@@ -207,7 +243,7 @@ export function rockMaterial(look, { darwin = false, shade = 0 } = {}) {
     done = true;
   }
   const defines = [darwin && '#define DARWIN'].filter(Boolean);
-  const m = look.make('galRock', { attributes: ['position', 'normal'], uniforms: ['shade'], defines });
+  const m = look.make('galRock', { attributes: ['position', 'normal'], uniforms: ['shade','perch0','perch1'], defines });
   m.setFloat('shade', shade);
   return m;
 }
