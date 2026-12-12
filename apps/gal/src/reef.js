@@ -51,7 +51,7 @@ vec3 fishEye(vec2 d, float R, vec3 iris, vec3 ring, float px) {
   float spec = pow(max(dot(n, h), 0.), shine) * (shine / 80.);
   float k = fadeAt(.25 * R, px);
   float window = k * (1. - smoothstep(.12, .12 + aa, length(d / R - vec2(-.28, .34))));
-  return c + vec3(.5) * window + vec3(1.6) * spec;
+  return c + vec3(.24) * window + vec3(.43) * spec;
 }
 
 /** A painted eye for the far, many fish: no geometry, the same parts drawn on the head. */
@@ -73,7 +73,7 @@ vec3 barberfish(vec3 p, float s, float px) {
   vec3 white = hex(14472900.), dark = hex(4864288.);
   float op = .262 - 2.3 * y * y;
   float face = under(s - op, px) * (1. - smoothstep(.15, .2, y));
-  face = max(face, under(s - .33, px) * smoothstep(-.11, -.15, y) * (1. - smoothstep(.33, .42, s)));
+  face = max(face, under(s - .33, px) * (1.-smoothstep(-.15,-.11,y)) * (1. - smoothstep(.33, .42, s)));
   vec2 A = vec2(.245, .375), ab = vec2(-.103, -.275), ap = vec2(s, y) - A;
   float t = clamp(dot(ap, ab) / dot(ab, ab), 0., 1.);
   float dn = length(ap - ab * t);
@@ -121,7 +121,7 @@ vec3 angelfish(vec3 p, float s, float px) {
     c = mix(c, hex(2781136.) * 1.6, under(edge - .005, px));
   }
   if (part == 3.) c = hex(15913502.) * finRays((y - .01) / max(s - .7, .03) * 10., .012, px, .1);
-  if (part == 4. || part == 5.) c = mix(hex(14991914.), c, smoothstep(.215, .2, s)) * finRays((y + .01) / max(s - .2, .02) * 6., .01, px, .1);
+  if (part == 4. || part == 5.) c = mix(hex(14991914.), c, (1.-smoothstep(.2,.215,s))) * finRays((y + .01) / max(s - .2, .02) * 6., .01, px, .1);
   if (part == 6.) c = hex(15266544.);
   return part < .5 ? c : finLight(c, part == 3. || part > 3.5 ? .35 : .15);
 }
@@ -168,7 +168,7 @@ vec3 creolefish(vec3 p, float s, float px) {
   vec3 c = mix(hex(12030116.), hex(16093820.), smoothstep(-.11, -.02, y));
   c = mix(c, hex(11241854.), smoothstep(-.02, .06, y));
   c = mix(c, hex(5595754.), smoothstep(.05, .11, y));
-  c = mix(c, hex(13929080.), smoothstep(.2, .1, s) * .6 * step(y, .07));
+  c = mix(c, hex(13929080.), (1.-smoothstep(.1,.2,s)) * .6 * step(y, .07));
   if (part == 1.) c = mix(hex(5595754.), hex(9261144.), smoothstep(.15, .17, y) * .5);
   if (part == 3.) c = mix(hex(9261144.), hex(11751753.), clamp(smoothstep(.12, .155, abs(y)) + smoothstep(.95, .99, s), 0., 1.));
   if (part > 3.5) c = mix(c, hex(13930897.), .3) * .82;
@@ -219,9 +219,9 @@ vec3 hogfish(vec3 p, float s, float px) {
   float y = p.y;
   float part = floor(vPart + .5);
   if (part > 6.5) return fishEye(vec2(s - .128, y - .040), .016, hex(13132848.), hex(9056816.), px);
-  vec3 c = mix(hex(12619386.), hex(12083290.), smoothstep(.3, .14, s));
+  vec3 c = mix(hex(12619386.), hex(12083290.), (1.-smoothstep(.14,.3,s)));
   // White chin and throat below a line from the mouth's corner back under the pectoral.
-  float chin = smoothstep(.005, -.012, y + .012 + .25 * s) * (1. - smoothstep(.26, .34, s));
+  float chin = (1.-smoothstep(-.012,.005,y+.012+.25*s)) * (1. - smoothstep(.26, .34, s));
   c = mix(c, hex(14735560.), chin);
   if (part < .5) {
     // Big scales, each edged darker: a fine net over the flank (Grisaru), none on the head.
@@ -236,7 +236,7 @@ vec3 hogfish(vec3 p, float s, float px) {
   if (part == 6.) return finLight(hex(14211810.), .3);
   float tip = part == 3. ? smoothstep(.06, .11, abs(y - .01)) : smoothstep(.7, .82, s);
   c = mix(c, hex(3155756.), tip * .75);
-  float edge = part == 1. ? smoothstep(.12, .135, y) * step(.75, s) : part == 2. ? smoothstep(-.13, -.15, y) * step(.72, s) : smoothstep(.98, 1.05, s);
+  float edge = part == 1. ? smoothstep(.12, .135, y) * step(.75, s) : part == 2. ? (1.-smoothstep(-.15,-.13,y)) * step(.72, s) : smoothstep(.98, 1.05, s);
   c = mix(c, hex(10533072.), edge * .7);
   return finLight(c * finRays(s * 60., .016, px, .1), .3);
 }
@@ -244,29 +244,85 @@ vec3 hogfish(vec3 p, float s, float px) {
 
 #ifdef SP_MORAY
 vec3 moray(vec3 p, float s, float px) {
-  // Panamic green moray (iNat 148405869, 197090695, 228806323; SDNHM: green, greenish brown or brown): olive-green,
-  // mottled darker, the head a little yellower with creases at the throat; a pale blue iris; a dark gill opening;
-  // the inside of the mouth and the palate pale; small white teeth along the jaws.
-  float y = p.y;
-  float part = floor(vPart + .5);
-  if (part > 6.5 && part < 7.5) return fishEye(vec2(s - .04, y - .025), .0065, hex(12969688.), hex(7376520.), px);
-  // Smooth skin, nearly uniform: only a soft, broad unevenness (photos show no pattern), the back darker.
-  float m = noise(vec2(s * 25., y * 40. + p.x * 30.));
-  vec3 c = mix(hex(4868650.), hex(3684382.), smoothstep(.2, .8, m) * mix(.5, 1., fadeAt(.04, px)));
-  c = mix(c, hex(3027994.), smoothstep(.0, .04, y) * .5);
-  c = mix(c, hex(5657134.), smoothstep(.2, .06, s) * .35);
-  c *= mix(1., .9, smoothstep(.0, -.03, y));
-  float inside = part == 8. ? smoothstep(.2, .6, vM.y) : smoothstep(-.3, -.7, vM.y) * step(y, -.0035) * step(s, .07);
-  vec3 lining = hex(11575440.);
-  float teeth = stripe(fract(s / .007) - .5, .2, px / .007) * fadeAt(.007, px) * step(s, .06);
-  float lip = part == 8. ? stripe(y + .007, .002, px) : stripe(y + .004, .002, px);
-  c = mix(c, lining, inside * .9);
-  c = mix(c, vec3(.85, .84, .78), teeth * lip * inside);
-  float creases = stripe(fract(s / .009) - .5, .12, px / .009) * fadeAt(.009, px) * smoothstep(.07, .1, s) * (1. - smoothstep(.14, .17, s)) * step(y, .0);
-  c *= 1. - .35 * creases;
-  c = mix(c, hex(1315860.), under(length(vec2(s - .145, y)) - .006, px));
-  c = mix(c, hex(1315860.), under(length(vec2(s - .006, y - .006)) - .0025, px));
+  float y = p.y, part = floor(vPart+.5);
+  vec2 orbit = vec2(s-.04,y-.022);
+  if (part==7.) return fishEye(orbit,.0052,vec3(.27,.23,.119),vec3(.071,.056,.03),px);
+  if (part==9. || part==11.) return vec3(.49,.406,.26);
+  if (part==10.) return vec3(.134,.083,.031)*(.25+.75*smoothstep(.002,.004,s));
+  float marbling = noise3(p*vec3(96.,81.,46.));
+  float freckles = noise3(p*379.);
+  vec3 c = mix(vec3(.061,.040,.012),vec3(.238,.166,.054),.72*marbling+.28*noise3(p*31.));
+  c *= 1.12-.27*vM.y;
+  c *= 1.-.51*smoothstep(.6,.86,freckles)*fadeAt(.004,px);
+  c *= 1.-.66*under(length(orbit)-.006,.001+px);
+  float gape = 1.-smoothstep(.046,.066,s);
+  float lining = part==8. ? smoothstep(.34,.78,vM.y) : 1.-smoothstep(-.77,-.36,vM.y);
+  c = mix(c,vec3(.45,.30,.188)*(.22+.74*gape),lining*gape);
+  float lip = stripe(y+.003+.15*s,.0015,.0008+px);
+  c *= 1.-.42*lip*gape;
+  float throat = length(vec2((s-.145)*1.6,y));
+  c *= 1.-.91*under(throat-.005,.001+px);
   return c;
 }
 #endif
+
+#ifdef SP_SEAHORSE
+vec3 horse(vec3 p, float px) {
+  float part = floor(vPart+.5);
+  vec2 d = p.zy-vec2(.091,.396);
+  if (part==7.) return fishEye(d,.019,vec3(.6,.341,.094),vec3(.131,.064,.022),px);
+  float saddle = noise3(p*vec3(13.,18.,14.));
+  float fine = noise3(p*128.);
+  vec3 col = mix(vec3(.185,.046,.017),vec3(.82,.361,.078),saddle);
+  col *= .89+.35*noise3(p*45.);
+  col *= 1.-.48*under(length(d)-.028,.006+px);
+  col *= 1.-.72*smoothstep(.238,.247,p.z);
+  col = mix(col,vec3(.84,.72,.45),smoothstep(.71,.87,fine)*fadeAt(.012,px));
+  if (part>0.) {
+    float ray = part==1. ? p.y-.46*p.z : p.y-.38*abs(p.x);
+    col = mix(col,vec3(.45,.4,.202),.54)*finRays(ray*89.,.011,px,.34);
+  }
+  return col;
+}
+#endif
+
+// Detail attached to the unbent mesh. Filter scale edges and fin rays
+// before they reach one pixel, including steeply foreshortened fins.
+vec3 reefDetail(vec3 c,vec3 p,float s,float px) {
+  float k = floor(vPart+.5);
+  if (k==7.) return c;
+  float y = p.y;
+  float clouds = noise3(p*vec3(12.,16.,7.))-.5;
+  float fleck = noise3(p*79.)-.5;
+  float aa = .0016+px;
+  if (k==0.) {
+    float cheek = .212;
+    float mouthY = -.003;
+#if defined(SP_BARBERFISH) || defined(SP_ANGELFISH)
+    cheek = .251;
+#elif defined(SP_TREVALLY)
+    mouthY = -.008;
+#endif
+    // Gill cover catches light just ahead of its shaded trailing edge.
+    float operculum = s-cheek+2.65*(y-.013)*(y-.013)-.12*y;
+    float cover = (1.-smoothstep(.067,.129,abs(y)))*smoothstep(.074,.14,s);
+    float slit = stripe(operculum,.0032,aa);
+    float lip = stripe(y-mouthY+.215*s-.92*s*s,.0029,aa)*(1.-smoothstep(.05,.104,s));
+    c *= 1.-.65*cover*slit-.81*lip;
+    c += vec3(.039,.038,.033)*cover*stripe(operculum+.009,.0035,aa);
+    vec2 scaleUV = vec2(s+.24*y*y+.006*clouds,y+.032*s*s-.016*clouds);
+    vec2 cells = scaleCells(scaleUV,.014,px);
+    float flank = smoothstep(.16,.31,s)*(1.-smoothstep(.67,.84,s));
+    c *= 1.+flank*(.075*cells.y-.159*cells.x+.026);
+    c *= .88+.19*smoothstep(-.39,.53,-vM.y)+.26*clouds+.32*fleck*fadeAt(.019,px);
+    float lateral = y-.041+.037*s+.017*sin(6.*s);
+    c *= 1.-.22*flank*stripe(lateral,.002,aa);
+  } else {
+    float span_ = k==3. ? s-.72 : s-.2;
+    float ray = k<=2. ? s-.36*abs(y) : atan(y-.006,max(.05,span_))*.27;
+    float membrane = finRays(ray*64.,.012,px,.31);
+    c = mix(c,vec3(.12,.148,.111),.13)*membrane*(.88+.32*clouds);
+  }
+  return c;
+}
 `;

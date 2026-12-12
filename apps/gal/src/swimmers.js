@@ -3,6 +3,7 @@
 export const SWIMMERS = `
 #ifdef SP_TURTLE
 uniform sampler2D carapace;
+uniform float individual;
 
 // The scale borders grow finer and closer together towards the shoulder.
 // Work in the unbent limb's frame so the pattern travels with the skin.
@@ -36,6 +37,15 @@ vec3 greenTurtle(vec3 p, float s, float px) {
   vec3 cream = vec3(.56,.514,.363);
   vec3 color;
   if (part<.5 || part==5.) {
+    // Vary olive growth and wear between individuals while keeping the
+    // plate boundaries aligned with the lip on the mesh.
+    vec3 seed = vec3(individual,0.,individual*.74);
+    float bloom = noise3(p*8.+seed);
+    float scuff = noise3(p*38.+seed);
+    float algae = smoothstep(.56,.86,bloom+.17*(scuff-.5));
+    shell *= mix(vec3(.76,.91,.86),vec3(1.24,1.06,.89),bloom);
+    shell = mix(shell,vec3(.068,.088,.026)*(.72+.53*scuff),.52*algae);
+    shell += vec3(.105,.076,.044)*smoothstep(.69,.9,scuff)*rim;
     // The lip is darker where the shell curves under into the plastron.
     float belly = part==5. ? 1. : 1.-smoothstep(-.6,-.21,vM.y);
     float seam = abs(fract((s-.26)*8.6+.36*x+.036*folds)-.5);

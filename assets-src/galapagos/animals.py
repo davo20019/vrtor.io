@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from swimmers import turtle, surgeonfish
 from divers import sealion, penguin
 import reef as ruled  # noqa: E402
-from kits import fish, ray, seahorse  # noqa: E402
+from kits import fish, ray  # noqa: E402
 from sdf import Pack, mesh, smin  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -294,7 +294,9 @@ def hammer(x, y, z, L):
   ax = np.abs(x) / L
   th = L * (0.0065 + 0.0055 * np.exp(-(ax / 0.045) ** 2) + 0.0020 * np.exp(-((ax - 0.122) / 0.008) ** 2))
   # The blade's leading half is the thick part (an aerofoil), and its middle is a little above the trunk's axis.
-  return plate(d, y - 0.002 * L, th, 0.022 * L, tmin=0.0025)
+  blade = plate(d, y - 0.002 * L, th, 0.022 * L, tmin=0.0025)
+  orbit = np.sqrt((np.abs(x)-.124*L)**2 + (y-.002*L)**2 + (z-.455*L)**2) - .008*L
+  return smin(blade, orbit, .004*L)
 
 
 # Scalloped hammerhead, Sphyrna lewini, a 2.0 m female (the Darwin and Wolf schools are mostly females of 1.5 to
@@ -334,7 +336,7 @@ HAMMERHEAD = carcharhinid(2.0, {
     (1.000, 0.108), (0.975, 0.106), (0.920, 0.082), (0.850, 0.056), (0.760, 0.032), (0.700, 0.022)],
   # Eye at the end of each blade; gill slits 16.3 to 20 (Gilbert 1967 Table 5); the mouth broadly arched, its apex at
   # 4.8 and corners at 9.3, 6.5 wide (Gilbert 1967 Pl. 10B, measured).
-  'marks': {'eye': {'at': (0.1262, 0.001, 0.036), 'd': 0.014}, 'gills': {'s': (0.163, 0.200), 'len': 0.032, 'y': 0.36},
+  'marks': {'eye': {'at': (0.131, 0.002, 0.045), 'd': 0.014}, 'gills': {'s': (0.163, 0.200), 'len': 0.032, 'y': 0.36},
             'mouth': {'s': 0.048, 'len': 0.045, 'width': 0.065}},
   'extra': {'head': lambda x, y, z, L: hammer(x, y, z, L),
     'box_x': 0.15, 'box_up': 0.24, 'box_down': 0.12},
@@ -413,7 +415,9 @@ def cownose_head(x, y, z, L, W):
   """The cownose's head: narrow and high, the front a pair of low rounded lobes over the subrostral lobes."""
   cz = L * 0.5 - 0.12 * L
   head = np.sqrt((x / (0.06 * W)) ** 2 + ((y - 0.03 * L) / (0.05 * W)) ** 2 + ((z - cz) / (0.13 * L)) ** 2) - 1
-  return head * 0.05 * W
+  # Twin rostral lobes, separated by the shallow central notch.
+  lobe = np.sqrt((np.abs(x)-.033*W)**2 + ((y+.006*W)*1.45)**2 + (z-.484*L)**2) - .034*W
+  return smin(head * .05 * W, lobe, .009*W)
 
 
 # Pacific eagle ray, Aetobatus laticeps, 1.4 m across (Galápagos adults 1.3 to 1.5 m). Proportions of A. narinari
@@ -583,21 +587,6 @@ CREOLEFISH = reef(0.30, [
 ], {'outline': [(0.0, 0.025), (0.10, 0.022), (0.18, -0.005), (0.21, -0.045), (0.16, -0.075), (0.06, -0.07), (0.0, -0.045)],
     'root': (0.058, -0.02, 0.225), 'along': (0.3, -0.1, -1), 'ahead': (0, 1, 0.2), 'thick': 0.005, 'edge': 0.02})
 
-# Pacific seahorse, Hippocampus ingens, 0.18 m tall uncurled (adults 0.15 to 0.23 m; Lourie 2004, Jordan & Evermann).
-# Head at right angles to the body, the snout HL/2.3, a five-pointed coronet, trunk 11 rings and tail 39, the tail
-# longer than head and body together and curled round a mangrove root. H here is the height as it holds on: 0.11 m.
-SEAHORSE = {
-  'height': 0.11,
-  'spine': [(0.05, 0.38), (0.0, 0.30), (-0.025, 0.20), (-0.03, 0.06), (-0.06, -0.08), (-0.10, -0.20), (-0.12, -0.33),
-            (-0.10, -0.45), (-0.04, -0.52), (0.03, -0.51), (0.07, -0.44), (0.05, -0.38), (0.0, -0.39)],
-  'radius': [0.065, 0.052, 0.090, 0.092, 0.075, 0.052, 0.038, 0.028, 0.022, 0.018, 0.015, 0.012, 0.010],
-  'ring': 0.032,
-  'snout': (0.10, 0.37, 0.25, 0.33), 'snout_r': 0.022,
-  'crown': (0.03, 0.47),
-  'dorsal': [(-0.10, 0.04), (-0.155, 0.02), (-0.16, -0.07), (-0.11, -0.10)],
-}
-
-
 SPECIES = {
   'galapagos': lambda: shark(GALAPAGOS),
   'whitetip': lambda: shark(WHITETIP),
@@ -612,7 +601,7 @@ SPECIES = {
   'barberfish': ruled.barberfish,
   'angelfish': ruled.angelfish,
   'surgeonfish': surgeonfish,
-  'seahorse': lambda: seahorse(SEAHORSE),
+  'seahorse': ruled.seahorse,
   'trevally': ruled.trevally,
   'sergeant': ruled.sergeant,
   'creolefish': ruled.creolefish,
@@ -624,10 +613,10 @@ SPECIES = {
 # Triangles for each, by how big it is on screen and how many are drawn at once (the Quest draws about 300 to 500
 # thousand a frame at its frame rate): a school of hammerheads or of reef fish costs its count times this.
 TRIANGLES = {
-  'whaleshark': 9000, 'hammerhead': 2600, 'galapagos': 3500, 'whitetip': 3500, 'silky': 3000, 'eagleray': 3000,
-  'cownose': 1600,
+  'whaleshark': 9000, 'hammerhead': 3350, 'galapagos': 3500, 'whitetip': 3500, 'silky': 3000, 'eagleray': 3000,
+  'cownose': 2100,
   'barberfish': 900, 'angelfish': 1000,
-  'seahorse': 1500, 'trevally': 700, 'creolefish': 350, 'sergeant': 600,
+  'trevally': 700, 'creolefish': 350, 'sergeant': 600,
 }
 
 

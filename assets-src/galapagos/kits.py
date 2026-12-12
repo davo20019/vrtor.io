@@ -1,9 +1,9 @@
-"""Body kits: a shark or bony fish, a ray, a turtle, a sea lion, a penguin and a seahorse, each built from measurements
+"""Body kits: sharks and rays, each built from measurements
 given as fractions of total length (TL), the way FAO catalogues and morphometric papers publish them.
 
 Frame: metres, +z the snout, +y the back, x across. The snout is at z = +TL/2 and the tail's tip at -TL/2, so a body
 is centred on its own middle. Each kit returns (grid, field, parts, meta): `parts(v)` labels mesh vertices
-(0 the body, 1-4 the flippers that turn about a hinge) and `meta` carries what the swim shader needs.
+by body part and `meta` carries what the swim shader needs.
 """
 import numpy as np
 
@@ -193,52 +193,3 @@ def flippered(m, step=None):
       best = np.where(take, dv, best)
     return lab
   return g, f, parts, meta
-
-
-def seahorse(m, step=None):
-  """A seahorse: a curled trunk and tail along a spine curve, a head at an angle, a snout, a crown, and a small
-  dorsal fin (part 1, which flutters)."""
-  H = m['height']                    # standing height, crown to the bottom of the tail's curl
-  step = step or H / 120
-  g = Grid((-0.12 * H, -0.62 * H, -0.36 * H), (0.12 * H, 0.52 * H, 0.42 * H), step)
-  x, y, z = g.coords()
-  spine = np.array(m['spine']) * H       # (z, y) points from the head down the trunk and round the tail
-  rad = np.array(m['radius']) * H
-  from scipy.spatial import cKDTree
-  dense = []
-  dr = []
-  for i in range(len(spine) - 1):
-    for t in np.linspace(0, 1, 12, endpoint=False):
-      dense.append(spine[i] * (1 - t) + spine[i + 1] * t)
-      dr.append(rad[i] * (1 - t) + rad[i + 1] * t)
-  dense.append(spine[-1]); dr.append(rad[-1])
-  dense, dr = np.array(dense), np.array(dr)
-  tree = cKDTree(dense)
-  pts2 = np.c_[z.ravel(), y.ravel()]
-  dist, idx = tree.query(pts2, workers=-1)
-  r = dr[idx]
-  # Flattened side to side a little.
-  f = (np.sqrt(dist ** 2 + (x.ravel() / 0.85) ** 2) - r).reshape(x.shape)
-  # Ridges: the bony rings, as gentle bumps along the spine.
-  ring = np.cos(np.cumsum(np.r_[0, np.linalg.norm(np.diff(dense, axis=0), axis=1)])[idx] / (m['ring'] * H) * 2 * np.pi).reshape(x.shape)
-  f = f - 0.06 * r.reshape(x.shape) * np.clip(ring, 0, 1)
-  # Snout: a tube forward from the head.
-  sx0, sy0, sx1, sy1 = np.array(m['snout']) * H
-  seg = np.array([sx1 - sx0, sy1 - sy0])
-  ll = np.linalg.norm(seg)
-  t = np.clip(((z - sx0) * seg[0] + (y - sy0) * seg[1]) / ll ** 2, 0, 1)
-  dz, dy = z - (sx0 + t * seg[0]), y - (sy0 + t * seg[1])
-  snout = np.sqrt(dz ** 2 + dy ** 2 + x ** 2) - m['snout_r'] * H * (1 - 0.15 * t)
-  f = smin(f, snout, 0.02 * H)
-  # The crown (coronet): a knob on top of the head.
-  cz, cy = np.array(m['crown']) * H
-  f = smin(f, np.sqrt((z - cz) ** 2 + (y - cy) ** 2 + x ** 2) - 0.035 * H, 0.02 * H)
-  # Dorsal fin on the back of the trunk.
-  dpts = chaikin([(a * H, b * H) for a, b in m['dorsal']], 2)
-  dfield = plate(polygon_sdf(z, y, dpts), x, 0.006 * H, 0.02 * H, tmin=0.0005)
-  f = smin(f, dfield, 0.01 * H)
-  def parts(v):
-    from scipy.interpolate import RegularGridInterpolator
-    it = RegularGridInterpolator((g.zs, g.ys, g.xs), dfield, bounds_error=False, fill_value=1)
-    return (np.abs(it(np.c_[v[:, 2], v[:, 1], v[:, 0]])) < 0.6 * step).astype(int)
-  return g, f, parts, {'length': H}

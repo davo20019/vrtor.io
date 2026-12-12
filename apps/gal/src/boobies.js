@@ -16,6 +16,8 @@ void main() {
   part = detail.xyz;
   individual = step(.5, detail.w);
   float t = time * (1. + .17*individual) + 8.3*individual;
+  // Occasional small weight shifts, with both feet planted.
+  float shift = .012*sin(.84*t+.43*sin(t*1.39));
   float look = smoothstep(.24,.64,sin(t*.81) + .32*sin(t*1.71));
   float dip = smoothstep(.6,.94,cos(t*.62));
   float head = smoothstep(.343,.456,position.y);
@@ -28,8 +30,10 @@ void main() {
   n.zy = nod * n.zy;
   p.xz = turn * (p.xz - vec2(0.,.114)) + vec2(0.,.114);
   n.xz = turn * n.xz;
-  p.z += head * (.036*individual + .005*sin(2.7*t));
-  p.y += head * (.002*cos(2.7*t) - .029*individual);
+  p.x += shift*smoothstep(.119,.43,position.y);
+  p.y += .0028*sin(t*2.23)*smoothstep(.13,.32,position.y);
+  p.z += head * (.052*individual + .009*sin(2.7*t));
+  p.y += head * (.002*cos(2.7*t) - .041*individual);
   vP = (world * vec4(p,1.)).xyz;
   vN = mat3(world) * n;
   gl_Position = viewProjection * vec4(vP,1.);
@@ -61,7 +65,7 @@ void main() {
     float flecks = noise3(q*vec3(91.,70.,52.));
     float mantle = smoothstep(-.028,.012,back+.043*(flecks-.5)) * (1.-smoothstep(.33,.416,q.y));
     color = mix(bone,brown*(.41+.68*broad+.77*flecks),mantle);
-    float bib = smoothstep(.305,.49,q.y-.47*(q.z-.106)+.018*broad) * smoothstep(.32,.425,q.y);
+    float bib = smoothstep(.291,.442,q.y-.47*(q.z-.106)+.018*broad) * smoothstep(.302,.389,q.y);
     // Fine radial streaking fans from the lores down the side of the nape.
     vec3 flow = q;
     flow.y += .52*(q.z-.16) - 5.*(q.z-.16)*(q.z-.16);
@@ -72,7 +76,11 @@ void main() {
     float streak = mix(down,line,smoothstep(.418,.516,q.y));
     float tufts = fibres(flow*vec3(157.,143.,37.),px*142.);
     float dark = smoothstep(.31,.72,.65*streak+.12*fuzz+.23*tufts+.22*(broad-.5));
-    vec3 neck = mix(vec3(.58,.507,.41),vec3(.046,.032,.022),dark);
+    vec3 neck = mix(vec3(.50,.423,.337),vec3(.046,.032,.022),dark);
+    // Larger groups of overlapping streaks persist once individual
+    // barbs recede below the pixel footprint.
+    float clusters = fibres(vec3(flow.x*124.,flow.y*116.,flow.z*29.),px*112.);
+    neck *= .59+.75*clusters;
     color = mix(color,neck,bib);
     // The mantle runs up to the streaked nape between the shoulders.
     float scapula = smoothstep(.26,.32,q.y)*(1.-smoothstep(.354,.407,q.y))
@@ -109,7 +117,7 @@ void main() {
       if (k>2.5) color = mix(color,bone*.74,smoothstep(.007,.037,abs(q.x)));
     }
   } else if (k < 4.5) {
-    float seam = q.y - (.500 - .241*(q.z-.16) - .003*cos(29.*q.z));
+    float seam = q.y - (.491 - .177*(q.z-.19) - .0017*cos(29.*q.z));
     color = mix(vec3(.052,.074,.087),vec3(.154,.184,.191),smoothstep(.154,.295,q.z));
     float grooves = fibres(q*vec3(254.,389.,27.),px*342.);
     color *= .76+.29*broad+.18*fuzz+.42*(grooves-.5);
@@ -122,8 +130,12 @@ void main() {
     float pupil = mix(.0036,.0026,individual);
     color = mix(vec3(.46,.49,.283),vec3(.009,.013,.011),smoothstep(.006,.0077,r));
     color = mix(vec3(.002,.003,.004),color,smoothstep(pupil-.0005,pupil+.0004,r));
-    glint = .58;
-    color += vec3(.83)* (1.-smoothstep(.0004,.0015,length(part.yz-vec2(.0019,.0022))));
+    glint = .22;
+    color += vec3(.41)*(1.-smoothstep(.0004,.0015+px*.3,length(part.yz-vec2(.0019,.0022))))*(1.-smoothstep(.001,.004,px));
+    float t = time*(1.+.17*individual)+8.3*individual;
+    float lid = smoothstep(.988,.999,cos(t*1.28+.48*sin(t*.93)));
+    color = mix(color,vec3(.064,.079,.075),smoothstep(.009-.011*lid,.010-.011*lid,abs(part.z)));
+    glint *= 1.-lid;
   } else if (k < 6.5) {
     color = mix(vec3(.115,.274,.327),vec3(.138,.21,.263),individual*.62+smoothstep(.025,.115,q.y)*.38);
     float scales = fibres(q*vec3(192.,310.,215.),px*239.);

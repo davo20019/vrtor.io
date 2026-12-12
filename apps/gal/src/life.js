@@ -175,17 +175,20 @@ export function tunelesLife(scene, animals0, places, root) {
     if (k===0) { d = -3.45; t = 40; }
     add((dt) => {
       t += dt;
-      d += dt * 0.35;
+      const drive = .5+.5*Math.sin(t*.79+k*3);
+      a.beat = .32+.68*drive;
+      d += dt * (.29+.12*drive);
       const turn = follow(a.node, path, d, 0.8);
       // About once a minute, up to the surface for a breath and down again.
       const breath = Math.max(0, Math.sin((t / 70) * TAU)) ** 6;
       a.node.position.y = -1.0 + breath * 0.85;
       a.node.rotation.x -= breath * 0.3 * Math.cos((t / 70) * TAU);
-      a.node.rotation.z = -turn * 0.6;
+      a.node.rotation.z = -turn * .6 + .065*Math.sin(t*1.38);
       a.pace = 0.6 + breath;
     });
   }
 
+  const eagles = [];
   // A pair of spotted eagle rays flying the channels.
   {
     // A clear circuit inside the central basin, leaving room for the wings
@@ -194,12 +197,19 @@ export function tunelesLife(scene, animals0, places, root) {
       .map(([x,z]) => new Vector3(x, -1.08, z)));
     let d = 10;
     cues.rays = (distance = 0) => { d = distance; };
-    const pair = [0, 1].map((k) => animals.one('eagleray', { name: `eagleray-${k}`, scale: k ? 0.9 : 1.0, parent: root }));
+    for (let k=0; k<2; k++) {
+      eagles.push(animals.one('eagleray', { name: `eagleray-${k}`, scale: k ? .9 : 1, parent: root }));
+    }
+    let t = 0;
     add((dt) => {
       d += dt * 0.9;
-      pair.forEach((a, k) => {
+      t += dt;
+      eagles.forEach((a, k) => {
+        a.beat = .74+.26*Math.cos(t*.93+2*k);
+        a.pace = .89+.16*Math.sin(t*.6+k);
         const turn = follow(a.node, path, d - k * 2.4, 1.2);
-        a.node.position.y += k * 0.35;
+        a.node.position.y += k*.31+.14*Math.sin(.8*t+k);
+        a.node.rotation.x = -.12*Math.cos(.8*t+k);
         a.node.rotation.z = -turn * 1.2;
       });
     });
@@ -211,18 +221,28 @@ export function tunelesLife(scene, animals0, places, root) {
     const school = animals.school('cownose', n, { parent: root, sizes: 0.1 });
     const path = loop([[18,-23],[19,-26],[22,-27],[23,-24],[23,-20],[20,-18],[18,-20]]
       .map(([x,z]) => new Vector3(x, -1.72, z)));
-    const offs = Array.from({ length: n }, (_, i) => new Vector3((i % 4 - 1.5) * 0.95, (rand() - 0.5) * 0.4, -Math.floor(i / 4) * 0.8));
+    // Stagger the rows and let individuals move independently within them.
+    const offs = Array.from({ length:n }, (_,i) => ({
+      across: (i%4-1.5)*.96 + (Math.floor(i/4)%2-.5)*.38,
+      along: -Math.floor(i/4)*1.02 - Math.abs(i%4-1.5)*.34,
+      phase: rand()*TAU,
+    }));
+    let time = 0;
     let d = 12;
     cues.golden = (distance = 3.6) => { d = distance; };
     const p = new Vector3();
     const node = { position: new Vector3(), rotation: new Vector3() };
     add((dt) => {
-      d += dt * 0.55;
+      d += dt * .55;
+      time += dt;
       for (let i = 0; i < n; i++) {
-        const turn = follow(node, path, d + offs[i].z, 1.0);
+        const o = offs[i], phase = time*.57 + o.phase;
+        const turn = follow(node,path,d+o.along+.17*Math.sin(phase),.65);
         const h = node.rotation.y;
-        p.set(node.position.x + Math.cos(h) * offs[i].x, node.position.y + offs[i].y, node.position.z - Math.sin(h) * offs[i].x);
-        school.set(i, p, h, node.rotation.x, -turn * 1.2);
+        const lane = o.across+.12*Math.cos(phase);
+        p.set(node.position.x + Math.cos(h)*lane, node.position.y+.21*Math.sin(phase*.8),
+              node.position.z - Math.sin(h)*lane);
+        school.set(i,p,h-.115*Math.sin(phase),-.15*Math.cos(phase*.8),-turn*.8+.07*Math.sin(phase));
       }
       school.commit();
     });
@@ -348,7 +368,7 @@ export function tunelesLife(scene, animals0, places, root) {
   if (places.perch) {
     const { at, dir } = places.perch;
     const a = animals.one('seahorse', { name: 'seahorse', parent: root });
-    a.node.position.set(at.x, at.y + 0.045, at.z);
+    a.node.position.set(at.x, at.y + 0.049, at.z);
     a.node.rotation.y = Math.atan2(-dir.z, dir.x);
     seahorse = a;
     space.hold(a);
@@ -371,6 +391,8 @@ export function tunelesLife(scene, animals0, places, root) {
     },
     resting,
     grazers,
+    swimmers,
+    eagles,
     sealion,
     seahorse,
     crowd: space,
@@ -521,7 +543,8 @@ export function darwinLife(scene, animals0, places, root) {
         const r = o.r + 0.4 * Math.sin(tt * 0.2 + o.ph);
         q.set(c.x + Math.sin(o.a) * r, c.y + o.y + 0.5 * Math.sin(o.a * 2 + o.ph), c.z + Math.cos(o.a) * r);
         const h = Math.atan2(Math.cos(o.a), -Math.sin(o.a));
-        mill.set(i, q, h, 0.08 * Math.sin(tt * 0.7 + o.ph), -0.25);
+        const bank = -.21+.11*Math.sin(tt*.53+o.ph);
+        mill.set(i,q,h,-Math.atan2(Math.cos(o.a*2+o.ph),r),bank);
       }
       mill.commit();
     });
@@ -609,9 +632,11 @@ export function darwinLife(scene, animals0, places, root) {
     const path = loop(pts);
     let d = rand() * path.total;
     add((dt) => {
-      d += dt * 0.35;
+      const drive = .5+.5*Math.sin(t*.79);
+      a.beat = .32+.68*drive;
+      d += dt * (.29+.12*drive);
       const turn = follow(a.node, path, d, 1);
-      a.node.rotation.z = -turn * 0.6;
+      a.node.rotation.z = -turn * .6 + .065*Math.sin(t*1.38);
     });
   }
   // Spotted eagle rays, three in a line, flying along the reef edge a little above the ledge.
@@ -684,6 +709,9 @@ export function darwinLife(scene, animals0, places, root) {
       // Start roughly seven metres along the ledge from the diver. The
       // first waypoint is 90 m away and outside underwater visibility.
       wd = 84;
+      // Send the close cleaning group down the ledge before the broad
+      // side of the whale shark passes in front of the diver.
+      for (let i=0;i<3;i++) fish[i].phase = Math.PI+.66+i*.23;
     },
     update(dt, at) {
       space.before();
@@ -708,13 +736,13 @@ function fishSchool(animals, add, root, species, n, path, speed, spread, swimmer
     t += dt;
     for (let i = 0; i < n; i++) {
       const o = offs[i];
-      const turn = follow(node, path, d + o.z, 0.4);
+      const turn = follow(node, path, d + o.z + .18*Math.sin(t*.52+ph[i]), 0.4);
       const h = node.rotation.y + 0.3 * Math.sin(t * 0.7 + ph[i]);
       const wx = o.x + 0.3 * Math.sin(t * 0.5 + ph[i]);
       p.set(node.position.x + Math.cos(node.rotation.y) * wx, node.position.y + o.y + 0.15 * Math.sin(t * 0.9 + ph[i]), node.position.z - Math.sin(node.rotation.y) * wx);
       // Dip under an approaching turtle and rise again behind it. Use the
       // horizontal distance so even a head-on pass stays continuous.
-      let pitch = 0;
+      let pitch = -.12*Math.cos(t*.9+ph[i]);
       for (const { position: q } of swimmers) {
         const dx = q.x-p.x, dz = q.z-p.z;
         const r = Math.hypot(dx,dz);
@@ -724,7 +752,7 @@ function fishSchool(animals, add, root, species, n, path, speed, spread, swimmer
         p.y -= drop*u*u*(3-2*u);
         pitch += drop*3*u*(1-u)*(dx*Math.sin(h)+dz*Math.cos(h))/Math.max(.1,r);
       }
-      school.set(i, p, h, pitch, -turn * 0.5);
+      school.set(i, p, h, pitch, -turn*.5+.095*Math.cos(t*.7+ph[i]));
     }
     school.commit();
   });
@@ -746,7 +774,7 @@ function fishCloud(animals, add, root, species, n, centre, radius) {
       p.set(centre.x + Math.sin(o.a) * r, centre.y + o.y + 0.2 * Math.sin(t * 0.6 + o.ph), centre.z + Math.cos(o.a) * r);
       // Along the circle, whichever way it goes round.
       const h = Math.atan2(Math.cos(o.a), -Math.sin(o.a)) + (o.w < 0 ? Math.PI : 0);
-      school.set(i, p, h, 0.1 * Math.sin(t + o.ph), 0);
+      school.set(i,p,h-.1*Math.sin(t*.3+o.ph),-.14*Math.cos(t*.6+o.ph),.11*Math.sin(t*.6+o.ph));
     }
     school.commit();
   });

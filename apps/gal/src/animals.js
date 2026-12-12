@@ -111,7 +111,8 @@ void main() {
   float ph = phase, amp = beat;
 #ifdef INSTANCES
   mat4 w4 = world * mat4(world0, world1, world2, world3);
-  ph += school.x;
+  // Independent cadence as well as phase, continuous across near/far changes.
+  ph = ph*(1.+.078*sin(4.3*school.x)) + school.x;
   amp *= school.y;
 #else
   mat4 w4 = world;
@@ -150,11 +151,16 @@ void main() {
     // The wings rise and fall in a wave that runs back from the front of the disc.
     float u = clamp(abs(p.x) / span, 0.0, 1.0);
     float c = clamp((zHead - p.z) / len, 0.0, 1.0);
-    float th = ph - 2.2 * c;
+    // The wave travels out to the tips as well as back across the disc.
+    float th = ph - 2.2*c - 1.08*u;
+    amp *= .81+.19*sin(ph*.32);
     float lift = span * flap * amp * pow(u, 1.7) * sin(th);
-    float dl = span * flap * amp * 1.7 * pow(u, 0.7) * sin(th) / span * sign(p.x);
+    float dl = flap*amp*pow(u,.7)*(1.7*sin(th)-1.08*u*cos(th))*sign(p.x);
+    float dz = span*flap*amp*pow(u,1.7)*cos(th)*2.2/len;
+    // Draw the tip inward on both halves of the stroke so it doesn't stretch.
+    p.x *= 1.-.48*flap*flap*amp*amp*u*u*sin(th)*sin(th);
     p.y += lift;
-    n = normalize(n - vec3(dl, 0.0, 0.0) * n.y);
+    n = normalize(n - vec3(dl,0.,dz) * n.y);
     // The tail trails in a slow sway.
     float t = max(0.0, (zHead - len - p.z));
     p.x += 0.08 * t * t * sin(ph * 0.5 - t * 2.0) * amp;
@@ -164,6 +170,7 @@ void main() {
 #ifdef SP_TURTLE
   // A quick power stroke, a longer recovery and a pause at full extension.
   ph += .39*sin(ph);
+  amp *= .85+.15*cos(ph*.43);
   if (part>=6.) {
     float look = (.048*sin(ph*.49)+.035)*smoothstep(.24,.375,p.z/len);
     vec3 pivot = len*vec3(0.,0.,.284);
@@ -205,7 +212,7 @@ void main() {
     float tt = time * 0.45 + w4[3].x * 1.7;
     float g = 0.5 + 0.5 * sin(ph + hinge[0].w);
     g = g * g * (3.0 - 2.0 * g);
-    if (part > 7.5 && part < 8.5) {
+    if (part==8. || part==11.) {
       vec3 h = hinge[0].xyz;
       float a = axis[0].w * g * amp;
       p = h + turn(p - h, axis[0].xyz, a);
@@ -219,8 +226,12 @@ void main() {
 #ifdef MODE_STILL
   // Holding on: the body sways with the water, the little back fin flutters.
   float sway = 0.03 * sin(time * 0.9 + w4[3].x * 3.0);
-  p.x += sway * (p.y - 0.0);
-  if (part > 0.5) p.x += 0.0015 * sin(ph * 6.2831853 + p.y * 120.0);
+  // Pivot about the gripping tail and leave its curl anchored.
+  float trunk = smoothstep(-.33,.24,p.y/len);
+  p.x += sway * trunk * (p.y+.32*len);
+  p.z += .021*len*trunk*sin(time*.69);
+  if (part==1.) p.x += .002*smoothstep(.1,.18,-p.z/len)*sin(ph+p.y*360.);
+  if (part==2.) p.z += .001*sin(ph+abs(p.x)*276.);
 #endif
   vec4 wp = w4 * vec4(p, 1.0);
   vP = wp.xyz;
@@ -273,15 +284,7 @@ vec3 pattern(vec3 q, float s, float footprint) {
   c = raySkin(q, s, footprint);
 #endif
 #ifdef SP_SEAHORSE
-  // The orange-ochre morph (animals.md C.1: trunk #c07040 to #c54d25, head shaded #965a27), darker saddles, and the
-  // fine white specks of its papillae.
-  // Specks in 3D, not along one axis (on the flanks they drew out into white dashes): mostly dark freckles, a few
-  // pale ones (Ilyes, Alcala), both fading to the trunk's colour before they get under a pixel.
-  c = mix(hex(12611648.0), hex(9853479.0), smoothstep(0.3, 0.7, noise(q.zy * 160.0)));
-  float fn = noise3(q * 900.0);
-  float kf = 1.0 - smoothstep(0.18, 0.6, footprint * 900.0);
-  c *= 1.0 - 0.35 * kf * smoothstep(0.62, 0.8, fn);
-  c = mix(c, hex(15526360.0), 0.45 * kf * smoothstep(0.86, 0.95, 1.0 - fn));
+  c = horse(q/len,footprint/len);
 #endif
 #ifdef SP_BARBERFISH
   c = barberfish(q / len, s, footprint / len);
@@ -349,7 +352,14 @@ void main() {
   // reads pale grey-blue, never as a glowing band (refs hh_cabo02, gs_revilla).
   base *= mix(0.78, 1.0, smoothstep(-0.9, 0.25, n.y));
   // Skin texture: the denticles' faint grain near, gone before it could sparkle.
-  skin *= 0.55;
+  skin *= .78;
+#endif
+#if defined(SP_TREVALLY) || defined(SP_BARBERFISH) || defined(SP_SERGEANT) || defined(SP_CREOLEFISH) || defined(SP_HOGFISH) || defined(SP_ANGELFISH)
+#ifndef FAR
+  if (foot<.038) base = mix(reefDetail(base,vQ/len,s,foot),base,smoothstep(.012,.038,foot));
+#endif
+  // Silver along curved flanks. The reflected light changes as a fish banks.
+  if (vPart<.5) base += vec3(.037,.052,.059)*pow(max(0.,1.-abs(n.y)),3.)*(.34+.66*abs(n.z));
 #endif
   vec3 c = lit(base * (1.0 + 0.24 * skin), n, vP);
   c += waterUp * 0.052 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0) * max(0.0, n.y);
@@ -377,7 +387,7 @@ void main() {
   {
     // Denticles give sharks a satin sheen, broad and soft; the eye a wet glint, as wide as the pixel needs it to be.
     float deep = exp(-absorb.g * max(surface - vP.y, 0.0));
-    c += (sunColor * 0.5 + waterUp * 0.5) * pow(max(dot(n, h), 0.0), 9.0) * 0.045 * deep;
+    c += (sunColor*.5+waterUp*.5)*pow(max(dot(n,h),0.),9.)*.021*deep;
     float r2 = sqrt(2.0 / 62.0) + spread + footprint / max(eyeSize(), 1e-4) * 0.3;
     float pe = max(2.0 / (r2 * r2) - 2.0, 1.0);
     c += (sunColor * 0.6 + waterUp) * pow(max(dot(n, h), 0.0), pe) * 0.3 * (pe / 60.0) * eyeMask * deep;
@@ -413,7 +423,7 @@ export function createAnimals(scene, pack, look) {
   register();
   const materials = new Map();
   const geometry = new Map();
-  const uniforms = ['phase', 'beat', 'bend', 'len', 'zHead', 'wave', 'flap', 'span', 'hinge', 'axis', 'reach', 'tint', 'eyeAt', 'gills', 'mouthAt'];
+  const uniforms = ['individual','phase', 'beat', 'bend', 'len', 'zHead', 'wave', 'flap', 'span', 'hinge', 'axis', 'reach', 'tint', 'eyeAt', 'gills', 'mouthAt'];
 
   function material(species, instanced, far = false) {
     const key = `${species}${instanced ? ':school' : ''}${far ? ':far' : ''}`;
@@ -454,6 +464,7 @@ export function createAnimals(scene, pack, look) {
       const fx = m.getEffect();
       if (!a || !fx) return;
       fx.setFloat('phase', a.phase);
+      if (species==='turtle') fx.setFloat('individual',a.individual);
       fx.setFloat('beat', a.beat);
       fx.setFloat('bend', a.bend);
       fx.setFloat3('tint', ...(a.tint ?? [1, 1, 1]));
@@ -489,7 +500,7 @@ export function createAnimals(scene, pack, look) {
     m.material = material(species, false);
     // The stroke carries it past its own box.
     m.alwaysSelectAsActiveMesh = true;
-    const a = { species, node, mesh: m, phase: Math.random() * 6.28, beat: 1, bend: 0, tint, scale, hz: sp.hz, pace: 1 };
+    const a = { species, node, mesh: m, individual: all.length*3.17, phase: Math.random() * 6.28, beat: 1, bend: 0, tint, scale, hz: sp.hz, pace: 1 };
     m.metadata = { animal: a };
     all.push(a);
     return a;

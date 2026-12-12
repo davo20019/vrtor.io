@@ -336,7 +336,20 @@ function mangroveIslet(out, m, bedAt, rand, detail = 1, ground = out) {
     }
     if (m.seahorse !== undefined && !perch && Math.abs(Math.atan2(Math.sin(a - m.seahorse), Math.cos(a - m.seahorse))) < 0.5) {
       const i = pts.findIndex((q) => q.y < -0.4);
-      if (i > 0) perch = { at: pts[i], dir, next: pts[i + 1] ?? pts[i] };
+      if (i > 0) {
+        // A small lateral root fits inside the tail's 13 mm curl. Carry it
+        // across the plane of the curl and then down beside the prop root.
+        const side = new Vector3(dir.z,0,-dir.x);
+        const at = pts[i].add(dir.scale(.077)).add(side.scale(.072));
+        const offshoot = [pts[i], pts[i].add(dir.scale(.014)).add(side.scale(.038)),
+          at.subtract(dir.scale(.036)).add(side.scale(-.009)), at.subtract(dir.scale(.018)),
+          at, at.add(dir.scale(.013)), at.add(dir.scale(.021)).add(new Vector3(0,-.006,0)),
+          at.add(dir.scale(.028)).add(new Vector3(0,-.024,0)),
+          at.add(dir.scale(.042)).add(new Vector3(0,-.076,0)).add(side.scale(.019)),
+          at.add(dir.scale(.029)).add(new Vector3(0,-.21,0)), pts[i+1] ?? foot];
+        tube(out, offshoot, t => .005-.002*t, 9, KIND.root);
+        perch = { at, dir };
+      }
     }
   }
   return perch;

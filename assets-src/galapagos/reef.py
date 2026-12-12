@@ -3,7 +3,7 @@ shell, so a few hundred triangles keep a smooth outline and every surface is lab
 
 Coordinates are fractions of total length (TL): s from the snout tip (0) to the tail tip (1), y up from the snout's
 level, x across. Parts: 0 body, 1 dorsal, 2 anal, 3 caudal, 4 and 5 the right and left pectorals, 6 the pelvics,
-7 the eyes; the moray adds 8, its lower jaw, and 9, the inside of its mouth. Where each number comes from is in
+7 the eyes; the moray adds 8, its lower jaw, 9 and 11, teeth, and 10, nostrils. Where each number comes from is in
 animals.md, Part E.
 """
 import numpy as np
@@ -58,6 +58,9 @@ class Fish(Body):
     point(*row, t) with t from 0 to 1. A quarter of the triangles of a closed shell, and its outline as smooth."""
     rows = np.asarray(rows, float)
     last = len(rows) - 1
+    # More samples around the tips of the fork and swept fin margins.
+    if steps == 1 and part in (1,2,3) and len(rows) < 16:
+      steps = 2
     samples = PchipInterpolator(np.arange(len(rows)), rows, axis=0)(np.linspace(0, last, last * steps + 1))
     base = len(self.vertices)
     for row in samples:
@@ -75,6 +78,18 @@ class Fish(Body):
     middle plane; +1/-1 for the right/left one of a pair (x mirrored). `flare` tips the rays back with height. With
     `sides`, a closed shell of that many sides; without, a sheet."""
     sg = side if side else 1
+    if part in (1,2) and not side:
+      # Bury the base of each fin just beneath the curved trunk. Otherwise
+      # thin cracks open along the back and belly when the fish banks.
+      rows = np.asarray(rows,float).copy()
+      for row in rows:
+        if row[0] > self.rows[-1,0]-.026:
+          continue
+        top,bottom,_,_ = self.at(row[0])
+        if part==1:
+          row[3] = min(row[3],top-.006)
+        else:
+          row[2] = max(row[2],bottom+.006)
     if sides:
       self.rings(part, rows, sides, steps, lambda s, x, a, b, r, c, h:
                  (sg * (x + r * c), 0.5 * (a + b) + 0.5 * h * (a - b), 0.5 - s + flare * h * (a - b)))
@@ -283,7 +298,7 @@ def creolefish():
   """Pacific creolefish, Paranthias colonus, 0.30 m TL. FishBase morphometrics (depth 0.28, head 0.22, SL 0.75, FL 0.84)
   and Heemstra 1991 (fusiform, back and belly equally curved, width half the depth, a small upturned mouth); the
   dorsal continuous, its spiny part notched; the tail deeply forked, its middle rays under half the lobes. Drawn by
-  the hundred: 10 sides, 13 rings, single-sheet fins and painted eyes keep it near 330 triangles."""
+  the hundred: 10 sides, 13 rings, single-sheet fins and painted eyes keep it light enough for a school."""
   f = Fish(0.30, [
     (0.000, 0.012, -0.006, 0.006, 0.0),
     (0.040, 0.048, -0.034, 0.026, 0.1),
@@ -316,7 +331,7 @@ def creolefish():
 def trevally():
   """Bigeye trevally, Caranx sexfasciatus, 0.65 m TL, measured on Smith-Vaniz's FAO drawing (animals.md B.3): deepest
   0.24 TL, head 0.22, a low spiny first dorsal, the sickle second dorsal and anal, the slim peduncle with its scutes,
-  a deeply forked tail and long falcate pectorals. Drawn by the hundred: about 640 triangles, eyes painted."""
+  a deeply forked tail and long falcate pectorals. Drawn by the hundred: single-sheet fins, eyes painted."""
   f = Fish(0.65, [
     (0.000, 0.000, -0.012, 0.006, 0.0),
     (0.040, 0.040, -0.030, 0.030, 0.1),
@@ -400,8 +415,9 @@ def moray():
   jaw. The lower jaw (part 8) is its own shell hinged at the corner of the mouth, so it can open and close as it
   breathes; its inside and the palate are painted pale."""
   f = Fish(1.0, [
-    (0.000, 0.006, -0.002, 0.004, 0.0),
-    (0.012, 0.017, -0.005, 0.010, 0.0),
+    (0.000, 0.004, 0.001, 0.002, 0.0),
+    (0.003, 0.011, -0.003, 0.007, 0.0),
+    (0.012, 0.021, -0.005, 0.012, 0.0),
     (0.030, 0.031, -0.009, 0.017, 0.1),
     (0.055, 0.042, -0.013, 0.023, 0.15),
     (0.075, 0.050, -0.024, 0.027, 0.15),
@@ -414,20 +430,72 @@ def moray():
     (0.850, 0.030, -0.018, 0.010, 0.4),
     (0.950, 0.013, -0.007, 0.004, 0.3),
     (1.000, 0.002, 0.000, 0.001, 0.0),
-  ], 14, 2, n=2.2, count=40)
+  ], 24, 4, n=2.08)
   # The lower jaw: from the chin to the corner of the mouth at 0.062, under the upper jaw's line.
-  f.rings(8, [(0.004, -0.003, -0.007, 0.003), (0.015, -0.005, -0.012, 0.008), (0.032, -0.007, -0.018, 0.013),
+  f.rings(8, [(0.002,-.003,-.005,.002),(.005,-.002,-.009,.005), (0.015, -0.005, -0.012, 0.008), (0.032, -0.007, -0.018, 0.013),
               (0.050, -0.010, -0.023, 0.017), (0.064, -0.014, -0.027, 0.020), (0.072, -0.018, -0.027, 0.019)],
-          10, 2, lambda s, a, b, w, c, h: (w * c, 0.5 * (a + b) + 0.5 * h * (a - b), 0.5 - s))
+          16, 3, lambda s, a, b, w, c, h: (w * c, 0.5 * (a + b) + 0.5 * h * (a - b), 0.5 - s))
   # The dorsal fin: a thick fold of skin along the whole back from over the gill opening (Böhlke 1989).
   f.blade(1, _mid([(0.13, 0.064, 0.050), (0.3, 0.067, 0.052), (0.5, 0.064, 0.049), (0.7, 0.056, 0.041), (0.85, 0.040, 0.027),
                    (0.95, 0.020, 0.011), (0.995, 0.004, 0.001)]), steps=1, k=2)
   # The anal fin, the same fold below, from the vent.
   f.blade(2, _mid([(0.47, -0.031, -0.041), (0.6, -0.029, -0.040), (0.75, -0.024, -0.034), (0.9, -0.012, -0.020),
                    (0.995, -0.001, -0.003)]), steps=1, k=2)
-  f.eyes(0.040, 0.025, 0.0065, 0.003, 8)
+  f.eyes(.04,.022,.0052,.0027,16)
+  # Paired tubular nostrils and recurved teeth, the lower row riding the jaw.
+  for side in (-1,1):
+    f.rings(10,[(.006,.014,.002),(.004,.017,.0014),(.002,.018,.0017)],10,2,
+            lambda s,y,r,c,h: (side*(.006+r*c),y+r*h,.5-s))
+    for i,s in enumerate(np.linspace(.007,.046,9)):
+      w = .003+.18*s
+      y = -.002-.145*s
+      height = .0038+.0016*np.cos(i*2.4)
+      for part,direction in [(9,-1),(11,1)]:
+        f.rings(part,[(0,.0012),(.6,.00072),(1,.00009)],6,1,
+                lambda t,r,c,h: (side*(w+r*c),y+direction*(t*height-.0022),
+                                 .5-s-.0018*t*t+r*h-(.002 if part==11 else 0.)))
   L = f.length
   # The jaw's hinge at the corner of the mouth: it drops open about x (amp in radians) as the moray breathes.
   f.hinges.append({'at': [0.0, round(-0.014 * L, 4), round((0.5 - 0.068) * L, 4)], 'axis': [1.0, 0.0, 0.0],
                    'amp': 0.32, 'offset': 0.0, 'out': [0.0, 0.0, 1.0], 'blend': round(0.004 * L, 4)})
   return f.finish()
+
+
+def seahorse():
+  """Pacific seahorse, H. ingens (animals.md C.1). Units of grip-to-crown height.
+  Wrap the armour around a continuous spine so the plates follow the curl."""
+  b = Body(.11)
+  # z, y, radius. Eleven larger trunk rings above the tapering tail.
+  spine = np.array([(.066,.376,.068),(-.004,.326,.052),(-.04,.245,.063),
+                    (-.032,.158,.093),(-.023,.065,.103),(-.052,-.064,.069),
+                    (-.106,-.21,.046),(-.124,-.334,.032),(-.107,-.45,.026),
+                    (-.044,-.515,.021),(.034,-.505,.016),(.077,-.443,.013),
+                    (.059,-.386,.010),(.012,-.381,.008),(-.006,-.416,.002)])
+  dist = np.r_[0,np.cumsum(np.linalg.norm(np.diff(spine[:,:2],axis=0),axis=1))]
+  curve = PchipInterpolator(dist,spine,axis=0)
+  rings = np.r_[np.linspace(dist[0],dist[5],12),np.linspace(dist[5],dist[-1],40)[1:]]
+  def plate(t,c,h):
+    z,y,r = curve(t)
+    dz,dy,_ = curve(t,1)
+    scale = max(.001,np.hypot(dy,dz))
+    arc = np.interp(t,rings,np.arange(len(rings)))
+    ridge = (.5+.5*np.cos(6*np.arctan2(h,c)))**3
+    bump = (.5+.5*np.cos(arc*2*np.pi))**2
+    r *= .92+.12*ridge+.095*bump+.14*ridge*bump
+    return (.73*c*r, y+h*r*dz/scale, z-h*r*dy/scale)
+  b.rings(0,rings[:,None],18,4,plate)
+  # Skull, sloping cheek and a tubular snout flaring at the lip.
+  b.rings(0,[(.0,.378,.023,.041),(.056,.388,.057,.066),(.104,.384,.048,.053),
+             (.141,.366,.023,.027),(.225,.347,.015,.018),(.242,.347,.019,.021),
+             (.247,.348,.017,.017)],20,3,lambda z,y,w,r,c,h:(c*w,y+r*h,z))
+  for side in (-1,1):
+    b.eye(side,.047,.396,.409,.014,.019,16)
+    b.rings(2,[(.04,.321,.045,.015),(.072,.309,.013,.036),(.084,.295,-.012,.026),
+               (.079,.289,-.022,.008)],8,2,lambda x,y,z,r,c,h:(side*(x+.002*c),y+r*h,z))
+  # Five points of the coronet lean away from the centre.
+  for angle in np.arange(5)*2*np.pi/5:
+    b.rings(0,[(.414,.015,.021),(.466,.022,.012),(.493+.012*np.cos(angle),.033,.002)],
+            8,2,lambda y,w,r,c,h:(w*np.sin(angle)+c*r,y,.024+w*np.cos(angle)+r*h))
+  b.rings(1,[(-.092,.012,.083),(-.141,.009,.09),(-.183,-.019,.065),(-.19,-.019,.041)],
+          16,2,lambda z,y,r,c,h:(.002*c,y+h*r,z))
+  return b.finish()

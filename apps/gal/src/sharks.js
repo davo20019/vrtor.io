@@ -55,7 +55,7 @@ vec3 sharkEye(vec3 c, vec3 q, vec3 iris, float pupilW, float rim, float fp) {
   e = mix(e, vec3(0.5, 0.52, 0.52), rim * band(d - r * 0.86, r * 0.12, fp) * (0.4 + 0.6 * back_));
   // The glint: only on the cornea's crown; the head round the eye is far flatter than the eyeball.
   vec3 gq = d3 - vec3(0.0, 0.3, 0.25) * r;
-  eyeMask = disc(length(gq), r * 0.2, fp) * smoothstep(r * 0.2, 0.0, length(gq)) * 0.8 + 0.2 * disc(length(gq), r * 0.2, fp);
+  eyeMask = disc(length(gq), r * 0.2, fp) * (1.-smoothstep(0.,r*.2,length(gq))) * 0.8 + 0.2 * disc(length(gq), r * 0.2, fp);
   return mix(c, e, ball);
 }
 
@@ -69,16 +69,17 @@ vec3 sharkGills(vec3 c, vec3 q, float lean, float fp) {
   float pitch = (gills.x - gills.y) / 4.0;
   float k = clamp(floor((gills.x - q.z) / pitch + 0.5), 0.0, 4.0);
   float len = 1.0 - 0.18 * max(0.0, k - 2.0);
-  float zk = gills.x - k * pitch + lean * (q.y - yc) - 0.12 * h * dy * dy;
+  float zk = gills.x-k*pitch+lean*(q.y-yc)-.12*h*dy*dy;
+  zk += .035*pitch*sin(3.*dy+.51*k);
   float dz = q.z - zk;
-  float taper = smoothstep(len, len - 0.25, abs(dy));
+  float taper = 1.-smoothstep(len-.32,len,abs(dy));
   // The opening about 0.08 of the slit's length across (refs wt_110, gs_scotts, sk_cuba).
   float slit = band(dz, 0.04 * h * taper, fp) * taper;
   // The flap in front of each opening overhangs it: a pale edge, and in its lee the skin a little darker.
   float lip = band(dz - 0.07 * pitch, 0.05 * pitch, fp) * taper;
   float under = band(dz + 0.18 * pitch, 0.18 * pitch, fp) * taper;
-  c *= 1.0 - side * (0.62 * slit + 0.16 * under);
-  c += side * 0.10 * lip * vec3(0.9, 0.9, 0.88);
+  c *= 1.0 - side * (0.76 * slit + 0.22 * under);
+  c += side * 0.057 * lip * vec3(0.9, 0.9, 0.88);
   return c;
 }
 
@@ -120,6 +121,10 @@ vec3 sharkSkin(vec3 q, float s, float fp) {
   vec3 back = hex(7237760.0) * (0.9 + 0.16 * big);
   c = sharkCounter(q, back, hex(15000794.0), -0.32, 0.10);
   // The cephalofoil's upper side a little paler at its rims, its underside white.
+  float blade = (1.-smoothstep(.063,.091,t))*smoothstep(.044,.078,abs(q.x)/len);
+  c *= 1.+.16*blade*(1.-abs(vM.y));
+  float nares = length(vec2((abs(q.x)/len-.104)*.70,t-.023));
+  c *= 1.-.75*disc(nares,.003,fp/len);
   // Pectoral tips: black beneath, dusky above; the lower caudal lobe's tip and the D2's free tip dusky.
   float pecz = step(0.17, t) * step(t, 0.36) * step(q.y, -0.01 * len);
   float tip = smoothstep(0.55, 0.85, fin);
@@ -195,10 +200,18 @@ vec3 sharkSkin(vec3 q, float s, float fp) {
   // Body-locked coordinates: along the body, and round it as arc length (so spots stay round).
   vec2 qc = vec2(q.x, q.y + 0.02 * len);
   float along = q.z, round_ = atan(qc.x, qc.y) * max(length(qc), 0.04 * len);
-  float body = smoothstep(zHead - 0.14 * len, zHead - 0.30 * len, q.z);
+  // Coherent displacement bends rows around the shoulders.
+  vec2 warp = vec2(noise(q.zy*15./len),noise(q.xz*21./len))-.5;
+  round_ += warp.x*.013*len;
+  along += warp.y*.009*len;
+  float body = smoothstep(.14,.30,t);
   float above = smoothstep(-0.5, -0.36, vM.y + (fin > 0.05 ? 1.0 : 0.0));
   // Head: small spots crowded close, faint (ws_green, ws_lapaz04: about 2 cm across, 6 to 8 cm apart).
-  float small = spots(vec2(along, round_), 0.0065 * len, 0.14, fp) * (1.0 - body) * 0.65;
+  float small = spots(vec2(along,round_),.0065*len,.14,fp);
+  // The forward-facing nose needs its own projection. Cylindrical
+  // coordinates collapse here and turn circular spots into streaks.
+  float nose = spots(q.xy+warp*.004*len,.0062*len,.13,fp);
+  small = mix(small,nose,smoothstep(.34,.75,vM.z))*.63;
   // Body: thin pale stripes round the body every 0.034 TL, wavy and broken.
   float P = 0.034 * len;
   float k = floor(along / P);
@@ -206,11 +219,14 @@ vec3 sharkSkin(vec3 q, float s, float fp) {
   float st = band((fract(along / P + wob) - 0.5) * P, 0.0011 * len, fp);
   st *= smoothstep(0.3, 0.5, noise(vec2(round_ * 16.0 / len, k * 1.7)));
   // Between each pair, one column of round spots, 4 to 7 cm across, about 0.8 P apart up the side.
-  float a2 = fract(along / P) - 0.5;
-  float vr = round_ / (0.8 * P);
-  float vi = floor(vr);
-  vec2 sd = vec2((abs(a2) - 0.5) * P, (fract(vr) - 0.5 - 0.25 * (hash(vec2(k, vi)) - 0.5)) * 0.8 * P);
-  float col = disc(length(sd), (0.0034 + 0.0014 * hash(vec2(vi, k + 3.0))) * len, fp) * step(0.18, hash(vec2(k + 5.0, vi)));
+  // Centre the cells on the spots. Both halves now share the same
+  // random offset and radius across the old stripe boundary.
+  vec2 cells = vec2(along/P+.5,round_/(.8*P));
+  vec2 id = floor(cells);
+  vec2 jitter = vec2(hash(id),hash(id+11.4))-.5;
+  vec2 sd = (fract(cells)-.5-jitter*vec2(.27,.48))*vec2(P,.8*P);
+  float col = disc(length(sd),(.0023+.0013*hash(id+3.))*len,fp)*step(.13,hash(id+5.));
+  col *= .66+.34*hash(id+19.);
   // Pale lines along the ridges (animals.py whale_ridges: 1.15, 0.62 and 0.12 rad up from the side).
   float ang = atan(q.y, abs(q.x) + 1e-4);
   float rr = length(q.xy);
@@ -218,17 +234,25 @@ vec3 sharkSkin(vec3 q, float s, float fp) {
   ridge = max(ridge, band((ang - 1.15) * rr, 0.0011 * len, fp));
   ridge = max(ridge, band((ang - 0.62) * rr, 0.0011 * len, fp));
   ridge = max(ridge, band((ang - 0.12) * rr, 0.0011 * len, fp));
-  ridge *= smoothstep(0.10, 0.18, t) * smoothstep(0.80, 0.70, t) * step(fin, 0.05);
+  ridge *= smoothstep(0.10, 0.18, t) * (1.-smoothstep(.70,.80,t)) * step(fin, 0.05);
   float pale = max(small * (1.0 - body), max(max(st * 0.26, col), ridge * 0.16) * body);
   // On the fins, small spots only, scattered.
   pale = mix(pale, spots(vec2(along, round_ + q.x), 0.009 * len, 0.18, fp) * 0.7, smoothstep(0.05, 0.2, fin));
   c = mix(c, hex(13423818.0) * (0.9 + 0.1 * fine), clamp(pale, 0.0, 1.0) * above);
   // The mouth across the front: a dark line along the head's front edge, lips pale.
   float front = zHead - q.z;
-  float mouth = band(q.y - (mouthAt.w + 0.35 * (0.010 * len)) - 0.25 * front, 0.0035 * len, fp) * step(front, 0.03 * len) * step(abs(q.x), mouthAt.z);
+  float chin = q.y-mouthAt.w-.0035*len-.21*front+.002*len*pow(abs(q.x)/mouthAt.z,2.);
+  float corners = (1.-smoothstep(.021,.034,t))*(1.-smoothstep(.87,1.06,abs(q.x)/mouthAt.z));
+  float mouth = band(chin,.0033*len,fp)*corners;
+  c *= 1.+.27*band(chin+.004*len,.0016*len,fp)*corners;
   c = mix(c, hex(1710880.0), mouth * 0.9);
   c = sharkEye(c, q, hex(3355443.0), 0.5, 0.3, fp);
   c = sharkGills(c, q, -0.04, fp);
+#endif
+  // Longitudinal variation beneath the finer denticle grain.
+#ifndef FAR
+  float wash = noise3(q*vec3(74.,91.,23.)/len)-.5;
+  c *= 1.+.17*(big-.5)+.26*wash*(1.-smoothstep(.004,.016,fp/len));
 #endif
   return c;
 }
@@ -254,22 +278,23 @@ vec3 raySkin(vec3 q, float s, float fp) {
   // Rows run out along the wing, parallel to its leading edge (about 28 degrees back from straight across).
   float a = 0.49;
   vec2 w = vec2(x * cos(a) - q.z * sin(a), x * sin(a) + q.z * cos(a));
+  w += .019*(vec2(noise(q.xz*6.),noise(q.zx*8.))-.5);
   float pitch = 0.042;
   vec2 gi = floor(w / pitch);
-  float rr = 0.15 + 0.06 * hash(gi + 5.0);
+  float rr = 0.119 + 0.089 * hash(gi + 5.0);
   float sp = spots(w, pitch, rr, 1.5 * fp);
   // Toward the rear of the disc, rings: a dark middle in some of the spots, only while the middle is several pixels wide.
-  float rear = smoothstep(0.0, -0.25, q.z) * step(0.5, hash(gi + 9.0)) * smoothstep(1.5, 3.0, rr * 0.9 * pitch / fp);
+  float rear = (1.-smoothstep(-.25,0.,q.z)) * step(0.5, hash(gi + 9.0)) * smoothstep(1.5, 3.0, rr * 0.9 * pitch / fp);
   float hole = spots(w, pitch, rr * 0.45, 1.5 * fp) * rear;
   sp = clamp(sp - hole, 0.0, 1.0);
   // Spots only a few pixels across sparkle as the head moves: there they fade to their share of the skin.
   sp = mix(0.11, sp, smoothstep(1.2, 3.0, 0.36 * pitch / fp));
   // Fewer spots on the head and none on the whip.
-  sp *= smoothstep(0.30, 0.22, q.z) * 0.85 + 0.15;
+  sp *= (1.-smoothstep(.22,.30,q.z)) * 0.85 + 0.15;
   sp *= smoothstep(-0.95, -0.7, q.z);
-  vec3 dorsal = mix(top, hex(15527144.0), sp * 0.95);
+  vec3 dorsal = mix(top, hex(15527144.0), sp * (.66+.21*big));
   // The pale cheek under the eye on the head's side.
-  float cheek = smoothstep(0.24, 0.31, q.z) * smoothstep(0.02, -0.01, q.y) * smoothstep(0.05, 0.08, x);
+  float cheek = smoothstep(0.24, 0.31, q.z) * (1.-smoothstep(-.01,.02,q.y)) * smoothstep(0.05, 0.08, x);
   c = mix(hex(15724263.0), dorsal, up);
   c = mix(c, hex(14935011.0), cheek * up * 0.9);
   // The underside's black outer front margin.
@@ -293,7 +318,14 @@ vec3 raySkin(vec3 q, float s, float fp) {
   float blot = smoothstep(0.55, 0.8, noise(q.xz * 7.0 + 3.0) * 0.65 + noise(q.xz * 19.0) * 0.35);
   top = mix(top, hex(12160626.0), blot * 0.35);
   // Darker along the midline over the head and toward the tail.
-  top *= 1.0 - 0.22 * smoothstep(0.12, 0.02, x) * smoothstep(0.0, 0.18, q.z) - 0.25 * smoothstep(-0.15, -0.3, q.z) * smoothstep(0.1, 0.03, x);
+  top *= 1.0 - 0.22 * (1.-smoothstep(.02,.12,x)) * smoothstep(0.0, 0.18, q.z) - 0.25 * (1.-smoothstep(-.3,-.15,q.z)) * (1.-smoothstep(.03,.1,x));
+  float wings = smoothstep(.06,.29,x);
+  float skin = noise3(q*vec3(27.,32.,35.));
+  top *= (.73+.35*skin+.13*big)*(1.-.21*wings);
+  // A soft ridge along the midline and a spiracle just behind each eye.
+  top *= 1.-.19*band(x,.024,fp)*smoothstep(-.22,.12,q.z);
+  float opening = length(vec2((x-.056)*1.6,q.z-.15));
+  top *= 1.-.72*disc(opening,.012,fp);
   c = mix(hex(15722975.0), top, up);
   c = mix(c, hex(9136960.0), smoothstep(0.33, 0.39, x) * step(vM.y, 0.0) * 0.45);
   vec3 E = vec3(0.058, 0.016, 0.175);
@@ -301,7 +333,7 @@ vec3 raySkin(vec3 q, float s, float fp) {
   c = mix(c, hex(5913652.0), disc(de, 0.013, fp) * 0.35);
   c = mix(c, hex(657930.0), disc(de, 0.008, fp));
   eyeMask = disc(de, 0.008, fp);
-  float whip = smoothstep(-0.25, -0.3, q.z);
+  float whip = (1.-smoothstep(-.3,-.25,q.z));
   c = mix(c, hex(4864048.0), whip);
 #endif
   return c;

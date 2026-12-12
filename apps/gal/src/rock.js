@@ -42,6 +42,19 @@ ${COASTAL_LIGHT}
 // actual lava at each fragment to avoid a floating decal or a shadow map.
 uniform vec4 perch0, perch1;
 uniform vec3 grazing[3];
+uniform vec4 swimmer[5];
+// Soft silhouettes projected onto the lagoon floor. Penumbra grows
+// with height above the sand and fades with distance under water.
+float swimmerShade(vec4 pose,vec2 extent) {
+  float height = pose.y-vP.y;
+  vec2 d = vP.xz-pose.xz + height*.68*sunDir.xz/max(sunDir.y,.2);
+  if (height<=0. || height>4. || dot(d,d)>2.25) return 0.;
+  vec2 f = vec2(sin(pose.w),cos(pose.w));
+  vec2 st = vec2(dot(d,vec2(f.y,-f.x)),dot(d,f));
+  float blur = .075*height;
+  float r = length(st/(extent+blur));
+  return (1.-smoothstep(.28,1.24,r))*.36*exp(-height*.54)*smoothstep(.0,.2,height);
+}
 float segment(vec2 p, vec2 a, vec2 b) {
   vec2 d = b-a;
   return length(p-a-d*clamp(dot(p-a,d)/max(.00001,dot(d,d)),0.,1.));
@@ -213,6 +226,16 @@ void main() {
 #ifdef LAGOON
   vec4 column = columnAt(vP.xz);
   float clearance = abs(vP.y + column.b * 7.97);
+  if (vP.y<-.18 && vP.y>-5. && n0.y>.0 && far<16.) {
+    float shade_ = .34*(1.-smoothstep(.19,.61,dist));
+    if (abs(vP.x-21.)<11. && abs(vP.z+24.)<11.) {
+      for (int i=0;i<5;i++) {
+        vec2 size = i<2 ? vec2(.32,.49) : i<4 ? vec2(.64,.32) : vec2(.18,.68);
+        shade_ = max(shade_,swimmerShade(swimmer[i],size));
+      }
+    }
+    c *= 1.-shade_*smoothstep(.0,.54,n0.y)*(1.-smoothstep(10.,16.,far));
+  }
   if (vP.y > 1.) c *= 1. - max(birdShade(perch0,1.), birdShade(perch1,.93));
   c *= 1.0 - column.a * (1.0 - smoothstep(0.16, 0.6, clearance));
 #endif
@@ -238,7 +261,7 @@ export function rockMaterial(look, { darwin = false, shade = 0 } = {}) {
     done = true;
   }
   const defines = [darwin && '#define DARWIN'].filter(Boolean);
-  const m = look.make('galRock', { attributes: ['position', 'normal'], uniforms: ['shade','perch0','perch1','grazing'], samplers: ['crust'], defines });
+  const m = look.make('galRock', { attributes: ['position', 'normal'], uniforms: ['shade','perch0','perch1','grazing','swimmer'], samplers: ['crust'], defines });
   m.setFloat('shade', shade);
   m.setTexture('crust', crustTexture(m.getScene()));
   return m;

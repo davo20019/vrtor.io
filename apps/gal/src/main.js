@@ -127,8 +127,10 @@ function spot(name) {
         const s = t.life.seahorse?.node.position;
         const p = t.plants.perch;
         if (!s || !p) return { eye: start.clone(), look: arch.add(up(-1.65)) };
-        const eye = new Vector3(s.x + p.dir.x * 0.68, SNORKEL_EYE, s.z + p.dir.z * 0.68);
-        return { eye, look: s.add(up(-0.02)) };
+        // Line up with the side of the animal, clear of the root.
+        const gap = inXr() ? .51 : .32;
+        const eye = new Vector3(s.x+p.dir.x*gap, s.y+.084, s.z+p.dir.z*gap);
+        return { eye, look: s.add(up(-0.012)) };
       }
       case 'above':
         return { eye: new Vector3(start.x, 0.3, start.z), look: arch.add(up(1)) };

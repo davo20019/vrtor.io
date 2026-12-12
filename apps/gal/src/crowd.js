@@ -29,17 +29,24 @@ export function crowd(animals, { floor = () => null, ceiling = null } = {}) {
     let half, r;
     if (mode === 'ray') {
       // A disc: wings out to the span, the tail a whip that bends out of the way.
-      r = Math.max(-e.lo[0], e.hi[0]) * scale * 0.85;
-      half = 0.05 * len;
+      r = Math.max(-e.lo[0], e.hi[0]) * scale * 0.97;
+      half = 0.08 * len;
     } else if (mode === 'flipper' || mode === 'still') {
       half = 0.28 * len;
-      r = Math.min(0.5 * (e.hi[1] - e.lo[1]), 0.2 * len) * scale + 0.06 * len;
+      r = Math.min(.5*(e.hi[1]-e.lo[1])*scale, .2*len) + .06*len;
+      // Leave space for a foreflipper sweep on either side of the torso.
+      if (species==='turtle') r = Math.max(r,.34*len);
+      if (species==='sealion') r = Math.max(r,.20*len);
     } else {
       // The body's depth without the fins, roughly 60 % of the outline's: deep-bodied reef fish come out fat, sharks
       // slim.
       half = 0.36 * len;
       r = 0.5 * 0.62 * (e.hi[1] - e.lo[1]) * scale;
     }
+    // Include the leading edge of the hammer and allow for lateral
+    // excursion of the whale shark's tail at the back of its stroke.
+    if (species==='hammerhead') r = Math.max(r,.127*len);
+    if (species==='whaleshark') { half = .395*len; r = Math.max(r,.113*len); }
     return { len, half, r, mass: len * len * len, speed: animals.speed(species) };
   }
 
@@ -214,15 +221,14 @@ function order(g, h) {
 const A0 = new Vector3(), A1 = new Vector3(), B0 = new Vector3(), B1 = new Vector3(), PA = new Vector3(), PB = new Vector3(), N = new Vector3();
 
 function separate(g, h, rate) {
-  const reach = g.half + g.r + h.half + h.r;
+  const need = g.r + h.r + .25*Math.min(g.r,h.r);
+  const reach = g.half + h.half + need;
   if (Math.abs(g.p.x - h.p.x) > reach || Math.abs(g.p.y - h.p.y) > reach || Math.abs(g.p.z - h.p.z) > reach) return;
   segment(g, A0, A1);
   segment(h, B0, B1);
   closest(A0, A1, B0, B1, PA, PB);
   N.copyFrom(PA).subtractInPlace(PB);
   let d = N.length();
-  // A little water between them as well: a quarter of the smaller one's radius.
-  const need = g.r + h.r + 0.25 * Math.min(g.r, h.r);
   if (d >= need) return;
   if (d < 1e-4) {
     N.set(g.f.z, 0.2, -g.f.x);

@@ -1468,3 +1468,20 @@ and [swimming penguin](https://www.robertharding.com/preview/979-3558/adult-gala
 were visual references. Both models have separate eyes, jaws and paired limbs.
 `src/divers.js` shapes the stroke and glide, bends the sea lion through turns
 and filters the fine fur and feather detail according to the pixel footprint.
+
+### Close views of the reef
+
+The Pacific seahorse in `reef.py` follows the measurements in C.1. Its
+11 trunk rings and 39 tail rings follow a curved spine. The tip grips
+a slender offshoot on the prop root. Only the fins flutter at the
+stroke frequency. The trunk sways slowly about the grip.
+
+The moray in E.7 has separate upper and lower teeth, nostrils and a
+hinged jaw. Parts 9 and 11 are the upper and lower teeth and part 10
+is the pair of nostrils. The reef fish have curved fin margins and
+the shader filters the scales, gill covers and fin rays by pixel size.
+
+The hammerhead has a raised orbit at each end of the cephalofoil.
+The cownose has two rounded rostral lobes. The whale shark's spots
+follow the curvature of the back and switch to a frontal projection
+across the nose. Each spot uses one offset and radius across its diameter.

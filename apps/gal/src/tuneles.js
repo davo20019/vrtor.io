@@ -87,6 +87,8 @@ export async function buildTuneles(scene, animalPack, { onProgress } = {}) {
   const plants = buildPlants(scene, look, { ...places, bedAt, ground }, root);
   const animals = createAnimals(scene, animalPack, look);
   const life = tunelesLife(scene, animals, { ...places, bedAt, perch: plants.perch }, root);
+  const casters = [...life.swimmers, ...life.eagles.map(a => a.node), life.sealion.node];
+  const poses = new Float32Array(casters.length*4);
   // Urchins and sea stars on the lava where the tour goes.
   const centres = [{ x: places.start.x, z: places.start.z, r: 35 }, { x: 21, z: -23, r: 14 },
     ...life.grazers.map((a) => ({ x: a.node.position.x, z: a.node.position.z, r: 8 }))];
@@ -114,6 +116,11 @@ export async function buildTuneles(scene, animalPack, { onProgress } = {}) {
       shore.update(eye);
       animals.tick(dt);
       life.update(dt, eye);
+      for (let i=0; i<casters.length; i++) {
+        casters[i].position.toArray(poses,4*i);
+        poses[4*i+3] = casters[i].rotation.y;
+      }
+      rock.setArray4('swimmer',poses);
     },
   };
 }
