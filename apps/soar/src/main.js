@@ -603,7 +603,9 @@ function showCard() {
   if (inXr()) {
     ui.card.hidden = true;
     card.setContent({ ...c, onClose: hideCard });
-    card.place(rig.headPosition(), rig.headForward(), null, { distance: 1.1, drop: 0.13, scale: 1.13, glide: false });
+    // The next eye position already includes the last flight step. The cached
+    // globalPosition can still be a whole step behind when a button opens the menu.
+    card.place(rig.camera.position.clone(), rig.headForward(), null, { distance: 1.1, drop: 0.13, scale: 1.13, glide: false });
     setLasers(true);
     return;
   }
@@ -691,7 +693,7 @@ async function start() {
     engine.runRenderLoop(() => scene.render());
     addEventListener('resize', () => engine.resize());
     if (await xrSupported()) {
-      rig = await createXr(scene, { floorMeshes: [], near: false, walk: false, ownHands: true, minResolution: 1, maxResolution: 1.25 });
+      rig = await createXr(scene, { floorMeshes: [], near: false, walk: false, ownHands: true, resolution: 1, maxResolution: 1.25, foveation: 0.4 });
       if (rig) {
         rig.camera.minZ = camera.minZ;
         rig.camera.maxZ = camera.maxZ;

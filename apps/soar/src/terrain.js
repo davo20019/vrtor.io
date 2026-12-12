@@ -27,11 +27,13 @@ const DEBUG_FRAG_DEPTH = new URLSearchParams(location.search).has('fragdepth');
 
 /** Tile detail by distance from the eye to the tile (m): vertices a side, and whether it needs its own files. */
 const LODS = [
-  { verts: 257, near: true, within: 320 },
-  { verts: 129, near: true, within: 1400 },
-  { verts: 65, near: false, within: 4200 },
+  { verts: 257, near: true, within: 50 },
+  { verts: 129, near: true, within: 720 },
+  { verts: 65, near: true, within: 1400 },
+  { verts: 65, near: false, within: 3000 },
   { verts: 33, near: false, within: Infinity },
 ];
+const REGION_LOD = LODS.findIndex((lod) => !lod.near);
 /** A tile's own files are fetched within this (m) and let go beyond RELEASE. */
 const FETCH = 1700;
 const RELEASE = 2600;
@@ -155,11 +157,11 @@ export async function buildTerrain(scene, onProgress) {
     }
   }
   function release(tile) {
-    for (const lod of [0, 1]) {
+    for (let lod = 0; lod < REGION_LOD; lod++) {
       tile.meshes[lod]?.dispose();
       delete tile.meshes[lod];
     }
-    if (tile.lod <= 1) tile.lod = -1;
+    if (tile.lod < REGION_LOD) tile.lod = -1;
     tile.mat?.dispose(false, false);
     materials.splice(materials.indexOf(tile.mat), 1);
     tile.own?.photo.dispose();
@@ -180,7 +182,7 @@ export async function buildTerrain(scene, onProgress) {
       if (tile.own && d > RELEASE) release(tile);
       // A little further than the threshold before coming down a level, so it doesn't flick back and forth.
       let lod = LODS.findIndex((l, k) => d < l.within * (k >= tile.lod && tile.lod >= 0 ? 1.12 : 1));
-      if (LODS[lod].near && !tile.own) lod = 2;
+      if (LODS[lod].near && !tile.own) lod = REGION_LOD;
       if (lod === tile.lod) continue;
       const next = meshFor(tile, lod);
       next.setEnabled(true);
@@ -280,11 +282,31 @@ function gridData(n, get, x0, z0, step, skirt, skip) {
     }
   }
   const indices = [];
-  for (let r = 0; r < n - 1; r++) {
-    for (let c = 0; c < n - 1; c++) {
-      if (skip && skip(x0 + (c + 0.5) * step, z0 + (r + 0.5) * step)) continue;
-      const a = r * n + c, b = a + 1, d = a + n;
-      indices.push(a, d, b, b, d, d + 1);
+  // Both outer grids and their central cutouts are aligned to even cells. Span two
+  // cells at a time there, keeping every sample along the seams with the next grid.
+  const stride = skip ? 2 : 1;
+  const hole = (r, c) => skip(x0 + (c + 1) * step, z0 + (r + 1) * step);
+  for (let r = 0; r < n - 1; r += stride) {
+    for (let c = 0; c < n - 1; c += stride) {
+      if (skip && hole(r, c)) continue;
+      const a = r * n + c, b = a + stride, d = a + n * stride, e = d + stride;
+      if (skip) {
+        const west = c === 0 || hole(r, c - 2), east = c === n - 3 || hole(r, c + 2);
+        const south = r === 0 || hole(r - 2, c), north = r === n - 3 || hole(r + 2, c);
+        if (west || east || south || north) {
+          const center = a + n + 1;
+          const edge = (u, v, split) => {
+            if (split) indices.push(center, u, (u + v) / 2, center, (u + v) / 2, v);
+            else indices.push(center, u, v);
+          };
+          edge(a, d, west);
+          edge(d, e, north);
+          edge(e, b, east);
+          edge(b, a, south);
+          continue;
+        }
+      }
+      indices.push(a, d, b, b, d, e);
     }
   }
   if (!indices.length) return null;

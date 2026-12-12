@@ -81,6 +81,8 @@ export function createFlight({ groundAt, air }) {
     s.vel.x = Math.sin(s.heading) * speed;
     s.vel.z = Math.cos(s.heading) * speed;
     s.vel.y = up;
+    // The in-air start can stay paused on the menu before the first physics step.
+    s.airspeed = Math.hypot(speed, up);
     s.pos.y += 0.3;
   }
 
