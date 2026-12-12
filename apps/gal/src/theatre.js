@@ -83,7 +83,7 @@ function boulderShape(subdivisions, random, wear) {
       if (t > 0) sum += t ** P;
     }
     let r = sum ** (-1/P);
-    r *= 1 + .035*Math.sin(5.3*x + phase)*Math.cos(4.1*z + 1.7*y) + .02*Math.sin(9*y + 7*x + phase);
+    r *= 1 + .045*Math.sin(5.3*x + phase)*Math.cos(4.1*z + 1.7*y) + .03*Math.sin(9*y + 7*x + phase) + .025*Math.sin(13*z - 11*y + 2*phase);
     out[i] = x*r; out[i+1] = y*r; out[i+2] = z*r;
     mean += Math.hypot(x, z) * r;
   }
@@ -147,7 +147,7 @@ function rubble(scene, root, centre, seaward, heights, x0, z0, bed, floorAt, ran
     }
     const h = r*(.55 + .35*random()), w = r*(.7 + .3*random());
     const y = (r > .16 ? .4*high + .6*low : low) - h*(.18 + .22*random());
-    const subdivisions = sub ?? (r < .07 ? 1 : r < .2 ? (d < 7 ? 2 : 1) : d < 5.5 ? 4 : d < 10.5 ? 3 : 2);
+    const subdivisions = sub ?? (r < .07 ? 1 : r < .2 ? (d < 5 ? 2 : 1) : r < .4 ? (d < 4 ? 3 : 2) : d < 4.5 ? 4 : d < 7.5 ? 3 : 2);
     const unit = boulderShape(subdivisions, random, r < .2 ? 4 : 7 + 8*random());
     const angle = random()*Math.PI, co = Math.cos(angle), si = Math.sin(angle);
     // A slight tilt: boulders lie as they fell.
@@ -214,7 +214,7 @@ function rubble(scene, root, centre, seaward, heights, x0, z0, bed, floorAt, ran
     const x = centre.x + d*Math.cos(a), z = centre.z + d*Math.sin(a);
     if (pocket(x, z) > .8 && random() < .85) continue;
     const big = 1 - i/tries;
-    add(x, z, .22 + (.55 + .35*Math.min(1, d/10))*big*(.55 + .45*random()));
+    add(x, z, .17 + (.42 + .4*Math.min(1, d/10))*big*(.5 + .5*random()));
   }
   // Cobbles at the feet of the boulders and in the gaps.
   for (const b of rocks.slice()) {
@@ -291,10 +291,12 @@ export function buildTheatre(scene, root, look, site, centre, seaward = [.88, -.
     if (x > 0 && z > 0 && x < size-20 && z < size-20) {
       for (let k = 0; k < 7; k++) {
         const delta = heights[i+k*(size+1)] - seabed[i] - k*.16;
-        shadow = Math.max(shadow, Math.min(1, delta*6));
+        shadow = Math.max(shadow, Math.min(1, delta*3));
       }
     }
-    bytes[4*i] = Math.min(255, shade*44 + shadow*175);
+    bytes[4*i] = Math.min(255, shade*44 + shadow*110);
+    // Green: on the ledge, where loose sand collects between the boulders (divers' footage: pale pockets everywhere).
+    bytes[4*i+1] = Number.isFinite(seabed[i]) ? 255 : 0;
   }
   const texture = RawTexture.CreateRGBATexture(bytes, size, size, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
   texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
@@ -329,7 +331,8 @@ void main() {
   vec3 n = normalize(vN);
   vec2 uv = (vP.xz - ledgeMap.xy)*ledgeMap.z + ledgeMap.w;
   float edge = max(abs(uv.x-.5), abs(uv.y-.5));
-  float ao = texture2D(minerals, uv).r * (1. - smoothstep(.41,.48,edge));
+  vec4 ledge = texture2D(minerals, uv) * (1. - smoothstep(.41,.48,edge));
+  float ao = ledge.r;
 #ifdef STONES
   // The top of each separate rock gets the open water above it.
   ao *= 1. - smoothstep(-.32,.6,n.y);
@@ -344,7 +347,7 @@ void main() {
   vec4 m = texture2D(crust, p.xz / 9.3 + .61);
   // Turf on what faces up, thinning down the sides; where it thins, the crusts show.
   float turfy = smoothstep(-.3, .55, n.y + .7*(b.a - .5) + .35*(m.b - .5));
-  vec3 turf = mix(vec3(.075,.066,.030), vec3(.155,.135,.064), .55*a.b + .45*b.b) * (.85 + .3*m.g);
+  vec3 turf = mix(vec3(.072,.068,.045), vec3(.150,.140,.095), .65*b.b + .35*m.g) * (.78 + .44*a.b);
   vec3 basalt = vec3(.030,.030,.033) * (.8 + .5*a.a);
   // Pink-magenta coralline over a mauve-grey crust, maroon encrustation in larger patches on the sides.
   vec3 sides = mix(vec3(.11,.075,.085), vec3(.30,.10,.17), a.r);
@@ -353,20 +356,22 @@ void main() {
   // Coralline breaks through the turf in patches too.
   c = mix(c, vec3(.34,.12,.20), a.r * (.25 + .35*m.r) * turfy);
   // Barnacles, the white bases and stalks of hydroids, worm tubes: pale specks everywhere, most on the sides.
-  c = mix(c, vec3(.46,.45,.41), a.g * (.25 + .3*(1. - turfy)));
+  c = mix(c, vec3(.40,.39,.36), a.g * (.18 + .22*(1. - turfy)));
   c *= .72 + .56*a.a;
   float sand = 0.;
 #ifndef STONES
   // Sand in the pockets and on the flats: pale shell and coral sand, coarse, with grit, shell bits and dark pebbles.
-  float flatness = smoothstep(.75,.965,n.y);
-  sand = smoothstep(.22,.6, vCover*.01 + .3*(m.a-.5) + .12*flatness) * flatness * step(0.,vCover) * (1. - .4*ao);
+  float flatness = smoothstep(.72,.93,n.y);
+  sand = smoothstep(.12,.38, vCover*.01 + .12*(m.a-.5) + .1*flatness);
+  sand = max(sand, ledge.g * smoothstep(.22,.62, m.a + .32));
+  sand *= flatness * step(0.,vCover) * (1. - .3*ao);
   vec4 g = texture2D(crust, p.xz / .33 + .17);
   vec4 g2 = texture2D(crust, q.xz / 1.3);
   vec3 grains = vec3(.64,.59,.50) * (.66 + .42*g.b + .16*g2.b) * (.88 + .24*m.b);
   // Shell grit, dark basalt pebbles and pink coralline bits, a centimetre or two each.
-  grains = mix(grains, vec3(.82,.79,.72), g.g * .8);
-  grains = mix(grains, vec3(.06,.06,.06), g.r * g2.a * .8);
-  grains = mix(grains, vec3(.30,.12,.15), g.r * (1. - g2.a) * .5);
+  grains = mix(grains, vec3(.82,.79,.72), g.g * g2.a * .8);
+  grains = mix(grains, vec3(.30,.12,.15), g.g * (1. - g2.a) * .5);
+  grains = mix(grains, vec3(.10,.10,.10), g2.g * .4);
   c = mix(c, grains, sand);
 #endif
   vec3 relief = vec3(a.a - .5, a.b - .5, b.a - .5) * (.75 - .45*sand) + vec3(b.b - .5, 0., a.r - .5) * .25;

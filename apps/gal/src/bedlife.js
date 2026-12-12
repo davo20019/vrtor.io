@@ -269,7 +269,7 @@ export function darwinBedLife(scene, look, root, theatre, centre) {
     if (random() < .12) spinyUrchin(partAt(p[0], p[2]), p, n, random, true);
     else pencilUrchin(partAt(p[0], p[2]), p, n, random);
   }
-  for (const s of pick(near([...theatre.spots.face, ...theatre.spots.top], 10), 95, .3)) {
+  for (const s of pick(near([...theatre.spots.face, ...theatre.spots.top], 12), 130, .25)) {
     hydroidTuft(partAt(s[0], s[2]), [s[0], s[1] - .01, s[2]], [s[3], s[4], s[5]], random);
   }
   // Sea stars: on the sand pockets near the station and now and then on a boulder top.
