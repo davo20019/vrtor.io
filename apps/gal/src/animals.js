@@ -8,7 +8,7 @@
 //   twist on each stroke; the body may undulate a little as well.
 // Colours are worked out in the fragment shader from where on the body a point is, so spots stay sharp up close.
 import { Matrix, Mesh, Quaternion, TransformNode, Vector3, Vector4 } from '@babylonjs/core';
-import { COMMON, shader } from './water.js';
+import { COMMON, REFRACTION, shader } from './water.js';
 
 /**
  * How each one swims and looks. `wave`: the side-to-side amplitude along the body as a fraction of its length,
@@ -61,6 +61,7 @@ uniform vec4 hinge[4];
 uniform vec4 axis[4];
 uniform vec4 reach[4];
 uniform vec3 eye;
+${REFRACTION}
 varying vec3 vP;
 varying vec3 vN;
 varying vec3 vQ;
@@ -154,7 +155,7 @@ void main() {
 #endif
   vP = wp.xyz;
   vN = normalize(mat3(w4) * n);
-  gl_Position = viewProjection * wp;
+  gl_Position = viewProjection * apparent(wp);
 }`;
 
 const FRAGMENT = `
@@ -223,11 +224,19 @@ vec3 pattern(vec3 q, float s) {
 #endif
 #ifdef SP_TURTLE
   float shell = smoothstep(-0.02, 0.06, vM.y) * step(0.0, q.y - 0.02 * len);
-  vec3 scute = mix(hex(3815472.0), hex(6973748.0), smoothstep(0.3, 0.8, noise(q.xz * 9.0)));
+  vec3 scute = mix(hex(3815472.0), hex(11040600.0), smoothstep(0.25, 0.86, noise(q.xz * 12.0)));
+  // Central vertebral scutes, staggered side plates, and a narrow marginal row.
+  vec2 shellUV = vec2(abs(q.x), q.z) / len;
+  float width = max(0.16, 0.32 - 0.8 * shellUV.y * shellUV.y);
+  float across = shellUV.x / width;
+  float row = shellUV.y * 6.0 + 0.5;
+  float border = 0.32 + 0.09 * cos(row * 6.283);
+  vec2 cell = vec2(across - border, row + step(border, across) * 0.5);
+  if (across > 0.84) cell = vec2(across - 0.84, row * 2.3);
   // Streaks radiating on each scute.
-  float ray = 0.5 + 0.5 * sin(atan(fract(q.x * 4.5) - 0.5, fract(q.z * 3.6) - 0.5) * 9.0);
+  float ray = 0.5 + 0.5 * sin(atan(cell.x - 0.2, fract(cell.y) - 0.5) * 17.0);
   scute *= 0.8 + 0.35 * ray * noise(q.xz * 30.0);
-  float seams = smoothstep(0.012, 0.0, min(abs(fract(q.x * 4.5 + 0.5) - 0.5) / 4.5, abs(fract(q.z * 3.6 + 0.5) - 0.5) / 3.6));
+  float seams = 1.0 - smoothstep(0.003, 0.026, min(abs(cell.x), abs(fract(cell.y + 0.5) - 0.5)));
   scute *= 1.0 - 0.45 * seams;
   vec3 skin = mix(hex(4210238.0), hex(9408399.0), smoothstep(0.0, -0.5, vM.y)) * (0.85 + 0.3 * noise(q.xz * 40.0));
   vec3 plastron = hex(12171705.0);
@@ -409,7 +418,10 @@ void main() {
   } else {
     base = pattern(vQ, s);
   }
-  vec3 c = lit(base, n, vP);
+  // Fine, body-locked mottling dissolves before the markings get subpixel.
+  float skin = (noise3(vQ * 48.0) - 0.5) * (1.0 - smoothstep(0.003, 0.012, foot * len));
+  vec3 c = lit(base * (1.0 + 0.24 * skin), n, vP);
+  c += waterUp * 0.052 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0) * max(0.0, n.y);
   // Wet skin: a soft sheen toward the light, a dark rim at the edge.
   vec3 h = normalize(v + sunDir);
   c += sunColor * pow(max(dot(n, h), 0.0), 40.0) * 0.05 * exp(-absorb * max(surface - vP.y, 0.0));

@@ -81,7 +81,7 @@ function spot(name) {
     const arch = new Vector3(nearest.mid[0], 0.5, nearest.mid[1]);
     switch (name) {
       case 'start':
-        return { eye: start.clone(), look: arch };
+        return { eye: start.clone(), look: arch.add(up(-1.65)) };
       case 'arch': {
         // In the channel a few metres from the arch, looking at the slab: whichever side is open water.
         const dir = new Vector3(nearest.dir[0], 0, nearest.dir[1]);
@@ -115,8 +115,8 @@ function spot(name) {
         // Face down at the edge of the nearest islet, the seahorse on a root a little below and in front.
         const s = t.life.seahorse?.node.position;
         const p = t.plants.perch;
-        if (!s || !p) return { eye: start.clone(), look: arch };
-        const eye = new Vector3(s.x + p.dir.x * 1.2, SNORKEL_EYE, s.z + p.dir.z * 1.2);
+        if (!s || !p) return { eye: start.clone(), look: arch.add(up(-1.65)) };
+        const eye = new Vector3(s.x + p.dir.x * 0.68, SNORKEL_EYE, s.z + p.dir.z * 0.68);
         return { eye, look: s.add(up(-0.02)) };
       }
       case 'above':
@@ -219,7 +219,8 @@ scene.onBeforeRenderObservable.add(() => {
   camera.alpha += da * k;
   camera.beta += (flight.beta - camera.beta) * k;
   camera.radius += (flight.radius - camera.radius) * k;
-  if (Math.abs(da) < 0.002 && Math.abs(flight.radius - camera.radius) < 0.01) {
+  if (Math.abs(da) < 0.002 && Math.abs(flight.beta - camera.beta) < 0.002 &&
+      Math.abs(flight.radius - camera.radius) < 0.01 && (flight.follow || Vector3.DistanceSquared(camera.target, flight.target) < 0.0001)) {
     if (flight.follow) flight.settled = true;
     else flight = null;
   }

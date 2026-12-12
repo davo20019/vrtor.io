@@ -100,16 +100,18 @@ export function tunelesLife(scene, animals, places, root) {
   const resting = [];
   for (let k = 0; k < 5; k++) {
     const a = animals.one('whitetip', { name: `whitetip-${k}`, scale: 0.85 + rand() * 0.3, parent: root });
-    const across = (k - 2) * 0.55 + (rand() - 0.5) * 0.3;
+    const across = [-1.24, -0.78, -0.21, 0.61, 1.09][k] + (rand() - 0.5) * 0.11;
     // Under the overhang, from the mouth to 2.5 m in, where a snorkeller looking down and in can see them.
-    const back = cave.mouth - 0.3 - rand() * 2.2;
+    const back = cave.mouth - [1.8, 1.45, 0.52, 2.1, 0.88][k] - rand() * 0.22;
     const x = cave.x + side.x * across + out.x * back, z = cave.z + side.z * across + out.z * back;
-    a.node.position.set(x, Math.max(cave.floor, bedAt(x, z) ?? cave.floor) + 0.14 + (k % 2) * 0.04, z);
+    a.node.position.set(x, Math.max(cave.floor, bedAt(x, z) ?? cave.floor) + 0.125 * a.scale, z);
     // Heads into the cave, roughly parallel.
-    a.node.rotation.y = Math.atan2(-out.x, -out.z) + (rand() - 0.5) * 0.6;
+    a.node.rotation.y = Math.atan2(-out.x, -out.z) + [-0.23, -0.12, 0.35, -0.46, 0.14][k] + (rand() - 0.5) * 0.1;
     a.node.rotation.z = (rand() - 0.5) * 0.15;
     a.pace = 0.05;
-    a.hz = 0.35;
+    a.hz = 0.32 + 0.04 * k;
+    a.beat = 0.045;
+    a.bend = 0.56 * Math.sin(k * 2.4);
     resting.push(a);
   }
   // Two more cruising slowly round the channels near the bottom.
@@ -140,6 +142,7 @@ export function tunelesLife(scene, animals, places, root) {
     const base = rand() * TAU;
     a.node.rotation.set(0.35, base, 0);
     a.pace = 0.1;
+    a.beat = 0.24;
     grazers.push(a);
     let t = rand() * 10;
     add((dt) => {
@@ -334,7 +337,7 @@ export function darwinLife(scene, animals, places, root) {
     t += dt;
     for (let i = 0; i < n; i++) {
       const f = fish[i];
-      f.phase += dt * f.speed;
+      f.phase += dt * f.speed * (1 + 0.16 * Math.sin(t * 0.28 + i));
       // An ellipse 34 m along the ledge and 14 m out; the near side 6 m off the rock.
       const a = f.phase;
       const R = 17 + f.lane * 0.5, r = 7 + f.lane * 0.25;
@@ -343,10 +346,12 @@ export function darwinLife(scene, animals, places, root) {
       if (f.close) z -= Math.max(0, -Math.cos(a)) ** 4 * 8;
       p.set(centre.x + along.x * x + sea.x * z, centre.y + f.layer - 1 + Math.sin(a * 2 + i) * 0.8, centre.z + along.z * x + sea.z * z);
       ground(p, 1.5);
-      const dx = Math.cos(a) * R, dz = -Math.sin(a) * r;
+      // Turn with the tangent even on the close passes, where the loop bends inland.
+      const dx = Math.cos(a) * R;
+      const dz = -Math.sin(a) * (r + (f.close ? 32 * Math.max(0, -Math.cos(a)) ** 3 : 0));
       const h = Math.atan2(along.x * dx + sea.x * dz, along.z * dx + sea.z * dz);
       // Adults swim rolled to one side much of the time (Royer et al. 2020).
-      school.set(i, p, h, 0, 0.35 * Math.sin(t * 0.05 + i));
+      school.set(i, p, h, -Math.atan2(1.6 * Math.cos(2 * a + i), Math.hypot(dx, dz)), 0.35 * Math.sin(t * 0.05 + i));
     }
     school.commit();
   });

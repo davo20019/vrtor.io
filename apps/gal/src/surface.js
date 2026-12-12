@@ -30,10 +30,10 @@ vec2 tilt(vec2 p, float far) {
   float k = 0.9, a = 0.10 * chop, t = time;
   vec2 d = vec2(0.28, 0.96);
   for (int i = 0; i < 6; i++) {
-    float f = a * exp(-far * k * 0.09);
+    float f = a * exp(-far * k * 0.012);
     s += d * f * cos(dot(d, p) * k + t * sqrt(9.8 * k) * 0.9 + float(i) * 1.9 + 0.8 * sin(dot(p, vec2(-d.y, d.x)) * k * 0.31 + float(i)));
     d = mat2(0.36, 0.93, -0.93, 0.36) * d;
-    k *= 1.7; a *= 0.78;
+    k *= 2.15; a *= 0.89;
   }
   return s;
 }
@@ -64,13 +64,13 @@ void main() {
     }
   } else {
     float d = surface - eye.y;
-    c = water(w, d);
+    c = scattered(water(w, d), w, eye + w * 6.0);
     if (w.y > 0.02) {
       float far = d / w.y;
       vec2 slope = tilt(w.xz * far + eye.xz, far);
       vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
       float up = dot(w, n), out_ = 1.334 * sqrt(max(0.0, 1.0 - up * up));
-      float window = smoothstep(1.0, 0.86, out_);
+      float window = 1.0 - smoothstep(0.91, 1.0, out_);
       vec3 air = normalize(w * 1.334 + n * (sqrt(max(0.0, 1.0 - out_ * out_)) - 1.334 * up));
       vec3 lit = mix(water(reflect(w, n), d) * 0.9, skyAt(vec3(air.x, max(air.y, 0.02), air.z)), window);
       c = mix(c, lit, exp(-absorb * far));
@@ -115,19 +115,50 @@ void main() {
     float cosi = clamp(dot(-w, n), 0.0, 1.0);
     float F = 0.02 + 0.98 * pow(1.0 - cosi, 5.0);
     vec3 c = skyAt(rw);
+    // Probe the reflected ray against local lava. The lower bound leaves
+    // daylight visible through a bridge, even at grazing angles.
+    float hit = 0.0;
+#ifdef LAGOON
+    float dist = 0.17;
+#else
+    float dist = max(0.6, length(vP.xz) - 36.0);
+#endif
+    for (int i = 0; i < 9; i++) {
+      vec4 bank = columnAt(vP.xz + rw.xz * dist);
+      float y = rw.y * dist;
+#ifdef LAGOON
+      float top = bank.r * 4.0;
+      float bottom = bank.b < 0.06 ? 0.0 : bank.g * 4.0;
+      float blur = 0.12 + 0.06 * dist;
+      hit = max(hit, smoothstep(0.0, blur, top - y) * smoothstep(-blur, blur, y - bottom));
+      dist *= 1.72;
+#else
+      hit = max(hit, smoothstep(0.0, 5.0, bank.r * 32.0 - y));
+      dist += 8.0;
+#endif
+    }
+    c = mix(c, vec3(0.026, 0.032, 0.035) + 0.065 * rw.y, hit * 0.82);
     // Under the surface you're looking down into: the water's own colour, a little light from below.
     vec3 under = water(vec3(w.x, -abs(w.y), w.z), 0.5) * 0.9;
     float a = F;
     // Far off the sea is all mirror.
     a = mix(a, 1.0, smoothstep(60.0, 400.0, r) * 0.6);
-    vec3 col = mix(under, c, F);
+    // Alpha already weights the mirror by Fresnel. Weighting twice
+    // hides the reflections at all but the shallowest angles.
+    vec3 col = mix(under, c, 0.88);
     gl_FragColor = screen(mix(col, skyColor * 0.9, 1.0 - exp(-r * 0.0012)), clamp(a + 0.08 * smoothstep(0.0, 6.0, r), 0.0, 1.0));
   } else {
     float up = dot(-w, -n);
     float out_ = 1.334 * sqrt(max(0.0, 1.0 - up * up));
-    float window = smoothstep(1.0, 0.86, out_);
+    float window = 1.0 - smoothstep(0.91, 1.0, out_);
     // Outside the window the surface is a mirror of the water below.
     vec3 mirror = water(reflect(w, -n), surface - eye.y) * 0.95;
+#ifdef LAGOON
+    vec3 bounce = reflect(w, -n);
+    vec2 sampleAt = vP.xz + bounce.xz * (2.0 / max(0.18, -bounce.y));
+    float bed = columnAt(sampleAt).b;
+    mirror *= mix(0.58, 1.22, smoothstep(0.06, 0.44, bed));
+#endif
     vec3 c = through_(mirror, vP);
     gl_FragColor = screen(c, 1.0 - window * 0.97);
   }
@@ -138,6 +169,7 @@ void main() {
   const sea = MeshBuilder.CreateGround('sea-surface', { width: 1, height: 1, subdivisions: 1 }, scene);
   sea.scaling.set(radius * 2, 1, radius * 2);
   sea.material = seaMat;
+  suspendedMatter(scene, look, sea);
   sea.isPickable = false;
   sea.alwaysSelectAsActiveMesh = true;
   // Blended, so it's drawn after everything solid and what's under it shows.
@@ -153,4 +185,41 @@ void main() {
       sea.position.z = eye.z;
     },
   };
+}
+
+// One draw of suspended specks. Wrap a volume around the viewer in world
+// space, fading out before the edges so both eyes see the same particles.
+function suspendedMatter(scene, look, parent) {
+  shader('galDrift', `
+attribute vec3 position;
+uniform vec3 eye;
+uniform float time;
+uniform float surface;
+uniform mat4 viewProjection;
+varying float alpha;
+void main() {
+  vec3 p = position + vec3(0.054, -0.011, 0.023) * time;
+  p.y += 0.08 * sin(p.x * 1.7 + time * 0.6);
+  vec3 offset = mod(p - eye + 5.0, 10.0) - 5.0;
+  float r = length(offset);
+  float size = fract(position.z * 19.0);
+  alpha = (0.12 + size * 0.30) * smoothstep(0.4, 1.1, r) * (1.0 - smoothstep(1.8, 4.95, r));
+  alpha *= (1.0 - smoothstep(surface - 0.12, surface, eye.y + offset.y)) * step(eye.y, surface);
+  gl_Position = viewProjection * vec4(eye + offset, 1.0);
+  gl_PointSize = clamp((3.0 + size * 5.0) / max(0.5, r), 1.0, 6.0);
+}`, `
+varying float alpha;
+void main() {
+  vec2 p = gl_PointCoord * 2.0 - 1.0;
+  gl_FragColor = vec4(0.78, 0.95, 0.92, alpha * (1.0 - smoothstep(0.0, 1.0, dot(p, p))));
+}`);
+  const drift = new Mesh('suspended-matter', scene);
+  drift.parent = parent;
+  drift.setVerticesData('position', Float32Array.from({ length: 1800 * 3 }, () => Math.random() * 10));
+  drift.isUnIndexed = true;
+  drift.alwaysSelectAsActiveMesh = true;
+  drift.isPickable = false;
+  drift.material = look.make('galDrift', { attributes: ['position'], needAlphaBlending: true });
+  drift.material.pointsCloud = true;
+  drift.material.disableDepthWrite = true;
 }

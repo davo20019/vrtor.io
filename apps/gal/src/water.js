@@ -7,6 +7,24 @@
 // air is clear and the sun shines; below, only what gets through.
 import { Effect, ShaderMaterial, Vector3 } from '@babylonjs/core';
 
+// Apparent depth when looking down through the water. Use the same
+// displacement on swimmers, roots and terrain so they stay in contact.
+// Keep lighting and attenuation in the original world coordinates.
+export const REFRACTION = `
+uniform float surface;
+vec4 apparent(vec4 p) {
+  float above = eye.y - surface;
+  float depth = surface - p.y;
+  if (above > 0.0 && depth > 0.0) {
+    vec2 at = mix(eye.xz, p.xz, above / (above + depth));
+    float wave = sin(dot(at, vec2(1.2, 4.1)) + time * 5.8)
+               + sin(dot(at, vec2(-3.7, 2.8)) + time * 6.1);
+    p.y += min(depth, 4.0) * (0.25 + 0.018 * wave) * smoothstep(0.0, 0.15, above);
+  }
+  return p;
+}
+`;
+
 export const COMMON = `
 uniform vec3 eye;
 uniform float time;
@@ -21,11 +39,17 @@ uniform vec3 skyColor;
 uniform float caustic;
 uniform float chop;
 uniform float exposure;
+#if defined(LAGOON) || defined(COAST)
+uniform sampler2D coast;
+vec4 columnAt(vec2 p) {
+  return texture2D(coast, (p + vec2(64.0, 100.0)) / 128.0);
+}
+#endif
 
 /** What the water's own glow is, looking along w from a depth d under the surface. */
 vec3 water(vec3 w, float d) {
   float u = w.y;
-  vec3 c = mix(waterLevel, waterDown, smoothstep(0.0, -0.75, u));
+  vec3 c = mix(waterLevel, waterDown, 1.0 - smoothstep(-0.75, 0.0, u));
   c = mix(c, waterUp, smoothstep(0.05, 0.85, u));
   // Deeper down, less light comes in from above: the water darkens as you go.
   return c * exp(-absorb * 0.55 * max(d, 0.0)) + waterUp * 0.4 * pow(max(dot(w, sunDir), 0.0), 6.0) * exp(-absorb * max(d, 0.0));
@@ -40,6 +64,13 @@ float wetLength(vec3 p) {
   if (a > 0.0 && b > 0.0) return 0.0;
   float t = a / (a - b);
   return a <= 0.0 ? r * t : r * (1.0 - t);
+}
+
+vec3 scattered(vec3 seen, vec3 w, vec3 mid) {
+  vec2 q = mid.xz - mid.y * sunDir.xz * 0.85;
+  float beam = sin(q.x * 2.1 + sin(q.y * 1.4 + time * 0.32)) + sin(q.y * 2.8 - q.x + time * 0.37);
+  seen *= 1.0 + beam * 0.055 * smoothstep(-0.45, 0.65, dot(w, sunDir));
+  return seen;
 }
 
 /** A thing of colour c at p, seen from the eye: through water, air or both. */
@@ -58,22 +89,24 @@ vec3 through_(vec3 c, vec3 p) {
     // Air: a little haze far off.
     return mix(c, skyColor * 0.9, 1.0 - exp(-r * 0.0012));
   }
-  float depth = max(surface - min(eye.y, p.y), 0.0);
+
   vec3 seen = water(eye.y < surface ? w : vec3(w.x, -abs(w.y), w.z), max(surface - (eye.y < surface ? eye.y : p.y), 0.0));
   vec3 k = exp(-absorb * wet);
+  // Broad shafts along the refracted sunlight. Integrate approximately at
+  // the middle of the visible water, so nearby objects keep their contrast.
+  vec3 mid = eye.y < surface ? eye + w * min(wet * 0.5, 6.0) : p - w * wet * 0.5;
+  seen = scattered(seen, w, mid);
   return mix(seen, c, k);
 }
 
 /** Light thrown down by the waves, in a web that slides about. */
 float web(vec2 p) {
-  vec2 q = p * 0.75, i = q;
-  float c = 0.0;
-  for (int n = 0; n < 3; n++) {
-    float t = time * 0.6 * (1.0 - 0.28 * float(n));
-    i = q + vec2(cos(t - i.x) + sin(t + i.y), sin(t - i.y) + cos(t + i.x));
-    c += 1.0 / max(length(vec2(q.x / (sin(i.x + t) * 8.0 + 0.001), q.y / (cos(i.y + t) * 8.0 + 0.001))), 0.06);
-  }
-  return clamp(pow(c / 44.0, 1.35), 0.0, 2.2);
+  vec2 q = p * 5.5;
+  float t = time * 0.78;
+  q += 1.35 * sin(q.yx * 0.68 + vec2(t, -t * 0.81));
+  vec2 bends = sin(q + sin(q.yx * 1.37 - t * 0.64));
+  float fold = abs(bends.x + bends.y * 0.9);
+  return (1.0 - smoothstep(0.0, 0.36, fold)) * 1.15 + 0.23;
 }
 
 /** Daylight on a surface of colour base at p with normal n: through the water if it's under. */
@@ -89,8 +122,15 @@ vec3 lit(vec3 base, vec3 n, vec3 p) {
   // Light from all round in the water: from above mostly, and a little bounced up from below.
   vec3 amb = mix(waterLevel * 1.4, waterUp * 1.15, up * up) * exp(-absorb * 0.5 * d) + waterDown * 0.5 * (1.0 - up);
   // The dappled sun: sharp near the top, washed out deeper.
-  float sharp = exp(-d * 0.16) * caustic;
-  float dapple = 1.0 + sharp * (web(p.xz + p.y * vec2(0.32, 0.47)) * 1.6 - 0.75);
+  float sharp = exp(-d * 0.24 - length(eye - p) * 0.045) * caustic;
+  float dapple = 1.0 + sharp * (web(p.xz - p.y * sunDir.xz * 0.85) * 1.6 - 0.75);
+#ifdef LAGOON
+  // Project the sun through the arch onto the bottom and passing animals.
+  vec2 at = p.xz + sunDir.xz * (0.85 * d + 0.65);
+  float roof = columnAt(at).r;
+  sun *= 1.0 - 0.94 * smoothstep(0.01, 0.15, roof);
+  amb *= 1.0 - 0.46 * smoothstep(0.01, 0.18, columnAt(p.xz).r);
+#endif
   return base * (amb + sunColor * down * sun * dapple * 0.9);
 }
 
@@ -137,11 +177,18 @@ export function createLook(scene, look) {
   let time = 0;
   const state = { ...look };
   const make = (name, options) => {
-    const m = new ShaderMaterial(name, scene, { vertex: name, fragment: name }, { ...options, uniforms: [...new Set([...UNIFORMS, ...(options.uniforms ?? [])])] });
+    const coast = state.lagoon || name === 'galSea';
+    const m = new ShaderMaterial(name, scene, { vertex: name, fragment: name }, {
+      ...options,
+      defines: [...(options.defines ?? []), ...(state.lagoon ? ['#define LAGOON'] : coast ? ['#define COAST'] : [])],
+      samplers: coast ? ['coast'] : [],
+      uniforms: [...new Set([...UNIFORMS, ...(options.uniforms ?? [])])],
+    });
     materials.push(m);
     return m;
   };
   const apply = (m) => {
+    if (state.coast && (state.lagoon || m.name === 'galSea')) m.setTexture('coast', state.coast);
     m.setFloat('surface', state.surface);
     m.setVector3('absorb', v3(state.absorb));
     m.setVector3('waterDown', v3(state.down));

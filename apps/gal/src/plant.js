@@ -1,7 +1,7 @@
 // The plants' surface: one shader for the candelabra cactus, the prickly pear and the mangroves, each vertex saying
 // which it is (`kind`) and where on its stem it lies (`uv`: x round the stem, 0 to 1; y along it in metres), so the
 // ribs and areoles of a cactus land exactly where its own geometry says and stay sharp up close.
-import { COMMON, shader } from './water.js';
+import { COMMON, REFRACTION, shader } from './water.js';
 
 /** What each vertex is (the `kind` attribute). */
 export const KIND = { stem: 0, pad: 1, bark: 2, root: 3, leaves: 4, rock: 5, fruit: 6 };
@@ -13,7 +13,9 @@ attribute vec2 uv;
 attribute float kind;
 uniform mat4 world;
 uniform mat4 viewProjection;
+uniform vec3 eye;
 uniform float time;
+${REFRACTION}
 varying vec3 vP;
 varying vec3 vN;
 varying vec2 vUV;
@@ -26,7 +28,7 @@ void main() {
   vN = normalize(mat3(world) * normal);
   vUV = uv;
   vKind = kind;
-  gl_Position = viewProjection * w;
+  gl_Position = viewProjection * apparent(w);
 }`;
 
 const FRAGMENT = `
@@ -114,7 +116,10 @@ void main() {
     float gap = smoothstep(0.35, 0.2, leaf);
     base = mix(hex(LEAF), hex(LEAF_YOUNG), smoothstep(0.55, 0.8, leaf)) * (1.0 - 0.6 * gap);
     // Shade inside and under the crown.
-    base *= mix(0.45, 1.0, smoothstep(-0.6, 0.6, n.y));
+    float flush = noise3(vP * 2.2);
+    base *= mix(vec3(0.56, 0.72, 0.74), vec3(1.32, 1.12, 0.78), flush);
+    base *= mix(0.38, 1.0, smoothstep(-0.6, 0.6, n.y));
+    base += hex(LEAF_YOUNG) * 0.24 * max(0.0, -dot(n, sunDir)) * leaf;
     n = bumped(n, vP, leaf * 0.05, near_ * keep3(vP * 18.0));
   } else if (k > 5.5) {
     base = hex(FRUIT) * (0.95 + 0.3 * (noise(vUV * 60.0) - 0.5) * keep2(vUV * 60.0));

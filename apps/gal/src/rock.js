@@ -6,13 +6,16 @@
 // - under water: green algal turf over most rock, darker brown-green on boulders, red algae in patches, orange cup
 //   coral on cave ceilings; sand pale and rippled in the open, coarse and dark green-grey under ledges.
 // Darwin: basalt boulders under olive turf, pink coralline crusts and hydroid tufts.
-import { COMMON, shader } from './water.js';
+import { COMMON, REFRACTION, shader } from './water.js';
 
 const VERTEX = `
 attribute vec3 position;
 attribute vec3 normal;
 uniform mat4 world;
 uniform mat4 viewProjection;
+uniform float time;
+uniform vec3 eye;
+${REFRACTION}
 varying vec3 vP;
 varying vec3 vN;
 #ifdef COVER
@@ -26,7 +29,7 @@ void main() {
   vec4 w = world * vec4(position, 1.0);
   vP = w.xyz;
   vN = normalize(mat3(world) * normal);
-  gl_Position = viewProjection * w;
+  gl_Position = viewProjection * apparent(w);
 }`;
 
 const FRAGMENT = `
@@ -73,7 +76,7 @@ vec3 rock(vec3 p, vec3 n) {
   float rib = 0.5 + 0.5 * sin(atan(n.x, n.z) * 9.0);
   return srgb(mix(vec3(0.30, 0.36, 0.25), vec3(0.44, 0.48, 0.36), rib * 0.6 + 0.3 * noise3(p * 6.0)));
 #endif
-  float y = p.y - surface;
+  float y = p.y - surface + (noise3(p * 3.0) - 0.5) * 0.14;
   float up = n.y;
   float far = length(p - eye);
   float detail = exp(-far * 0.03);
@@ -83,9 +86,11 @@ vec3 rock(vec3 p, vec3 n) {
   if (y > 0.4) {
     // The pillars above the water: layered tuff and lava, ochre to tan in the sun, grey-brown in shade, bands 0.5 to
     // 2 m, white guano down the faces from the ledges, dark and wet for the lowest few metres, green scrub on top.
-    float band = (sin(p.y * 4.5 + 2.0 * sin(p.y * 0.37)) * 0.5 + 0.5) * (0.5 + 0.5 * noise(p.xz * 0.2 + p.y * 0.1));
+    float band = (sin(p.y * 3.2 + 2.0 * sin(p.y * 0.37) + 5.0 * m + 0.08 * p.x) * 0.5 + 0.5) * (0.5 + 0.5 * noise(p.xz * 0.2 + p.y * 0.1));
     vec3 c = mix(srgb(vec3(0.42, 0.30, 0.20)), srgb(vec3(0.62, 0.47, 0.31)), band * 0.6 + 0.4 * m);
-    c *= 0.8 + 0.3 * fbm3(p * 0.15 + 5.0);
+    float strata = fbm3(p * vec3(0.5, 0.19, 0.5) + 5.0);
+    c *= 0.44 + 1.05 * strata;
+    c *= 1.0 - 0.42 * cracks(p.xz + p.y * 0.17 + m * 0.65, 3.6) * keep2(p.xz / 3.6);
     c *= 0.8 + 0.35 * f * detail + 0.2 * (1.0 - detail);
     float guano = smoothstep(0.7, 0.85, noise(vec2(p.x * 0.5 + p.z * 0.5, p.y * 0.08) * 3.0)) * smoothstep(-0.2, 0.3, 1.0 - abs(up)) * smoothstep(10.0, 22.0, p.y) + smoothstep(0.55, 0.8, up) * smoothstep(0.4, 0.7, noise(p.xz * 0.7)) * 0.8;
     c = mix(c, srgb(vec3(0.85, 0.84, 0.80)), guano * 0.75);
@@ -119,7 +124,10 @@ vec3 rock(vec3 p, vec3 n) {
     // Gas holes and hollows: dark pits.
     float pit = smoothstep(0.72, 0.8, noise3(p * 3.0 + 9.0));
     c *= 1.0 - 0.6 * pit * detail;
-    c *= 1.0 - 0.3 * cracks(p.xz, 1.4) * smoothstep(0.6, 0.9, up) * detail;
+    // Fractures wrap down the sides of the lava, with smaller chips at the edges.
+    float chipsWarp = noise3(p * 8.0) * keep3(p * 8.0);
+    vec2 plane = p.xz + p.y * vec2(0.67, -0.83) + 0.085 * vec2(f, m);
+    c *= 1.0 - 0.52 * cracks(plane + 0.055 * chipsWarp, 0.94) * detail * keep2(plane);
     // Darker and wetter toward the waterline.
     return c * mix(0.35, 1.0, smoothstep(0.35, 0.9, y));
   }
@@ -161,10 +169,31 @@ void main() {
   float far = length(vP - eye);
   // The lava's own relief, finer than the mesh: lumps, blisters and gas holes; faded out with distance before it
   // can shimmer.
-  float h = 0.35 * noise3(vP * 1.6) * keep3(vP * 1.6) + 0.18 * noise3(vP * 4.3 + 3.1) * keep3(vP * 4.3) + 0.06 * noise3(vP * 11.0 + 7.7) * keep3(vP * 11.0);
+  float sand = smoothstep(0.83, 0.96, n0.y) * (1.0 - smoothstep(-1.4, -0.7, vP.y));
+#ifdef DARWIN
+  sand *= coverAt(n0.y);
+#endif
+  float pores = (noise3(vP * 32.0) - 0.5) * keep3(vP * 32.0);
+  float chips = (noise3(vP * 13.0) - 0.5) * keep3(vP * 13.0);
+  float h = 0.19 * noise3(vP * 1.6) * keep3(vP * 1.6)
+          + 0.10 * abs(noise3(vP * 5.3) - 0.48) * keep3(vP * 5.3)
+          + 0.034 * chips + 0.016 * pores;
+  float ripple = dot(vP.xz, vec2(22.0, 8.0)) + 4.0 * noise(vP.xz * 1.5);
+  h = mix(h, 0.006 * sin(ripple) * keep2(vP.xz * 4.0) + pores * 0.004, sand);
   vec3 n = bumped(n0, vP, h, exp(-far * 0.09) * smoothstep(0.05, 0.25, abs(dot(n0, normalize(eye - vP)))));
   vec3 base = rock(vP, n0);
+  float pit = smoothstep(0.12, 0.33, pores + 0.36 * chips);
+  base *= mix(1.0 + 0.62 * chips - 0.49 * pit, 1.0 + 0.45 * pores, sand);
   vec3 c = lit(base, n, vP);
+#ifdef LAGOON
+  vec4 column = columnAt(vP.xz);
+  float clearance = abs(vP.y + column.b * 7.97);
+  c *= 1.0 - column.a * (1.0 - smoothstep(0.16, 0.6, clearance));
+#endif
+  // Wet faces glint just above the waterline.
+  float wet = step(surface, vP.y) * (1.0 - smoothstep(0.12, 0.65, vP.y - surface));
+  vec3 halfDir = normalize(normalize(eye - vP) + sunDir);
+  c += wet * sunColor * 0.16 * pow(max(0.0, dot(n, halfDir)), 24.0);
   // Overhangs and the insides of caves get little of the sky.
   float open = clamp(0.35 + 0.65 * n.y, 0.15, 1.0);
   c *= mix(1.0, open, step(vP.y, surface));

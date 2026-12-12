@@ -1,6 +1,7 @@
 // Darwin's Pillars, Darwin Island: the dive. The stacks left when the arch's top fell in 2021, the boulder slope down
 // to the Theatre at 18 m where divers hold the rock, and the blue beyond it, where the hammerheads school.
 import { Mesh, TransformNode, Vector3, VertexData } from '@babylonjs/core';
+import { coastlineMap } from './coastline.js';
 import { createLook } from './water.js';
 import { buildSurface } from './surface.js';
 import { rockMaterial } from './rock.js';
@@ -54,6 +55,7 @@ export async function buildDarwin(scene, animalPack, { onProgress } = {}) {
     m.isPickable = false;
     ground.push(m);
   }
+  look.state.coast = coastlineMap(scene, ground.filter(m => m.name === 'pillars'));
   const surface = buildSurface(scene, look, { radius: 2200 });
   surface.dome.parent = root;
   surface.sea.parent = root;

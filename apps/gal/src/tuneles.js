@@ -3,6 +3,7 @@
 // resting in the cave, turtles grazing the turf, eagle rays through the channels, golden rays over the sand, a sea lion
 // that comes to look, penguins and the fish of the turf.
 import { Mesh, TransformNode, Vector3, VertexData } from '@babylonjs/core';
+import { coastlineMap } from './coastline.js';
 import { createLook } from './water.js';
 import { buildSurface } from './surface.js';
 import { rockMaterial } from './rock.js';
@@ -21,6 +22,7 @@ export const SNORKEL_EYE = -0.12;
  */
 export const TUNELES_WATER = {
   surface: 0,
+  lagoon: true,
   absorb: [0.42, 0.15, 0.17],
   down: [0.018, 0.070, 0.068],
   level: [0.055, 0.19, 0.18],
@@ -31,7 +33,7 @@ export const TUNELES_WATER = {
   sky: [0.52, 0.68, 0.92],
   caustic: 1,
   // Inside the lava the water is mirror-calm; the swell breaks on the reef outside.
-  chop: 0.3,
+  chop: 0.48,
   exposure: 1.15,
 };
 
@@ -77,6 +79,7 @@ export async function buildTuneles(scene, animalPack, { onProgress } = {}) {
   const plants = buildPlants(scene, look, { ...places, bedAt }, root);
   const animals = createAnimals(scene, animalPack, look);
   const life = tunelesLife(scene, animals, { ...places, bedAt, perch: plants.perch }, root);
+  look.state.coast = coastlineMap(scene, ground, life);
   look.apply();
 
   const start = places.start;
