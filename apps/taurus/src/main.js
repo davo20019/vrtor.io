@@ -21,8 +21,11 @@ const EYE = 1.66, DEG = Math.PI / 180, EDGE = 39;
 const HOP = 1.27;
 /** How hard your boots can push you along (m/s²): friction is a share of your weight, and here that's a sixth. */
 const PUSH = 0.8 * G;
-/** How fast the headset's walking stick goes, pushed right over (xr-shell's walk.js), and where it starts. */
+/** How fast the headset's walking stick goes, pushed right over (xr-shell's walk.js), and where it starts. Pushed part way
+ * you walk; right over, you skip (pose.js's LOPE). */
 const STRIDE = 1.4, DEAD = 0.15;
+/** On a screen (m/s): the crew's slow walk, and the skip they broke into to cover ground, after holding a way this long (s). */
+const WALKING = 0.65, SKIPPING = 1.5, BREAK = 1.2;
 const $ = (s) => document.querySelector(s);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -310,9 +313,9 @@ function rock() {
 // ---------------------------------------------------------------- words and buttons
 const touch = matchMedia('(pointer: coarse)').matches;
 const HOW = {
-  xr: 'Left stick: walk. Right stick: jump ahead and turn. B or Y: hop, at a sixth of your weight.',
-  flat: 'Drag to look round. W, A, S, D or the arrow keys walk. Space hops, at a sixth of your weight.',
-  touch: 'Drag to look round. Close this card for the buttons to walk and hop.',
+  xr: 'Left stick: walk; push it right over and you skip, as Gene Cernan did. Right stick: jump ahead and turn. B or Y: hop, at a sixth of your weight.',
+  flat: 'Drag to look round. W, A, S, D or the arrow keys walk; keep going, or hold Shift, and you skip, as Gene Cernan did. Space hops, at a sixth of your weight.',
+  touch: 'Drag to look round. Close this card for the buttons to walk and hop. Keep walking and you break into a skip.',
 };
 /** While you hold a rock: 12 cm of basalt. */
 const HELD = {
@@ -584,7 +587,7 @@ function dress(dt, pace) {
     for (const [side, way] of [['left', 1], ['right', -1]]) {
       const glove = gloves.hands[side];
       if (!inXr() || !worn[side]) {
-        const hang = suit.rest(side, glove, Math.sin(stroll) * way * Math.min(1, pace), dt), drives = ride.on && side === 'right';
+        const hang = suit.rest(side, glove, Math.sin(stroll) * way * (suit.pose.lope ? 0.2 : Math.min(1, pace)), dt), drives = ride.on && side === 'right';
         // Driving, your right hand's on the controller.
         if (drives) here.things.lrv.point(ON_STICK, hang.at);
         gloves.wear(side, hang, drives ? 0.8 : 0.35, dt);
@@ -806,6 +809,8 @@ function driven(dt) {
 
 // ---------------------------------------------------------------- each frame
 const head = new Vector3(), forward = new Vector3();
+/** How long a way to walk has been held. */
+let heading = 0;
 scene.onBeforeRenderObservable.add(() => {
   if (!here) return;
   const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
@@ -824,7 +829,9 @@ scene.onBeforeRenderObservable.add(() => {
         if (d) { dx += d[0]; dz += d[1]; }
       }
       const l = Math.hypot(dx, dz);
-      const speed = l > 0 && !going ? (keys.has('shift') ? 3 : 1.5) / l : 0, y = camera.rotation.y;
+      heading = l > 0 ? heading + dt : 0;
+      const top = keys.has('shift') || heading > BREAK ? SKIPPING : WALKING;
+      const speed = l > 0 && !going ? top / l : 0, y = camera.rotation.y;
       want.x = (Math.sin(y) * dz + Math.cos(y) * dx) * speed;
       want.z = (Math.cos(y) * dz - Math.sin(y) * dx) * speed;
       if (aboard.on) me.vx = me.vz = 0;

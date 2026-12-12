@@ -13,6 +13,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 from swimmers import turtle, surgeonfish
+import reef as ruled  # noqa: E402
 from kits import cephalofoil, fish, flippered, ray, seahorse  # noqa: E402
 from sdf import Pack, mesh, normals, smin  # noqa: E402
 
@@ -321,12 +322,16 @@ SEALION = {
 PENGUIN = {
   'TL': 0.53,
   'profile': [
+    # Beak to 0.075 TL, then a round head on a thick neck (Skujins underwater, Sharp at the surface): the head is
+    # 0.09 to 0.1 TL deep at the eye, the neck barely narrower.
     (0.000, 0.003, -0.003, 0.003),
-    (0.050, 0.012, -0.008, 0.010),
-    (0.110, 0.026, -0.016, 0.022),
-    (0.160, 0.046, -0.034, 0.044),
-    (0.230, 0.056, -0.050, 0.052),
-    (0.330, 0.086, -0.086, 0.086),
+    (0.040, 0.009, -0.006, 0.006),
+    (0.075, 0.016, -0.010, 0.010),
+    (0.095, 0.038, -0.022, 0.030),
+    (0.130, 0.050, -0.040, 0.042),
+    (0.180, 0.054, -0.048, 0.047),
+    (0.250, 0.068, -0.066, 0.064),
+    (0.330, 0.088, -0.088, 0.086),
     (0.450, 0.104, -0.106, 0.100),
     (0.600, 0.108, -0.118, 0.100),
     (0.750, 0.084, -0.090, 0.075),
@@ -570,13 +575,15 @@ SPECIES = {
   'turtle': turtle,
   'sealion': lambda: flippered(SEALION),
   'penguin': lambda: flippered(PENGUIN),
-  'barberfish': lambda: fish(BARBERFISH),
-  'angelfish': lambda: fish(ANGELFISH),
+  'barberfish': ruled.barberfish,
+  'angelfish': ruled.angelfish,
   'surgeonfish': surgeonfish,
   'seahorse': lambda: seahorse(SEAHORSE),
-  'trevally': lambda: fish(TREVALLY),
-  'sergeant': lambda: fish(SERGEANT),
-  'creolefish': lambda: fish(CREOLEFISH),
+  'trevally': ruled.trevally,
+  'sergeant': ruled.sergeant,
+  'creolefish': ruled.creolefish,
+  'hogfish': ruled.hogfish,
+  'moray': ruled.moray,
 }
 
 
@@ -597,11 +604,13 @@ def build(names):
   pack = Pack()
   for name in names:
     print(name)
-    if name in ('turtle', 'surgeonfish'):
-      v, faces, n, extra, meta = SPECIES[name]()
+    built = SPECIES[name]()
+    if len(built) == 5:
+      # Ruled surfaces (swimmers.py, reef.py): already triangles, normals and parts.
+      v, faces, n, extra, meta = built
       pack.add(name, v, faces, n, extra=extra, meta=meta)
       continue
-    g, f, parts, meta = SPECIES[name]()
+    g, f, parts, meta = built
     print(f'  grid {g.shape}, step {g.step * 1000:.1f} mm')
     tris = meta.pop('triangles', TRIANGLES.get(name, 9000))
     v, faces, n = mesh(g, f, tris)

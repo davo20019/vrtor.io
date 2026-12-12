@@ -62,6 +62,25 @@ const NECK = 0.635, HIP = 0.83, KNEE = 0.425, ANKLE = 0.77, ELBOW = 0.30, WRIST 
 const HINGE = [-0.12, -0.08], RING = [-0.075, -0.03];
 export const EYES = 1.66;
 
+// ---- the lope
+// Slow, the crew walked: short, flat-footed, wide steps. To cover ground they skipped, Gene Cernan most of all: one foot always
+// leading, the other landing just behind it, then a push off the leading foot and a long float to the next pair of prints.
+// Walking in low gravity gives out at about 0.8 m/s in theory (a pendulum needs weight to swing over); unsuited people in
+// NASA's lunar-gravity flights held on to 1.4 m/s, but the Apollo suits' stiff knees and hips made the skip easier well
+// before that (De Witt et al., J Exp Biol 2014; Apollo Lunar Surface Journal).
+/** Faster than this (m/s) you skip; slower than LOPE - 0.15 you walk again. */
+export const LOPE = 0.85;
+/** The leading foot (right; the other trails). */
+const LEAD = 1;
+/** In one skip (s from the trailing foot coming down): when each foot is down and when it lifts. */
+const DOWN = { [-LEAD]: 0, [LEAD]: 0.10 }, UP = { [-LEAD]: 0.20, [LEAD]: 0.32 };
+/** The Moon's pull (m/s²): the float between pushes is as long as it takes to rise `h` and come down again. */
+const MOON = 1.62;
+/** How high a push lifts you (m), and so how long you float: higher the faster you go. */
+const rise = (pace) => 0.05 + 0.035 * Math.min(pace, 2);
+/** How far ahead of the trailing print the leading one lands (m). */
+const PAIR = 0.3;
+
 /** Where everything goes. `frames`: suit.bin's. */
 export function createPose(frames) {
   const pos = new Float32Array(FRAMES * 4), turn = new Float32Array(FRAMES * 4);
@@ -78,7 +97,7 @@ export function createPose(frames) {
     feet: [-1, 1].map((side) => ({ side, at: null, yaw: 0, t: -1, from: [0, 0, 0], y: 0, pitch: 0 })),
     arms: [-1, 1].map((side) => ({ side, root: [0, 0, 0], elbow: [0, 0, 0], end: [0, 0, 0] })),
     legs: [-1, 1].map((side) => ({ side, root: [0, 0, 0], elbow: [0, 0, 0], end: [0, 0, 0] })),
-    trod: null, last: null,
+    trod: null, last: null, lope: false, phase: 0,
   };
   /** Lays limb `k` from `a` to `b`, its joint pushed towards `pole`. `way`: 1 bends forward (elbows), -1 back (knees). */
   function limb(k, a, b, pole, way, end, joint, wide, rec) {
@@ -100,9 +119,58 @@ export function createPose(frames) {
     rec.end = b;
   }
 
+  /** Where a foot lifting now will come down, `after` s from now: the pair of prints centred on where the hips are mid-pair. */
+  function plant(f, speed, pace, after, z) {
+    const w = pace > 1e-3 ? [speed[0] / pace, speed[1] / pace] : [me.F[0], me.F[2]];
+    const ahead = pace * (UP[LEAD] / 2) - PAIR / 2 + (f.side === LEAD ? PAIR - pace * DOWN[LEAD] : 0);
+    const aside = f.side * 0.135 * z;
+    return [me.hips[0] + speed[0] * after + w[0] * ahead + me.R[0] * aside, 0, me.hips[2] + speed[1] * after + w[1] * ahead + me.R[2] * aside];
+  }
+  /** The feet in a skip: each down, or on its way from one print to the next, timed by the Moon's pull. */
+  function skip(speed, pace, height, dt, z, start) {
+    const h = rise(pace), T = UP[LEAD] + 2 * Math.sqrt((2 * h) / MOON);
+    const lift = (f) => {
+      const after = (((DOWN[f.side] - me.phase) % T) + T) % T || T;
+      f.air = { from: f.at, to: plant(f, speed, pace, after, z), gone: 0, dur: after };
+      f.t = -1;
+    };
+    // Breaking into a skip: both feet go, as from a push.
+    if (start) { me.phase = UP[LEAD]; for (const f of me.feet) lift(f); }
+    const was = me.phase;
+    me.phase += dt;
+    const crossed = (t) => { const x = (((t - was) % T) + T) % T; return x > 0 && x <= dt; };
+    for (const f of me.feet) {
+      if (f.air && crossed(DOWN[f.side])) {
+        f.at = f.air.to;
+        f.air = null;
+        f.yaw = me.yaw + f.side * 0.14;
+        me.trod ??= { x: f.at[0], z: f.at[2], yaw: f.yaw, left: f.side < 0, way: Math.atan2(speed[0], speed[1]) };
+        f.print = [f.at[0], f.at[2]];
+      } else if (!f.air && crossed(UP[f.side])) lift(f);
+    }
+    if (me.phase >= T) me.phase -= T;
+    for (const f of me.feet) {
+      if (f.air) {
+        const a = f.air;
+        a.gone += dt;
+        const k = clamp(a.gone / a.dur, 0, 1), s = smooth(0, 1, k);
+        // Aim again as you speed up or slow down.
+        a.to = plant(f, speed, pace, Math.max(0, a.dur - a.gone), z);
+        f.at = mix(a.from, a.to, s);
+        f.yaw += turnTo(f.yaw, me.yaw + f.side * 0.14) * (1 - Math.exp(-dt * 6));
+        // Toes down off the push, level in the float, heel first onto the ground.
+        f.pitch = Math.sin(k * Math.PI * 2) * 0.35;
+        f.y = height(f.at[0], f.at[2]) + Math.sin(k * Math.PI) * (h + 0.07);
+      } else {
+        f.pitch *= Math.exp(-dt * 12);
+        f.y = height(f.at[0], f.at[2]);
+      }
+    }
+  }
+
   return Object.assign(me, {
     /** Starts again: standing here, as tall as is yet to be found out. */
-    reset() { me.tall = me.eye = 0; me.size = 1; me.yaw = null; for (const f of me.feet) f.at = null; },
+    reset() { me.tall = me.eye = 0; me.size = 1; me.yaw = null; me.lope = false; for (const f of me.feet) { f.at = null; f.air = null; } },
     /**
      * Torso, legs and boots. `head`: [x, y, z] of the eyes; `fwd`, `top`: the ways the face and the crown point; `floor`: the
      * height of the ground you stand on; `height(x, z)`: the ground's; `eye`: how high your eyes are in the room, in the
@@ -175,15 +243,21 @@ export function createPose(frames) {
           f.yaw += turnTo(f.yaw, me.yaw + f.side * 0.14) * k;
           f.pitch += (0.35 - f.pitch) * k;
           f.t = -1;
+          f.air = null;
           f.flew = true;
         }
+      } else if (me.lope ? pace > LOPE - 0.15 : pace > LOPE) {
+        skip(speed, pace, height, dt, z, !me.lope);
+        me.lope = true;
       } else {
+        me.lope = false;
         const took = clamp(0.44 - pace * 0.09, 0.28, 0.44);
         const [l, r] = me.feet, off = (f) => Math.hypot(f.at[0] - f.home[0], f.at[2] - f.home[2]) / 0.20 + Math.abs(turnTo(f.yaw, me.yaw + f.side * 0.14)) / 0.55;
         // Walking, one foot and then the other; standing, whichever's furthest out.
         const next = pace > 0.3 && me.last ? (me.last === l ? r : l) : off(l) > off(r) ? l : r, other = next === l ? r : l;
         if (next.t < 0 && off(next) > 1 && (other.t < 0 || other.t > 0.72)) { me.last = next; next.t = 0; next.from = next.at; next.turned = next.yaw; }
         for (const f of me.feet) {
+          if (f.air) { f.air = null; f.t = -1; }
           const to = [f.home[0] + speed[0] * 0.26, 0, f.home[2] + speed[1] * 0.26];
           let lift = 0;
           f.pitch *= Math.exp(-dt * 12);

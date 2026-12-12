@@ -9,6 +9,7 @@
 // Colours are worked out in the fragment shader from where on the body a point is, so spots stay sharp up close.
 import { Matrix, Mesh, Quaternion, RawTexture, Texture, TransformNode, Vector3, Vector4 } from '@babylonjs/core';
 import { loadPack } from './pack.js';
+import { REEF } from './reef.js';
 import { SWIMMERS } from './swimmers.js';
 import { COMMON, REFRACTION, shader } from './water.js';
 
@@ -28,13 +29,20 @@ export const SPECIES = {
   eagleray: { mode: 'ray', flap: 0.42, hz: 0.45, speed: 0.9 },
   cownose: { mode: 'ray', flap: 0.32, hz: 0.6, speed: 0.6 },
   seahorse: { mode: 'still', hz: 9, speed: 0 },
-  barberfish: { mode: 'fish', wave: [0.02, -0.06, 0.12, 0.9], hz: 3, speed: 0.25 },
-  angelfish: { mode: 'fish', wave: [0.02, -0.06, 0.12, 0.9], hz: 2.2, speed: 0.3 },
+  // Reef fish that swim on their pectorals (labriform, Fulton 2007): a small body wave, the fins rowing at the
+  // stroke rate (pectoral beats of 1.2 to 2.1 Hz in deep-bodied perciforms, Gibb et al. 1994; faster when small).
+  barberfish: { mode: 'fish', wave: [0.012, -0.04, 0.1, 0.9], hz: 2.4, speed: 0.25 },
+  angelfish: { mode: 'fish', wave: [0.01, -0.035, 0.09, 0.9], hz: 1.8, speed: 0.3 },
   surgeonfish: { mode: 'fish', wave: [0.005, -0.028, 0.079, 0.95], hz: 1.85, speed: 0.4 },
   // Milling at about half a body length a second: 1.5 Hz (Hunter & Zweifel 1971 fit, animals.md B.3).
   trevally: { mode: 'fish', wave: [0.015, -0.07, 0.16, 1.05], hz: 1.5, speed: 0.33 },
-  sergeant: { mode: 'fish', wave: [0.02, -0.06, 0.12, 0.9], hz: 3.2, speed: 0.3 },
+  sergeant: { mode: 'fish', wave: [0.01, -0.03, 0.08, 0.9], hz: 2.6, speed: 0.3 },
   creolefish: { mode: 'fish', wave: [0.02, -0.06, 0.13, 0.9], hz: 3, speed: 0.3 },
+  // A wrasse: rows with its pectorals, the tail kept for bursts (Walker & Westneat 1997).
+  hogfish: { mode: 'fish', wave: [0.006, -0.02, 0.06, 1.0], hz: 1.6, speed: 0.35 },
+  // In its crevice: the head and front third out, the jaw opening and closing as it breathes (FishBase: "constantly
+  // opens and closes its mouth", for breathing). About one breath every two and a half seconds.
+  moray: { mode: 'lurk', hz: 0.4, speed: 0 },
 };
 
 const VERTEX = `
@@ -115,6 +123,18 @@ void main() {
   }
 #endif
 #ifdef MODE_FISH
+  // Pectoral rowing (reef.py): the fins swing out from the flank about their bases and back, in time with the
+  // stroke; parts 4 and 5 with a hinge each (none for the species that only steer with them).
+  if (part > 3.5 && part < 5.5) {
+    int k = int(part + 0.5) - 4;
+    if (axis[k].w > 0.0) {
+      vec3 h = hinge[k].xyz;
+      float wgt = smoothstep(0.0, abs(reach[k].w), dot(position - h, reach[k].xyz));
+      float a = axis[k].w * (0.5 + 0.5 * sin(ph + hinge[k].w)) * wgt;
+      p = h + turn(p - h, axis[k].xyz, a);
+      n = turn(n, axis[k].xyz, a);
+    }
+  }
   undulate(p, n, ph, amp);
 #endif
 #ifdef MODE_RAY
@@ -165,6 +185,26 @@ void main() {
     }
 #endif
     p = h + q;
+  }
+#endif
+#ifdef MODE_LURK
+  {
+    // A moray in its hole (reef.py): the front third, out of the rock, sways and nods slowly; the lower jaw (part 8)
+    // drops open about its hinge and closes with each breath, the throat swelling a little behind it.
+    float sl = clamp((zHead - p.z) / len, 0.0, 1.0);
+    float outside = 1.0 - smoothstep(0.12, 0.38, sl);
+    float tt = time * 0.45 + w4[3].x * 1.7;
+    float g = 0.5 + 0.5 * sin(ph + hinge[0].w);
+    g = g * g * (3.0 - 2.0 * g);
+    if (part > 7.5 && part < 8.5) {
+      vec3 h = hinge[0].xyz;
+      float a = axis[0].w * g * amp;
+      p = h + turn(p - h, axis[0].xyz, a);
+      n = turn(n, axis[0].xyz, a);
+    }
+    p.y -= len * 0.004 * g * smoothstep(0.06, 0.09, sl) * (1.0 - smoothstep(0.12, 0.2, sl)) * step(p.y, 0.0);
+    p.x += len * 0.012 * outside * outside * sin(tt);
+    p.y += len * 0.006 * outside * outside * sin(tt * 0.7 + 1.3);
   }
 #endif
 #ifdef MODE_STILL
@@ -220,6 +260,7 @@ float spots(vec2 q, float pitch, float r, float footprint) {
 }
 
 ${SWIMMERS}
+${REEF}
 vec3 pattern(vec3 q, float s, float footprint) {
   vec3 c = vec3(0.5);
   float mottle = noise(q.xz * 6.0 + q.y * 3.0) * 0.5 + noise(q.zy * 23.0) * 0.5;
@@ -297,8 +338,10 @@ vec3 pattern(vec3 q, float s, float footprint) {
   vec3 black = hex(2368548.0), white = hex(15724524.0);
   c = counter(black, white, -0.02 * len, 0.008 * len);
   // A white band from the eye round the face, and a black band over the chest.
-  float head = smoothstep(zHead - 0.24 * len, zHead - 0.2 * len, q.z);
-  float face = smoothstep(0.015, 0.0, abs(q.y - 0.05 * len + (zHead - q.z) * 0.15)) * head;
+  // The stripe starts over the beak's base, passes above and behind the eye and curves down to the throat.
+  float sh = (zHead - q.z) / len;
+  float head = smoothstep(0.085, 0.1, sh) * (1.0 - smoothstep(0.22, 0.25, sh));
+  float face = smoothstep(0.009 * len + footprint, 0.0, abs(q.y - (0.07 - 0.45 * (sh - 0.1)) * len)) * head;
   float chest = smoothstep(0.012 * len, 0.0, abs(q.z - (zHead - 0.30 * len))) * step(vM.y, 0.0);
   c = mix(c, white, face);
   c = mix(c, black, chest);
@@ -315,98 +358,34 @@ vec3 pattern(vec3 q, float s, float footprint) {
 #ifdef SP_SEAHORSE
   // The orange-ochre morph (animals.md C.1: trunk #c07040 to #c54d25, head shaded #965a27), darker saddles, and the
   // fine white specks of its papillae.
-  c = mix(hex(12611648.0), hex(9853479.0), smoothstep(0.3, 0.7, noise(q.zy * 160.0))) * (0.8 + 0.4 * noise(q.xy * 400.0));
-  float fleck = smoothstep(0.76, 0.94, noise(q.zy * 800.0));
-  c = mix(c, hex(15526360.0), 0.68 * mix(fleck, 0.06, smoothstep(0.18, 0.6, footprint * 800.0)));
+  // Specks in 3D, not along one axis (on the flanks they drew out into white dashes): mostly dark freckles, a few
+  // pale ones (Ilyes, Alcala), both fading to the trunk's colour before they get under a pixel.
+  c = mix(hex(12611648.0), hex(9853479.0), smoothstep(0.3, 0.7, noise(q.zy * 160.0)));
+  float fn = noise3(q * 900.0);
+  float kf = 1.0 - smoothstep(0.18, 0.6, footprint * 900.0);
+  c *= 1.0 - 0.35 * kf * smoothstep(0.62, 0.8, fn);
+  c = mix(c, hex(15526360.0), 0.45 * kf * smoothstep(0.86, 0.95, 1.0 - fn));
 #endif
 #ifdef SP_BARBERFISH
-  c = mix(hex(15592148.0), hex(16303952.0), smoothstep(-0.2, 0.6, vM.y));
-  float t = (zHead - q.z) / len;
-  c = mix(c, hex(1315860.0), smoothstep(0.012, 0.0, abs(t - 0.13) - 0.035) * step(0.0, q.y));
-  c = mix(c, hex(16634902.0), smoothstep(0.78, 0.82, t));
+  c = barberfish(q / len, s, footprint / len);
 #endif
 #ifdef SP_ANGELFISH
-  float t = (zHead - q.z) / len;
-  c = hex(3359058.0) * (0.85 + 0.3 * mottle);
-  c = mix(c, hex(16119285.0), smoothstep(0.012, 0.0, abs(t - 0.36) - 0.015) * smoothstep(0.3 * len, 0.1 * len, abs(q.y)));
-  c = mix(c, hex(16762388.0), smoothstep(0.82, 0.86, t));
-  c = mix(c, hex(14714918.0), smoothstep(0.12, 0.06, t) * 0.6);
+  c = angelfish(q / len, s, footprint / len);
 #endif
 #ifdef SP_TREVALLY
-  {
-    // FAO WCP: silvery olive to iridescent blue-green above, silvery below; a row of dark scutes along the straight
-    // lateral line from 0.50 TL; a small black spot at the top of the gill cover; second dorsal, anal and tail
-    // grey-black, the dorsal lobe white-tipped. Photo samples in animals.md B.3.
-    float t = (zHead - q.z) / len;
-    // The fish's own back and belly line at t (its profile in animals.py), to tell the fins from the body.
-    float top = t < 0.3 ? mix(0.0, 0.142, smoothstep(0.0, 0.3, t)) : t < 0.5 ? mix(0.142, 0.11, (t - 0.3) / 0.2) : t < 0.7 ? mix(0.11, 0.05, (t - 0.5) / 0.2) : mix(0.05, 0.025, clamp((t - 0.7) / 0.1, 0.0, 1.0));
-    float bot = t < 0.3 ? -0.096 * smoothstep(0.0, 0.3, t) : t < 0.5 ? mix(-0.096, -0.075, (t - 0.3) / 0.2) : t < 0.7 ? mix(-0.075, -0.03, (t - 0.5) / 0.2) : mix(-0.03, -0.004, clamp((t - 0.7) / 0.1, 0.0, 1.0));
-    float mid = 0.5 * (top + bot) * len;
-    c = counter(hex(6253943.0) * (0.85 + 0.25 * mottle), hex(14212835.0), 0.1, 0.25);
-    // Iridescent silver flank: brighter where it faces you.
-    c += 0.18 * pow(max(0.0, 1.0 - abs(vM.y)), 3.0) * vec3(0.62, 0.68, 0.74);
-    float scutes = smoothstep(0.012 * len, 0.006 * len, abs(q.y - (mid + 0.004 * len))) * smoothstep(0.49, 0.53, t) * step(t, 0.86);
-    c = mix(c, hex(3356737.0), scutes * 0.85);
-    float spot = smoothstep(0.012, 0.008, length(vec2(t - 0.2, q.y / len - 0.06)));
-    c = mix(c, hex(1315860.0), spot);
-    float fin = max(step(top * len + 0.004 * len, q.y), step(q.y, bot * len - 0.004 * len)) * step(0.4, t);
-    fin = max(fin, smoothstep(0.83, 0.86, t));
-    c = mix(c, hex(3820624.0) * (0.9 + 0.2 * mottle), fin);
-    // The white tip of the second dorsal's lobe.
-    c = mix(c, hex(15263976.0), step(0.215 * len, q.y) * step(t, 0.53));
-  }
+  c = trevally(q / len, s, footprint / len);
 #endif
 #ifdef SP_SERGEANT
-  {
-    // Wild Galápagos colours (Commons, Delso, Las Bachas; STRI): a bright yellow back, silvery green-white flanks;
-    // five black bars at 0.33, 0.49, 0.62, 0.74 and 0.85 SL measured on the FAO drawing (here as fractions of TL,
-    // SL 0.79 TL), a little wider than the gaps at the top and fading out low on the flank; a faint sixth on the tail's
-    // root; a black spot at the pectoral's base.
-    float t = (zHead - q.z) / len;
-    float y = q.y / len;
-    c = mix(hex(10075075.0), hex(14931968.0), smoothstep(0.08, 0.2, y));
-    c = mix(c, hex(4625286.0), smoothstep(0.2, 0.12, t) * 0.4);
-    float bars = 0.0;
-    for (int b = 0; b < 5; b++) {
-      float x = b == 0 ? 0.261 : b == 1 ? 0.388 : b == 2 ? 0.490 : b == 3 ? 0.585 : 0.672;
-      float w = mix(0.022, 0.038, smoothstep(-0.12, 0.2, y));
-      bars = max(bars, smoothstep(w + 0.006, w, abs(t - x - y * 0.06)));
-    }
-    bars *= smoothstep(-0.16, -0.06, y);
-    bars = max(bars, 0.45 * smoothstep(0.03, 0.02, abs(t - 0.751)) * step(abs(y - 0.02), 0.06));
-    c = mix(c, hex(1389615.0), bars);
-    c = mix(c, hex(1710109.0), smoothstep(0.014, 0.008, length(vec2(t - 0.235, y + 0.01))));
-    c = mix(c, hex(4090486.0), smoothstep(0.79, 0.84, t) * 0.8);
-  }
+  c = sergeant(q / len, s, footprint / len);
 #endif
 #ifdef SP_CREOLEFISH
-  {
-    // True pigment, from a flash photo (iNat 428457513): a dusky grey-green back, salmon flanks and a pink-lilac belly,
-    // the head warmer; dorsal dusky, the tail wine-red with an orange-red margin. 3 pale spots along the upper back
-    // under the dorsal and 2 on the top of the tail's root (FAO 1993, RLS, STRI); a blue spot in the pectoral's
-    // armpit. The water takes the reds away at depth: at the ledge it reads purple-brown, as in natural-light photos.
-    float t = (zHead - q.z) / len;
-    float y = q.y / len;
-    c = mix(hex(12030116.0), hex(16093820.0), smoothstep(-0.11, -0.02, y));
-    c = mix(c, hex(11241854.0), smoothstep(-0.02, 0.06, y));
-    c = mix(c, hex(5595754.0), smoothstep(0.05, 0.11, y));
-    c = mix(c, hex(13929080.0), smoothstep(0.2, 0.1, t) * 0.6 * step(y, 0.07));
-    c *= 0.88 + 0.22 * mottle;
-    // Fins: dorsal dusky above the back, the tail wine-red edged orange-red.
-    c = mix(c, hex(5722971.0), smoothstep(0.145, 0.16, y) * step(0.25, t) * step(t, 0.74));
-    float tail = smoothstep(0.74, 0.78, t);
-    float rim = smoothstep(0.12, 0.155, abs(y)) + smoothstep(0.95, 0.99, t);
-    c = mix(c, mix(hex(9261144.0), hex(11751753.0), clamp(rim, 0.0, 1.0)), tail);
-    // Spots: three on the back, two on the tail's root.
-    float sp = 9.0;
-    sp = min(sp, length(vec2(t - 0.36, y - 0.118)));
-    sp = min(sp, length(vec2(t - 0.47, y - 0.112)));
-    sp = min(sp, length(vec2(t - 0.58, y - 0.090)));
-    sp = min(sp, length(vec2(t - 0.68, y - 0.050)));
-    sp = min(sp, length(vec2(t - 0.73, y - 0.032)));
-    c = mix(c, hex(12236976.0), smoothstep(0.009, 0.006, sp) * step(0.0, vM.y + 0.3));
-    c = mix(c, hex(3368652.0), smoothstep(0.012, 0.007, length(vec2(t - 0.235, y + 0.03))) * step(0.04 * len, abs(q.x)));
-  }
+  c = creolefish(q / len, s, footprint / len);
+#endif
+#ifdef SP_HOGFISH
+  c = hogfish(q / len, s, footprint / len);
+#endif
+#ifdef SP_MORAY
+  c = moray(q / len, s, footprint / len);
 #endif
   return c * tint;
 }
@@ -558,12 +537,14 @@ export function createAnimals(scene, pack, look) {
 
   /**
    * Many of one kind, drawn at once: you move each through `set(i, position, heading, pitch, roll)`, then `commit()`.
-   * Where the pack has a far body (`<species>.lo`), members further off than about 25 body lengths are drawn with it:
-   * they are a few dozen pixels there, and hundreds of full bodies cost the Quest more than anything else in the sea.
+   * Members further off than about 25 body lengths are drawn with the far body (`<species>.lo`, where the pack has one)
+   * and a cheaper skin: they are a few dozen pixels there, and hundreds of full bodies cost the Quest more than
+   * anything else in the sea. Small schools without a far body are drawn whole.
    */
   function school(species, count, { name = species, scale = 1, sizes = 0.12, parent = null } = {}) {
     const sp = SPECIES[species];
-    const lod = pack.names.includes(species + '.lo');
+    const lo = pack.names.includes(species + '.lo');
+    const lod = lo || count > 24;
     const make = (geo, label, isFar = false) => {
       const m = mesh(geo, label);
       m.parent = parent;
@@ -572,7 +553,7 @@ export function createAnimals(scene, pack, look) {
       return m;
     };
     const m = make(species, `${name}-school`);
-    const far = lod ? make(species + '.lo', `${name}-school-far`, true) : null;
+    const far = lod ? make(lo ? species + '.lo' : species, `${name}-school-far`, true) : null;
     // Every member's own matrix and stroke (phase, strength), then what each mesh draws this frame.
     const matrices = new Float32Array(16 * count);
     const extra = new Float32Array(2 * count);

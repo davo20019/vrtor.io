@@ -38,12 +38,49 @@ test('someone taller or shorter has a body to match', () => {
 });
 test('walking leaves prints left and right by turns, a stride apart', () => {
   const p = createPose(frames), trod = [];
-  for (let t = 0, z = 0; t < 8; t += 1 / 72) { z += 1.3 / 72; p.stand({ ...how, head: [0, 1.66, z], speed: [0, 1.3] }); if (p.trod) trod.push(p.trod); }
+  for (let t = 0, z = 0; t < 8; t += 1 / 72) { z += 0.6 / 72; p.stand({ ...how, head: [0, 1.66, z], speed: [0, 0.6] }); if (p.trod) trod.push(p.trod); }
   sound(p);
+  assert.equal(p.lope, false);
   assert.ok(trod.length >= 10 && trod.length <= 34, `${trod.length} prints`);
   const turns = trod.slice(2);
   for (let i = 1; i < turns.length; i++) assert.notEqual(turns[i].left, turns[i - 1].left);
   for (const t of turns) near(Math.abs(t.x), 0.135, 0.06, 'aside');
+});
+test('faster, you skip: prints in pairs, the right foot always ahead, a float between, both feet off the ground', () => {
+  const p = createPose(frames), trod = [];
+  let flying = 0, frames72 = 0;
+  for (let t = 0, z = 0; t < 10; t += 1 / 72) {
+    z += 1.4 / 72;
+    p.stand({ ...how, head: [0, 1.66, z], speed: [0, 1.4] });
+    if (p.trod) trod.push(p.trod);
+    if (t > 2) { frames72++; if (p.feet.every((f) => f.y > 0.02)) flying++; }
+    for (const l of p.legs) assert.ok(dist(l.root, l.end) <= 0.78, 'leg stretched');
+  }
+  sound(p);
+  assert.equal(p.lope, true);
+  // About one skip a second: two prints each.
+  assert.ok(trod.length >= 14 && trod.length <= 26, `${trod.length} prints`);
+  const pairs = trod.slice(2);
+  for (let i = 1; i < pairs.length; i++) assert.notEqual(pairs[i].left, pairs[i - 1].left);
+  for (let i = 1; i < pairs.length; i++) {
+    const gap = pairs[i].z - pairs[i - 1].z;
+    // Left (trailing) then right (leading) a short way on; then the long float to the next left.
+    if (pairs[i].left) assert.ok(gap > 0.8 && gap < 1.6, `float ${gap}`);
+    else near(gap, 0.3, 0.06, 'pair');
+  }
+  for (const t of pairs) near(Math.abs(t.x), 0.135, 0.03, 'aside');
+  // Most of a skip is spent off the ground.
+  assert.ok(flying / frames72 > 0.4 && flying / frames72 < 0.8, `in the air ${flying / frames72}`);
+});
+test('slowing down, the skip turns back into a walk', () => {
+  const p = createPose(frames);
+  let z = 0;
+  for (let t = 0; t < 3; t += 1 / 72) { z += 1.4 / 72; p.stand({ ...how, head: [0, 1.66, z], speed: [0, 1.4] }); }
+  assert.equal(p.lope, true);
+  for (let t = 0; t < 3; t += 1 / 72) { z += 0.5 / 72; p.stand({ ...how, head: [0, 1.66, z], speed: [0, 0.5] }); }
+  sound(p);
+  assert.equal(p.lope, false);
+  for (const l of p.legs) near(l.end[1], 0.1, 0.06, 'ankle');
 });
 test('standing still leaves none', () => {
   const p = createPose(frames);
