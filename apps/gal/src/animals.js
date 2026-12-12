@@ -521,7 +521,7 @@ export function createAnimals(scene, pack, look) {
 
   /**
    * Many of one kind, drawn at once: you move each through `set(i, position, heading, pitch, roll)`, then `commit()`.
-   * Members further off than about 25 body lengths are drawn with the far body (`<species>.lo`, where the pack has one)
+   * Members further off than about 18 body lengths are drawn with the far body (`<species>.lo`, where the pack has one)
    * and a cheaper skin: they are a few dozen pixels there, and hundreds of full bodies cost the Quest more than
    * anything else in the sea. Small schools without a far body are drawn whole.
    */
@@ -576,29 +576,46 @@ export function createAnimals(scene, pack, look) {
     };
     const e = pack.get(species).entry;
     const reach = Math.min(16, Math.max(4, 18 * (e.length ?? e.hi[2] - e.lo[2]) * scale));
+    // Store the previous choice by fish, not by slot in the packed
+    // instance buffers. Both eyes use that choice for the whole frame.
+    const detailed = lod ? new Uint8Array(count) : null;
+    const enter2 = (reach * .95) ** 2, leave2 = (reach * 1.05) ** 2;
     const eye = new Vector3();
+    const inverse = new Matrix();
     a.commit = () => {
       if (!far) return m.thinInstanceBufferUpdated('matrix');
       const cam = scene.activeCamera;
       if (cam) eye.copyFrom(cam.globalPosition);
-      if (parent) Vector3.TransformCoordinatesToRef(eye, parent.getWorldMatrix().clone().invert(), eye);
+      if (parent) {
+        parent.getWorldMatrix().invertToRef(inverse);
+        Vector3.TransformCoordinatesToRef(eye, inverse, eye);
+      }
       let n = 0, f = 0;
-      const r2 = reach * reach;
       for (let i = 0; i < count; i++) {
         const o = i * 16;
         const dx = matrices[o + 12] - eye.x, dy = matrices[o + 13] - eye.y, dz = matrices[o + 14] - eye.z;
-        const into = dx * dx + dy * dy + dz * dz < r2 ? nearBuf : farBuf;
+        const threshold = detailed[i] ? leave2 : enter2;
+        detailed[i] = dx * dx + dy * dy + dz * dz < threshold ? 1 : 0;
+        const into = detailed[i] ? nearBuf : farBuf;
         const k = into === nearBuf ? n++ : f++;
-        into.mat.set(matrices.subarray(o, o + 16), k * 16);
+        for (let j = 0; j < 16; j++) into.mat[k * 16 + j] = matrices[o + j];
         into.ex[k * 2] = extra[i * 2];
         into.ex[k * 2 + 1] = extra[i * 2 + 1];
       }
       m.thinInstanceCount = n;
       far.thinInstanceCount = f;
-      m.thinInstanceBufferUpdated('matrix');
-      m.thinInstanceBufferUpdated('school');
-      far.thinInstanceBufferUpdated('matrix');
-      far.thinInstanceBufferUpdated('school');
+      // With no thin instances Babylon can draw the uninstanced
+      // source at its origin. Never expose it for an empty batch.
+      m.isVisible = n > 0;
+      far.isVisible = f > 0;
+      if (n) {
+        m.thinInstanceBufferUpdated('matrix');
+        m.thinInstanceBufferUpdated('school');
+      }
+      if (f) {
+        far.thinInstanceBufferUpdated('matrix');
+        far.thinInstanceBufferUpdated('school');
+      }
     };
     all.push(a);
     return a;
