@@ -354,7 +354,7 @@ function render() {
     card.setContent({ ...data, tools: tools() });
     // Leave the middle clear for the shark passes at the reef edge.
     const reef = ['ledge','hammerheads','whaleshark'].includes(STOPS[index]?.spot);
-    card.place(rig.headPosition(), beside(rig.headForward(),reef ? .69 : .5), null,
+    card.place(rig.headPosition(), beside(rig.headForward()), null,
       reef ? { drop: .24, scale: .93 } : {});
     return;
   }
