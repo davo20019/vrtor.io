@@ -9,6 +9,7 @@
 // Colours are worked out in the fragment shader from where on the body a point is, so spots stay sharp up close.
 import { Matrix, Mesh, Quaternion, RawTexture, Texture, TransformNode, Vector3, Vector4 } from '@babylonjs/core';
 import { loadPack } from './pack.js';
+import { DIVERS, SPINE, STROKE } from './divers.js';
 import { REEF } from './reef.js';
 import { SHARKS } from './sharks.js';
 import { SWIMMERS } from './swimmers.js';
@@ -160,7 +161,6 @@ void main() {
   }
 #endif
 #ifdef MODE_FLIPPER
-  undulate(p, n, ph, amp);
 #ifdef SP_TURTLE
   // A quick power stroke, a longer recovery and a pause at full extension.
   ph += .39*sin(ph);
@@ -191,8 +191,10 @@ void main() {
       n = turn(n,vec3(0,1,0),sweep);
     }
 #endif
+    ${STROKE}
     p = h + q;
   }
+  ${SPINE}
 #endif
 #ifdef MODE_LURK
   {
@@ -221,15 +223,6 @@ void main() {
   if (part > 0.5) p.x += 0.0015 * sin(ph * 6.2831853 + p.y * 120.0);
 #endif
   vec4 wp = w4 * vec4(p, 1.0);
-#ifdef SP_SEALION
-  // Whiskers (part 5) are a few millimetres thick: drawn only near enough to be wider than a pixel, and drawn back
-  // into the muzzle further off, so they never shimmer.
-  if (part > 4.5) {
-    float near_ = smoothstep(2.4, 1.4, length(eye - wp.xyz));
-    vec3 pad = vec3(0.0, -0.01 * len, zHead - 0.03 * len);
-    wp = w4 * vec4(pad + (p - pad) * near_, 1.0);
-  }
-#endif
   vP = wp.xyz;
   vN = normalize(mat3(w4) * n);
   gl_Position = viewProjection * apparent(wp);
@@ -266,6 +259,7 @@ float spots(vec2 q, float pitch, float r, float footprint) {
   return mix(1.0 - smoothstep(rr - aa, rr + aa, d), 3.14 * r * r, smoothstep(0.2, 0.65, width));
 }
 
+${DIVERS}
 ${SWIMMERS}
 ${REEF}
 ${SHARKS}
@@ -277,55 +271,6 @@ vec3 pattern(vec3 q, float s, float footprint) {
 #endif
 #ifdef RAY
   c = raySkin(q, s, footprint);
-#endif
-#ifdef SP_SEALION
-  {
-    // Wet adult female (animals.md 2.3): back #463a30 to a tan throat and belly #8a6e52, the fur streaked along the
-    // body; muzzle and the ring round the eye paler; black flippers, nose and eyes; pale whiskers.
-    float t = (zHead - q.z) / len;
-    float streak = noise(vec2(q.z * 9.0, atan(q.x, q.y) * 6.0)) * 0.5 + noise(vec2(q.z * 30.0, atan(q.x, q.y) * 22.0)) * 0.5;
-    vec3 back = hex(4602416.0) * (0.85 + 0.25 * streak);
-    vec3 belly = hex(9072210.0) * (0.9 + 0.15 * streak);
-    c = counter(back, belly, -0.35, 0.35);
-    // Paler on the head and neck, darker toward the rump.
-    c *= 0.88 + 0.22 * smoothstep(0.45, 0.12, t);
-    vec3 tan_ = hex(10651230.0);
-    float muzzle = smoothstep(0.065, 0.035, t);
-    c = mix(c, tan_ * (0.9 + 0.2 * streak), muzzle * 0.8);
-    // The eyes: large and dark, set high on the side of the head; a paler ring round each.
-    vec3 E = vec3(sign(q.x) * 0.029 * len, 0.020 * len, zHead - 0.072 * len);
-    float de = length(q - E) / len;
-    c = mix(c, tan_, smoothstep(0.02, 0.012, de) * 0.3);
-    c = mix(c, hex(1315860.0), smoothstep(0.0108, 0.0098, de));
-    // A wet glint, up and forward on each eye.
-    c = mix(c, vec3(0.75), smoothstep(0.0028, 0.0018, length(q - E - vec3(sign(q.x) * 0.004, 0.004, 0.004) * len) / len));
-    // Nose pad and nostrils, and the line of the mouth along the muzzle's side.
-    c = mix(c, hex(2763042.0), smoothstep(0.018, 0.01, t) * smoothstep(-0.016 * len, -0.004 * len, q.y));
-    float mouth = smoothstep(0.0025 * len, 0.0, abs(q.y + 0.014 * len + 0.06 * (t - 0.02) * len)) * step(t, 0.055) * step(0.008, t);
-    c = mix(c, hex(2104348.0), mouth);
-    // Whisker pads: rows of dark pores.
-    float pores = spots(vec2(q.z, q.y) * 1.0, 0.007 * len, 0.18, footprint) * smoothstep(0.012, 0.02, t) * smoothstep(0.05, 0.04, t) * step(q.y, 0.004 * len) * step(-0.02 * len, q.y);
-    c *= 1.0 - 0.4 * pores;
-    // Ears: dark.
-    // Ears: the little pinnae stand out from the head's side; a shade darker.
-    float ear = smoothstep(0.035 * len, 0.040 * len, abs(q.x)) * smoothstep(0.108, 0.116, t) * smoothstep(0.15, 0.14, t) * smoothstep(0.008 * len, 0.016 * len, q.y);
-    c *= 1.0 - 0.35 * ear;
-    float part_ = floor(vPart + 0.5);
-    if (part_ > 0.5 && part_ < 4.5) c = hex(3025447.0) * (0.85 + 0.25 * noise(q.xz * 40.0));
-    if (part_ > 4.5) c = hex(15789280.0);
-  }
-#endif
-#ifdef SP_PENGUIN
-  vec3 black = hex(2368548.0), white = hex(15724524.0);
-  c = counter(black, white, -0.02 * len, 0.008 * len);
-  // A white band from the eye round the face, and a black band over the chest.
-  // The stripe starts over the beak's base, passes above and behind the eye and curves down to the throat.
-  float sh = (zHead - q.z) / len;
-  float head = smoothstep(0.085, 0.1, sh) * (1.0 - smoothstep(0.22, 0.25, sh));
-  float face = smoothstep(0.009 * len + footprint, 0.0, abs(q.y - (0.07 - 0.45 * (sh - 0.1)) * len)) * head;
-  float chest = smoothstep(0.012 * len, 0.0, abs(q.z - (zHead - 0.30 * len))) * step(vM.y, 0.0);
-  c = mix(c, white, face);
-  c = mix(c, black, chest);
 #endif
 #ifdef SP_SEAHORSE
   // The orange-ochre morph (animals.md C.1: trunk #c07040 to #c54d25, head shaded #965a27), darker saddles, and the
@@ -375,6 +320,10 @@ void main() {
   vec3 base = greenTurtle(vQ/len,s,foot)*tint;
 #elif defined(SP_SURGEONFISH)
   vec3 base = yellowtail(vQ/len,s,foot)*tint;
+#elif defined(SP_SEALION)
+  vec3 base = seaLion(vQ/len,s,foot)*tint;
+#elif defined(SP_PENGUIN)
+  vec3 base = penguin(vQ/len,s,foot)*tint;
 #elif defined(SHARK) || defined(RAY)
   // Every marking here is box-filtered over the footprint already (sharks.js), so one sample is enough.
   vec3 base = pattern(vQ, s, footprint);
@@ -406,7 +355,7 @@ void main() {
   c += waterUp * 0.052 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0) * max(0.0, n.y);
   // Wet skin: a soft sheen toward the light, a dark rim at the edge.
   vec3 h = normalize(v + sunDir);
-#if defined(SHARK) || defined(RAY)
+#if defined(SHARK) || defined(RAY) || defined(SP_SEALION) || defined(SP_PENGUIN)
   // Highlights widen with how fast the normal turns across the pixel, so a sharp one never lands on and off a pixel
   // as the head moves (notes on flicker: spread()).
   float spread = 0.5 * (length(dFdx(n)) + length(dFdy(n)));
@@ -415,6 +364,11 @@ void main() {
   c += sunColor * pow(max(dot(n, h), 0.0), p40) * 0.05 * (p40 / 40.0) * exp(-absorb * max(surface - vP.y, 0.0));
 #else
   c += sunColor * pow(max(dot(n, h), 0.0), 40.0) * 0.05 * exp(-absorb * max(surface - vP.y, 0.0));
+#endif
+#if defined(SP_SEALION) || defined(SP_PENGUIN)
+  // Broad wet sheen, with a small reflected surface window on the eye.
+  float shine = abs(vPart-7.)<.25 ? .12 : .019;
+  c += (sunColor*.31+waterUp)*shine*pow(max(dot(n,h),.0),11.)*exp(-absorb.g*max(surface-vP.y,0.));
 #endif
 #if defined(SP_TURTLE) || defined(SP_SURGEONFISH)
   if (vPart>6.5) c += .46*waterUp*pow(max(dot(n,h),0.),58.);

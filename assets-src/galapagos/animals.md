@@ -1459,3 +1459,12 @@ jaws to 0.065, the head deep and blunt (0.05 TL at 0.055), body depth 0.09; the 
 opening to the tail tip, the anal from the vent at 0.47. The lower jaw is its own part (8), hinged at the corner of
 the mouth; motion mode `lurk` opens it on the breath (about 0.4 Hz) and sways the front third slowly. Placement in a
 crevice is the scene's job.
+
+### Sea lion and penguin close-ups
+
+`divers.py` now builds the sea lion (11,292 triangles) and penguin (4,880 triangles).
+See the measurements in D.2 and D.3. The [sea lion face](https://i.natgeofe.com/n/48eb2673-f4c5-43e1-8c87-33705369d676/07GalapagosGallery.jpg)
+and [swimming penguin](https://www.robertharding.com/preview/979-3558/adult-galapagos-penguin-spheniscus-mendiculus-foraging-underwater-small/)
+were visual references. Both models have separate eyes, jaws and paired limbs.
+`src/divers.js` shapes the stroke and glide, bends the sea lion through turns
+and filters the fine fur and feather detail according to the pixel footprint.

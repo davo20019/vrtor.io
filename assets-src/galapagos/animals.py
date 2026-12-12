@@ -13,9 +13,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 from swimmers import turtle, surgeonfish
+from divers import sealion, penguin
 import reef as ruled  # noqa: E402
-from kits import fish, flippered, ray, seahorse  # noqa: E402
-from sdf import Pack, mesh, normals, smin  # noqa: E402
+from kits import fish, ray, seahorse  # noqa: E402
+from sdf import Pack, mesh, smin  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / 'apps/gal/public/models/animals.bin'
@@ -443,88 +444,6 @@ COWNOSE = {
 }
 
 
-# ------------------------------------------------------------------ turtle, sea lion, penguin
-
-# Galápagos sea lion, an adult female of standard length 1.5 m (Blakeway et al. 2021: 1.45 to 1.60 m, 57 to 77 kg).
-# Fineness 5.5, thickest 40 % back (Feldkamp 1987); fore-flippers 0.26 SL with chord 0.3 of their length; hind
-# flippers 0.20 SL fanning to 0.10 SL. Strokes about 1 Hz, clapping the fore-flippers in under the chest, then gliding.
-SEALION = {
-  'TL': 1.5,
-  # A dog-like head (refs sealion_underwater_keats, sealion_delso_dd27): the muzzle sits low and steps up to the
-  # forehead at the eyes (0.07 SL); the crown to the ears at 0.13 SL (head 0.13 SL, Blakeway 2021 refs); the neck is
-  # long and as thick as the head, then the body swells to its girth 0.40 back (Feldkamp 1987).
-  'profile': [
-    (0.000, 0.002, -0.012, 0.006),
-    (0.015, 0.012, -0.020, 0.014),
-    (0.035, 0.020, -0.026, 0.020),
-    (0.055, 0.030, -0.030, 0.026),
-    (0.075, 0.040, -0.034, 0.033),
-    (0.100, 0.045, -0.040, 0.040),
-    (0.130, 0.047, -0.046, 0.044),
-    (0.170, 0.053, -0.056, 0.052),
-    (0.250, 0.074, -0.080, 0.074),
-    (0.400, 0.090, -0.090, 0.090),
-    (0.550, 0.081, -0.076, 0.079),
-    (0.700, 0.056, -0.050, 0.053),
-    (0.820, 0.032, -0.030, 0.036),
-    (0.880, 0.019, -0.018, 0.034),
-    (0.920, 0.010, -0.010, 0.022),
-    (0.950, 0.004, -0.004, 0.008),
-  ],
-  # The ear pinnae: small rolled flaps, about 4 cm, lying back along the head behind the eyes (otariids, "eared seals").
-  'shell': lambda x, y, z, L: sealion_ears(x, y, z, L),
-  'shell_blend': 0.004,
-  'whiskers': True,
-  'box_x': 0.34, 'box_up': 0.14, 'box_down': 0.2, 'resolution': 280, 'blend': 0.012,
-  'flippers': [
-    {'outline': [(0.0, 0.020), (0.08, 0.016), (0.18, -0.008), (0.26, -0.048), (0.245, -0.072), (0.15, -0.080),
-                 (0.06, -0.075), (0.0, -0.058)],
-     'root': (0.075, -0.045, 0.21), 'along': (1, -0.35, -0.25), 'ahead': (0, 0.1, 1), 'thick': 0.008, 'edge': 0.02,
-     'axis': (0, 0.2, 1), 'amp': 0.9, 'reach': 0.05},
-    # Hind flippers: five long toes fanning out, their webbed trailing edge scalloped between the toe tips.
-    {'outline': [(0.0, 0.030), (0.10, 0.040), (0.20, 0.052), (0.212, 0.032), (0.198, 0.014), (0.213, -0.004),
-                 (0.198, -0.022), (0.212, -0.038), (0.205, -0.048), (0.10, -0.030), (0.0, -0.030)],
-     'root': (0.030, -0.012, 0.86), 'along': (0.18, 0, -1), 'ahead': (0, 1, 0), 'thick': 0.005, 'edge': 0.012,
-     'axis': (1, 0, 0), 'amp': 0.18, 'offset': 0.8, 'reach': 0.04},
-  ],
-}
-
-# Galápagos penguin, a male of 0.53 m bill to tail (Boersma et al. 2013 Table 16.1). Girth 352 mm, so 0.21 BL across;
-# head 0.23 BL, bill 0.11; flipper 0.30 BL from the body outline, chord 0.27 of it; the feet trail beside the tail.
-# Flies under water with both flippers together, about 2 Hz in the shallows.
-PENGUIN = {
-  'TL': 0.53,
-  'profile': [
-    # Beak to 0.075 TL, then a round head on a thick neck (Skujins underwater, Sharp at the surface): the head is
-    # 0.09 to 0.1 TL deep at the eye, the neck barely narrower.
-    (0.000, 0.003, -0.003, 0.003),
-    (0.040, 0.009, -0.006, 0.006),
-    (0.075, 0.016, -0.010, 0.010),
-    (0.095, 0.038, -0.022, 0.030),
-    (0.130, 0.050, -0.040, 0.042),
-    (0.180, 0.054, -0.048, 0.047),
-    (0.250, 0.068, -0.066, 0.064),
-    (0.330, 0.088, -0.088, 0.086),
-    (0.450, 0.104, -0.106, 0.100),
-    (0.600, 0.108, -0.118, 0.100),
-    (0.750, 0.084, -0.090, 0.075),
-    (0.870, 0.046, -0.046, 0.042),
-    (0.950, 0.020, -0.016, 0.022),
-    (1.000, 0.008, -0.005, 0.014),
-  ],
-  'box_x': 0.42, 'box_up': 0.16, 'box_down': 0.2, 'resolution': 150, 'blend': 0.012,
-  'flippers': [
-    {'outline': [(0.0, 0.010), (0.10, 0.005), (0.22, -0.020), (0.30, -0.060), (0.27, -0.082), (0.15, -0.086),
-                 (0.05, -0.080), (0.0, -0.060)],
-     'root': (0.090, 0.020, 0.36), 'along': (1, -0.1, -0.35), 'ahead': (0, 0, 1), 'thick': 0.010, 'edge': 0.02,
-     'axis': (0, 0, 1), 'amp': 0.95, 'reach': 0.05},
-    {'outline': [(0.0, 0.020), (0.12, 0.030), (0.18, 0.010), (0.17, -0.025), (0.08, -0.020), (0.0, -0.020)],
-     'root': (0.035, -0.045, 0.83), 'along': (0.1, -0.05, -1), 'ahead': (1, 0, 0), 'thick': 0.008, 'edge': 0.01,
-     'axis': (1, 0, 0), 'amp': 0.12, 'offset': 1.0, 'reach': 0.03},
-  ],
-}
-
-
 # ------------------------------------------------------------------ reef fish
 
 def reef(TL, rows, fins, pec, extra=None):
@@ -679,65 +598,6 @@ SEAHORSE = {
 }
 
 
-def sealion_ears(x, y, z, L):
-  """Both ear pinnae: capsules 0.026 L long and 0.0045 L thick, from just behind the crown's side, pointing back and a
-  little down."""
-  out = np.full(x.shape, 1e3)
-  for side in (1, -1):
-    a = np.array((side * 0.036 * L, 0.026 * L, L * (0.5 - 0.118)))
-    b = a + np.array((side * 0.004 * L, -0.006 * L, -0.026 * L))
-    ab = b - a
-    t = np.clip(((x - a[0]) * ab[0] + (y - a[1]) * ab[1] + (z - a[2]) * ab[2]) / ab.dot(ab), 0, 1)
-    d = np.sqrt((x - a[0] - t * ab[0]) ** 2 + (y - a[1] - t * ab[1]) ** 2 + (z - a[2] - t * ab[2]) ** 2)
-    out = np.minimum(out, d - 0.0045 * L * (1 - 0.5 * t))
-  return out
-
-
-def whiskers(L, seed=4):
-  """The sea lion's vibrissae as thin tapered cones (part 5): rows on each muzzle pad, the longest at the back and
-  bottom of the pad, curving back and a little down (refs sealion_underwater_keats). The longest California sea lion
-  whiskers measure 90.7 +- 11.3 mm and 0.84 mm across (Ginter et al. 2012, PLoS One 7: e34481, table 2): here the
-  longest reach 0.055 L (8 cm on this 1.5 m female); they are drawn 2 mm thick so a headset can still show them."""
-  rng = np.random.default_rng(seed)
-  verts, faces = [], []
-  sides = 4
-  for side in (1, -1):
-    for row in range(4):
-      for k in range(5):
-        s = 0.018 + 0.008 * k + 0.003 * row
-        yy = (-0.004 - 0.005 * row) * L
-        # On the pad's surface: the muzzle's half width at s, a little inside.
-        hw = (0.014 + (0.020 - 0.014) * (s - 0.015) / 0.02) * L * 0.92
-        root = np.array((side * hw, yy, L * (0.5 - s)))
-        length = L * (0.016 + 0.005 * k + 0.004 * row) * (0.85 + 0.3 * rng.random())
-        d = np.array((side * 0.75, -0.25 - 0.08 * row, -0.6)) + 0.12 * (rng.random(3) - 0.5)
-        d /= np.linalg.norm(d)
-        bendv = np.array((0, -0.25, -0.35))
-        r0 = 0.0006 * L * (0.8 + 0.4 * rng.random())
-        segs = 4
-        base = len(verts)
-        for i in range(segs + 1):
-          t = i / segs
-          c = root + length * (d * t + bendv * t * t * 0.5)
-          tan = d + bendv * t
-          tan /= np.linalg.norm(tan)
-          u = np.cross(tan, (0, 1, 0)); u /= np.linalg.norm(u)
-          w = np.cross(tan, u)
-          r = r0 * (1 - 0.85 * t)
-          for j in range(sides):
-            a = 2 * np.pi * j / sides
-            verts.append(c + r * (np.cos(a) * u + np.sin(a) * w))
-        for i in range(segs):
-          for j in range(sides):
-            a0 = base + i * sides + j
-            a1 = base + i * sides + (j + 1) % sides
-            b0, b1 = a0 + sides, a1 + sides
-            faces += [(a0, a1, b1), (a0, b1, b0)]
-  v = np.array(verts)
-  f = np.array(faces)
-  return v, f
-
-
 SPECIES = {
   'galapagos': lambda: shark(GALAPAGOS),
   'whitetip': lambda: shark(WHITETIP),
@@ -747,8 +607,8 @@ SPECIES = {
   'eagleray': lambda: ray(EAGLERAY),
   'cownose': lambda: ray(COWNOSE),
   'turtle': turtle,
-  'sealion': lambda: flippered(SEALION),
-  'penguin': lambda: flippered(PENGUIN),
+  'sealion': sealion,
+  'penguin': penguin,
   'barberfish': ruled.barberfish,
   'angelfish': ruled.angelfish,
   'surgeonfish': surgeonfish,
@@ -766,7 +626,7 @@ SPECIES = {
 TRIANGLES = {
   'whaleshark': 9000, 'hammerhead': 2600, 'galapagos': 3500, 'whitetip': 3500, 'silky': 3000, 'eagleray': 3000,
   'cownose': 1600,
-  'sealion': 6500, 'penguin': 2000, 'barberfish': 900, 'angelfish': 1000,
+  'barberfish': 900, 'angelfish': 1000,
   'seahorse': 1500, 'trevally': 700, 'creolefish': 350, 'sergeant': 600,
 }
 
@@ -790,12 +650,6 @@ def build(names):
     tris = meta.pop('triangles', TRIANGLES.get(name, 9000))
     v, faces, n = mesh(g, f, tris)
     extra = parts(v)
-    if meta.pop('whiskers', False):
-      wv, wf = whiskers(meta['length'])
-      wn = normals(wv, wf)
-      faces = np.r_[faces, wf + len(v)]
-      v, n = np.r_[v, wv], np.r_[n, wn]
-      extra = np.r_[extra, np.full(len(wv), 5)]
     pack.add(name, v, faces, n, extra=extra, meta=meta)
     if name in SCHOOLED:
       # The far body for schools: a quarter of the triangles, drawn for the members more than a few dozen body lengths

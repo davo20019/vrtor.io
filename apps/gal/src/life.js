@@ -243,9 +243,10 @@ export function tunelesLife(scene, animals0, places, root) {
     };
     cues.sealion = () => {
       visiting = true;
-      a.node.position.set(21.5, -0.95, -27.6);
-      a.node.rotation.set(0, -0.35, 0);
-      vel.set(-0.45, 0, 1.15);
+      a.node.position.set(21.1, -0.91, -26.97);
+      a.node.rotation.set(-0.13, -0.23, 0);
+      vel.set(-0.27, 0.17, 1.15);
+      a.bend = 0;
       encounter = true;
       t = 0;
     };
@@ -265,7 +266,7 @@ export function tunelesLife(scene, animals0, places, root) {
       // A curious approach, then a broad turn past the snorkeller
       // before joining the usual circling behaviour.
       if (encounter && t < 7) {
-        want.set(20.5 - 1.45 * Math.sin(t * 1.14), -0.86 + 0.19 * Math.sin(t), -25.45 - 0.48 * Math.cos(t * 1.14));
+        want.set(20.65 - 1.64 * Math.sin(t * 0.98 - 0.43), -0.87 + 0.26 * Math.sin(t), -25.88 + 0.78 * Math.cos(t * 0.98));
       } else encounter = false;
       const b = bedAt(want.x, want.z);
       if (b !== null) want.y = Math.max(want.y, b + 0.4);
@@ -283,33 +284,45 @@ export function tunelesLife(scene, animals0, places, root) {
         a.node.rotation.y += dh * Math.min(1, dt * 6);
         a.node.rotation.x = -Math.atan2(vel.y, Math.hypot(vel.x, vel.z)) * 0.8;
         // They roll into turns, and spin belly up for fun.
-        a.node.rotation.z = -Math.max(-0.8, Math.min(0.8, dh * 1.5)) + Math.max(0, Math.sin(t * 0.37)) ** 10 * Math.PI;
-        a.bend = Math.max(-0.95, Math.min(0.95, dh * 2));
+        const smooth = 1 - Math.exp(-5 * dt);
+        const bank = -Math.max(-0.8, Math.min(0.8, dh * 1.5));
+        const roll = Math.max(0, Math.sin(t * 0.37)) ** 10 * Math.PI;
+        a.node.rotation.z += (bank + roll - a.node.rotation.z) * smooth;
+        a.bend += (Math.max(-0.95, Math.min(0.95, dh * 2)) - a.bend) * smooth;
       }
-      a.pace = Math.min(2, 0.3 + sp);
+      a.beat = Math.min(1, 0.25 + sp * 0.44) * (0.6 + 0.4 * Math.cos(t * 2.65));
+      a.pace = Math.min(1.55, 0.28 + sp * 0.57);
     });
   }
 
   // Penguins: dashes just under the surface, then a rest floating on it.
   for (let k = 0; k < 2; k++) {
     const a = animals.one('penguin', { name: `penguin-${k}`, parent: root });
-    const path = loop([[17,-24],[21,-24],[23,-23],[24,-20],[21,-18],[17,-19],[16,-21]]
-      .map(([x,z]) => new Vector3(x + k * 0.48, -0.35, z + k * 0.6)));
+    const path = loop([[17.6,-23],[18.75,-25.05],[20.6,-25.38],[22.4,-25.3],[23.4,-23],[22,-21],[19,-20],[16.5,-21.7]]
+      .map(([x,z]) => new Vector3(x, -0.35, z + k * 0.36)));
     let d = rand() * path.total;
     let t = rand() * 20;
-    cues['penguin' + k] = () => { d = 1.6 - 1.45 * k; t = 1 + k * 3; };
+    cues['penguin' + k] = () => { d = 3.17 - 0.64 * k; t = 1 + k * 2; };
     add((dt) => {
       t += dt;
       // Ease through surfacing and diving. Always sample the path, including
       // on the first frame if this bird starts out resting.
       const u = Math.max(0, Math.min(1, (Math.sin(t / 24 * TAU) + 0.52) / 0.44));
       const swim = u * u * (3 - 2 * u);
-      d += dt * (0.035 + swim * 1.77);
-      const turn = follow(a.node, path, d, 0.5);
-      a.node.position.y = -0.055 - swim * (0.39 + 0.16 * Math.sin(t * 2));
+      // A few strokes, then coast. Tip the bill along the dive and bank into the bend.
+      const drive = 0.5 + 0.5 * Math.cos(t * 2.9);
+      // Slow down along the near side of the loop on each pass.
+      const fromPass = Math.abs(d % path.total - 3.55);
+      const approach = Math.min(1, Math.max(0, (fromPass - 1.05) / 1.6));
+      const speed = 0.035 + swim * (0.82 + 0.65 * approach + 0.16 * Math.cos(t * 1.48 + k * 3));
+      d += dt * speed;
+      const turn = follow(a.node, path, d, 0.42);
+      const dive = t * 1.85;
+      a.node.position.y = -0.055 - swim * (0.48 + 0.14 * Math.sin(dive));
+      a.node.rotation.x = swim * Math.atan2(0.26 * Math.cos(dive), speed);
       a.node.rotation.z = -turn * swim;
-      a.beat = 0.08 + 0.92 * swim;
-      a.pace = 0.15 + 1.65 * swim;
+      a.beat = 0.06 + swim * (0.17 + 0.77 * drive);
+      a.pace = 0.15 + swim * (0.4 + 0.62 * drive);
     });
   }
 
@@ -642,7 +655,8 @@ export function darwinLife(scene, animals0, places, root) {
       const turn = follow(a.node, path, d, 1.2);
       a.bend = Math.max(-0.9, Math.min(0.9, turn * 3));
       a.node.rotation.z = -turn * 1.5 + Math.max(0, Math.sin(t * 0.37)) ** 10 * Math.PI;
-      a.pace = 1.6;
+      a.beat = 0.62 + 0.38 * Math.cos(t * 2.2);
+      a.pace = 1.2;
     });
   }
 
