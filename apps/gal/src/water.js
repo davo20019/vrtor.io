@@ -185,7 +185,7 @@ export function createLook(scene, look) {
     const m = new ShaderMaterial(name, scene, { vertex: name, fragment: name }, {
       ...options,
       defines: [...(options.defines ?? []), ...(state.lagoon ? ['#define LAGOON'] : coast ? ['#define COAST'] : [])],
-      samplers: coast ? ['coast'] : [],
+      samplers: [...(options.samplers ?? []), ...(coast ? ['coast'] : [])],
       uniforms: [...new Set([...UNIFORMS, ...(options.uniforms ?? [])])],
     });
     materials.push(m);

@@ -549,6 +549,12 @@ export function darwinLife(scene, animals, places, root) {
     whale,
     school,
     cue(name) {
+      if (name === 'ledge') {
+        // One shark passes across the viewing gap as the diver settles.
+        fish[1].phase = Math.PI - .065;
+        fish[1].layer = 1.04;
+        return;
+      }
       if (name !== 'hammerheads') return;
       // A staggered approach to the cleaning station. The rest of the
       // school keeps milling in the distance.

@@ -1,6 +1,7 @@
 // Darwin's Pillars, Darwin Island: the dive. The stacks left when the arch's top fell in 2021, the boulder slope down
 // to the Theatre at 18 m where divers hold the rock, and the blue beyond it, where the hammerheads school.
 import { Mesh, TransformNode, Vector3, VertexData } from '@babylonjs/core';
+import { buildTheatre } from './theatre.js';
 import { coastlineMap } from './coastline.js';
 import { createLook } from './water.js';
 import { buildSurface } from './surface.js';
@@ -42,15 +43,19 @@ export async function buildDarwin(scene, animalPack, { onProgress } = {}) {
     fetch(`${BASE}models/darwin-places.json`).then((r) => r.json()),
   ]);
   const rock = rockMaterial(look, { darwin: true });
-  const floor = rockMaterial(look, { darwin: true, cover: true });
-  const ground = [];
+  // The original marker sits upslope at 15 m. Follow its seaward
+  // bearing to the flatter shelf, beside the drop-off at 18 m.
+  const t = places.theatre;
+  const centre = new Vector3(t.x + 8*t.seaward[0], 0, t.z + 8*t.seaward[1]);
+  const theatre = buildTheatre(scene, root, look, site, centre);
+  const ground = [theatre.mesh];
   for (const name of site.names) {
     const m = new Mesh(name, scene);
     const piece = site.get(name);
     piece.data.applyToMesh(m);
     // The floor knows where its sand is (site_darwin.py), per vertex.
     if (piece.entry.cover) m.setVerticesData('cover', piece.part, false, 1);
-    m.material = piece.entry.cover ? floor : rock;
+    m.material = piece.entry.cover ? theatre.material : rock;
     m.parent = root;
     m.isPickable = false;
     ground.push(m);
@@ -63,6 +68,8 @@ export async function buildDarwin(scene, animalPack, { onProgress } = {}) {
   const h = places.heights;
   /** The bottom's height at x, z (metres; null off the map). */
   const heightAt = (x, z) => {
+    const local = theatre.bed(x,z);
+    if (local !== null) return local;
     const fx = (x - h.x0) / h.step, fz = (z - h.z0) / h.step;
     const i = Math.floor(fz), j = Math.floor(fx);
     if (i < 0 || j < 0 || i >= h.nz - 1 || j >= h.nx - 1) return null;
@@ -71,12 +78,11 @@ export async function buildDarwin(scene, animalPack, { onProgress } = {}) {
     return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
   };
 
-  const t = places.theatre;
-  const ledgeY = heightAt(t.x, t.z) ?? t.y;
-  const eye = new Vector3(t.x, ledgeY + LEDGE_EYE, t.z);
+  const ledgeY = heightAt(centre.x, centre.z) ?? t.y;
+  const eye = new Vector3(centre.x, ledgeY + LEDGE_EYE, centre.z);
   // Where you can move about: a level at the ledge's height, wherever the rock is lower than your chest.
   const swim = new Mesh('darwin-swim', scene);
-  swimLevel(h, eye.y - 1.6, eye.y - 0.7).applyToMesh(swim);
+  swimLevel(h, eye.y - 1.6, eye.y - 0.7, heightAt).applyToMesh(swim);
   swim.visibility = 0;
   swim.parent = root;
 
@@ -97,13 +103,14 @@ export async function buildDarwin(scene, animalPack, { onProgress } = {}) {
 }
 
 /** Squares 2 m across at height y wherever the bottom is below `under`. */
-function swimLevel(h, y, under) {
+function swimLevel(h, y, under, heightAt) {
   const pos = [], idx = [];
   for (let i = 0; i < h.nz - 1; i++) {
     for (let j = 0; j < h.nx - 1; j++) {
       const ok = [h.y[i * h.nx + j], h.y[i * h.nx + j + 1], h.y[(i + 1) * h.nx + j], h.y[(i + 1) * h.nx + j + 1]].every((v) => v < under);
       if (!ok) continue;
       const x = h.x0 + j * h.step, z = h.z0 + i * h.step, k = pos.length / 3;
+      if (heightAt(x + h.step/2, z + h.step/2) > under) continue;
       pos.push(x, y, z, x + h.step, y, z, x, y, z + h.step, x + h.step, y, z + h.step);
       idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
     }

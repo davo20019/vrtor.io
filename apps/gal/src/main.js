@@ -53,7 +53,9 @@ const AREA = { tuneles: 0, darwin: 1 };
 let rig = null;
 let walk = null;
 let presence = null;
-let animalPack = null;
+const animalModels = loadPack(`${BASE}models/animals.bin`, p => {
+  ui.pct.textContent = `${Math.round(p * 30)}%`;
+});
 /** The places, once built. */
 const places = { tuneles: null, darwin: null };
 const loading = {};
@@ -135,7 +137,7 @@ function spot(name) {
       return { eye: new Vector3(away.x, 0.35, away.z), look: new Vector3(-6, 11, 0) };
     }
     case 'ledge':
-      return { eye: ledge.clone(), look: ledge.add(d.seaward.scale(12)).add(up(1)) };
+      return { eye: ledge.clone(), look: ledge.add(d.seaward.scale(3.2)).add(up(-0.43)) };
     case 'hammerheads':
       return { eye: ledge.clone(), look: ledge.add(d.seaward.scale(16)).add(along.scale(2.2)).add(up(1.6)) };
     case 'whaleshark':
@@ -144,8 +146,9 @@ function spot(name) {
   return null;
 }
 
-function ensurePlace(name) {
-  if (places[name]) return Promise.resolve(places[name]);
+async function ensurePlace(name) {
+  const animalPack = await animalModels;
+  if (places[name]) return places[name];
   loading[name] ??= (name === 'darwin' ? buildDarwin : buildTuneles)(scene, animalPack, {
     onProgress: (p) => (ui.pct.textContent = `${Math.round(p * 100)}%`),
   }).then((p) => {
@@ -348,6 +351,21 @@ function poseNow() {
   return inXr() ? xrPose(rig, AREA[here]) : walk?.pose() ?? orbitPose(camera, swimFloors(), { area: AREA[here] });
 }
 
+// Keep the orbit camera outside the reef even when a pinch or drag
+// swings it behind the ledge. Leave tracked headset poses untouched.
+camera.onAfterCheckInputsObservable.add(() => {
+  if (here !== 'darwin' || !places.darwin || scene.activeCamera !== camera || inXr()) return;
+  const { target, alpha, radius } = camera;
+  const dx = Math.cos(alpha) * radius, dz = Math.sin(alpha) * radius;
+  for (let i = 0; i < 6; i++) {
+    const s = Math.sin(camera.beta);
+    const floor = places.darwin.heightAt(target.x + dx*s, target.z + dz*s);
+    if (floor === null || target.y + Math.cos(camera.beta)*radius >= floor + .26) break;
+    camera.beta = Math.min(camera.beta, Math.acos(Math.min(1, (floor + .31 - target.y)/radius)));
+    camera.inertialBetaOffset = 0;
+  }
+});
+
 // ------------------------------------------------------------------ each frame
 
 scene.onBeforeRenderObservable.add(() => {
@@ -363,7 +381,6 @@ scene.onBeforeRenderObservable.add(() => {
 // ------------------------------------------------------------------ start
 
 async function start() {
-  animalPack = await loadPack(`${BASE}models/animals.bin`, (p) => (ui.pct.textContent = `${Math.round(p * 30)}%`));
   await ensurePlace(here);
   setPlace(here);
   const first = spot(here === 'darwin' ? 'ledge' : 'start');

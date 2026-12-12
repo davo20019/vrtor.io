@@ -19,14 +19,7 @@ uniform vec3 eye;
 ${REFRACTION}
 varying vec3 vP;
 varying vec3 vN;
-#ifdef COVER
-attribute float cover;
-varying float vCover;
-#endif
 void main() {
-#ifdef COVER
-  vCover = cover / 100.0;
-#endif
   vec4 w = world * vec4(position, 1.0);
   vP = w.xyz;
   vN = normalize(mat3(world) * normal);
@@ -37,17 +30,6 @@ const FRAGMENT = `
 varying vec3 vP;
 varying vec3 vN;
 uniform float shade;
-#ifdef COVER
-varying float vCover;
-#endif
-/** How much sand lies here (0 to 1), from the builder; without it, a guess from the slope. */
-float coverAt(float up) {
-#ifdef COVER
-  return smoothstep(0.25, 0.7, vCover);
-#else
-  return smoothstep(0.95, 0.99, up) * 0.4;
-#endif
-}
 ${COMMON}
 #ifdef LAGOON
 ${COASTAL_LIGHT}
@@ -113,7 +95,7 @@ vec3 rock(vec3 p, vec3 n) {
   c *= 0.75 + 0.5 * f * detail + 0.25 * (1.0 - detail);
   vec3 sand = srgb(vec3(0.60, 0.60, 0.54)) * (0.85 + 0.25 * noise(p.xz * 3.0));
   // Shell grit and rubble at the sand's edge, against the rock.
-  float s = coverAt(up);
+  float s = (smoothstep(0.95, 0.99, up) * 0.4);
   sand = mix(sand, srgb(vec3(0.42, 0.42, 0.38)) * (1.0 + 0.6 * (noise(p.xz * 14.0) - 0.5) * keep2(p.xz * 14.0)), smoothstep(0.7, 0.2, s) * 0.6);
   return mix(c, sand, s);
 #else
@@ -184,7 +166,7 @@ void main() {
   // can shimmer.
   float sand = smoothstep(0.83, 0.96, n0.y) * (1.0 - smoothstep(-1.4, -0.7, vP.y));
 #ifdef DARWIN
-  sand *= coverAt(n0.y);
+  sand *= smoothstep(0.95, 0.99, n0.y) * 0.4;
 #endif
   float pores = (noise3(vP * 32.0) - 0.5) * keep3(vP * 32.0);
   float chips = (noise3(vP * 13.0) - 0.5) * keep3(vP * 13.0);
@@ -219,13 +201,13 @@ void main() {
 }`;
 
 let done = false;
-export function rockMaterial(look, { darwin = false, shade = 0, cover = false } = {}) {
+export function rockMaterial(look, { darwin = false, shade = 0 } = {}) {
   if (!done) {
     shader('galRock', VERTEX, FRAGMENT);
     done = true;
   }
-  const defines = [darwin && '#define DARWIN', cover && '#define COVER'].filter(Boolean);
-  const m = look.make('galRock', { attributes: cover ? ['position', 'normal', 'cover'] : ['position', 'normal'], uniforms: ['shade'], defines });
+  const defines = [darwin && '#define DARWIN'].filter(Boolean);
+  const m = look.make('galRock', { attributes: ['position', 'normal'], uniforms: ['shade'], defines });
   m.setFloat('shade', shade);
   return m;
 }
