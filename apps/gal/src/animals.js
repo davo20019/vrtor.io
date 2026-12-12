@@ -338,8 +338,10 @@ vec3 pattern(vec3 q, float s, float footprint) {
   vec3 black = hex(2368548.0), white = hex(15724524.0);
   c = counter(black, white, -0.02 * len, 0.008 * len);
   // A white band from the eye round the face, and a black band over the chest.
-  float head = smoothstep(zHead - 0.24 * len, zHead - 0.2 * len, q.z);
-  float face = smoothstep(0.015, 0.0, abs(q.y - 0.05 * len + (zHead - q.z) * 0.15)) * head;
+  // The stripe starts over the beak's base, passes above and behind the eye and curves down to the throat.
+  float sh = (zHead - q.z) / len;
+  float head = smoothstep(0.085, 0.1, sh) * (1.0 - smoothstep(0.22, 0.25, sh));
+  float face = smoothstep(0.009 * len + footprint, 0.0, abs(q.y - (0.07 - 0.45 * (sh - 0.1)) * len)) * head;
   float chest = smoothstep(0.012 * len, 0.0, abs(q.z - (zHead - 0.30 * len))) * step(vM.y, 0.0);
   c = mix(c, white, face);
   c = mix(c, black, chest);

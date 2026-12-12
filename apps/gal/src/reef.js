@@ -104,7 +104,7 @@ vec3 angelfish(vec3 p, float s, float px) {
   float y = p.y;
   float part = floor(vPart + .5);
   if (part > 6.5) return fishEye(vec2(s - .095, y - .078), .021, hex(3813408.), hex(2772864.), px);
-  vec3 c = mix(hex(2581364.), hex(3031632.), smoothstep(.16, .26, s));
+  vec3 c = mix(hex(4084856.), hex(5662842.), smoothstep(.16, .26, s));
   vec2 sc = scaleCells(vec2(s, y), .011, px);
   if (part < .5 || part == 1. || part == 2.) c *= 1. - .38 * sc.y;
   float bs = .286 + .09 * (.27 - y) * (.27 - y);
@@ -112,10 +112,11 @@ vec3 angelfish(vec3 p, float s, float px) {
   c = mix(c, hex(15988466.), bar * step(part, .5));
   c = mix(c, hex(15912742.), under(length(vec2(s - .02, y - .012)) - .008, px) * step(part, .5));
   if (part == 1. || part == 2.) {
-    float edge = part == 1. ? (s < .45 ? lerp3(s, vec3(.17, .23, 0), vec3(.45, .358, 0)) : s < .72 ? lerp3(s, vec3(.45, .358, 0), vec3(.72, .343, 0)) : lerp3(s, vec3(.72, .343, 0), vec3(.968, .255, 0))) - y
-                            : y - (s < .7 ? lerp3(s, vec3(.45, -.218, 0), vec3(.7, -.287, 0)) : lerp3(s, vec3(.7, -.287, 0), vec3(.945, -.222, 0)));
-    float lines = stripe(fract((s * 1.6 + y * 2.2) / .022) - .5, .18, px / .022) * fadeAt(.022, px);
-    c = mix(c, hex(15764010.), lines * smoothstep(.07, .03, edge) * .8);
+    float edge = part == 1. ? (s < .45 ? lerp3(s, vec3(.17, .23, 0), vec3(.45, .358, 0)) : s < .76 ? lerp3(s, vec3(.45, .358, 0), vec3(.76, .384, 0)) : lerp3(s, vec3(.76, .384, 0), vec3(.925, .335, 0))) - y
+                            : y - (s < .8 ? lerp3(s, vec3(.45, -.218, 0), vec3(.8, -.334, 0)) : lerp3(s, vec3(.8, -.334, 0), vec3(.925, -.304, 0)));
+    // Wavy orange lines over the soft parts, running back along the rays (Keats, Ilyes).
+    float lines = mix(.35, stripe(fract((s * 1.6 + y * 2.2) / .022) - .5, .18, px / .022), fadeAt(.022, px));
+    c = mix(c, hex(15764010.), lines * smoothstep(.4, .55, s) * .85);
     c = mix(c, hex(15764010.), stripe(edge - .012, .004, px));
     c = mix(c, hex(2781136.) * 1.6, under(edge - .005, px));
   }

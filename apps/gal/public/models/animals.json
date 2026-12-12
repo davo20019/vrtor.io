@@ -322,8 +322,8 @@
   ],
   "hi": [
    0.16406,
-   0.05732,
-   0.25522
+   0.05733,
+   0.2472
   ],
   "length": 0.53,
   "hinges": [
@@ -470,19 +470,19 @@
   ]
  },
  "angelfish": {
-  "vertices": 725,
+  "vertices": 737,
   "vertexOffset": 495660,
-  "indexOffset": 502912,
-  "indices": 3660,
+  "indexOffset": 503032,
+  "indices": 3708,
   "index32": false,
   "lo": [
-   -0.02132,
+   -0.02365,
    -0.10625,
    -0.125
   ],
   "hi": [
-   0.02132,
-   0.091,
+   0.02365,
+   0.096,
    0.125
   ],
   "length": 0.25,
@@ -531,8 +531,8 @@
  },
  "surgeonfish": {
   "vertices": 962,
-  "vertexOffset": 510232,
-  "indexOffset": 519852,
+  "vertexOffset": 510448,
+  "indexOffset": 520068,
   "indices": 5676,
   "index32": false,
   "lo": [
@@ -549,8 +549,8 @@
  },
  "seahorse": {
   "vertices": 752,
-  "vertexOffset": 531204,
-  "indexOffset": 538724,
+  "vertexOffset": 531420,
+  "indexOffset": 538940,
   "indices": 4500,
   "index32": false,
   "lo": [
@@ -567,8 +567,8 @@
  },
  "trevally": {
   "vertices": 323,
-  "vertexOffset": 547724,
-  "indexOffset": 550956,
+  "vertexOffset": 547940,
+  "indexOffset": 551172,
   "indices": 1608,
   "index32": false,
   "lo": [
@@ -585,8 +585,8 @@
  },
  "sergeant": {
   "vertices": 649,
-  "vertexOffset": 554172,
-  "indexOffset": 560664,
+  "vertexOffset": 554388,
+  "indexOffset": 560880,
   "indices": 3264,
   "index32": false,
   "lo": [
@@ -645,8 +645,8 @@
  },
  "creolefish": {
   "vertices": 205,
-  "vertexOffset": 567192,
-  "indexOffset": 569244,
+  "vertexOffset": 567408,
+  "indexOffset": 569460,
   "indices": 966,
   "index32": false,
   "lo": [
@@ -663,8 +663,8 @@
  },
  "hogfish": {
   "vertices": 651,
-  "vertexOffset": 571176,
-  "indexOffset": 577688,
+  "vertexOffset": 571392,
+  "indexOffset": 577904,
   "indices": 3384,
   "index32": false,
   "lo": [
@@ -723,8 +723,8 @@
  },
  "moray": {
   "vertices": 774,
-  "vertexOffset": 584456,
-  "indexOffset": 592196,
+  "vertexOffset": 584672,
+  "indexOffset": 592412,
   "indices": 4512,
   "index32": false,
   "lo": [
