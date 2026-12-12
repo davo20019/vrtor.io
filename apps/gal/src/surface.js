@@ -36,9 +36,8 @@ vec3 skyAt(vec3 w) {
 
 /** How the waves tilt the surface at p (metres). */
 const WAVES = `
-vec2 tilt(vec2 p, float far) {
+vec2 tiltAt(vec2 p, float far, float footprint) {
   vec2 s = vec2(0.0);
-  float footprint = max(length(dFdx(p)), length(dFdy(p)));
   float k = 0.9, a = 0.10 * chop, t = time;
   vec2 d = vec2(0.28, 0.96);
   for (int i = 0; i < 6; i++) {
@@ -50,6 +49,7 @@ vec2 tilt(vec2 p, float far) {
   }
   return s;
 }
+vec2 tilt(vec2 p, float far) { return tiltAt(p, far, max(length(dFdx(p)), length(dFdy(p)))); }
 `;
 
 export function buildSurface(scene, look, { radius = 900 } = {}) {
@@ -82,13 +82,21 @@ void main() {
     float d = surface - eye.y;
     c = scattered(water(w, d), w, eye + w * 6.0);
     float far = d / max(w.y, 0.02);
-    vec2 slope = tilt(w.xz * far + eye.xz, far);
-    if (w.y > 0.02) {
+    // Derivatives before the branch: inside it they are undefined.
+    vec2 at = w.xz * far + eye.xz;
+    float footprint = max(length(dFdx(at)), length(dFdy(at)));
+    // Only Snell's window (within about 50 degrees of straight up) is worked out here: everywhere else above the
+    // horizon the sea's surface mesh is drawn over this, opaque outside the window, so the waves and sky were wasted.
+    if (w.y > 0.5) {
+      vec2 slope = tiltAt(at, far, footprint);
       vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
       float up = dot(w, n), out_ = 1.334 * sqrt(max(0.0, 1.0 - up * up));
       float window = 1.0 - smoothstep(0.91, 1.0, out_);
-      vec3 air = normalize(w * 1.334 + n * (sqrt(max(0.0, 1.0 - out_ * out_)) - 1.334 * up));
-      vec3 lit = mix(water(reflect(w, n), d) * 0.9, skyAt(vec3(air.x, max(air.y, 0.02), air.z)), window);
+      vec3 lit = water(reflect(w, n), d) * 0.9;
+      if (window > 0.0) {
+        vec3 air = normalize(w * 1.334 + n * (sqrt(max(0.0, 1.0 - out_ * out_)) - 1.334 * up));
+        lit = mix(lit, skyAt(vec3(air.x, max(air.y, 0.02), air.z)), window);
+      }
       c = mix(c, lit, exp(-absorb * far));
     }
   }

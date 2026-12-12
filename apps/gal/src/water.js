@@ -5,7 +5,7 @@
 // The water is a set of numbers per place (WATER_LOOKS): how fast each colour fades with distance (red first, then
 // green), the colour of the water itself looking down, level and up, and how deep the bottom is. Above the surface the
 // air is clear and the sun shines; below, only what gets through.
-import { Effect, ShaderMaterial, Vector3 } from '@babylonjs/core';
+import { Effect, RawTexture, ShaderMaterial, Texture, Vector3 } from '@babylonjs/core';
 
 // Apparent depth when looking down through the water. Use the same
 // displacement on swimmers, roots and terrain so they stay in contact.
@@ -39,12 +39,30 @@ uniform vec3 skyColor;
 uniform float caustic;
 uniform float chop;
 uniform float exposure;
+uniform float adapt;
+uniform sampler2D causticMap;
+uniform float causticGain;
 #if defined(LAGOON) || defined(COAST)
 uniform sampler2D coast;
 vec4 columnAt(vec2 p) {
   return texture2D(coast, (p + vec2(64.0, 100.0)) / 128.0);
 }
 #endif
+
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+float noise3(vec3 x) {
+  vec3 i = floor(x), f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+float fbm3(vec3 p) { return 0.5 * noise3(p) + 0.25 * noise3(p * 2.03) + 0.125 * noise3(p * 4.01) + 0.0625 * noise3(p * 8.05); }
 
 /** What the water's own glow is, looking along w from a depth d under the surface. */
 vec3 water(vec3 w, float d) {
@@ -103,14 +121,18 @@ vec3 through_(vec3 c, vec3 p) {
   return mix(seen, c, k);
 }
 
-/** Light thrown down by the waves, in a web that slides about. */
+/**
+ * Light thrown down by the waves (snorkel footage at Los Túneles: whitetips-shallow-caustics-algae-rock-03,
+ * turtle-over-white-sand-ripples-03): a net of bright, wavy lines round darker cells 20 to 40 cm across that slide and
+ * re-form. Two layers of one tiling net (causticNet below) drift past each other at different scales; where both are
+ * bright the light gathers. Mipmapped, so the net greys out to its average before its lines get thinner than a pixel.
+ * Averages about 0.47, so the light it adds and takes away cancels.
+ */
 float web(vec2 p) {
-  vec2 q = p * 5.5;
-  float t = time * 0.78;
-  q += 1.35 * sin(q.yx * 0.68 + vec2(t, -t * 0.81));
-  vec2 bends = sin(q + sin(q.yx * 1.37 - t * 0.64));
-  float fold = abs(bends.x + bends.y * 0.9);
-  return (1.0 - smoothstep(0.0, 0.36, fold)) * 1.15 + 0.23;
+  float t = time;
+  float a = texture2D(causticMap, p * 0.66 + vec2(0.035, 0.021) * t).r;
+  float b = texture2D(causticMap, mat2(0.8, -0.6, 0.6, 0.8) * p * 0.57 + vec2(-0.024, 0.031) * t + 0.37).r;
+  return min(a, b) * causticGain;
 }
 
 /** Daylight on a surface of colour base at p with normal n: through the water if it's under. */
@@ -122,11 +144,16 @@ vec3 lit(vec3 base, vec3 n, vec3 p) {
     return base * (amb + sunColor * sun);
   }
   float d = surface - p.y;
-  vec3 down = exp(-absorb * d);
+  // A diver's eye keeps more of the colour of what is lit from above than the water leaves in it (as divers' cameras
+  // do with their white balance): adapt under 1 eases how fast the sunlight loses its red with depth.
+  vec3 down = exp(-absorb * adapt * d);
   // Light from all round in the water: from above mostly, and a little bounced up from below.
   vec3 amb = mix(waterLevel * 1.4, waterUp * 1.15, up * up) * exp(-absorb * 0.5 * d) + waterDown * 0.5 * (1.0 - up);
+  // The same adaptation greys the blue-green light from all round a little.
+  amb = mix(amb, vec3(dot(amb, vec3(0.3333))), (1.0 - adapt) * 0.6);
   // The dappled sun: sharp near the top, washed out deeper.
   float sharp = exp(-d * 0.24 - length(eye - p) * 0.045) * caustic;
+  // Deep down (Darwin's ledge) the web has faded to nothing: skip it.
   float dapple = 1.0 + sharp * (web(p.xz - p.y * sunDir.xz * 0.85) * 1.6 - 0.75);
 #ifdef LAGOON
   // Project the sun through the arch onto the bottom and passing animals.
@@ -149,23 +176,9 @@ vec4 screen(vec3 c, float a) {
   return vec4(c + (grain(gl_FragCoord.xy) - 0.5) / 255.0, a);
 }
 
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
-float noise3(vec3 x) {
-  vec3 i = floor(x), f = fract(x);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
-             mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
-float fbm3(vec3 p) { return 0.5 * noise3(p) + 0.25 * noise3(p * 2.03) + 0.125 * noise3(p * 4.01) + 0.0625 * noise3(p * 8.05); }
 `;
 
-export const UNIFORMS = ['world', 'viewProjection', 'eye', 'time', 'surface', 'absorb', 'waterDown', 'waterLevel', 'waterUp', 'sunDir', 'sunColor', 'skyColor', 'caustic', 'chop', 'exposure'];
+export const UNIFORMS = ['world', 'viewProjection', 'eye', 'time', 'surface', 'absorb', 'waterDown', 'waterLevel', 'waterUp', 'sunDir', 'sunColor', 'skyColor', 'caustic', 'chop', 'exposure', 'adapt', 'causticGain'];
 
 /** Registers a shader pair once. */
 export function shader(name, vertex, fragment) {
@@ -178,6 +191,7 @@ export function shader(name, vertex, fragment) {
  */
 export function createLook(scene, look) {
   const materials = [];
+  const net = causticNet(scene);
   let time = 0;
   const state = { ...look };
   const make = (name, options) => {
@@ -185,7 +199,7 @@ export function createLook(scene, look) {
     const m = new ShaderMaterial(name, scene, { vertex: name, fragment: name }, {
       ...options,
       defines: [...(options.defines ?? []), ...(state.lagoon ? ['#define LAGOON'] : coast ? ['#define COAST'] : [])],
-      samplers: [...(options.samplers ?? []), ...(coast ? ['coast'] : [])],
+      samplers: [...(options.samplers ?? []), 'causticMap', ...(coast ? ['coast'] : [])],
       uniforms: [...new Set([...UNIFORMS, ...(options.uniforms ?? [])])],
     });
     materials.push(m);
@@ -204,6 +218,9 @@ export function createLook(scene, look) {
     m.setFloat('caustic', state.caustic ?? 1);
     m.setFloat('chop', state.chop ?? 1);
     m.setFloat('exposure', state.exposure ?? 1.25);
+    m.setFloat('adapt', state.adapt ?? 1);
+    m.setTexture('causticMap', net.texture);
+    m.setFloat('causticGain', net.gain);
   };
   let enabled = () => true;
   scene.onBeforeRenderObservable.add(() => {
@@ -234,3 +251,45 @@ const norm = (a) => {
   const l = Math.hypot(...a);
   return a.map((x) => x / l);
 };
+
+/**
+ * The caustic net, one tile 256 texels across holding 5 by 5 cells: bright soft lines where the two nearest of 25
+ * jittered points are equally near (cell edges), on a torus so it tiles, the grid bent by a few periodic waves so the
+ * lines curve. gain scales the darker of two samples (what web() takes) to an average of 0.47.
+ */
+let nets = new WeakMap();
+function causticNet(scene) {
+  if (nets.has(scene)) return nets.get(scene);
+  const N = 256, cells = 5;
+  let seed = 3301;
+  const random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+  const pts = [];
+  for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) pts.push([(i + 0.15 + 0.7 * random()) / cells, (j + 0.15 + 0.7 * random()) / cells]);
+  const v = new Float32Array(N * N);
+  const T = Math.PI * 2;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let u = x / N, w = y / N;
+    const u0 = u, w0 = w;
+    u += 0.022 * Math.sin(T * (2 * w0 + 0.3)) + 0.012 * Math.sin(T * (3 * w0 + 5 * u0));
+    w += 0.022 * Math.sin(T * (2 * u0 + 0.7)) + 0.012 * Math.sin(T * (4 * u0 - 3 * w0));
+    let d1 = 9, d2 = 9;
+    for (const [px, py] of pts) {
+      let dx = Math.abs(u - px) % 1, dy = Math.abs(w - py) % 1;
+      dx = Math.min(dx, 1 - dx); dy = Math.min(dy, 1 - dy);
+      const d = Math.hypot(dx, dy);
+      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+    }
+    const e = (d2 - d1) * N;              // texels from the edge
+    v[y * N + x] = Math.exp(-e / 2.6) * 0.75 + Math.exp(-e / 9) * 0.25;
+  }
+  const bytes = new Uint8Array(N * N * 4);
+  for (let i = 0; i < v.length; i++) bytes[4 * i] = bytes[4 * i + 1] = bytes[4 * i + 2] = bytes[4 * i + 3] = Math.round(255 * Math.min(1, v[i]));
+  let sum = 0;
+  for (let k = 0; k < 20000; k++) sum += Math.min(v[Math.floor(random() * v.length)], v[Math.floor(random() * v.length)]);
+  const texture = RawTexture.CreateRGBATexture(bytes, N, N, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  texture.wrapU = texture.wrapV = Texture.WRAP_ADDRESSMODE;
+  texture.name = 'gal-caustic-net';
+  const out = { texture, gain: 0.47 / (sum / 20000) };
+  nets.set(scene, out);
+  return out;
+}

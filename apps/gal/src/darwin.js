@@ -2,6 +2,7 @@
 // to the Theatre at 18 m where divers hold the rock, and the blue beyond it, where the hammerheads school.
 import { Mesh, TransformNode, Vector3, VertexData } from '@babylonjs/core';
 import { buildTheatre } from './theatre.js';
+import { darwinBedLife } from './bedlife.js';
 import { coastlineMap } from './coastline.js';
 import { createLook } from './water.js';
 import { buildSurface } from './surface.js';
@@ -29,6 +30,8 @@ export const DARWIN_WATER = {
   caustic: 0.8,
   chop: 1.0,
   exposure: 1.25,
+  // Divers' footage from the ledge (auto white balance) still shows olive turf and pink crust on near rock.
+  adapt: 0.22,
 };
 
 /** Where you hold on at the Theatre, your eyes this far over the rock. */
@@ -47,8 +50,9 @@ export async function buildDarwin(scene, animalPack, { onProgress } = {}) {
   // bearing to the flatter shelf, beside the drop-off at 18 m.
   const t = places.theatre;
   const centre = new Vector3(t.x + 8*t.seaward[0], 0, t.z + 8*t.seaward[1]);
-  const theatre = buildTheatre(scene, root, look, site, centre);
-  const ground = [theatre.mesh];
+  const theatre = buildTheatre(scene, root, look, site, centre, t.seaward);
+  const ground = [...theatre.meshes];
+  const bedLife = darwinBedLife(scene, look, root, theatre, centre);
   for (const name of site.names) {
     const m = new Mesh(name, scene);
     const piece = site.get(name);
