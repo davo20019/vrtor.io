@@ -203,9 +203,13 @@ function setPlace(name) {
 // Move between stations under a fade. Flying the orbit camera through solid
 // lava and across the waterline used to flash between sky and underwater.
 let trip = 0;
+// A stop selected while tracking settles must not uncover the old pose.
+// Also keep two rapid tour selections from animating the fade at once.
+let xrTransition = null;
 async function travel(to, name) {
   const id = ++trip;
   const place = await ensurePlace(to);
+  if (inXr() && xrTransition) await xrTransition;
   if (id !== trip) return;
   const s = spot(name);
   if (!s) return;
@@ -217,7 +221,9 @@ async function travel(to, name) {
   };
   if (inXr()) {
     $('.veil').classList.remove('on');
-    await rig.moveTo(s.eye.clone(), s.look, arrive, { eyeHeight: 0 });
+    const move = rig.moveTo(s.eye.clone(), s.look, arrive, { eyeHeight: 0 });
+    xrTransition = move.catch(() => {});
+    await move;
     return;
   }
   walk?.leave();
@@ -454,7 +460,8 @@ async function start() {
         start: { position: stand, lookAt: first.look, covered: true },
         walk: { speed: 0.8 },
         maxResolution: 1,
-        minResolution: .88,
+        minResolution: .85,
+        foveation: .5,
       });
     }
   } catch (err) {
@@ -467,11 +474,18 @@ async function start() {
     document.body.classList.add('xr-ready');
     // In the headset the card is its own compositor layer: text sampled once, at display resolution.
     for (const panel of card.panels) rig.mirrorPanel(panel, { interactive: true });
-    let framesSinceEnter = -1;
+    let framesSinceEnter = -1, finishEntry;
     rig.onChange((entered) => {
       document.body.classList.toggle('in-xr', entered);
       framesSinceEnter = entered ? 0 : -1;
-      if (!entered) render();
+      if (entered) {
+        xrTransition = new Promise(resolve => { finishEntry = resolve; });
+      } else {
+        ++trip;
+        finishEntry?.();
+        xrTransition = null;
+        render();
+      }
     });
     // The head pose is real a few frames in: put your eyes where this place wants them, whatever your height, then
     // the card.
@@ -479,10 +493,12 @@ async function start() {
       if (framesSinceEnter < 0 || ++framesSinceEnter < 6) return;
       framesSinceEnter = -1;
       const s = spot(index >= 0 && STOPS[index] && STOPS[index].place === here ? STOPS[index].spot : here === 'darwin' ? 'ledge' : 'start');
+      const done = finishEntry;
       rig.moveTo(s.eye.clone(), s.look, null, { eyeHeight: 0 }).then(() => {
+        if (!inXr() || finishEntry !== done) return;
         cardOpen = true;
         render();
-      });
+      }).finally(done);
     });
     presence.attachXr(rig.xr);
     // A, X or the menu button: the card in front of you, or away when it's already there.
