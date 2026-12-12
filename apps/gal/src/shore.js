@@ -27,6 +27,9 @@ vec3 coastalLight(vec3 p, vec3 n, float canopy) {
     c = base * (skyColor * .32 + sunColor * max(dot(n, sunDir), 0.) * .70);
     c *= .62 + .38 * n.y;
     c *= .88 + .22 * noise(q * .84 + wide);
+    // At grazing angles a distant above-water triangle can cover a
+    // fraction of a pixel below the surface edge. Match the water fog.
+    if (eye.y < surface) c = through_(c,p);
   } else {
     float depth = -p.y;
     vec3 sand = mix(vec3(.08,.10,.06), vec3(.39,.41,.25), clamp(field,0.,1.));

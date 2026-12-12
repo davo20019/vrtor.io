@@ -74,6 +74,8 @@ const up = (h) => new Vector3(0, h, 0);
 
 /** Where a stop puts your eyes and what it turns you to. */
 function spot(name) {
+  // Keep the full pass in view on a phone. WebXR supplies its own projection.
+  const portrait = !inXr() && innerWidth < innerHeight;
   const t = places.tuneles;
   const d = places.darwin;
   if (['start', 'arch', 'cave', 'turtle', 'sealion', 'rays', 'penguins', 'mangroves', 'above', 'birds'].includes(name)) {
@@ -81,9 +83,6 @@ function spot(name) {
     const start = t.start;
     const nearest = [...t.places.arches].sort((a, b) => Math.hypot(a.mid[0] - start.x, a.mid[1] - start.z) - Math.hypot(b.mid[0] - start.x, b.mid[1] - start.z))[0];
     const arch = new Vector3(nearest.mid[0], 0.5, nearest.mid[1]);
-    // Give the full pass room in a narrow phone viewport. Keep the
-    // headset at snorkelling distance, with the viewer controlling the pose.
-    const portrait = !inXr() && innerWidth < innerHeight;
     switch (name) {
       case 'start':
         return { eye: start.clone(), look: arch.add(up(-1.65)) };
@@ -118,7 +117,7 @@ function spot(name) {
         return { eye: new Vector3(21, SNORKEL_EYE, portrait ? -21.6 : -23),
           look: new Vector3(portrait ? 20.54 : 20.8, -0.91, -25.5) };
       case 'rays':
-        return { eye: new Vector3(21, SNORKEL_EYE, -22), look: new Vector3(20.9, -1.5, -25.8) };
+        return { eye: new Vector3(21, SNORKEL_EYE, -22), look: new Vector3(portrait ? 19.55 : 20.9, -1.5, -25.8), wide: true };
       case 'penguins':
         return { eye: new Vector3(20, SNORKEL_EYE, portrait ? -28.4 : -27),
           look: new Vector3(20.12, -0.64, -25.3) };
@@ -159,9 +158,9 @@ function spot(name) {
     case 'ledge':
       return { eye: ledge.clone(), look: ledge.add(d.seaward.scale(3.2)).add(up(-0.43)) };
     case 'hammerheads':
-      return { eye: ledge.clone(), look: ledge.add(d.seaward.scale(16)).add(along.scale(2.2)).add(up(1.6)) };
+      return { eye: ledge.clone(), look: ledge.add(d.seaward.scale(16)).add(along.scale(inXr() ? -.8 : 2.2)).add(up(1.6)), wide: true };
     case 'whaleshark':
-      return { eye: ledge.clone(), look: ledge.add(along.scale(-3.8)).add(d.seaward.scale(8)).add(up(1.5)), whale: true };
+      return { eye: ledge.clone(), look: ledge.add(along.scale(portrait ? -.62 : -3.8)).add(d.seaward.scale(8)).add(up(1.5)), wide: true, whale: true };
   }
   return null;
 }
@@ -224,7 +223,17 @@ async function travel(to, name) {
   }
 }
 
+const orbitFov = camera.fov;
+let widePass = false;
+function framePass() {
+  // Widen the vertical angle only enough to fit a 34 degree horizontal arc.
+  const aspect = engine.getRenderWidth()/Math.max(1,engine.getRenderHeight());
+  camera.fov = widePass ? Math.min(1.28,Math.max(orbitFov,2*Math.atan(.31/aspect))) : orbitFov;
+}
+
 function jumpCamera(s) {
+  widePass = !!s.wide;
+  framePass();
   const off = s.eye.subtract(s.look);
   camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
   camera.target.copyFrom(s.look);
@@ -343,7 +352,10 @@ function render() {
     ui.card.hidden = true;
     if (!cardOpen) return card.hide();
     card.setContent({ ...data, tools: tools() });
-    card.place(rig.headPosition(), beside(rig.headForward()), null);
+    // Leave the middle clear for the shark passes at the reef edge.
+    const reef = ['ledge','hammerheads','whaleshark'].includes(STOPS[index]?.spot);
+    card.place(rig.headPosition(), beside(rig.headForward(),reef ? .69 : .5), null,
+      reef ? { drop: .24, scale: .93 } : {});
     return;
   }
   card.hide();
@@ -503,7 +515,7 @@ ui.head.addEventListener('click', liftHead);
 ui.sound.addEventListener('click', toggleSound);
 
 engine.runRenderLoop(() => scene.render());
-window.addEventListener('resize', () => engine.resize());
+window.addEventListener('resize', () => { engine.resize(); framePass(); });
 
 start().catch((err) => {
   console.error('[gal]', err);
