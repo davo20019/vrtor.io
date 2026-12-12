@@ -3,6 +3,7 @@
 // resting in the cave, turtles grazing the turf, eagle rays through the channels, golden rays over the sand, a sea lion
 // that comes to look, penguins and the fish of the turf.
 import { Mesh, TransformNode, Vector3, VertexData } from '@babylonjs/core';
+import { nestingPair } from './boobies.js';
 import { coastlineMap } from './coastline.js';
 import { createLook } from './water.js';
 import { buildSurface } from './surface.js';
@@ -76,6 +77,7 @@ export async function buildTuneles(scene, animalPack, { onProgress } = {}) {
     return b > 5 ? null : b;
   };
 
+  const birds = nestingPair(scene, look, ground, root);
   const plants = buildPlants(scene, look, { ...places, bedAt }, root);
   const animals = createAnimals(scene, animalPack, look);
   const life = tunelesLife(scene, animals, { ...places, bedAt, perch: plants.perch }, root);
@@ -92,6 +94,7 @@ export async function buildTuneles(scene, animalPack, { onProgress } = {}) {
     animals,
     life,
     plants,
+    birds,
     bedAt,
     start: new Vector3(start.x, SNORKEL_EYE, start.z),
     show(on) { root.setEnabled(on); },

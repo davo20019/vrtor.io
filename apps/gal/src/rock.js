@@ -62,7 +62,7 @@ float cracks(vec2 p, float size) {
     if (d < best) { second = best; best = d; } else if (d < second) second = d;
   }
   float e = second - best;
-  float aa = fwidth(e) * 1.5 + 0.004;
+  float aa = min(0.26, length(fwidth(g))) + 0.004;
   return 1.0 - smoothstep(0.02, 0.02 + aa + 0.03, e);
 }
 
@@ -81,7 +81,7 @@ vec3 rock(vec3 p, vec3 n) {
   float far = length(p - eye);
   float detail = exp(-far * 0.03);
   float m = fbm3(p * 0.9);
-  float f = noise3(p * 6.0);
+  float f = mix(0.5, noise3(p * 6.0), keep3(p * 6.0));
 #ifdef DARWIN
   if (y > 0.4) {
     // The pillars above the water: layered tuff and lava, ochre to tan in the sun, grey-brown in shade, bands 0.5 to
@@ -161,7 +161,7 @@ vec3 bumped(vec3 n, vec3 p, float h, float k) {
   vec3 r1 = cross(dpy, n), r2 = cross(n, dpx);
   float det = dot(dpx, r1);
   vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-  return normalize(abs(det) * n - k * g);
+  return normalize(max(abs(det), 1e-12) * n - k * g);
 }
 
 void main() {

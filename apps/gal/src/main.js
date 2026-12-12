@@ -70,11 +70,11 @@ const up = (h) => new Vector3(0, h, 0);
 
 // ------------------------------------------------------------------ where things are
 
-/** Where a stop puts your eyes and what it turns you to (and, for an animal, what the flat camera follows). */
+/** Where a stop puts your eyes and what it turns you to. */
 function spot(name) {
   const t = places.tuneles;
   const d = places.darwin;
-  if (['start', 'arch', 'cave', 'turtle', 'sealion', 'rays', 'penguins', 'mangroves', 'above'].includes(name)) {
+  if (['start', 'arch', 'cave', 'turtle', 'sealion', 'rays', 'penguins', 'mangroves', 'above', 'birds'].includes(name)) {
     if (!t) return null;
     const start = t.start;
     const nearest = [...t.places.arches].sort((a, b) => Math.hypot(a.mid[0] - start.x, a.mid[1] - start.z) - Math.hypot(b.mid[0] - start.x, b.mid[1] - start.z))[0];
@@ -104,13 +104,11 @@ function spot(name) {
         return { eye, look: g.clone() };
       }
       case 'sealion':
+        return { eye: new Vector3(21, SNORKEL_EYE, -23), look: new Vector3(20.8, -0.8, -25.5) };
       case 'rays':
-      case 'penguins': {
-        // The sea lion comes to you: stay put and look out over the channel. Rays and penguins pass: follow them.
-        if (name === 'sealion') return { eye: start.clone(), look: start.add(arch.subtract(start).normalize().scale(3)).add(up(-0.6)) };
-        const who = t.animals.all.find((x) => x.node?.name === (name === 'rays' ? 'eagleray-0' : 'penguin-0'));
-        return { eye: start.clone(), look: who.node.position.clone(), follow: who.node, near: name === 'rays' ? 3.5 : 2.2 };
-      }
+        return { eye: new Vector3(21, SNORKEL_EYE, -22), look: new Vector3(20.9, -1.5, -25.8) };
+      case 'penguins':
+        return { eye: new Vector3(20, SNORKEL_EYE, -27), look: new Vector3(20.6, -0.72, -24) };
       case 'mangroves': {
         // Face down at the edge of the nearest islet, the seahorse on a root a little below and in front.
         const s = t.life.seahorse?.node.position;
@@ -121,6 +119,8 @@ function spot(name) {
       }
       case 'above':
         return { eye: new Vector3(start.x, 0.3, start.z), look: arch.add(up(1)) };
+      case 'birds':
+        return { eye: new Vector3(28.3, 1.85, -21.8), look: arch.add(up(1.05)) };
     }
   }
   if (!d) return null;
@@ -137,9 +137,9 @@ function spot(name) {
     case 'ledge':
       return { eye: ledge.clone(), look: ledge.add(d.seaward.scale(12)).add(up(1)) };
     case 'hammerheads':
-      return { eye: ledge.clone(), look: ledge.add(d.seaward.scale(16)).add(up(0.5)) };
+      return { eye: ledge.clone(), look: ledge.add(d.seaward.scale(16)).add(along.scale(2.2)).add(up(1.6)) };
     case 'whaleshark':
-      return { eye: ledge.clone(), look: ledge.add(along.scale(-14)).add(d.seaward.scale(5)).add(up(1.5)), follow: d.life.whale.node, whale: true, near: 14 };
+      return { eye: ledge.clone(), look: ledge.add(along.scale(-3.8)).add(d.seaward.scale(8)).add(up(1.5)), whale: true };
   }
   return null;
 }
@@ -168,63 +168,47 @@ function setPlace(name) {
   ui.head.hidden = name !== 'tuneles';
 }
 
-/** Moves you to a spot: the headset fades and moves you, a flat screen's camera glides there (or cuts, between places). */
+// Move between stations under a fade. Flying the orbit camera through solid
+// lava and across the waterline used to flash between sky and underwater.
+let trip = 0;
 async function travel(to, name) {
-  await ensurePlace(to);
+  const id = ++trip;
+  const place = await ensurePlace(to);
+  if (id !== trip) return;
   const s = spot(name);
   if (!s) return;
-  if (s.whale) places.darwin.life.whaleNow();
+  const arrive = () => {
+    if (to !== here) setPlace(to);
+    place.life.cue?.(name);
+    if (s.whale) place.life.whaleNow();
+    place.update(0, s.eye);
+  };
   if (inXr()) {
-    await rig.moveTo(s.eye.clone(), s.look, () => to !== here && setPlace(to), { eyeHeight: 0 });
+    $('.veil').classList.remove('on');
+    await rig.moveTo(s.eye.clone(), s.look, arrive, { eyeHeight: 0 });
     return;
   }
   walk?.leave();
-  if (to !== here) {
-    setPlace(to);
+  const veil = $('.veil');
+  veil.classList.add('on');
+  await Promise.allSettled(veil.getAnimations().map(animation => animation.finished));
+  if (id !== trip) return;
+  try {
+    arrive();
     jumpCamera(s);
-  } else flyTo(s);
-}
-
-// ------------------------------------------------------------------ the flat-screen camera
-
-let flight = null;
-function cameraFor(s) {
-  const off = s.eye.subtract(s.look);
-  // On a flat screen, an animal being followed is seen from a few metres, not from where the headset would stand.
-  const r = s.follow ? Math.min(off.length(), s.near ?? 4) : Math.max(off.length(), 0.5);
-  return { target: s.look.clone(), radius: r, alpha: Math.atan2(off.z, off.x), beta: Math.acos(Math.max(-1, Math.min(1, off.y / r))), follow: s.follow ?? null };
-}
-function jumpCamera(s) {
-  const c = cameraFor(s);
-  camera.target.copyFrom(c.target);
-  camera.alpha = c.alpha;
-  camera.beta = c.beta;
-  camera.radius = c.radius;
-  flight = c.follow ? { ...c, settled: true } : null;
-}
-function flyTo(s) {
-  flight = cameraFor(s);
-}
-// Your own drag or scroll ends a glide, but not following an animal.
-canvas.addEventListener('pointerdown', () => flight && !flight.follow && (flight = null));
-canvas.addEventListener('wheel', () => flight && !flight.follow && (flight = null), { passive: true });
-scene.onBeforeRenderObservable.add(() => {
-  if (!flight || inXr()) return;
-  const k = Math.min(1, engine.getDeltaTime() / 400);
-  if (flight.follow) flight.target.copyFrom(flight.follow.getAbsolutePosition());
-  Vector3.LerpToRef(camera.target, flight.target, k, camera.target);
-  if (flight.settled) return;
-  let da = flight.alpha - camera.alpha;
-  da = Math.atan2(Math.sin(da), Math.cos(da));
-  camera.alpha += da * k;
-  camera.beta += (flight.beta - camera.beta) * k;
-  camera.radius += (flight.radius - camera.radius) * k;
-  if (Math.abs(da) < 0.002 && Math.abs(flight.beta - camera.beta) < 0.002 &&
-      Math.abs(flight.radius - camera.radius) < 0.01 && (flight.follow || Vector3.DistanceSquared(camera.target, flight.target) < 0.0001)) {
-    if (flight.follow) flight.settled = true;
-    else flight = null;
+  } finally {
+    veil.classList.remove('on');
   }
-});
+}
+
+function jumpCamera(s) {
+  const off = s.eye.subtract(s.look);
+  camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
+  camera.target.copyFrom(s.look);
+  camera.radius = Math.max(off.length(), 0.3);
+  camera.alpha = Math.atan2(off.z, off.x);
+  camera.beta = Math.acos(Math.max(-1, Math.min(1, off.y / camera.radius)));
+}
 
 // ------------------------------------------------------------------ the card
 

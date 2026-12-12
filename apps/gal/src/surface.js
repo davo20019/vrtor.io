@@ -27,10 +27,12 @@ vec3 skyAt(vec3 w) {
 const WAVES = `
 vec2 tilt(vec2 p, float far) {
   vec2 s = vec2(0.0);
+  float footprint = max(length(dFdx(p)), length(dFdy(p)));
   float k = 0.9, a = 0.10 * chop, t = time;
   vec2 d = vec2(0.28, 0.96);
   for (int i = 0; i < 6; i++) {
-    float f = a * exp(-far * k * 0.012);
+    // A distant wave may span less than one pixel at grazing angles.
+    float f = a * exp(-far * k * 0.012) * (1.0 - smoothstep(0.65, 2.6, footprint * k));
     s += d * f * cos(dot(d, p) * k + t * sqrt(9.8 * k) * 0.9 + float(i) * 1.9 + 0.8 * sin(dot(p, vec2(-d.y, d.x)) * k * 0.31 + float(i)));
     d = mat2(0.36, 0.93, -0.93, 0.36) * d;
     k *= 2.15; a *= 0.89;
@@ -65,9 +67,9 @@ void main() {
   } else {
     float d = surface - eye.y;
     c = scattered(water(w, d), w, eye + w * 6.0);
+    float far = d / max(w.y, 0.02);
+    vec2 slope = tilt(w.xz * far + eye.xz, far);
     if (w.y > 0.02) {
-      float far = d / w.y;
-      vec2 slope = tilt(w.xz * far + eye.xz, far);
       vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
       float up = dot(w, n), out_ = 1.334 * sqrt(max(0.0, 1.0 - up * up));
       float window = 1.0 - smoothstep(0.91, 1.0, out_);
@@ -206,7 +208,9 @@ void main() {
   alpha = (0.12 + size * 0.30) * smoothstep(0.4, 1.1, r) * (1.0 - smoothstep(1.8, 4.95, r));
   alpha *= (1.0 - smoothstep(surface - 0.12, surface, eye.y + offset.y)) * step(eye.y, surface);
   gl_Position = viewProjection * vec4(eye + offset, 1.0);
-  gl_PointSize = clamp((3.0 + size * 5.0) / max(0.5, r), 1.0, 6.0);
+  // Fixed raster size avoids point-size rounding pops. Fade with distance.
+  gl_PointSize = 5.0;
+  alpha *= 1.0 - smoothstep(1.5, 4.0, r) * 0.65;
 }`, `
 varying float alpha;
 void main() {

@@ -6,7 +6,7 @@ export const WELCOME = {
   kicker: 'Galápagos, Ecuador',
   title: 'Snorkel the lava, then dive with hammerheads',
   body: 'You are floating face down at Los Túneles, off Cabo Rosa on the south coast of Isabela: channels of clear green water between arms of black lava, with arches where the roofs of lava tubes still stand. Later the tour takes you 160 km north-west, down to the ledge at Darwin\'s Pillars.',
-  fact: 'Both places are as the sources describe them: the lava from satellite imagery, depths from snorkel and dive reports, every animal built to published measurements.',
+  fact: 'This tour brings together sightings from several locations and seasons. In the wild, you might see only a few of these animals on any one trip.',
 };
 
 export const STOPS = [
@@ -76,10 +76,10 @@ export const STOPS = [
   },
   {
     place: 'tuneles',
-    spot: 'above',
+    spot: 'birds',
     kicker: 'Los Túneles · 9 of 13',
-    title: 'Lift your head',
-    body: 'Above the water: the lava is brown and grey, crusted pale with salt and lichen, and candelabra cacti stand on it. Blue-footed boobies nest by the path that walks among the arches.',
+    title: 'Blue-footed boobies on the lava',
+    body: 'Above the water: the lava is brown and grey, crusted pale with salt and lichen, and candelabra cacti stand on it. Look for the blue feet of the two seabirds on the lava. Blue-footed boobies nest beside the walking path.',
     fact: 'Boats come from Puerto Villamil, about 30 km along the coast, a ride of 45 minutes to an hour.',
   },
   {
@@ -111,7 +111,7 @@ export const STOPS = [
     spot: 'whaleshark',
     kicker: 'Darwin · 13 of 13',
     title: 'A whale shark passes',
-    body: 'From July to December, whale sharks pass the pillars. Almost all are adult females, about 11 m long, most of them with swollen bellies, and they come by within a few metres of divers holding the ledge.',
+    body: 'Whale shark sightings around the pillars peak from July to December. Almost all are adult females, about 11 m long, most of them with swollen bellies, and they sometimes pass close to divers on the ledge.',
     fact: '82 whale sharks were identified here between 2011 and 2013. 81 were female; the adults averaged 11.35 m, and almost all looked pregnant.',
   },
 ];

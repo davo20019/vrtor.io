@@ -176,17 +176,20 @@ vec3 counter(vec3 back, vec3 belly, float line, float soft) {
   return mix(belly, back, smoothstep(line - soft, line + soft, vM.y));
 }
 /** Spots on a grid that wobbles, in the body's own coordinates: 1 inside a spot. */
-float spots(vec2 q, float pitch, float r) {
+float spots(vec2 q, float pitch, float r, float footprint) {
   vec2 g = q / pitch;
   vec2 i = floor(g), f = fract(g) - 0.5;
   vec2 o = vec2(hash(i), hash(i + 7.1)) - 0.5;
   float d = length(f - o * 0.45);
   float rr = r * (0.75 + 0.5 * hash(i + 3.3));
-  float aa = fwidth(d) * 1.2 + 0.002;
-  return 1.0 - smoothstep(rr - aa, rr + aa, d);
+  // Derivatives across fract() seams or inside the adaptive sampling
+  // branch are unstable. Use the continuous body-space pixel width.
+  float width = footprint / pitch;
+  float aa = min(0.25, 0.5 * width) + 0.002;
+  return mix(1.0 - smoothstep(rr - aa, rr + aa, d), 3.14 * r * r, smoothstep(0.2, 0.65, width));
 }
 
-vec3 pattern(vec3 q, float s) {
+vec3 pattern(vec3 q, float s, float footprint) {
   vec3 c = vec3(0.5);
   float mottle = noise(q.xz * 6.0 + q.y * 3.0) * 0.5 + noise(q.zy * 23.0) * 0.5;
 #ifdef SP_HAMMERHEAD
@@ -199,13 +202,13 @@ vec3 pattern(vec3 q, float s) {
   c = counter(back, hex(14738907.0), -0.06 * len, 0.03 * len);
   // A checkerboard of pale spots between pale lines: rows of spots, lines along and across the flank.
   float along = q.z, round_ = atan(q.x, q.y + 0.08 * len) * 0.32 * len;
-  float sp = spots(vec2(along, round_), 0.085 * len * 0.62, 0.16);
+  float sp = spots(vec2(along, round_), 0.085 * len * 0.62, 0.16, footprint);
   float lines = 1.0 - smoothstep(0.004 * len, 0.006 * len, abs(fract(round_ / (0.035 * len)) - 0.5) * 0.035 * len);
   float bars = 1.0 - smoothstep(0.004 * len, 0.007 * len, abs(fract(along / (0.05 * len)) - 0.5) * 0.05 * len);
   float onBack = smoothstep(-0.03 * len, 0.02 * len, vM.y + 0.3);
   float head = smoothstep(zHead - 0.22 * len, zHead - 0.30 * len, q.z);
   float pale = max(sp, max(lines * 0.8, bars * 0.7) * head) * onBack * smoothstep(-0.2, 0.2, vM.y + 0.15);
-  float small = spots(vec2(along, round_) * 2.8, 0.085 * len * 0.62, 0.17) * (1.0 - head) * onBack;
+  float small = spots(vec2(along, round_) * 2.8, 0.085 * len * 0.62, 0.17, footprint * 2.8) * (1.0 - head) * onBack;
   c = mix(c, hex(13751002.0), clamp(max(pale, small * 0.85), 0.0, 1.0) * step(-0.04 * len, q.y));
 #endif
 #ifdef SP_GALAPAGOS
@@ -217,7 +220,7 @@ vec3 pattern(vec3 q, float s) {
 #ifdef SP_WHITETIP
   vec3 back = hex(7368816.0) * (0.92 + 0.16 * mottle);
   c = counter(back, hex(15461355.0), -0.03 * len, 0.015 * len);
-  c *= 1.0 - 0.45 * spots(vec2(q.z, q.y + q.x * 0.5) * 1.0, 0.035 * len, 0.18) * step(-0.01 * len, q.y);
+  c *= 1.0 - 0.45 * spots(vec2(q.z, q.y + q.x * 0.5) * 1.0, 0.035 * len, 0.18, footprint) * step(-0.01 * len, q.y);
   // The white tips: the top of the first dorsal and of the upper tail lobe.
   float tip = smoothstep(0.075 * len, 0.095 * len, q.y) + smoothstep(zHead - 0.95 * len, zHead - 0.99 * len, q.z) * step(0.02 * len, q.y);
   c = mix(c, hex(16251388.0), clamp(tip, 0.0, 1.0));
@@ -268,7 +271,7 @@ vec3 pattern(vec3 q, float s) {
     float mouth = smoothstep(0.0025 * len, 0.0, abs(q.y + 0.014 * len + 0.06 * (t - 0.02) * len)) * step(t, 0.055) * step(0.008, t);
     c = mix(c, hex(2104348.0), mouth);
     // Whisker pads: rows of dark pores.
-    float pores = spots(vec2(q.z, q.y) * 1.0, 0.007 * len, 0.18) * smoothstep(0.012, 0.02, t) * smoothstep(0.05, 0.04, t) * step(q.y, 0.004 * len) * step(-0.02 * len, q.y);
+    float pores = spots(vec2(q.z, q.y) * 1.0, 0.007 * len, 0.18, footprint) * smoothstep(0.012, 0.02, t) * smoothstep(0.05, 0.04, t) * step(q.y, 0.004 * len) * step(-0.02 * len, q.y);
     c *= 1.0 - 0.4 * pores;
     // Ears: dark.
     // Ears: the little pinnae stand out from the head's side; a shade darker.
@@ -292,7 +295,7 @@ vec3 pattern(vec3 q, float s) {
 #ifdef SP_EAGLERAY
   vec3 top = hex(2633521.0) * (0.85 + 0.3 * mottle);
   float on = smoothstep(-0.15, 0.15, vM.y);
-  float ring = spots(q.xz, 0.075, 0.2);
+  float ring = spots(q.xz, 0.075, 0.2, footprint);
   c = mix(hex(15724527.0), mix(top, hex(14672344.0), ring), on);
 #endif
 #ifdef SP_COWNOSE
@@ -302,7 +305,8 @@ vec3 pattern(vec3 q, float s) {
   // The orange-ochre morph (animals.md C.1: trunk #c07040 to #c54d25, head shaded #965a27), darker saddles, and the
   // fine white specks of its papillae.
   c = mix(hex(12611648.0), hex(9853479.0), smoothstep(0.3, 0.7, noise(q.zy * 160.0))) * (0.8 + 0.4 * noise(q.xy * 400.0));
-  c = mix(c, hex(15526360.0), step(0.93, hash(floor(q.zy * 900.0))) * 0.7);
+  float fleck = smoothstep(0.76, 0.94, noise(q.zy * 800.0));
+  c = mix(c, hex(15526360.0), 0.68 * mix(fleck, 0.06, smoothstep(0.18, 0.6, footprint * 800.0)));
 #endif
 #ifdef SP_BARBERFISH
   c = mix(hex(15592148.0), hex(16303952.0), smoothstep(-0.2, 0.6, vM.y));
@@ -321,7 +325,7 @@ vec3 pattern(vec3 q, float s) {
   float t = (zHead - q.z) / len;
   c = hex(6514556.0) * (0.85 + 0.3 * mottle);
   c = mix(c, hex(16766243.0), smoothstep(0.83, 0.87, t));
-  float plates = spots(vec2(q.z, q.y), 0.04 * len, 0.22) * smoothstep(0.62, 0.66, t) * smoothstep(0.84, 0.8, t);
+  float plates = spots(vec2(q.z, q.y), 0.04 * len, 0.22, footprint) * smoothstep(0.62, 0.66, t) * smoothstep(0.84, 0.8, t);
   c = mix(c, hex(1381653.0), plates);
 #endif
 #ifdef SP_TREVALLY
@@ -410,13 +414,14 @@ void main() {
   // Spots, bars and lines a few millimetres wide fall under a pixel a few metres off, and sparkle as the head moves:
   // there the pattern is averaged over the pixel's footprint (four samples a third of a pixel out).
   vec3 dx = dFdx(vQ), dy = dFdy(vQ);
-  float foot = max(length(dx), length(dy)) / len;
-  vec3 base;
-  if (foot > 0.0015) {
+  float footprint = max(length(dx), length(dy));
+  float foot = footprint / len;
+  vec3 base = pattern(vQ, s, footprint);
+  if (foot > 0.001) {
     vec3 a = 0.33 * (dx + dy), b = 0.33 * (dx - dy);
-    base = 0.25 * (pattern(vQ + a, s) + pattern(vQ - a, s) + pattern(vQ + b, s) + pattern(vQ - b, s));
-  } else {
-    base = pattern(vQ, s);
+    vec3 filtered = 0.25 * (pattern(vQ + a, s, footprint) + pattern(vQ - a, s, footprint)
+                          + pattern(vQ + b, s, footprint) + pattern(vQ - b, s, footprint));
+    base = mix(base, filtered, smoothstep(0.001, 0.003, foot));
   }
   // Fine, body-locked mottling dissolves before the markings get subpixel.
   float skin = (noise3(vQ * 48.0) - 0.5) * (1.0 - smoothstep(0.003, 0.012, foot * len));

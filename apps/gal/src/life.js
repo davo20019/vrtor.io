@@ -97,6 +97,7 @@ export function tunelesLife(scene, animals, places, root) {
   const cave = places.cave;
   const out = new Vector3(cave.out[0], 0, cave.out[1]);
   const side = new Vector3(out.z, 0, -out.x);
+  const cues = {};
   const resting = [];
   for (let k = 0; k < 5; k++) {
     const a = animals.one('whitetip', { name: `whitetip-${k}`, scale: 0.85 + rand() * 0.3, parent: root });
@@ -171,8 +172,12 @@ export function tunelesLife(scene, animals, places, root) {
 
   // A pair of spotted eagle rays flying the channels.
   {
-    const path = loop(waterRing(bedAt, start.x, start.z - 6, 16, -1.5, 14, 0.4, 0.75, 0.3));
+    // A clear circuit inside the central basin, leaving room for the wings
+    // and the trailing animal even at the narrow end of the channel.
+    const path = loop([[19,-26],[22,-27],[24,-25],[24,-21],[21,-18],[18,-19],[17,-23]]
+      .map(([x,z]) => new Vector3(x, -1.08, z)));
     let d = 0;
+    cues.rays = (distance = 0) => { d = distance; };
     const pair = [0, 1].map((k) => animals.one('eagleray', { name: `eagleray-${k}`, scale: k ? 0.9 : 1.0, parent: root }));
     add((dt) => {
       d += dt * 0.9;
@@ -188,9 +193,11 @@ export function tunelesLife(scene, animals, places, root) {
   {
     const n = 14;
     const school = animals.school('cownose', n, { parent: root, sizes: 0.1 });
-    const path = loop(waterRing(bedAt, start.x + 6, start.z + 6, 8, -1.6, 10, 0.5, 1, 0.8));
+    const path = loop([[18,-23],[19,-26],[22,-27],[23,-24],[23,-20],[20,-18],[18,-20]]
+      .map(([x,z]) => new Vector3(x, -1.72, z)));
     const offs = Array.from({ length: n }, (_, i) => new Vector3((i % 4 - 1.5) * 0.95, (rand() - 0.5) * 0.4, -Math.floor(i / 4) * 0.8));
     let d = 0;
+    cues.golden = (distance = 3.6) => { d = distance; };
     const p = new Vector3();
     const node = { position: new Vector3(), rotation: new Vector3() };
     add((dt) => {
@@ -211,21 +218,42 @@ export function tunelesLife(scene, animals, places, root) {
     const a = sealion;
     const vel = new Vector3();
     const want = new Vector3();
-    a.node.position.set(start.x + 12, -1.2, start.z + 8);
-    let t = 0;
+    let t = 0, encounter = false, visiting = true;
+    cues.southernPool = () => {
+      visiting = false;
+      encounter = false;
+      a.node.position.set(19.5, -1.0, -16);
+      vel.setAll(0);
+    };
+    cues.sealion = () => {
+      visiting = true;
+      a.node.position.set(21.5, -0.95, -27.6);
+      a.node.rotation.set(0, -0.35, 0);
+      vel.set(-0.45, 0, 1.15);
+      encounter = true;
+      t = 0;
+    };
+    cues.sealion();
+    encounter = false;
     add((dt, eye) => {
       t += dt;
-      const near = eye && eye.y < 1.5 && Vector3.Distance(eye, a.node.position) < 40;
+      const near = visiting && eye && eye.y < 1.5 && Vector3.Distance(eye, a.node.position) < 40;
       if (near) {
         const dash = Math.max(0, Math.sin(t * 0.21)) ** 8;
-        const r = 1.8 + dash * 6;
+        const r = 2.2 + dash * 2.1;
         const ang = t * 0.9;
         want.set(eye.x + Math.sin(ang) * r, Math.min(-0.5, eye.y - 0.4 + 0.5 * Math.sin(t * 0.7)), eye.z + Math.cos(ang) * r);
       } else {
-        want.set(start.x + Math.sin(t * 0.3) * 6, -1.0, start.z + Math.cos(t * 0.3) * 6);
+        want.set(19.5 + Math.sin(t * 0.42) * 2, -1.0, -16 + Math.cos(t * 0.42) * 2);
       }
+      // A curious approach, then a broad turn past the snorkeller
+      // before joining the usual circling behaviour.
+      if (encounter && t < 7) {
+        want.set(20.5 - 1.45 * Math.sin(t * 1.14), -0.86 + 0.19 * Math.sin(t), -25.45 - 0.48 * Math.cos(t * 1.14));
+      } else encounter = false;
       const b = bedAt(want.x, want.z);
       if (b !== null) want.y = Math.max(want.y, b + 0.4);
+      else want.set(21, -1, -23);
       // A spring toward where it wants to be: quick and smooth, as they are.
       tmpA.copyFrom(want).subtractInPlace(a.node.position).scaleInPlace(2.2 * dt);
       vel.addInPlace(tmpA);
@@ -233,14 +261,14 @@ export function tunelesLife(scene, animals, places, root) {
       const sp = vel.length();
       if (sp > 3.5) vel.scaleInPlace(3.5 / sp);
       a.node.position.addInPlace(vel.scale(dt));
-      if (sp > 0.05) {
+      if (sp > 0.05 && dt > 0) {
         const h = Math.atan2(vel.x, vel.z);
         const dh = wrap(h - a.node.rotation.y);
         a.node.rotation.y += dh * Math.min(1, dt * 6);
         a.node.rotation.x = -Math.atan2(vel.y, Math.hypot(vel.x, vel.z)) * 0.8;
         // They roll into turns, and spin belly up for fun.
-        a.node.rotation.z = -dh * 1.5 + Math.max(0, Math.sin(t * 0.37)) ** 10 * Math.PI;
-        a.bend = dh * 3;
+        a.node.rotation.z = -Math.max(-0.8, Math.min(0.8, dh * 1.5)) + Math.max(0, Math.sin(t * 0.37)) ** 10 * Math.PI;
+        a.bend = Math.max(-0.95, Math.min(0.95, dh * 2));
       }
       a.pace = Math.min(2, 0.3 + sp);
     });
@@ -249,22 +277,23 @@ export function tunelesLife(scene, animals, places, root) {
   // Penguins: dashes just under the surface, then a rest floating on it.
   for (let k = 0; k < 2; k++) {
     const a = animals.one('penguin', { name: `penguin-${k}`, parent: root });
-    const path = loop(waterRing(bedAt, start.x - 8 + k * 3, start.z - 10, 6 + k * 2, -0.35, 8, 0.5, 1, k * 3));
+    const path = loop([[17,-24],[21,-24],[23,-23],[24,-20],[21,-18],[17,-19],[16,-21]]
+      .map(([x,z]) => new Vector3(x + k * 0.48, -0.35, z + k * 0.6)));
     let d = rand() * path.total;
     let t = rand() * 20;
+    cues['penguin' + k] = () => { d = 1.6 - 1.45 * k; t = 1 + k * 3; };
     add((dt) => {
       t += dt;
-      if (Math.sin((t / 24) * TAU) > -0.3) {
-        d += dt * 1.8;
-        const turn = follow(a.node, path, d, 0.5);
-        a.node.position.y = -0.35 + 0.12 * Math.sin(t * 2);
-        a.node.rotation.z = -turn;
-        a.pace = 1.8;
-      } else {
-        a.node.position.y += (0.0 - a.node.position.y) * Math.min(1, dt * 2);
-        a.node.rotation.x *= 0.95;
-        a.pace = 0.15;
-      }
+      // Ease through surfacing and diving. Always sample the path, including
+      // on the first frame if this bird starts out resting.
+      const u = Math.max(0, Math.min(1, (Math.sin(t / 24 * TAU) + 0.52) / 0.44));
+      const swim = u * u * (3 - 2 * u);
+      d += dt * (0.035 + swim * 1.77);
+      const turn = follow(a.node, path, d, 0.5);
+      a.node.position.y = -0.055 - swim * (0.39 + 0.16 * Math.sin(t * 2));
+      a.node.rotation.z = -turn * swim;
+      a.beat = 0.08 + 0.92 * swim;
+      a.pace = 0.15 + 1.65 * swim;
     });
   }
 
@@ -294,6 +323,20 @@ export function tunelesLife(scene, animals, places, root) {
   }
 
   return {
+    cue(name) {
+      if (name !== 'sealion' && name !== 'start') cues.southernPool();
+      if (name === 'start') cues.sealion();
+      if (name === 'sealion') {
+        cues.rays(10);
+        cues.golden(12);
+      }
+      cues[name]?.();
+      if (name === 'rays') cues.golden();
+      if (name === 'penguins') {
+        cues.penguin0();
+        cues.penguin1();
+      }
+    },
     resting,
     grazers,
     sealion,
@@ -343,12 +386,14 @@ export function darwinLife(scene, animals, places, root) {
       const R = 17 + f.lane * 0.5, r = 7 + f.lane * 0.25;
       const x = Math.sin(a) * R;
       let z = Math.cos(a) * r;
-      if (f.close) z -= Math.max(0, -Math.cos(a)) ** 4 * 8;
+      // Leave at least four metres between the diver and a cleaning pass.
+      const approach = f.close ? 12 - r : 0;
+      z -= Math.max(0, -Math.cos(a)) ** 4 * approach;
       p.set(centre.x + along.x * x + sea.x * z, centre.y + f.layer - 1 + Math.sin(a * 2 + i) * 0.8, centre.z + along.z * x + sea.z * z);
       ground(p, 1.5);
       // Turn with the tangent even on the close passes, where the loop bends inland.
       const dx = Math.cos(a) * R;
-      const dz = -Math.sin(a) * (r + (f.close ? 32 * Math.max(0, -Math.cos(a)) ** 3 : 0));
+      const dz = -Math.sin(a) * (r + 4 * approach * Math.max(0, -Math.cos(a)) ** 3);
       const h = Math.atan2(along.x * dx + sea.x * dz, along.z * dx + sea.z * dz);
       // Adults swim rolled to one side much of the time (Royer et al. 2020).
       school.set(i, p, h, -Math.atan2(1.6 * Math.cos(2 * a + i), Math.hypot(dx, dz)), 0.35 * Math.sin(t * 0.05 + i));
@@ -376,15 +421,15 @@ export function darwinLife(scene, animals, places, root) {
     });
   }
 
-  // The whale shark: a slow pass along the edge of the ledge, 4 m off, then away into the blue and round again
+  // The whale shark: a slow pass along the edge of the ledge, 8 m off, then away into the blue and round again
   // (one lap about six minutes).
   const whale = animals.one('whaleshark', { name: 'whaleshark', parent: root });
   const up = (h) => new Vector3(0, h, 0);
   const wpath = loop([
     eye.add(along.scale(-90)).add(sea.scale(12)),
-    eye.add(along.scale(-30)).add(sea.scale(5)).add(up(1.5)),
-    eye.add(sea.scale(4.5)).add(up(1.8)),
-    eye.add(along.scale(30)).add(sea.scale(5.5)).add(up(2)),
+    eye.add(along.scale(-30)).add(sea.scale(9)).add(up(1.5)),
+    eye.add(sea.scale(8)).add(up(1.8)),
+    eye.add(along.scale(30)).add(sea.scale(9.5)).add(up(2)),
     eye.add(along.scale(90)).add(sea.scale(15)),
     eye.add(along.scale(70)).add(sea.scale(75)).add(up(-6)),
     eye.add(along.scale(-70)).add(sea.scale(75)).add(up(-6)),
@@ -393,7 +438,7 @@ export function darwinLife(scene, animals, places, root) {
   add((dt) => {
     wd += dt * 0.9;
     const turn = follow(whale.node, wpath, wd, 4);
-    whale.bend = turn * 3;
+    whale.bend = turn / 4;
     whale.node.rotation.z = -turn * 0.3;
   });
 
@@ -503,9 +548,20 @@ export function darwinLife(scene, animals, places, root) {
   return {
     whale,
     school,
+    cue(name) {
+      if (name !== 'hammerheads') return;
+      // A staggered approach to the cleaning station. The rest of the
+      // school keeps milling in the distance.
+      for (let i = 0; i < 3; i++) {
+        fish[i].phase = Math.PI - [0.31, 0.08, -0.06][i];
+        fish[i].layer = [-0.25, 0.65, 1.65][i];
+      }
+    },
     /** Sends the whale shark past now: it comes into sight and passes in about a minute. */
     whaleNow() {
-      wd = 20;
+      // Start roughly seven metres along the ledge from the diver. The
+      // first waypoint is 90 m away and outside underwater visibility.
+      wd = 84;
     },
     update(dt, at) {
       for (const f of actors) f(dt, at);
