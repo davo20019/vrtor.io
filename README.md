@@ -54,6 +54,7 @@ visitors can see and talk to each other ([Visitors](docs/visitors.md)).
 | [`pearl`](https://vrtor.io/pearl) | Girl with a Pearl Earring | Vermeer's painting at its real size in the Mauritshuis |
 | [`saturn`](https://vrtor.io/saturn) | Goya's Saturn | Seven Black Paintings in Goya's dining room, by daylight or candles |
 | [`jump`](https://vrtor.io/jump) | Parachute | A skydive over Interlaken from swisstopo terrain |
+| [`soar`](https://vrtor.io/soar) | Fly like a bird | Fly the Lauterbrunnen valley with your arms as wings, on swisstopo terrain |
 | [`cyb`](https://vrtor.io/cyb) | Cybertruck | A full-size replica built from measurements, to walk round, sit in and take apart |
 | [`rds`](https://vrtor.io/rds) | Roadster | The second-generation Roadster, built the same way |
 | [`geo`](https://vrtor.io/geo) | Earth (unlisted) | The planet from open data, orbit to street level, on three.js ([notes](docs/subjects/geo.md)) |

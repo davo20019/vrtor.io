@@ -1,0 +1,55 @@
+{
+  "center": {
+    "lv95": [
+      2638000,
+      1158500
+    ]
+  },
+  "reference": 795.0,
+  "core": {
+    "extent": 12000,
+    "tile": 1000,
+    "tiles": 12,
+    "vertices": 257,
+    "texture": 2048,
+    "region": {
+      "size": 769,
+      "heights": "region.bin",
+      "texture": "region.ktx2",
+      "textureSize": 4096
+    },
+    "elevationRange": [
+      654.3,
+      4154.4
+    ]
+  },
+  "outer": [
+    {
+      "name": "o2",
+      "extent": 256000,
+      "size": 257,
+      "heights": "o2.bin",
+      "texture": "o2.ktx2",
+      "hole": 48000,
+      "elevationRange": [
+        82.4,
+        4419.0
+      ]
+    },
+    {
+      "name": "o1",
+      "extent": 48000,
+      "size": 513,
+      "heights": "o1.bin",
+      "texture": "o1.ktx2",
+      "hole": 12000,
+      "elevationRange": [
+        550.4,
+        4116.7
+      ]
+    }
+  ],
+  "format": "outer heights: little-endian float32 metres above the reference, rows south to north, columns west to east. core heights (region.bin, tiles/tIIJJ.bin with II east, JJ north from the south-west): little-endian uint16 decimetres above the sea, same order. textures: north at the top.",
+  "credit": "Terrain and imagery \u00a9 swisstopo (swissALTI3D, SWISSIMAGE). Distant relief: Mapzen Terrain Tiles (SRTM/GMTED2010, USGS). Distant imagery: Sentinel-2 cloudless 2016 by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0.",
+  "accessed": "2026-12-11"
+}

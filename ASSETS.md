@@ -36,6 +36,7 @@ overview.
 | Deep sea | [apps/deep/public/CREDITS.md](apps/deep/public/CREDITS.md) |
 | Total eclipse | [apps/ecl/public/CREDITS.md](apps/ecl/public/CREDITS.md) |
 | Parachute | `apps/jump/index.html`, `apps/jump/public/models/ec135.json` |
+| Fly like a bird | [apps/soar/public/CREDITS.md](apps/soar/public/CREDITS.md) |
 | Cybertruck | `apps/cyb/public/models/cybertruck.json`, `apps/cyb/public/bigsur/bigsur.json` |
 
 ## By licence
@@ -75,9 +76,9 @@ modified Copernicus Sentinel data 2026); Everest's far mountains (Copernicus DEM
 **CC BY-SA 3.0**: the refectory's left wall in the Last Supper (a photograph on Wikimedia Commons).
 
 **ODbL**: OpenStreetMap-derived data (`apps/mpc/public/models/citadel-*.json`,
-`apps/cyb/public/bigsur/map.json`, `apps/wall/public/site/site.json`, `apps/giza/public/site`, whose buildings are Microsoft's); share-alike for derived databases.
+`apps/cyb/public/bigsur/map.json`, `apps/soar/public/terrain/falls.json` and `river.json`, `apps/wall/public/site/site.json`, `apps/giza/public/site`, whose buildings are Microsoft's); share-alike for derived databases.
 
-**swisstopo free geodata (OGD)**: Parachute terrain, imagery and buildings, and the trees found in its aerial photos; attribution required.
+**swisstopo free geodata (OGD)**: Parachute terrain, imagery and buildings, and the trees found in its aerial photos; the Lauterbrunnen valley's terrain and imagery in Fly like a bird; attribution required.
 
 **CC BY-NC 3.0: non-commercial only.**
 CAST's Machu Picchu laser scans (the six close-ups and the three buildings placed in the walk) and the

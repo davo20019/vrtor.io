@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-XH9FQG8X8F"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+
+    gtag('config', 'G-XH9FQG8X8F');
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Fly like a bird over the Lauterbrunnen valley · VRtor</title>
+  <meta name="description" content="Stand on the cliff edge at Mürren, spread your arms and fly: your arms are your wings. Glide down the Lauterbrunnen valley past Staubbach Falls and 23 more waterfalls, climb in the thermals with the choughs, under the Eiger, Mönch and Jungfrau, mapped by swisstopo. In a VR headset's browser or any web browser." />
+  <link rel="canonical" href="https://vrtor.io/soar/" />
+  <meta name="theme-color" content="#10161c" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta property="og:title" content="Fly like a bird over the Lauterbrunnen valley · VRtor" />
+  <meta property="og:description" content="Your arms are your wings. Fly the Lauterbrunnen valley in Switzerland, past its waterfalls, in VR, right in your browser." />
+  <meta property="og:url" content="https://vrtor.io/soar/" />
+</head>
+<body>
+  <canvas id="scene" aria-label="3D scene: the Lauterbrunnen valley in the Swiss Alps, seen as a bird sees it"></canvas>
+
+  <header class="top">
+    <a class="brand" href="/">VRtor<span>Fly</span></a>
+    <p class="readout" aria-live="off"></p>
+  </header>
+
+  <div class="loading" role="status">
+    <p>Climbing to the edge at Mürren…</p>
+    <p class="loading-pct">0%</p>
+  </div>
+
+  <section class="card" aria-live="polite" hidden>
+    <h1 class="card-title"></h1>
+    <p class="card-body"></p>
+    <p class="card-fact"></p>
+    <div class="card-actions"></div>
+  </section>
+
+  <nav class="bar" aria-label="Controls">
+    <button class="btn btn-primary" type="button" data-action>Fly</button>
+    <button class="btn" type="button" data-enter-vr hidden>Enter VR</button>
+    <p class="hint"></p>
+  </nav>
+
+  <p class="credit">Terrain, imagery © swisstopo · waterfalls and rivers © OpenStreetMap contributors (ODbL) · distant relief Mapzen/USGS · horizon imagery Sentinel-2 cloudless 2016 by EOX (CC BY 4.0)</p>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

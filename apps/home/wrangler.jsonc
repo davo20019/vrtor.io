@@ -25,6 +25,7 @@
     { "binding": "ORCA", "service": "vrtor-orca" },
     { "binding": "GEO", "service": "vrtor-geo" },
     { "binding": "JUMP", "service": "vrtor-jump" },
+    { "binding": "SOAR", "service": "vrtor-soar" },
     { "binding": "CYB", "service": "vrtor-cyb" },
     { "binding": "SND", "service": "vrtor-snd" },
     { "binding": "RDS", "service": "vrtor-rds" },
