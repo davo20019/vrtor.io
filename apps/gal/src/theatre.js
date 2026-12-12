@@ -126,6 +126,8 @@ function rubble(scene, root, centre, seaward, heights, x0, z0, bed, floorAt, ran
   const rocks = [], spots = { crevice: [], face: [], top: [] };
   let triangles = 0;
   // A low, patchy field: where it is high the boulders leave a sand pocket.
+  // The ledge stop's eye: LEDGE_EYE (darwin.js) over the floor at the station.
+  const eyeY = floorAt(centre.x, centre.z) + .6;
   const pocket = (x, z) => .5 + .5*Math.sin(x*.55 + 1.3*Math.sin(z*.41)) * Math.cos(z*.47 - .8*Math.sin(x*.33));
 
   function add(x, z, r, { fixed = false, sub } = {}) {
@@ -140,13 +142,13 @@ function rubble(scene, root, centre, seaward, heights, x0, z0, bed, floorAt, ran
     if (around.some(v => v == null)) return false;
     const low = Math.min(...around), high = Math.max(...around);
     // Not on the wall, not perched on a peak, and piles stay low.
-    if (!fixed && high - low > 1.3*r + .3) return false;
+    if (!fixed && high - low > (r > .16 ? 1.3*r + .3 : .45*r + .02)) return false;
     if (!fixed && r > .16) {
       if (rocks.some(b => Math.hypot(x-b.x, z-b.z) < .62*(r+b.r))) return false;
       if (high - floorAt(x, z) > .9) return false;
     }
     const h = r*(.55 + .35*random()), w = r*(.7 + .3*random());
-    const y = (r > .16 ? .4*high + .6*low : low) - h*(.18 + .22*random());
+    let y = (r > .16 ? .4*high + .6*low : low) - h*(.18 + .22*random());
     const subdivisions = sub ?? (r < .07 ? 1 : r < .2 ? (d < 5 ? 2 : 1) : r < .4 ? (d < 4 ? 3 : 2) : d < 4.5 ? 4 : d < 7.5 ? 3 : 2);
     const unit = boulderShape(subdivisions, random, r < .2 ? 4 : 7 + 8*random());
     const angle = random()*Math.PI, co = Math.cos(angle), si = Math.sin(angle);
@@ -168,6 +170,18 @@ function rubble(scene, root, centre, seaward, heights, x0, z0, bed, floorAt, ran
       return false;
     };
     if (!fixed && intrudes()) return false;
+    // Keep the view out to the blue open from the ledge (all three tour views look out over it): ahead of the diver,
+    // within about 50 degrees either side of seaward, no rock comes higher than a line a little below the eye.
+    let over = 0;
+    for (let i = 0; i < placed.length; i += 3) {
+      const ex = placed[i]-centre.x, ez = placed[i+2]-centre.z;
+      const ahead = ex*seaward[0] + ez*seaward[1], side = Math.abs(-ex*seaward[1] + ez*seaward[0]);
+      if (ahead > .6 && side < .3 + 1.2*ahead) over = Math.max(over, placed[i+1] - (eyeY - .25 - .06*ahead));
+    }
+    // Boulders there settle deeper into the rubble instead (half buried at most); smaller ones are simply not put there.
+    if (over > 0 && !fixed && (r <= .16 || over > .5*h)) return false;
+    for (let i = 1; over > 0 && i < placed.length; i += 3) placed[i] -= over;
+    if (over > 0) y -= over;
     // The ridge stones framing the view are narrowed along the ground until they clear it.
     for (let k = 0; fixed && k < 20 && intrudes(); k++) {
       for (let i = 0; i < placed.length; i += 3) {
@@ -202,10 +216,10 @@ function rubble(scene, root, centre, seaward, heights, x0, z0, bed, floorAt, ran
     return true;
   }
 
-  // A ridge to either side of the diver and a narrow sandy opening (the view the ledge stop was framed on).
-  for (const [dx,dz,r] of [[.21,1.18,.74],[-.44,-1.05,.72],[1.52,.48,.75],
-    [-1.16,.44,.69],[.64,-1.56,.53],[2.32,.36,.59],[1.66,-2.52,.84]]) {
-    add(centre.x+dx, centre.z+dz, r, { fixed: true, sub: 4 });
+  // A ridge of boulders along the ledge to either side of the diver and behind, open water in front, as divers lie in
+  // the footage. [ahead, to the left, radius]
+  for (const [ahead, left, r] of [[-.2,1.25,.74],[0,-1.2,.72],[-1.25,.4,.69],[-1.1,-1,.6],[-.4,2.5,.62],[.1,-2.6,.6],[-2.2,1.8,.84]]) {
+    add(centre.x + ahead*seaward[0] - left*seaward[1], centre.z + ahead*seaward[1] + left*seaward[0], r, { fixed: true, sub: 4 });
   }
   // Boulders, biggest first so the small ones fill in round them; bigger farther out, where the haze takes the detail.
   const tries = 4200;
@@ -296,7 +310,16 @@ export function buildTheatre(scene, root, look, site, centre, seaward = [.88, -.
     }
     bytes[4*i] = Math.min(255, shade*44 + shadow*110);
     // Green: on the ledge, where loose sand collects between the boulders (divers' footage: pale pockets everywhere).
-    bytes[4*i+1] = Number.isFinite(seabed[i]) ? 255 : 0;
+    // Only in hollows and on the level: not on the tops of the mounds the site's own boulders make.
+    if (Number.isFinite(seabed[i]) && x >= 14 && z >= 14 && x < size-14 && z < size-14) {
+      let sum = 0, n = 0;
+      for (const offset of neighbours) for (const k of [6, 12]) {
+        const v = seabed[i + k*offset];
+        if (Number.isFinite(v)) { sum += v; n++; }
+      }
+      const rise = n ? seabed[i] - sum/n : 0;
+      bytes[4*i+1] = 255 * Math.min(1, Math.max(0, .5 - rise*6));
+    }
   }
   const texture = RawTexture.CreateRGBATexture(bytes, size, size, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
   texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;

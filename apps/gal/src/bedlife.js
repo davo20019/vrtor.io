@@ -47,7 +47,8 @@ varying vec3 vP, vN, vTint;
 ${COMMON}
 void main() {
   vec3 n = normalize(vN);
-  if (!gl_FrontFacing) n = -n;
+  // Thin parts are seen from both sides: light the side that faces the eye.
+  if (dot(n, eye - vP) < 0.) n = -n;
   vec3 c = lit(vTint, normalize(n + vec3(0., .35, 0.)), vP);
   gl_FragColor = screen(through_(c, vP), 1.);
 }`;
@@ -171,9 +172,11 @@ function seaStar(b, p, n, random, kind) {
   const cushion = kind === 'cushion';
   const R = cushion ? .1 + .04 * random() : .065 + .02 * random();
   const W = cushion ? .034 : .05, H = cushion ? .032 : .022;
-  const ridgeCol = cushion ? [.55, .16, .02] : [.06, .03, .015];
-  const edgeCol = cushion ? [.14, .025, .02] : [.42, .30, .10];
-  const midCol = cushion ? [.20, .04, .03] : [.38, .26, .08];
+  // Pentaceraster cumingi: orange to tan with dark brown knobs along the arms; Nidorellia armata (chocolate chip):
+  // tan with dark brown-black knobs.
+  const ridgeCol = cushion ? [.10, .035, .02] : [.06, .03, .015];
+  const edgeCol = cushion ? [.50, .22, .06] : [.46, .33, .12];
+  const midCol = cushion ? [.58, .27, .07] : [.42, .30, .10];
   b.at(p[0], p[1], p[2], R);
   const [t, u] = frame(n);
   const spin = random() * 6.28;
@@ -187,11 +190,11 @@ function seaStar(b, p, n, random, kind) {
     const rows = steps.map((s, i) => {
       const w = W * (1 - s * .78), h = H * (1 - s * .8) + .003;
       const x = ca * s * len, y = sa * s * len;
-      const knob = cushion ? (i % 2 ? ridgeCol : mixc(ridgeCol, midCol, .5)) : ridgeCol;
+      const knob = i % 2 ? ridgeCol : mixc(ridgeCol, midCol, .35);
       return [
-        b.v(lift(x - sa * w, y + ca * w, .003), [-sa * .6, .8, ca * .6].map((v, j) => v), edgeCol),
+        b.v(lift(x - sa * w, y + ca * w, .003), norm(add3(add3(n, t, -sa * .7), u, ca * .7)), edgeCol),
         b.v(lift(x, y, h), n, knob),
-        b.v(lift(x + sa * w, y - ca * w, .003), [sa * .6, .8, -ca * .6], edgeCol),
+        b.v(lift(x + sa * w, y - ca * w, .003), norm(add3(add3(n, t, sa * .7), u, -ca * .7)), edgeCol),
       ];
     });
     // The arm's root at the disc, between its neighbours.
