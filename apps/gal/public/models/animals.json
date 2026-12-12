@@ -6,85 +6,203 @@
   "indices": 10500,
   "index32": false,
   "lo": [
-   -0.41152,
-   -0.31035,
-   -1.2198
+   -0.3993,
+   -0.30879,
+   -1.21857
   ],
   "hi": [
-   0.40513,
-   0.40335,
-   1.24039
+   0.40146,
+   0.40316,
+   1.24313
   ],
-  "length": 2.5
+  "length": 2.5,
+  "marks": {
+   "eye": [
+    0.1157,
+    0.0372,
+    1.0825,
+    0.0125
+   ],
+   "gills": [
+    0.785,
+    0.6675,
+    -0.0093,
+    0.0375
+   ],
+   "mouth": [
+    1.0925,
+    0.975,
+    0.1075,
+    -0.0539
+   ]
+  }
  },
  "whitetip": {
-  "vertices": 1752,
+  "vertices": 1754,
   "vertexOffset": 38540,
-  "indexOffset": 56060,
+  "indexOffset": 56080,
   "indices": 10500,
   "index32": false,
   "lo": [
-   -0.17899,
-   -0.13326,
-   -0.68329
+   -0.15861,
+   -0.12916,
+   -0.68313
   ],
   "hi": [
-   0.17938,
-   0.18519,
+   0.15889,
+   0.18429,
    0.69639
   ],
-  "length": 1.4
+  "length": 1.4,
+  "marks": {
+   "eye": [
+    0.0552,
+    0.0195,
+    0.6342,
+    0.0063
+   ],
+   "gills": [
+    0.4998,
+    0.4368,
+    -0.0019,
+    0.0238
+   ],
+   "mouth": [
+    0.6608,
+    0.5922,
+    0.0644,
+    -0.0165
+   ]
+  }
  },
  "hammerhead": {
-  "vertices": 1302,
-  "vertexOffset": 77060,
-  "indexOffset": 90080,
+  "vertices": 1306,
+  "vertexOffset": 77080,
+  "indexOffset": 90140,
   "indices": 7800,
   "index32": false,
   "lo": [
-   -0.25373,
-   -0.18592,
-   -0.97678
+   -0.25058,
+   -0.17969,
+   -0.96888
   ],
   "hi": [
-   0.25443,
-   0.42191,
-   1.00215
+   0.25058,
+   0.42138,
+   1.00188
   ],
-  "length": 2.0
+  "length": 2.0,
+  "marks": {
+   "eye": [
+    0.2524,
+    0.002,
+    0.928,
+    0.014
+   ],
+   "gills": [
+    0.674,
+    0.6,
+    -0.0207,
+    0.032
+   ],
+   "mouth": [
+    0.904,
+    0.814,
+    0.065,
+    -0.0248
+   ]
+  }
  },
  "whaleshark": {
-  "vertices": 4502,
-  "vertexOffset": 105680,
-  "indexOffset": 150700,
+  "vertices": 4506,
+  "vertexOffset": 105740,
+  "indexOffset": 150800,
   "indices": 27000,
   "index32": false,
   "lo": [
-   -1.90487,
-   -1.08831,
-   -4.84615
+   -1.84167,
+   -1.08343,
+   -4.79937
   ],
   "hi": [
-   1.895,
-   2.02066,
+   1.84156,
+   1.97329,
    5.72294
   ],
-  "length": 11.4
+  "length": 11.4,
+  "marks": {
+   "eye": [
+    0.9494,
+    0.0127,
+    5.2212,
+    0.0342
+   ],
+   "gills": [
+    4.2408,
+    3.42,
+    -0.0401,
+    0.4845
+   ],
+   "mouth": [
+    5.6544,
+    5.4036,
+    0.912,
+    -0.2227
+   ]
+  }
  },
- "eagleray": {
+ "silky": {
   "vertices": 1502,
-  "vertexOffset": 204700,
-  "indexOffset": 219720,
+  "vertexOffset": 204800,
+  "indexOffset": 219820,
   "indices": 9000,
   "index32": false,
   "lo": [
-   -0.64962,
-   -0.06112,
+   -0.33173,
+   -0.24115,
+   -1.07255
+  ],
+  "hi": [
+   0.3257,
+   0.28094,
+   1.09078
+  ],
+  "length": 2.2,
+  "marks": {
+   "eye": [
+    0.0912,
+    0.0265,
+    0.9218,
+    0.011
+   ],
+   "gills": [
+    0.682,
+    0.5764,
+    -0.0157,
+    0.033
+   ],
+   "mouth": [
+    0.9416,
+    0.836,
+    0.0836,
+    -0.0418
+   ]
+  }
+ },
+ "eagleray": {
+  "vertices": 1502,
+  "vertexOffset": 237820,
+  "indexOffset": 252840,
+  "indices": 9000,
+  "index32": false,
+  "lo": [
+   -0.64929,
+   -0.06086,
    -1.98149
   ],
   "hi": [
-   0.65426,
-   0.09592,
+   0.65205,
+   0.09628,
    0.4471
   ],
   "length": 0.836,
@@ -93,18 +211,18 @@
  },
  "cownose": {
   "vertices": 803,
-  "vertexOffset": 237720,
-  "indexOffset": 245752,
+  "vertexOffset": 270840,
+  "indexOffset": 278872,
   "indices": 4800,
   "index32": false,
   "lo": [
-   -0.38548,
-   -0.03718,
+   -0.38571,
+   -0.03756,
    -0.69089
   ],
   "hi": [
-   0.38551,
-   0.06089,
+   0.38708,
+   0.06093,
    0.23969
   ],
   "length": 0.47,
@@ -113,8 +231,8 @@
  },
  "turtle": {
   "vertices": 5196,
-  "vertexOffset": 255352,
-  "indexOffset": 307312,
+  "vertexOffset": 288472,
+  "indexOffset": 340432,
   "indices": 31068,
   "index32": false,
   "lo": [
@@ -211,8 +329,8 @@
  },
  "sealion": {
   "vertices": 4056,
-  "vertexOffset": 369448,
-  "indexOffset": 410008,
+  "vertexOffset": 402568,
+  "indexOffset": 443128,
   "indices": 23337,
   "index32": false,
   "lo": [
@@ -311,8 +429,8 @@
  },
  "penguin": {
   "vertices": 1006,
-  "vertexOffset": 456684,
-  "indexOffset": 466744,
+  "vertexOffset": 489804,
+  "indexOffset": 499864,
   "indices": 6000,
   "index32": false,
   "lo": [
@@ -411,8 +529,8 @@
  },
  "barberfish": {
   "vertices": 452,
-  "vertexOffset": 478744,
-  "indexOffset": 483264,
+  "vertexOffset": 511864,
+  "indexOffset": 516384,
   "indices": 2700,
   "index32": false,
   "lo": [
@@ -429,8 +547,8 @@
  },
  "angelfish": {
   "vertices": 502,
-  "vertexOffset": 488664,
-  "indexOffset": 493684,
+  "vertexOffset": 521784,
+  "indexOffset": 526804,
   "indices": 3000,
   "index32": false,
   "lo": [
@@ -447,8 +565,8 @@
  },
  "surgeonfish": {
   "vertices": 962,
-  "vertexOffset": 499684,
-  "indexOffset": 509304,
+  "vertexOffset": 532804,
+  "indexOffset": 542424,
   "indices": 5676,
   "index32": false,
   "lo": [
@@ -465,8 +583,8 @@
  },
  "seahorse": {
   "vertices": 752,
-  "vertexOffset": 520656,
-  "indexOffset": 528176,
+  "vertexOffset": 553776,
+  "indexOffset": 561296,
   "indices": 4500,
   "index32": false,
   "lo": [
@@ -483,8 +601,8 @@
  },
  "trevally": {
   "vertices": 352,
-  "vertexOffset": 537176,
-  "indexOffset": 540696,
+  "vertexOffset": 570296,
+  "indexOffset": 573816,
   "indices": 2100,
   "index32": false,
   "lo": [
@@ -501,8 +619,8 @@
  },
  "sergeant": {
   "vertices": 302,
-  "vertexOffset": 544896,
-  "indexOffset": 547916,
+  "vertexOffset": 578016,
+  "indexOffset": 581036,
   "indices": 1800,
   "index32": false,
   "lo": [
@@ -519,8 +637,8 @@
  },
  "creolefish": {
   "vertices": 177,
-  "vertexOffset": 551516,
-  "indexOffset": 553288,
+  "vertexOffset": 584636,
+  "indexOffset": 586408,
   "indices": 1050,
   "index32": false,
   "lo": [

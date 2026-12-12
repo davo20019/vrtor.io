@@ -411,6 +411,40 @@ Method: median RGB of a patch, measured on 960 px Commons previews (script scrip
 
 FAO 1984 p. 538: "often does not react to swimmers or divers unless approached, in which case it flees or keeps a distance"; attracted by spearfishing/baiting and then may approach very closely; rarely aggressive. No numeric approach distance found (flag).
 
+
+### 5. Silky shark (Carcharhinus falciformis), added 2026-12-11
+
+#### 5.1 Proportions (% TL), Garrick 1982, Table 75: the three largest (1,660 to 2,070 mm TL, two from the eastern Pacific)
+
+Pre-D1 32.9; D1 base 8.9, height 8.0, apex rounded, rear tip long (free tip 4.0); pre-D2 64.6; D2 base 2.8, height 1.9, free tip 4.7 (about 2.5 times its height, the species' mark); anal origin 64.2, base 3.5, height 2.6; pectoral origin 21.8, anterior margin 20.1, distal margin 15.8, greatest width 9.3 (long, narrow, falcate); pelvic origin 49.4; upper caudal 26.9, lower 12.9; precaudal 74.1; trunk at the pectorals 11.5 wide, 10.4 high. Eye front at 7.4 TL, orbit 1.3; gill slits 19.0 to 23.8, about 3 long; mouth 7.2 back from the snout, 4.8 long, 7.6 wide. Modelled at 2.2 m (`SILKY` in animals.py).
+
+#### 5.2 Colour
+
+Kato 1964 (quoted in Garrick 1982): dark brown to dark grey above, the pectorals noticeably darker, sides metallic grey with a greenish tinge, white below; tips of the pectoral, pelvic, second dorsal and anal dusky, not black (unlike the oceanic whitetip and blacktip). Photos (refs sk_cuba, sk_bahamas, sk_mexico, sk_ifremer, all Commons): the dark of the back comes down to the eye on the head; a faint pale band runs forward on the flank above the pelvics; the iris pale golden; the D1 small and set well behind the pectorals' free rear tips.
+
+#### 5.3 Swimming
+
+No wild tailbeat measurement found; taken as the Galápagos shark's (same size and build), 0.65 Hz. Flag.
+
+### 6. Skin up close: eyes, gills, mouth and fins (all five sharks), 2026-12-11
+
+Checked in the scene at one to three body lengths against close photos (close-up sheets kept outside the repository). What the shader (apps/gal/src/sharks.js) now draws, and why:
+
+- **Fin tips by position, not by height.** animals.py `shark()` stores in each vertex's byte how far out on a fin it is (0 on the body, 100 at the fin's outline). Dusky tips, the hammerhead's black pectoral tips below, the whitetip's white D1 apex and upper-caudal tip and the caudal's dark rear margin key on it.
+- **Eye.** The open eye is smaller than the orbit in Garrick's and Taniuchi's tables: 1.0 % TL for the Galápagos and silky sharks and 0.9 % for the whitetip, measured on gs_revilla, sk_cuba, wt_110 and wt_moc against the snout-to-eye distance (the tables give 1.3 to 1.5 for the orbit). Dark pupil, iris by species: whitetip pale grey (FAO; every photo), Galápagos and silky golden-olive, hammerhead dark with a pale rim brightest behind it (hh_cocos, hh_costarica). A small glint on the cornea only.
+- **Gill slits.** Five a side between the marks from the tables, the hindmost shorter, each a dark opening 0.08 of its length wide with a pale flap edge in front (wt_110, gs_scotts, sk_cuba).
+- **Mouth.** An arch under the head from the symphysis to its corners, with a short furrow at each corner.
+- **Belly in the water.** A white belly seen from beside or below is in the animal's own shadow; in natural-light photos (hh_costarica, gs_revilla) it reads paler than the flank but never brighter than the open water behind it. The old shader lit it as bright as the back; it is now dimmed by how far the normal points down (down to 0.78).
+- **Hammerhead colour in the water.** Grey-brown albedo turned teal under the scene's water light. In hh_costarica the flank reads neutral blue-grey (sampled #487d90 against water #296baf; G/B 0.87), and about as bright as the water behind; the scene light under water is greener than the water colour, so the albedo is now a cool grey, #6e7080.
+- **Whale shark.** From ws_green (Darwin, CC BY 4.0) and ws_lapaz04: small faint spots crowded on the head; behind the gills thin broken pale stripes every 0.034 TL and between each pair a single column of larger round spots (5 to 7.6 cm on an 11.6 m shark, about 0.8 stripe-spacings apart up the side), faint pale lines along the ridges, small spots on the fins. The old pattern was an even grid of large spots.
+- **Eagle ray.** Spots small and many, in rows following the wing's leading edge, some turned to rings toward the rear margin; white of the underside up onto the head's side under the eye (er_258, er_553, er_coiba).
+- **Golden cownose.** Copper to golden brown, faint paler blotches, darker toward head and tail (cn_galapagos); the old colour was grey-beige.
+- **Anti-flicker.** Every line and spot is box-filtered over the pixel's footprint (`band()`, `disc()` in sharks.js) and so fades to its average before it is smaller than a pixel; highlights widen with how fast the normal turns (as `spread()` in notes on flicker); the four-tap footprint filter in main() is skipped for these species, which also makes them cheaper (one pattern() a pixel instead of five).
+- **Flicker, measured** (notes/flicker-tools: survey.mjs nine frames under half a pixel apart, share of pixels with spread over 8/255; temporal.mjs eight frames 1/72 s apart, camera still). Darwin stops, before to after: ledge 0.08 to 0.08 %, hammerheads 0.07 to 0.06 %, whale shark 0.06 to 0.05 %; each shark alone at 1.3 body lengths: hammerhead 0.04 to 0.04, Galápagos 0.09 to 0.05, whitetip 0.03 to 0.01, whale shark 0.12 to 0.10, silky 0.06 (new); eagle ray under water at 1.3 lengths 0.07 to 0.04, cownose 0.04 to 0.03. Over time, at the hammerhead stop 0.14 to 0.10 % of pixels jump; at the whale shark stop 0.06 to 0.26 %: the whale's spots are now small and bright on a dark skin as in the photos, and as it swims they cross pixels every frame (motion, not shimmer; at 1.5-pixel filtering it was 0.22). Eagle ray spots fade to their share of the skin once they are under about 3 pixels, and the ring centres once under 3; without that the ray at 6 m measured 0.20 %.
+- **Swimming.** Hammerhead 0.47 Hz (Royer et al. 2020: 0.42 to 0.50), whitetip 0.85 Hz (Whitney et al. 2007: 0.89), whale shark 0.28 Hz (Meekan et al. 2015: 0.35 to 0.65 at 4 to 7 m, slower when larger), cownose 0.85 Hz (R. bonasus about 1 Hz). Body wave amplitude raised to the measured snout and tail yaw (Porter et al. 2020; Kajiura et al. 2022): tail about 0.22 BL peak to peak.
+
+Photo sources for this pass (Wikimedia Commons, licences on each file page; used for comparison only, nothing copied into the build): hammerhead hh_cocos, hh_costarica, hh_galapagos2, hh_underside, hh_cabo02, hh_cabo04, hh_inat (iNaturalist, CC0); Galápagos shark gs_revilla, gs_hawaii, gs_scotts, gs_am; silky sk_cuba, sk_bahamas, sk_mexico, sk_ifremer; whitetip wt_110, wt_119, wt_moc, wt_453, wt_459; whale shark ws_green (Darwin), ws_lapaz01, ws_lapaz04, ws_adf; eagle ray er_258, er_553, er_coiba, er_marietas; cownose cn_galapagos, cn_school, cn_head, cn_oaxaca.
+
 ---
 
 ## Part B. Rays and jacks: spotted (Pacific) eagle ray, golden cownose ray, bigeye trevally

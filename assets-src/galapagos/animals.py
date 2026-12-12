@@ -13,7 +13,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 from swimmers import turtle, surgeonfish
-from kits import cephalofoil, fish, flippered, ray, seahorse  # noqa: E402
+from kits import fish, flippered, ray, seahorse  # noqa: E402
 from sdf import Pack, mesh, normals, smin  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -23,38 +23,127 @@ OUT = REPO / 'apps/gal/public/models/animals.bin'
 # ------------------------------------------------------------------ requiem sharks
 
 def carcharhinid(TL, m):
-  """A requiem shark from Garrick (1982)-style measurements (fractions of TL, from the snout tip)."""
+  """A requiem shark from Garrick (1982)-style measurements (fractions of TL, from the snout tip). The fins are thin
+  plates that thin again toward their outlines, so trailing edges read as edges, not as rounded rims."""
   d1, d2, an, pec, pel = m['d1'], m['d2'], m['anal'], m['pec'], m['pel']
   d1_end = d1['origin'] + d1['base']
   d2_end = d2['origin'] + d2['base']
   an_end = an['origin'] + an['base']
+  # First dorsal: falcate (hammerhead, Galápagos) or with a rounded apex and a long free tip (silky): `round` from 0 to 1.
+  r = d1.get('round', 0.0)
   vertical = [
-    # First dorsal: a broad triangle, the apex over the back half of its base, the rear margin concave, a short free tip.
-    {'ref': 'top', 'thick': 0.010, 'edge': 0.035, 'pts': [
-      (d1['origin'] - 0.004, -0.012), (d1['origin'] + 0.012, 0.030), (d1['origin'] + 0.030, 0.065),
-      (d1['origin'] + 0.046, d1['height'] * 0.93), (d1['origin'] + d1['apex'], d1['height']),
-      (d1['origin'] + d1['apex'] + 0.010, d1['height'] * 0.93), (d1['origin'] + d1['apex'] + 0.015, d1['height'] * 0.72),
+    # A broad triangle, the apex over the back half of its base, the rear margin concave, a free rear tip.
+    {'ref': 'top', 'thick': 0.0085, 'edge': 0.04, 'pts': [
+      (d1['origin'] - 0.004, -0.012), (d1['origin'] + 0.012, 0.030), (d1['origin'] + 0.030, 0.065 * (1 - 0.25 * r)),
+      (d1['origin'] + 0.046 - 0.01 * r, d1['height'] * (0.93 - 0.03 * r)), (d1['origin'] + d1['apex'], d1['height']),
+      (d1['origin'] + d1['apex'] + 0.010 + 0.006 * r, d1['height'] * (0.93 - 0.08 * r)),
+      (d1['origin'] + d1['apex'] + 0.015 + 0.004 * r, d1['height'] * (0.72 - 0.05 * r)),
       (d1['origin'] + d1['apex'] + 0.024, d1['height'] * 0.45), (d1_end - 0.004, d1['height'] * 0.18),
-      (d1_end + d1['free'], 0.006), (d1_end, -0.012)]},
-    {'ref': 'top', 'thick': 0.005, 'edge': 0.012, 'pts': [
+      (d1_end + d1['free'], 0.004), (d1_end, -0.012)]},
+    {'ref': 'top', 'thick': 0.0045, 'edge': 0.014, 'pts': [
       (d2['origin'] - 0.002, -0.008), (d2['origin'] + 0.010, d2['height'] * 0.7), (d2['origin'] + d2['base'] * 0.5, d2['height']),
-      (d2['origin'] + d2['base'] * 0.75, d2['height'] * 0.65), (d2_end, d2['height'] * 0.25), (d2_end + d2['free'], 0.003), (d2_end, -0.008)]},
-    {'ref': 'bottom', 'thick': 0.005, 'edge': 0.012, 'pts': [
+      (d2['origin'] + d2['base'] * 0.75, d2['height'] * 0.65), (d2_end, d2['height'] * 0.25), (d2_end + d2['free'], 0.002), (d2_end, -0.008)]},
+    {'ref': 'bottom', 'thick': 0.0045, 'edge': 0.014, 'pts': [
       (an['origin'] - 0.002, -0.008), (an['origin'] + 0.010, an['height'] * 0.7), (an['origin'] + an['base'] * 0.5, an['height']),
-      (an['origin'] + an['base'] * 0.8, an['height'] * 0.6), (an_end, an['height'] * 0.25), (an_end + an['free'], 0.003), (an_end, -0.008)]},
+      (an['origin'] + an['base'] * 0.8, an['height'] * 0.6), (an_end, an['height'] * 0.25), (an_end + an['free'], 0.002), (an_end, -0.008)]},
     # The tail: the upper lobe long and raised, a notch near its tip, the lower lobe shorter and pointed down.
-    {'thick': 0.009, 'edge': 0.03, 'pts': m['caudal']},
+    {'thick': 0.0075, 'edge': 0.035, 'pts': m['caudal']},
   ]
   # Pectorals: long and falcate, set low, swept back and down. Outline as (span, chord) from the leading root.
-  pec_outline = pec['outline']
   paired = [
-    {'outline': pec_outline, 'root': (pec['x'], pec['y'], pec['origin']), 'along': (1, -pec['droop'], -0.05), 'ahead': (0, 0.05, 1),
-     'thick': 0.010, 'edge': 0.03, 'curl': -0.012},
+    {'outline': pec['outline'], 'root': (pec['x'], pec['y'], pec['origin']), 'along': (1, -pec['droop'], -0.05), 'ahead': (0, 0.05, 1),
+     'thick': 0.0085, 'edge': 0.035, 'curl': -0.012},
     {'outline': [(-0.005, 0.003), (0.55 * pel['span'], -0.02), (pel['span'], -0.045), (0.9 * pel['span'], -pel['base'] - 0.02), (0.3 * pel['span'], -pel['base'] - 0.012), (-0.005, -pel['base'])],
-     'root': (pel['x'], pel['y'], pel['origin']), 'along': (0.7, -1, -0.1), 'ahead': (0, 0, 1), 'thick': 0.006, 'edge': 0.015},
+     'root': (pel['x'], pel['y'], pel['origin']), 'along': (0.7, -1, -0.1), 'ahead': (0, 0, 1), 'thick': 0.005, 'edge': 0.016},
   ]
-  return {'TL': TL, 'profile': m['profile'], 'vertical': vertical, 'paired': paired, 'section': 2.15,
+  return {'TL': TL, 'profile': m['profile'], 'vertical': vertical, 'paired': paired, 'section': 2.15, 'marks': m.get('marks', {}),
           'box_x': 0.24, 'box_up': 0.2, 'box_down': 0.17, 'resolution': 210, 'blend': 0.010, **m.get('extra', {})}
+
+
+def shark(m):
+  """fish() for the sharks, plus what their skin shader needs: each vertex's byte is how far out on a fin it is (0 on
+  the body, 100 at the fin's outline), and `marks` places the eye, the gill slits and the mouth on the body."""
+  from kits import _z, body_profile, paired as paired_field, vertical_fin
+  from sdf import chaikin, frame, loft, polygon_sdf
+  g, f, _, meta = fish(m)
+  L = m['TL']
+  prof = body_profile(L, m['profile'])
+  zs = [_z(L, r[0]) for r in m['profile']]
+
+  def body(x, y, z):
+    b = loft(x, y, z, prof, min(zs), max(zs), m.get('section', 2.1))
+    return np.minimum(b, m['head'](x, y, z, L)) if 'head' in m else b
+
+  def outline_v(v, fd):
+    pts = []
+    for s, h in fd['pts']:
+      zz = float(_z(L, s))
+      yy = float(prof(zz)[0]) + h * L if fd.get('ref') == 'top' else float(prof(zz)[1]) - h * L if fd.get('ref') == 'bottom' else h * L
+      pts.append((zz, yy))
+    return polygon_sdf(v[:, 2], v[:, 1], chaikin(pts, 2))
+
+  def outline_p(v, pd):
+    pts = chaikin([(a * L, b * L) for a, b in pd['outline']], 2)
+    side = np.where(v[:, 0] >= 0, 1, -1)
+    out = np.full(len(v), 1e3)
+    for sg in (1, -1):
+      o = np.array((sg * pd['root'][0] * L, pd['root'][1] * L, _z(L, pd['root'][2])))
+      o, a, c, _ = frame(o, (sg * pd['along'][0], pd['along'][1], pd['along'][2]), (sg * pd['ahead'][0], pd['ahead'][1], pd['ahead'][2]))
+      p = v - o
+      d = polygon_sdf(p @ a, p @ c, pts)
+      out = np.where(side == sg, d, out)
+    return out
+
+  def parts(v):
+    x, y, z = v[:, 0], v[:, 1], v[:, 2]
+    fb = body(x, y, z)
+    best = np.full(len(v), np.inf)
+    edge = np.zeros(len(v))
+    for fd in m.get('vertical', []):
+      ff = np.abs(vertical_fin(x, y, z, L, fd['pts'], fd['thick'], fd['edge'], prof=prof, ref=fd.get('ref')))
+      take = ff < best
+      best = np.where(take, ff, best)
+      edge = np.where(take, outline_v(v, fd), edge)
+    for pd in m.get('paired', []):
+      ff = np.abs(paired_field(x, y, z, L, pd['outline'], pd['root'], pd['along'], pd['ahead'], pd['thick'], pd['edge'], pd.get('curl', 0)))
+      take = ff < best
+      best = np.where(take, ff, best)
+      edge = np.where(take, outline_p(v, pd), edge)
+    out = np.maximum(fb, 0) / (np.maximum(fb, 0) + np.maximum(-edge, 0) + 1e-4)
+    out = np.where(fb < 0.004 * L, 0.0, np.clip(out, 0, 1))
+    return np.round(out * 100).astype(int)
+
+  meta['marks'] = marks(L, prof, m.get('marks', {}))
+  return g, f, parts, meta
+
+
+def marks(L, prof, mk):
+  """Eye, gill slits and mouth as points on the body for the shader: eye (x, y, z, radius) on the right side; gills
+  (z of the first slit, z of the fifth, y of their middle, half their length); mouth (z of the symphysis, z of the
+  corners, half its width, y of the jaw)."""
+  out = {}
+  def at(s, ang):
+    zz = float(L * (0.5 - s))
+    top, bot, w, mid = (float(c) for c in prof(zz))
+    h, cy = (top - bot) / 2, (top + bot) / 2
+    a = np.radians(ang)
+    n = 2.15
+    return [w * abs(np.cos(a)) ** (2 / n), cy + np.sign(a) * h * abs(np.sin(a)) ** (2 / n), zz]
+  if 'eye' in mk:
+    e = mk['eye']
+    # 'at': (x, y, s) as fractions of TL, for an eye that is not on the trunk (the hammerhead's, at the blade's end).
+    p = [e['at'][0] * L, e['at'][1] * L, L * (0.5 - e['at'][2])] if 'at' in e else at(e['s'], e['angle'])
+    out['eye'] = [round(float(c), 4) for c in (*p, e['d'] * L / 2)]
+  if 'gills' in mk:
+    gl = mk['gills']
+    zz = float(L * (0.5 - gl['s'][0]))
+    top, bot = float(prof(zz)[0]), float(prof(zz)[1])
+    out['gills'] = [round(float(c), 4) for c in (L * (0.5 - gl['s'][0]), L * (0.5 - gl['s'][1]), bot + gl.get('y', 0.45) * (top - bot), gl['len'] * L / 2)]
+  if 'mouth' in mk:
+    mo = mk['mouth']
+    zz = float(L * (0.5 - mo['s']))
+    out['mouth'] = [round(float(c), 4) for c in (zz, L * (0.5 - mo['s'] - mo['len']), mo['width'] * L / 2, float(prof(zz)[1]))]
+  return out
 
 
 # Galápagos shark, Carcharhinus galapagensis: Garrick 1982, Table 63, the three largest specimens (1.57 to 2.48 m).
@@ -64,17 +153,20 @@ def carcharhinid(TL, m):
 GALAPAGOS = carcharhinid(2.5, {
   'profile': [
     # s, top, bottom, half width
-    (0.000, 0.002, -0.002, 0.002),
-    (0.010, 0.010, -0.007, 0.016),
-    (0.030, 0.020, -0.013, 0.030),
-    (0.060, 0.032, -0.021, 0.042),
-    (0.120, 0.046, -0.034, 0.053),
-    (0.186, 0.056, -0.047, 0.059),
-    (0.226, 0.062, -0.060, 0.0615),
-    (0.300, 0.067, -0.066, 0.063),
-    (0.400, 0.063, -0.063, 0.058),
-    (0.491, 0.054, -0.053, 0.048),
-    (0.580, 0.041, -0.040, 0.036),
+    # The snout bluntly rounded from above (a parabola through the mouth's width, 8.6 at 6.3) and depressed: the head
+    # is wider than deep to the gills (Garrick 1982 Fig. 57; refs gs_revilla, gs_scotts).
+    (0.000, 0.003, -0.003, 0.004),
+    (0.008, 0.008, -0.006, 0.018),
+    (0.025, 0.016, -0.011, 0.032),
+    (0.050, 0.025, -0.018, 0.045),
+    (0.080, 0.035, -0.026, 0.052),
+    (0.120, 0.045, -0.035, 0.056),
+    (0.186, 0.056, -0.047, 0.060),
+    (0.226, 0.062, -0.058, 0.0615),
+    (0.300, 0.067, -0.066, 0.064),
+    (0.400, 0.064, -0.064, 0.061),
+    (0.491, 0.055, -0.054, 0.051),
+    (0.580, 0.042, -0.040, 0.038),
     (0.632, 0.033, -0.032, 0.028),
     (0.700, 0.024, -0.022, 0.019),
     (0.741, 0.020, -0.018, 0.015),
@@ -93,6 +185,9 @@ GALAPAGOS = carcharhinid(2.5, {
     (0.733, -0.020), (0.770, -0.062), (0.800, -0.100), (0.823, -0.132), (0.836, -0.120), (0.846, -0.085), (0.860, -0.050),
     (0.876, -0.020), (0.896, 0.004), (0.922, 0.024), (0.944, 0.036), (0.952, 0.033), (0.972, 0.052), (1.000, 0.086),
     (0.975, 0.084), (0.920, 0.064), (0.850, 0.044), (0.780, 0.028), (0.741, 0.022)],
+  # Eye: front at 6.0, 1.4 across (the orbit; the open eye in photos, gs_revilla, sk_cuba, is about 1.0); gill slits 18.6 to 23.3, about 3 long; mouth at 6.3, 4.7 long, 8.6 wide (Table 63).
+  'marks': {'eye': {'s': 0.067, 'angle': 22, 'd': 0.010}, 'gills': {'s': (0.186, 0.233), 'len': 0.030, 'y': 0.42},
+            'mouth': {'s': 0.063, 'len': 0.047, 'width': 0.086}},
 })
 
 
@@ -130,7 +225,74 @@ WHITETIP = carcharhinid(1.4, {
     (0.755, -0.016), (0.785, -0.052), (0.810, -0.082), (0.828, -0.100), (0.842, -0.091), (0.850, -0.066), (0.862, -0.038),
     (0.880, -0.014), (0.900, 0.004), (0.925, 0.019), (0.948, 0.029), (0.957, 0.026), (0.975, 0.045), (1.000, 0.068),
     (0.975, 0.069), (0.920, 0.054), (0.850, 0.038), (0.790, 0.025), (0.765, 0.019)],
+  # Eye: front at 3.9, 1.5 across (the orbit; the open eye in wt_110, wt_moc is about 0.8 to 0.9), high on the flat head; gill slits 14.3 to 18.8, 3.4 long; mouth at 2.8, 4.9 long,
+  # 9.2 wide (Table 1).
+  'marks': {'eye': {'s': 0.047, 'angle': 28, 'd': 0.009}, 'gills': {'s': (0.143, 0.188), 'len': 0.034, 'y': 0.45},
+            'mouth': {'s': 0.028, 'len': 0.049, 'width': 0.092}},
 })
+
+
+# Silky shark, Carcharhinus falciformis, a 2.2 m adult: Garrick 1982, Table 75, the three largest (1.66 to 2.07 m,
+# two of them eastern Pacific). Pre-D1 32.9, D1 base 8.9, height 8.0, its apex rounded and its rear tip long; pre-D2
+# 64.6, D2 base 2.8, height 1.9, free tip 2.5 times its height; anal at 64.2; pectoral origin 21.8, anterior margin
+# 20.1, distal 15.8, greatest width 9.3: long, narrow, falcate; pelvic at 49.4; upper caudal 26.9, lower 12.9;
+# precaudal 74.1; trunk 11.5 wide and 10.4 high at the pectorals. Snout moderately long and bluntly pointed.
+SILKY = carcharhinid(2.2, {
+  'profile': [
+    (0.000, 0.003, -0.003, 0.003),
+    (0.008, 0.006, -0.005, 0.014),
+    (0.025, 0.012, -0.009, 0.025),
+    (0.050, 0.019, -0.014, 0.035),
+    (0.072, 0.025, -0.019, 0.042),
+    (0.120, 0.036, -0.029, 0.050),
+    (0.218, 0.052, -0.052, 0.0575),
+    (0.300, 0.057, -0.056, 0.058),
+    (0.400, 0.055, -0.054, 0.055),
+    (0.494, 0.047, -0.046, 0.046),
+    (0.580, 0.036, -0.034, 0.034),
+    (0.640, 0.029, -0.027, 0.027),
+    (0.700, 0.022, -0.019, 0.018),
+    (0.741, 0.018, -0.015, 0.014),
+    (0.790, 0.014, -0.010, 0.009),
+    (0.840, 0.010, -0.004, 0.005),
+  ],
+  'd1': {'origin': 0.329, 'base': 0.089, 'height': 0.080, 'apex': 0.044, 'free': 0.040, 'round': 0.8},
+  'd2': {'origin': 0.646, 'base': 0.028, 'height': 0.019, 'free': 0.047},
+  'anal': {'origin': 0.642, 'base': 0.035, 'height': 0.026, 'free': 0.045},
+  'pec': {'origin': 0.218, 'droop': 0.40, 'x': 0.034, 'y': -0.038, 'outline': [
+    (-0.005, 0.004), (0.04, -0.010), (0.09, -0.040), (0.135, -0.085), (0.158, -0.116), (0.166, -0.131), (0.157, -0.130),
+    (0.13, -0.115), (0.09, -0.099), (0.05, -0.087), (0.02, -0.077), (0.006, -0.066), (-0.005, -0.056)]},
+  'pel': {'origin': 0.494, 'base': 0.047, 'span': 0.049, 'x': 0.019, 'y': -0.042},
+  'caudal': [
+    (0.733, -0.018), (0.770, -0.058), (0.798, -0.092), (0.818, -0.118), (0.831, -0.108), (0.842, -0.078), (0.858, -0.046),
+    (0.876, -0.018), (0.896, 0.004), (0.922, 0.024), (0.944, 0.035), (0.952, 0.032), (0.972, 0.051), (1.000, 0.084),
+    (0.975, 0.083), (0.920, 0.063), (0.850, 0.043), (0.780, 0.027), (0.741, 0.021)],
+  # Eye: front at 7.4, 1.3 across; gill slits 19.0 to 23.8, about 3 long; mouth at 7.2, 4.8 long, 7.6 wide.
+  'marks': {'eye': {'s': 0.081, 'angle': 20, 'd': 0.010}, 'gills': {'s': (0.190, 0.238), 'len': 0.030, 'y': 0.42},
+            'mouth': {'s': 0.072, 'len': 0.048, 'width': 0.076}},
+})
+
+
+def hammer(x, y, z, L):
+  """The scalloped hammerhead's cephalofoil, its outline traced from Gilbert 1967 Pl. 10B (a 445 mm wide adult head
+  from below) scaled to 25.5 % TL across, and checked on Kato et al. 1967 Fig. 42 and refs hh_underside, hh_cabo02:
+  the front margin broadly arched with a notch in the middle and a scallop each side, a deeper notch at each nostril,
+  the blade's end a square lobe with the eye on its outer face, the rear margin almost straight across at 7 to 8 % TL
+  behind the snout and meeting the trunk 4.5 % TL out. A thin blade, thicker in the middle and at the eye lobes."""
+  from kits import _z
+  from sdf import chaikin, plate, polygon_sdf
+  half = [(0.000, 0.004), (0.006, 0.0006), (0.016, 0.000), (0.035, 0.0006), (0.046, 0.0028), (0.054, 0.0018),
+          (0.066, 0.003), (0.078, 0.006), (0.090, 0.0105), (0.097, 0.015), (0.101, 0.0215), (0.1055, 0.0245),
+          (0.110, 0.0215), (0.116, 0.0205), (0.1225, 0.026), (0.1265, 0.036), (0.1275, 0.047), (0.1271, 0.059),
+          (0.1250, 0.072), (0.1185, 0.0815), (0.108, 0.077), (0.093, 0.0728), (0.070, 0.0718), (0.054, 0.073),
+          (0.045, 0.077), (0.040, 0.092), (0.034, 0.115)]
+  pts = [(a * L, _z(L, s)) for a, s in half]
+  full = np.array(pts + [(-a, b) for a, b in pts[::-1]])
+  d = polygon_sdf(x, z, chaikin(full, 2))
+  ax = np.abs(x) / L
+  th = L * (0.0065 + 0.0055 * np.exp(-(ax / 0.045) ** 2) + 0.0020 * np.exp(-((ax - 0.122) / 0.008) ** 2))
+  # The blade's leading half is the thick part (an aerofoil), and its middle is a little above the trunk's axis.
+  return plate(d, y - 0.002 * L, th, 0.022 * L, tmin=0.0025)
 
 
 # Scalloped hammerhead, Sphyrna lewini, a 2.0 m female (the Darwin and Wolf schools are mostly females of 1.5 to
@@ -139,13 +301,15 @@ WHITETIP = carcharhinid(1.4, {
 # D2 low with a long free tip almost to the tail; upper caudal 28.5, lower 10.5; precaudal 69.5.
 HAMMERHEAD = carcharhinid(2.0, {
   'profile': [
+    # Behind the head the trunk is a little deeper than wide (S. lewini's anterior trunk is laterally compressed:
+    # Hoffmann et al. 2017); where the blades meet it, it is 9 % TL wide (Gilbert 1967 Pl. 10B).
     (0.000, 0.004, -0.004, 0.012),
-    (0.030, 0.011, -0.010, 0.028),
-    (0.070, 0.022, -0.019, 0.036),
-    (0.120, 0.037, -0.031, 0.044),
-    (0.190, 0.054, -0.050, 0.054),
-    (0.260, 0.065, -0.061, 0.057),
-    (0.330, 0.067, -0.063, 0.055),
+    (0.030, 0.010, -0.009, 0.030),
+    (0.070, 0.020, -0.017, 0.042),
+    (0.120, 0.036, -0.030, 0.047),
+    (0.190, 0.054, -0.050, 0.052),
+    (0.260, 0.066, -0.061, 0.053),
+    (0.330, 0.068, -0.063, 0.051),
     (0.420, 0.058, -0.055, 0.046),
     (0.500, 0.046, -0.043, 0.036),
     (0.570, 0.036, -0.032, 0.027),
@@ -166,9 +330,11 @@ HAMMERHEAD = carcharhinid(2.0, {
     (0.690, -0.014), (0.715, -0.050), (0.740, -0.085), (0.752, -0.098), (0.764, -0.088), (0.775, -0.060), (0.790, -0.030),
     (0.810, -0.008), (0.840, 0.012), (0.880, 0.030), (0.920, 0.046), (0.935, 0.048), (0.945, 0.044), (0.965, 0.065),
     (1.000, 0.108), (0.975, 0.106), (0.920, 0.082), (0.850, 0.056), (0.760, 0.032), (0.700, 0.022)],
-  'extra': {'head': cephalofoil(0.255, 0.10, 0.032, 0.016, 0.0, [
-    (0.000, 0.006), (0.012, 0.001), (0.030, 0.000), (0.048, 0.006), (0.062, 0.004), (0.085, 0.010), (0.105, 0.020),
-    (0.120, 0.031), (0.1275, 0.042)]),
+  # Eye at the end of each blade; gill slits 16.3 to 20 (Gilbert 1967 Table 5); the mouth broadly arched, its apex at
+  # 4.8 and corners at 9.3, 6.5 wide (Gilbert 1967 Pl. 10B, measured).
+  'marks': {'eye': {'at': (0.1262, 0.001, 0.036), 'd': 0.014}, 'gills': {'s': (0.163, 0.200), 'len': 0.032, 'y': 0.36},
+            'mouth': {'s': 0.048, 'len': 0.045, 'width': 0.065}},
+  'extra': {'head': lambda x, y, z, L: hammer(x, y, z, L),
     'box_x': 0.15, 'box_up': 0.24, 'box_down': 0.12},
 })
 
@@ -222,6 +388,10 @@ WHALESHARK = carcharhinid(11.4, {
     (0.725, -0.018), (0.750, -0.055), (0.772, -0.088), (0.783, -0.102), (0.795, -0.093), (0.804, -0.066), (0.815, -0.036),
     (0.830, -0.006), (0.850, 0.030), (0.876, 0.075), (0.900, 0.120), (0.920, 0.160), (0.932, 0.185), (0.922, 0.183),
     (0.895, 0.150), (0.860, 0.105), (0.820, 0.066), (0.780, 0.038), (0.740, 0.026)],
+  # Eye minute (0.5), just behind the mouth's corner, low on the side of the head; five huge gill slits, 6.6 to 9.3 long,
+  # the 3rd and 4th over the pectoral origin; the mouth across the front of the head, 16 wide (B&S 1948).
+  'marks': {'eye': {'s': 0.042, 'angle': 4, 'd': 0.006}, 'gills': {'s': (0.128, 0.200), 'len': 0.085, 'y': 0.50},
+            'mouth': {'s': 0.004, 'len': 0.022, 'width': 0.160}},
   'extra': {'carve': whale_ridges, 'box_x': 0.17, 'box_up': 0.2, 'box_down': 0.15, 'resolution': 230},
 })
 
@@ -250,9 +420,10 @@ def cownose_head(x, y, z, L, W):
 EAGLERAY = {
   'DW': 1.40, 'DL': 0.836, 'TL': 3.6,
   # (across as a fraction of DW, along as a fraction of DL from the snout)
+  # Wing tips narrowly rounded, the rear margin concave near the tip and almost straight further in (White et al. 2010).
   'outline': [(0.0, 0.02), (0.030, 0.035), (0.050, 0.09), (0.062, 0.16), (0.075, 0.27), (0.20, 0.37), (0.33, 0.47),
-              (0.44, 0.58), (0.495, 0.645), (0.50, 0.665), (0.48, 0.69), (0.39, 0.73), (0.27, 0.80), (0.16, 0.89),
-              (0.10, 0.97), (0.075, 1.0), (0.050, 0.95), (0.036, 0.87), (0.030, 0.98), (0.0, 1.02)],
+              (0.44, 0.575), (0.488, 0.632), (0.501, 0.656), (0.494, 0.672), (0.465, 0.683), (0.39, 0.715),
+              (0.27, 0.79), (0.16, 0.885), (0.10, 0.97), (0.075, 1.0), (0.050, 0.95), (0.036, 0.87), (0.030, 0.98), (0.0, 1.02)],
   'thick': 0.090, 'body_w': 0.30, 'wing_thick': 0.030, 'droop': 0.03, 'tail_r': 0.022,
   'head': eagle_head, 'resolution': 190,
 }
@@ -261,9 +432,11 @@ EAGLERAY = {
 # notched, two-lobed snout; angular, falcate wing tips; a short whip tail about the disc's width.
 COWNOSE = {
   'DW': 0.80, 'DL': 0.47, 'TL': 1.30,
-  'outline': [(0.0, 0.03), (0.020, 0.0), (0.050, 0.01), (0.066, 0.06), (0.070, 0.12), (0.085, 0.15), (0.22, 0.29),
-              (0.36, 0.43), (0.46, 0.56), (0.50, 0.63), (0.49, 0.66), (0.44, 0.69), (0.33, 0.76), (0.20, 0.86),
-              (0.11, 0.95), (0.08, 1.0), (0.05, 0.96), (0.035, 0.90), (0.030, 0.99), (0.0, 1.02)],
+  # The wing tips pointed and swept back, the rear margin concave (refs cn_galapagos, cownose_drawing_evermann_jenkins1891).
+  'outline': [(0.0, 0.03), (0.020, 0.0), (0.050, 0.01), (0.066, 0.06), (0.070, 0.12), (0.085, 0.15), (0.22, 0.28),
+              (0.36, 0.42), (0.45, 0.54), (0.49, 0.61), (0.502, 0.648), (0.495, 0.662), (0.465, 0.668), (0.40, 0.685),
+              (0.30, 0.725), (0.20, 0.790), (0.13, 0.880), (0.095, 0.97), (0.08, 1.0), (0.05, 0.96), (0.035, 0.90),
+              (0.030, 0.99), (0.0, 1.02)],
   'thick': 0.10, 'body_w': 0.26, 'wing_thick': 0.030, 'droop': 0.02, 'tail_r': 0.020,
   'head': cownose_head, 'resolution': 180,
 }
@@ -561,10 +734,11 @@ def whiskers(L, seed=4):
 
 
 SPECIES = {
-  'galapagos': lambda: fish(GALAPAGOS),
-  'whitetip': lambda: fish(WHITETIP),
-  'hammerhead': lambda: fish(HAMMERHEAD),
-  'whaleshark': lambda: fish(WHALESHARK),
+  'galapagos': lambda: shark(GALAPAGOS),
+  'whitetip': lambda: shark(WHITETIP),
+  'hammerhead': lambda: shark(HAMMERHEAD),
+  'whaleshark': lambda: shark(WHALESHARK),
+  'silky': lambda: shark(SILKY),
   'eagleray': lambda: ray(EAGLERAY),
   'cownose': lambda: ray(COWNOSE),
   'turtle': turtle,
@@ -583,7 +757,8 @@ SPECIES = {
 # Triangles for each, by how big it is on screen and how many are drawn at once (the Quest draws about 300 to 500
 # thousand a frame at its frame rate): a school of hammerheads or of reef fish costs its count times this.
 TRIANGLES = {
-  'whaleshark': 9000, 'hammerhead': 2600, 'galapagos': 3500, 'whitetip': 3500, 'eagleray': 3000, 'cownose': 1600,
+  'whaleshark': 9000, 'hammerhead': 2600, 'galapagos': 3500, 'whitetip': 3500, 'silky': 3000, 'eagleray': 3000,
+  'cownose': 1600,
   'sealion': 6500, 'penguin': 2000, 'barberfish': 900, 'angelfish': 1000,
   'seahorse': 1500, 'trevally': 700, 'creolefish': 350, 'sergeant': 600,
 }
