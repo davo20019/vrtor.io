@@ -373,23 +373,23 @@ void main() {
   c += waterUp * 0.052 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0) * max(0.0, n.y);
   // Wet skin: a soft sheen toward the light, a dark rim at the edge.
   vec3 h = normalize(v + sunDir);
-#if defined(SHARK) || defined(RAY) || defined(SP_SEALION) || defined(SP_PENGUIN)
   // Highlights widen with how fast the normal turns across the pixel, so a sharp one never lands on and off a pixel
   // as the head moves (notes on flicker: spread()).
   float spread = 0.5 * (length(dFdx(smoothN)) + length(dFdy(smoothN)));
   float rough = sqrt(2.0 / 42.0) + spread;
   float p40 = max(2.0 / (rough * rough) - 2.0, 1.0);
   c += sunColor * pow(max(dot(n, h), 0.0), p40) * 0.05 * (p40 / 40.0) * exp(-absorb * max(surface - vP.y, 0.0));
-#else
-  c += sunColor * pow(max(dot(n, h), 0.0), 40.0) * 0.05 * exp(-absorb * max(surface - vP.y, 0.0));
-#endif
 #if defined(SP_SEALION) || defined(SP_PENGUIN)
   // Broad wet sheen, with a small reflected surface window on the eye.
   float shine = abs(vPart-7.)<.25 ? .12 : .019;
   c += (sunColor*.31+waterUp)*shine*pow(max(dot(n,h),.0),11.)*exp(-absorb.g*max(surface-vP.y,0.));
 #endif
 #if defined(SP_TURTLE) || defined(SP_SURGEONFISH)
-  if (abs(vPart-7.)<.25) c += .46*waterUp*pow(max(dot(n,h),0.),58.);
+  if (abs(vPart-7.)<.25) {
+    float eyeRough = sqrt(2./60.) + spread;
+    float power = max(2./(eyeRough*eyeRough)-2.,1.);
+    c += .46*waterUp*(power/58.)*pow(max(dot(n,h),0.),power);
+  }
 #endif
 #if defined(SHARK) || defined(RAY)
   {

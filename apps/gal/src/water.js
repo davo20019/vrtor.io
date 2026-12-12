@@ -91,6 +91,10 @@ vec3 scattered(vec3 seen, vec3 w, vec3 mid) {
   return seen;
 }
 
+// Transition over a few centimetres of head movement. A sign test here
+// switches the whole horizon on and off with millimetres of tracking noise.
+float emerged() { return smoothstep(-.078, .078, eye.y - surface); }
+
 /** A thing of colour c at p, seen from the eye: through water, air or both. */
 vec3 through_(vec3 c, vec3 p) {
   vec3 d = p - eye;
@@ -101,7 +105,8 @@ vec3 through_(vec3 c, vec3 p) {
     // From under the water, what's above it shows only through the round window overhead (Snell's window); past
     // 48.6 degrees from straight up the surface is a mirror of the water below.
     float window = smoothstep(0.62, 0.72, w.y);
-    c = mix(water(reflect(w, vec3(0.0, 1.0, 0.0)), eye.y < surface ? surface - eye.y : 0.0) * 0.9, c * 0.95, window);
+    vec3 reflected = water(reflect(w, vec3(0., 1., 0.)), surface-eye.y);
+    c = mix(c, mix(reflected*.9, c*.95, window), smoothstep(0., .078, surface-eye.y));
   }
   if (wet <= 0.0) {
     // Air: a little haze far off.
@@ -112,11 +117,13 @@ vec3 through_(vec3 c, vec3 p) {
 #endif
   }
 
-  vec3 seen = water(eye.y < surface ? w : vec3(w.x, -abs(w.y), w.z), max(surface - (eye.y < surface ? eye.y : p.y), 0.0));
+  float above = smoothstep(0., .078, eye.y-surface);
+  float depth = mix(max(surface-eye.y,0.), max(surface-p.y,0.), above);
+  vec3 seen = water(w, depth);
   vec3 k = exp(-absorb * wet);
   // Broad shafts along the refracted sunlight. Integrate approximately at
   // the middle of the visible water, so nearby objects keep their contrast.
-  vec3 mid = eye.y < surface ? eye + w * min(wet * 0.5, 6.0) : p - w * wet * 0.5;
+  vec3 mid = mix(eye + w * min(wet * .5, 6.), p - w * wet * .5, above);
   seen = scattered(seen, w, mid);
   return mix(seen, c, k);
 }

@@ -84,7 +84,8 @@ function viewportScalingSupported() {
 /**
  * Sets up WebXR for `scene`. Returns null when the browser can't do immersive VR.
  * `floorMeshes` are where teleport can land; `start` is where the viewer
- * stands on entering ({ position: Vector3 on the floor, lookAt: Vector3 }).
+ * stands on entering ({ position: Vector3 on the floor, lookAt: Vector3 }). Set start.covered only
+ * for experiences that call moveTo after the first tracked frames to set the exact eye height.
  * `maxResolution` caps the eye buffer for heavy scenes; `minResolution` lets the adaptive resolution go lower than
  * usual (1.1) when the frame rate needs it; `resolution` pins it (as `?res=` does, which still wins); `foveation` sets the default
  * edge softening. `walk: false` leaves the left stick to teleport as well (no thumbstick walking); `walk: { speed }` sets how fast it walks (m/s, or a function).
@@ -293,8 +294,17 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
 
   const fade = createFade(scene, camera, (alpha) => panelLayers.setFade(alpha));
   const inXr = () => base.state === WebXRState.IN_XR;
+  if (start?.covered) {
+    // Compile before the first stereo draw. Otherwise one or two frames
+    // can show the uncorrected viewer pose while the fade shader loads.
+    await fade.prepare();
+    base.onStateChangedObservable.add((state) => {
+      if (state === WebXRState.IN_XR) fade.set(1);
+      if (state === WebXRState.NOT_IN_XR) fade.set(0);
+    });
+  }
   // Sitting, lying down, one hand (comfort.js).
-  const comfort = createComfort(scene, xr, { fade, walk });
+  const comfort = createComfort(scene, xr, { fade, walk, coveredStart: start?.covered });
   if (walk) enableWalking(scene, xr, { floorMeshes, inXr, comfort, speed: walk.speed });
 
   // Analytics (the page's gtag, when it has one): time in the headset, per subject page.
@@ -360,7 +370,7 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
      */
     async moveTo(position, lookAt, whileHidden, { eyeHeight } = {}) {
       if (!inXr()) return;
-      await fade.to(1, 180);
+      if (!start?.covered || !fade.covered) await fade.to(1, 180);
       try {
         await whileHidden?.();
         camera.position.y = (position.y || 0) + (eyeHeight ?? camera.realWorldHeight);
@@ -409,7 +419,19 @@ function createFade(scene, camera, onChange) {
   sphere.parent = camera;
   sphere.setEnabled(false);
 
+  const set = (alpha) => {
+    mat.alpha = alpha;
+    sphere.setEnabled(alpha > 0);
+    onChange(alpha);
+  };
   return {
+    prepare() {
+      // Keep the same blending variant even at full opacity.
+      mat.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
+      return mat.forceCompilationAsync(sphere);
+    },
+    set,
+    get covered() { return mat.alpha === 1 && sphere.isEnabled(); },
     to(alpha, ms) {
       return new Promise((resolve) => {
         const from = mat.alpha;

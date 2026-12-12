@@ -42,10 +42,10 @@ vec3 coastalLight(vec3 p, vec3 n, float canopy) {
       float foam = smoothstep(.17, .86, -canopy + .24 * crest + .35 * (field - .5));
       c = mix(c, vec3(.78,.94,.91), foam * .87);
     }
-    if (eye.y < 0.) c = through_(bottom * .65, p);
+    if (eye.y < .078) c = mix(through_(bottom * .65, p), c, smoothstep(0., .078, eye.y));
   }
   float haze = 1. - exp(-max(0., r - 88.) * .00052);
-  return mix(c, skyColor * .68, haze * step(0., eye.y));
+  return mix(c, skyColor * .68, haze * smoothstep(0., .078, eye.y));
 }
 `;
 
@@ -90,8 +90,8 @@ void main() {
       // At snorkel depth the distant water is opaque. Keep the inner
       // banks around the islets, even when looking straight down.
       const radius = Math.max(Math.abs(eye.x), Math.abs(eye.z));
-      meshes.shelf.isVisible = eye.y >= 0 || radius > 60;
-      meshes.reef.isVisible = eye.y >= 0 || radius > 250;
+      meshes.shelf.isVisible = eye.y >= -.10 || radius > 60;
+      meshes.reef.isVisible = eye.y >= -.10 || radius > 250;
     },
   };
 }

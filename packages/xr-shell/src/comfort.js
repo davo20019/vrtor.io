@@ -28,7 +28,7 @@ const save = (v) => {
 const told = { standing: 'Standing: your own height', sitting: 'Sitting: raised to eye level', lying: 'This way is straight ahead' };
 
 /** `fade`: createXr's. `walk`: whether the left stick walks (then teleport has one hand, which can be changed). */
-export function createComfort(scene, xr, { fade, walk }) {
+export function createComfort(scene, xr, { fade, walk, coveredStart }) {
   const base = xr.baseExperience, sm = base.sessionManager, camera = base.camera;
   const toast = createToast(scene);
   const stored = load();
@@ -106,6 +106,13 @@ export function createComfort(scene, xr, { fade, walk }) {
     settling = null;
     const next = s.again ? active : mode ?? guess(at);
     if (next === 'standing') return;
+    // An exact tour pose already fixes the eye height. Recording a
+    // seated posture here changes no visible pose, so avoid a second
+    // blackout just after the entrance fade. Lying down still rotates.
+    if (coveredStart && exact && next === 'sitting' && active === 'standing' && apply(next)) {
+      changed();
+      return;
+    }
     const guessed = !mode && !s.again;
     applySoon(next).then(() => { if (guessed) told1(told[next]); });
   }

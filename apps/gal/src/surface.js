@@ -68,8 +68,9 @@ ${SKY}
 ${WAVES}
 void main() {
   vec3 w = normalize(vW);
-  vec3 c;
-  if (eye.y >= surface) {
+  float airView = emerged();
+  vec3 c = vec3(0.);
+  if (airView > 0.) {
     if (w.y > 0.0) c = skyAt(w);
     else {
 #ifdef LAGOON
@@ -78,9 +79,10 @@ void main() {
       c = mix(skyAt(reflect(w, vec3(0.0, 1.0, 0.0))) * 0.25, waterLevel * 0.6, 0.5);
 #endif
     }
-  } else {
-    float d = surface - eye.y;
-    c = scattered(water(w, d), w, eye + w * 6.0);
+  }
+  if (airView < 1.) {
+    float d = max(surface - eye.y, 0.);
+    vec3 underwater = scattered(water(w, d), w, eye + w * 6.0);
     float far = d / max(w.y, 0.02);
     // Derivatives before the branch: inside it they are undefined.
     vec2 at = w.xz * far + eye.xz;
@@ -97,8 +99,9 @@ void main() {
         vec3 air = normalize(w * 1.334 + n * (sqrt(max(0.0, 1.0 - out_ * out_)) - 1.334 * up));
         lit = mix(lit, skyAt(vec3(air.x, max(air.y, 0.02), air.z)), window);
       }
-      c = mix(c, lit, exp(-absorb * far));
+      underwater = mix(underwater, lit, exp(-absorb * far));
     }
+    c = mix(underwater, c, airView);
   }
   gl_FragColor = screen(c, 1.0);
 }`);
@@ -130,7 +133,7 @@ ${WAVES}
 void main() {
   vec3 d = vP - eye;
   float r = length(d);
-  vec3 w = d / r;
+  vec3 w = d / max(r, .0001);
   vec2 slope = tilt(vP.xz, r);
   vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
   if (eye.y >= surface) {
@@ -201,6 +204,10 @@ void main() {
     vec3 c = through_(mirror, vP);
     gl_FragColor = screen(c, 1.0 - window * 0.97);
   }
+  // A plane crossing the near clip otherwise cuts a sharp reflective
+  // stripe through each eye. Hand off to the blended dome behind it.
+  float nearFade = smoothstep(.05, .09, 1. / gl_FragCoord.w);
+  gl_FragColor.a *= nearFade * smoothstep(0., .074, abs(eye.y-surface));
 }`);
   const seaMat = look.make('galSea', { attributes: ['position'], uniforms: [], needAlphaBlending: true });
   seaMat.backFaceCulling = false;
@@ -243,7 +250,7 @@ void main() {
   float r = length(offset);
   float size = fract(position.z * 19.0);
   alpha = (0.12 + size * 0.30) * smoothstep(0.4, 1.1, r) * (1.0 - smoothstep(1.8, 4.95, r));
-  alpha *= (1.0 - smoothstep(surface - 0.12, surface, eye.y + offset.y)) * step(eye.y, surface);
+  alpha *= (1.0 - smoothstep(surface - 0.12, surface, eye.y + offset.y)) * smoothstep(0., .074, surface-eye.y);
   gl_Position = viewProjection * vec4(eye + offset, 1.0);
   // Fixed raster size avoids point-size rounding pops. Fade with distance.
   gl_PointSize = 5.0;

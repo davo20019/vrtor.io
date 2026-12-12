@@ -65,9 +65,9 @@ void main() {
   float angle = abs(q.x)+abs(forward) < .00001 ? 0. : atan(q.x,forward);
   vec2 breastUV = vec2(angle*1.27324,-q.y*7.3);
   vec2 crownUV = vec2(q.x,q.z)*10.;
-  vec4 breast = texture2D(integument,breastUV+individual*.43);
-  vec4 crown = texture2D(integument,crownUV);
-  vec4 wing = texture2D(integument,wingUV+individual*.38);
+  vec4 breast = coatSample(breastUV+individual*.43);
+  vec4 crown = coatSample(crownUV);
+  vec4 wing = coatSample(wingUV+individual*.38);
   vec4 plumage = mix(breast,crown,smoothstep(.52,.565,q.y));
   float h = 0.;
   float glint = 0.;
@@ -166,13 +166,16 @@ void main() {
   } else {
     color = vec3(.048,.042,.037);
   }
+  float spread = .5*(length(dFdx(n))+length(dFdy(n)));
   n = reliefNormal(n,h,px);
   float sun = max(dot(n,sunDir),0.);
   vec3 sky = vec3(.29,.35,.425) * (.88+.56*n.y);
   if (k<3.5) sky *= .82+.33*broad;
   vec3 bounce = vec3(.106,.087,.066) * (1.-n.y);
   vec3 c = color*(sky+bounce+sunColor*sun*.75);
-  c += sunColor*glint*pow(max(dot(n,normalize(v+sunDir)),0.),54.);
+  float rough = sqrt(2./56.) + spread;
+  float power = max(2./(rough*rough)-2.,1.);
+  c += sunColor*glint*(power/54.)*pow(max(dot(n,normalize(v+sunDir)),0.),power);
   gl_FragColor = screen(through_(c,vP),1.);
 }`;
 

@@ -4,12 +4,15 @@
 // Evaluate in uniform control flow, with heights expressed in metres.
 export const RELIEF = `
 uniform sampler2D integument;
+// A half mip of extra coverage on the moving fine detail only.
+vec4 coatSample(vec2 uv) { return texture2D(integument, uv, .5); }
 vec3 reliefNormal(vec3 n, float h, float footprint) {
   vec3 dx = dFdx(vP), dy = dFdy(vP);
   vec3 a = cross(dy,n), b = cross(n,dx);
   float det = dot(dx,a);
   vec3 slope = (a*dFdx(h)+b*dFdy(h))*sign(det)/max(abs(det),1.e-10);
-  float fade = 1.-smoothstep(.002,.012,footprint);
+  // Suppress bumps as their highlights shrink to individual pixels.
+  float fade = 1.-smoothstep(.0014,.007,footprint);
   return normalize(n-slope*(fade*inversesqrt(1.+14.*dot(slope,slope))));
 }
 `;
@@ -26,8 +29,8 @@ void skinRelief(inout vec3 base,inout vec3 n,vec3 p,float s,float px) {
   float crown = smoothstep(.3,.91,abs(vM.y));
   float scale = len/.128;
   vec2 flow = vec2(.034*sin(s*17.)+.075*p.y,.17*p.x);
-  vec4 coat = mix(texture2D(integument,(flank+flow)*scale),
-                  texture2D(integument,(vec2(p.x,s)+flow)*scale),crown);
+  vec4 coat = mix(coatSample((flank+flow)*scale),
+                  coatSample((vec2(p.x,s)+flow)*scale),crown);
 #ifdef SP_SEALION
   float density = k==0. || k==9. || k==10. ? 1. : 0.;
   base *= 1.+.91*(coat.b-.5)*density;
@@ -64,7 +67,7 @@ void skinRelief(inout vec3 base,inout vec3 n,vec3 p,float s,float px) {
 #else
   // Scales narrow near the peduncle. Leave the head and fin membranes bare.
   vec2 st = vec2(p.y+.015*sin(8.*s)+.12*p.x,s+.19*p.y*p.y);
-  vec4 scales_ = texture2D(integument,st*vec2(2.8,3.1));
+  vec4 scales_ = coatSample(st*vec2(2.8,3.1));
   float patch_ = smoothstep(.16,.28,s)*(1.-smoothstep(.71,.88,s))*(1.-step(.5,k));
   base *= 1.+.36*(scales_.a-.5)*patch_;
   height = len*.0035*scales_.a*patch_;
