@@ -1358,7 +1358,7 @@ the scene's water then takes the reds away at depth, as it does in natural-light
 
 Triangles per species after this pass (before in brackets): barberfish 1416 (900), king angelfish 1220 (1000),
 Panamic sergeant major 1088 (600), Pacific creolefish 322 (350), bigeye trevally 536 (700), hogfish 1128 (new),
-moray 1504 (new). Seahorse 1500, sea lion 7779 and penguin 2000 are unchanged in geometry.
+moray 1504 (new). Seahorse 1500, sea lion 7779 and penguin 2000 keep their counts; the penguin got a round head on a thick neck (beak to 0.075 TL, head 0.09 deep at the eye; Skujins and Sharp photos) and its face stripe now runs from over the beak, above the eye, down to the throat; the seahorse's specks are 3D (they drew out into white dashes on the flanks).
 
 Shading budget: the Quest is fragment-bound at Darwin, so every pattern is a handful of analytic shapes (no loops,
 at most one noise call, no trig chains), and every mark fades to its average once it nears a pixel (`fadeAt`), so a
