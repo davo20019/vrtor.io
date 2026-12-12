@@ -17,6 +17,8 @@ const ORCA = { name: 'Orca', code: 'orca', service: 'ORCA' };
 const EARTH = { name: 'Earth', code: 'geo', service: 'GEO' };
 // A skydive over Interlaken from swisstopo data (apps/jump).
 const JUMP = { name: 'Parachute', code: 'jump', service: 'JUMP' };
+// Fly like a bird down the Lauterbrunnen valley, from swisstopo data (apps/soar).
+const SOAR = { name: 'Fly like a bird', code: 'soar', service: 'SOAR' };
 // A full-size Cybertruck to walk around and sit in, built with the building-3d-replicas skill (apps/cyb).
 const CYB = { name: 'Cybertruck', code: 'cyb', service: 'CYB' };
 // The second-generation Roadster revealed on 15 October 2026, built the same way from the reveal photos (apps/rds).
@@ -213,6 +215,11 @@ export const SUBJECTS = {
   earth: EARTH,
 
   jump: JUMP,
+
+  soar: SOAR,
+  bird: SOAR,
+  lauterbrunnen: SOAR,
+  'fly-like-a-bird': SOAR,
 
   cyb: CYB,
   cybertruck: CYB,
