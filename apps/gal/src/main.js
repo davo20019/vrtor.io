@@ -103,11 +103,20 @@ function spot(name) {
       }
       case 'turtle': {
         const g = t.life.grazers[0].node.position;
+        // A headset keeps its own pitch. Start beside the grazing turtle
+        // so looking straight ahead shows the head and both foreflippers.
+        if (inXr()) {
+          const side = g.add(new Vector3(-2, .63, .1));
+          const floor = t.bedAt(side.x, side.z);
+          if (floor !== null && side.y > floor + .5) {
+            return { eye: side, look: g.add(new Vector3(0, 0, .45)) };
+          }
+        }
         const eye = new Vector3(g.x + 1.3, SNORKEL_EYE, g.z + 1.3);
         if (t.bedAt(eye.x, eye.z) === null) eye.set(g.x, SNORKEL_EYE, g.z);
         // Frame the whole stroke above the phone's tour sheet.
         const look = g.clone();
-        if (!inXr() && engine.getRenderHeight()>engine.getRenderWidth()) {
+        if (portrait) {
           look.x += .42;
           look.z += .42;
         }
@@ -120,7 +129,7 @@ function spot(name) {
         return { eye: new Vector3(21, SNORKEL_EYE, -22), look: new Vector3(portrait ? 19.55 : 20.9, -1.5, -25.8), wide: true };
       case 'penguins':
         return { eye: new Vector3(20, SNORKEL_EYE, portrait ? -28.4 : -27),
-          look: new Vector3(20.12, -0.64, -25.3) };
+          look: new Vector3(inXr() ? 19.77 : 20.12, -0.64, -25.3) };
       case 'mangroves': {
         // Face down at the edge of the nearest islet, the seahorse on a root a little below and in front.
         const s = t.life.seahorse?.node.position;
@@ -139,7 +148,8 @@ function spot(name) {
         const distance = inXr() ? 2.45 : Math.max(2.45, 1.76/aspect);
         const centre = new Vector3(31.88, 2.07, -21.8);
         const lift = aspect < 1 && window.innerHeight < 760 ? .19 : .145;
-        const aim = inXr() ? centre : centre.add(up(-lift*distance));
+        // Leave the left side of the headset view for the reading panel.
+        const aim = centre.add(inXr() ? new Vector3(0, 0, .46) : up(-lift*distance));
         return { eye: centre.add(new Vector3(-distance, .32*distance, 0)), look: aim };
       }
     }
