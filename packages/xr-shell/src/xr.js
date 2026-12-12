@@ -255,10 +255,11 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
     canvasOptions.framebufferScaleFactor = allocated;
     pendingFrames = allocated > RESOLUTION_SCALE ? EYE_BUFFER_CONFIRM_FRAMES : 0;
     if (pendingFrames) eyeBuffer.attempt(allocated);
+    // The allocated layer can exceed the scene limit. Cap the viewport too.
     resolution = adaptive
       ? new AdaptiveResolution(
           pinned === null
-            ? { allocated, start: Math.min(RESOLUTION_SCALE, allocated), floor: Math.min(minResolution, allocated) }
+            ? { allocated, start: Math.min(RESOLUTION_SCALE, allocated), floor: minResolution, ceiling: maxResolution }
             : { allocated, start: pinned, floor: pinned, ceiling: pinned },
         )
       : null;

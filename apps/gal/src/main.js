@@ -447,9 +447,15 @@ async function start() {
   const stand = new Vector3(first.eye.x, first.eye.y - 1.6, first.eye.z);
   try {
     if (await xrSupported()) {
-      // The sea is soft and hazy: a lower resolution shows far less than dropped frames do. At the usual 1.25 (and at
-      // 1.1) Darwin's fish wall ran at 53-63 fps on a Quest 3, at 1.0 at 69-72 (2026-12-11).
-      rig = await createXr(scene, { floorMeshes: swimFloors(), start: { position: stand, lookAt: first.look, covered: true }, walk: { speed: 0.8 }, resolution: 1.0 });
+      // Start at native resolution. The Darwin school can miss the
+      // Quest's 72 Hz budget even here, so leave room to back off.
+      rig = await createXr(scene, {
+        floorMeshes: swimFloors(),
+        start: { position: stand, lookAt: first.look, covered: true },
+        walk: { speed: 0.8 },
+        maxResolution: 1,
+        minResolution: .88,
+      });
     }
   } catch (err) {
     console.warn('[gal] VR unavailable', err);
