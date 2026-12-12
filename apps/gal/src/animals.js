@@ -10,6 +10,7 @@
 import { Matrix, Mesh, Quaternion, RawTexture, Texture, TransformNode, Vector3, Vector4 } from '@babylonjs/core';
 import { loadPack } from './pack.js';
 import { REEF } from './reef.js';
+import { SHARKS } from './sharks.js';
 import { SWIMMERS } from './swimmers.js';
 import { COMMON, REFRACTION, shader } from './water.js';
 
@@ -19,15 +20,21 @@ import { COMMON, REFRACTION, shader } from './water.js';
  * second at cruising speed; `speed`: cruising speed in metres a second. Numbers: assets-src/galapagos/animals.md.
  */
 export const SPECIES = {
-  hammerhead: { mode: 'fish', wave: [0.02, -0.08, 0.17, 1.0], hz: 0.55, speed: 0.7 },
-  whaleshark: { mode: 'fish', wave: [0.012, -0.05, 0.13, 1.1], hz: 0.22, speed: 0.9 },
-  galapagos: { mode: 'fish', wave: [0.02, -0.08, 0.17, 1.0], hz: 0.6, speed: 0.75 },
-  whitetip: { mode: 'fish', wave: [0.025, -0.09, 0.19, 0.95], hz: 0.75, speed: 0.55 },
+  // Sharks: the snout yaws about 0.09 to 0.12 BL peak to peak and the tail 0.22 (wild Carcharhinus, Porter et al. 2020,
+  // Kajiura et al. 2022), the least just behind the pectorals; adult hammerheads beat 0.42 to 0.50 Hz (Royer et al.
+  // 2020), whitetips 0.89 Hz (Whitney et al. 2007), whale sharks 0.35 to 0.65 Hz at 4 to 7 m and slower when larger
+  // (Meekan et al. 2015). animals.md A.1.4 to A.4.4.
+  hammerhead: { mode: 'fish', wave: [0.045, -0.2, 0.265, 1.0], hz: 0.47, speed: 0.7 },
+  whaleshark: { mode: 'fish', wave: [0.012, -0.05, 0.13, 1.1], hz: 0.28, speed: 0.9 },
+  galapagos: { mode: 'fish', wave: [0.05, -0.21, 0.27, 1.0], hz: 0.6, speed: 0.75 },
+  silky: { mode: 'fish', wave: [0.05, -0.21, 0.27, 1.0], hz: 0.65, speed: 0.8 },
+  whitetip: { mode: 'fish', wave: [0.05, -0.2, 0.28, 0.9], hz: 0.85, speed: 0.55 },
   turtle: { mode: 'flipper', wave: [0, 0, 0, 1], hz: 0.26, speed: 0.4 },
   sealion: { mode: 'flipper', wave: [0.008, -0.02, 0.05, 1.2], hz: 0.9, speed: 2.0 },
   penguin: { mode: 'flipper', wave: [0, 0, 0, 1], hz: 2.2, speed: 1.6 },
   eagleray: { mode: 'ray', flap: 0.42, hz: 0.45, speed: 0.9 },
-  cownose: { mode: 'ray', flap: 0.32, hz: 0.6, speed: 0.6 },
+  // Cownose rays beat about 1 Hz (R. bonasus: Heine 1992, Rosenberger 2001, animals.md B.2); wild ones cruise a little slower.
+  cownose: { mode: 'ray', flap: 0.3, hz: 0.85, speed: 0.6 },
   seahorse: { mode: 'still', hz: 9, speed: 0 },
   // Reef fish that swim on their pectorals (labriform, Fulton 2007): a small body wave, the fins rowing at the
   // stroke rate (pectoral beats of 1.2 to 2.1 Hz in deep-bodied perciforms, Gibb et al. 1994; faster when small).
@@ -261,41 +268,15 @@ float spots(vec2 q, float pitch, float r, float footprint) {
 
 ${SWIMMERS}
 ${REEF}
+${SHARKS}
 vec3 pattern(vec3 q, float s, float footprint) {
   vec3 c = vec3(0.5);
   float mottle = noise(q.xz * 6.0 + q.y * 3.0) * 0.5 + noise(q.zy * 23.0) * 0.5;
-#ifdef SP_HAMMERHEAD
-  c = counter(hex(8292463.0) * (0.9 + 0.2 * mottle), hex(15263459.0), -0.02 * len, 0.02 * len);
-  // Dusky tips under the pectorals and on the lower lobe of the tail.
-  c *= 1.0 - 0.35 * smoothstep(0.08 * len, 0.13 * len, abs(q.x)) * step(vM.y, 0.0);
+#ifdef SHARK
+  c = sharkSkin(q, s, footprint);
 #endif
-#ifdef SP_WHALESHARK
-  vec3 back = hex(3954791.0) * (0.85 + 0.25 * mottle);
-  c = counter(back, hex(14738907.0), -0.06 * len, 0.03 * len);
-  // A checkerboard of pale spots between pale lines: rows of spots, lines along and across the flank.
-  float along = q.z, round_ = atan(q.x, q.y + 0.08 * len) * 0.32 * len;
-  float sp = spots(vec2(along, round_), 0.085 * len * 0.62, 0.16, footprint);
-  float lines = 1.0 - smoothstep(0.004 * len, 0.006 * len, abs(fract(round_ / (0.035 * len)) - 0.5) * 0.035 * len);
-  float bars = 1.0 - smoothstep(0.004 * len, 0.007 * len, abs(fract(along / (0.05 * len)) - 0.5) * 0.05 * len);
-  float onBack = smoothstep(-0.03 * len, 0.02 * len, vM.y + 0.3);
-  float head = smoothstep(zHead - 0.22 * len, zHead - 0.30 * len, q.z);
-  float pale = max(sp, max(lines * 0.8, bars * 0.7) * head) * onBack * smoothstep(-0.2, 0.2, vM.y + 0.15);
-  float small = spots(vec2(along, round_) * 2.8, 0.085 * len * 0.62, 0.17, footprint * 2.8) * (1.0 - head) * onBack;
-  c = mix(c, hex(13751002.0), clamp(max(pale, small * 0.85), 0.0, 1.0) * step(-0.04 * len, q.y));
-#endif
-#ifdef SP_GALAPAGOS
-  c = counter(hex(7039592.0) * (0.92 + 0.16 * mottle), hex(15921390.0), -0.035 * len, 0.012 * len);
-  // A pale band runs back along the flank, over the pelvic fins.
-  float band = smoothstep(0.02, 0.0, abs(vM.y + 0.15)) * smoothstep(zHead - 0.4 * len, zHead - 0.6 * len, q.z) * smoothstep(zHead - 0.85 * len, zHead - 0.7 * len, q.z);
-  c = mix(c, hex(12500670.0), band * 0.5);
-#endif
-#ifdef SP_WHITETIP
-  vec3 back = hex(7368816.0) * (0.92 + 0.16 * mottle);
-  c = counter(back, hex(15461355.0), -0.03 * len, 0.015 * len);
-  c *= 1.0 - 0.45 * spots(vec2(q.z, q.y + q.x * 0.5) * 1.0, 0.035 * len, 0.18, footprint) * step(-0.01 * len, q.y);
-  // The white tips: the top of the first dorsal and of the upper tail lobe.
-  float tip = smoothstep(0.075 * len, 0.095 * len, q.y) + smoothstep(zHead - 0.95 * len, zHead - 0.99 * len, q.z) * step(0.02 * len, q.y);
-  c = mix(c, hex(16251388.0), clamp(tip, 0.0, 1.0));
+#ifdef RAY
+  c = raySkin(q, s, footprint);
 #endif
 #ifdef SP_SEALION
   {
@@ -346,15 +327,6 @@ vec3 pattern(vec3 q, float s, float footprint) {
   c = mix(c, white, face);
   c = mix(c, black, chest);
 #endif
-#ifdef SP_EAGLERAY
-  vec3 top = hex(2633521.0) * (0.85 + 0.3 * mottle);
-  float on = smoothstep(-0.15, 0.15, vM.y);
-  float ring = spots(q.xz, 0.075, 0.2, footprint);
-  c = mix(hex(15724527.0), mix(top, hex(14672344.0), ring), on);
-#endif
-#ifdef SP_COWNOSE
-  c = mix(hex(15327437.0), hex(10781540.0) * (0.85 + 0.3 * mottle), smoothstep(-0.15, 0.15, vM.y));
-#endif
 #ifdef SP_SEAHORSE
   // The orange-ochre morph (animals.md C.1: trunk #c07040 to #c54d25, head shaded #965a27), darker saddles, and the
   // fine white specks of its papillae.
@@ -403,6 +375,9 @@ void main() {
   vec3 base = greenTurtle(vQ/len,s,foot)*tint;
 #elif defined(SP_SURGEONFISH)
   vec3 base = yellowtail(vQ/len,s,foot)*tint;
+#elif defined(SHARK) || defined(RAY)
+  // Every marking here is box-filtered over the footprint already (sharks.js), so one sample is enough.
+  vec3 base = pattern(vQ, s, footprint);
 #else
   vec3 base = pattern(vQ, s, footprint);
 #ifndef FAR
@@ -420,13 +395,39 @@ void main() {
 #else
   float skin = (noise3(vQ * 48.0) - 0.5) * (1.0 - smoothstep(0.003, 0.012, foot * len));
 #endif
+#if defined(SHARK) || defined(RAY)
+  // The underside of a big animal is in its own shadow: little light comes up from below at depth, so a white belly
+  // reads pale grey-blue, never as a glowing band (refs hh_cabo02, gs_revilla).
+  base *= mix(0.78, 1.0, smoothstep(-0.9, 0.25, n.y));
+  // Skin texture: the denticles' faint grain near, gone before it could sparkle.
+  skin *= 0.55;
+#endif
   vec3 c = lit(base * (1.0 + 0.24 * skin), n, vP);
   c += waterUp * 0.052 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0) * max(0.0, n.y);
   // Wet skin: a soft sheen toward the light, a dark rim at the edge.
   vec3 h = normalize(v + sunDir);
+#if defined(SHARK) || defined(RAY)
+  // Highlights widen with how fast the normal turns across the pixel, so a sharp one never lands on and off a pixel
+  // as the head moves (notes on flicker: spread()).
+  float spread = 0.5 * (length(dFdx(n)) + length(dFdy(n)));
+  float rough = sqrt(2.0 / 42.0) + spread;
+  float p40 = max(2.0 / (rough * rough) - 2.0, 1.0);
+  c += sunColor * pow(max(dot(n, h), 0.0), p40) * 0.05 * (p40 / 40.0) * exp(-absorb * max(surface - vP.y, 0.0));
+#else
   c += sunColor * pow(max(dot(n, h), 0.0), 40.0) * 0.05 * exp(-absorb * max(surface - vP.y, 0.0));
+#endif
 #if defined(SP_TURTLE) || defined(SP_SURGEONFISH)
   if (vPart>6.5) c += .46*waterUp*pow(max(dot(n,h),0.),58.);
+#endif
+#if defined(SHARK) || defined(RAY)
+  {
+    // Denticles give sharks a satin sheen, broad and soft; the eye a wet glint, as wide as the pixel needs it to be.
+    float deep = exp(-absorb.g * max(surface - vP.y, 0.0));
+    c += (sunColor * 0.5 + waterUp * 0.5) * pow(max(dot(n, h), 0.0), 9.0) * 0.045 * deep;
+    float r2 = sqrt(2.0 / 62.0) + spread + footprint / max(eyeSize(), 1e-4) * 0.3;
+    float pe = max(2.0 / (r2 * r2) - 2.0, 1.0);
+    c += (sunColor * 0.6 + waterUp) * pow(max(dot(n, h), 0.0), pe) * 0.3 * (pe / 60.0) * eyeMask * deep;
+  }
 #endif
   gl_FragColor = screen(through_(c, vP), 1.0);
 }`;
@@ -458,7 +459,7 @@ export function createAnimals(scene, pack, look) {
   register();
   const materials = new Map();
   const geometry = new Map();
-  const uniforms = ['phase', 'beat', 'bend', 'len', 'zHead', 'wave', 'flap', 'span', 'hinge', 'axis', 'reach', 'tint'];
+  const uniforms = ['phase', 'beat', 'bend', 'len', 'zHead', 'wave', 'flap', 'span', 'hinge', 'axis', 'reach', 'tint', 'eyeAt', 'gills', 'mouthAt'];
 
   function material(species, instanced, far = false) {
     const key = `${species}${instanced ? ':school' : ''}${far ? ':far' : ''}`;
@@ -486,6 +487,11 @@ export function createAnimals(scene, pack, look) {
     m.setArray4('axis', pad(hinges, (h) => [...h.axis, h.amp ?? 0]));
     m.setArray4('reach', pad(hinges, (h) => [...h.out, h.blend ?? 0.05]));
     m.setVector3('tint', new Vector3(1, 1, 1));
+    // Sharks: where the eye, gill slits and mouth are (animals.py marks()).
+    const mk = e.marks ?? {};
+    m.setVector4('eyeAt', vec4(mk.eye ?? [0, 0, 0, 0]));
+    m.setVector4('gills', vec4(mk.gills ?? [0, 0, 0, 1]));
+    m.setVector4('mouthAt', vec4(mk.mouth ?? [0, 0, 1, 0]));
     m.setFloat('phase', 0);
     m.setFloat('beat', 1);
     m.setFloat('bend', 0);
