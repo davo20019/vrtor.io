@@ -130,14 +130,16 @@ vec3 rock(vec3 p, vec3 n, vec4 a, vec4 b, vec4 m) {
     // broken by fractures that wrap down the sides.
     vec3 grey = mix(srgb(vec3(0.33, 0.32, 0.30)), srgb(vec3(0.42, 0.40, 0.37)), b.a);
     vec3 rust = srgb(vec3(0.40, 0.32, 0.26));
-    vec3 c = mix(grey, rust, smoothstep(0.35, 0.75, m.a) * smoothstep(0.4, 0.9, up) * 0.7);
+    vec3 c = mix(grey, rust, smoothstep(0.45, 0.8, m.a) * smoothstep(0.4, 0.9, up) * 0.35);
+    // Darker mottling a metre or so across, as the refs' lava is never one grey.
+    c *= 1.0 - 0.3 * b.r - 0.15 * smoothstep(0.3, 0.7, m.r);
     float lichen = clamp(b.r + 0.4 * a.r, 0.0, 1.0) * (0.6 + 0.4 * (1.0 - abs(up)));
     c = mix(c, srgb(vec3(0.56, 0.57, 0.52)), lichen * 0.5);
     c *= 0.78 + 0.44 * a.b;
     // Gas holes: dark pits.
-    c *= 1.0 - 0.6 * a.g;
+    c *= 1.0 - 0.5 * a.g - 0.7 * b.g;
     vec2 plane = p.xz + p.y * vec2(0.67, -0.83) + 0.085 * vec2(a.b, b.a);
-    c *= 1.0 - 0.52 * cracks(plane, 0.94) * keep2(plane);
+    c *= 1.0 - 0.4 * cracks(plane, 0.94) * (1.0 - smoothstep(0.06, 0.16, length(fwidth(plane))));
     // Darker and wetter toward the waterline.
     return c * mix(0.27, 0.72, smoothstep(0.35, 0.9, y));
   }
