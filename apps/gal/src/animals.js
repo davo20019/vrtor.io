@@ -592,7 +592,15 @@ export function createAnimals(scene, pack, look) {
     for (const a of all) a.phase += dt * 6.2831853 * a.hz * (0.55 + 0.45 * (a.pace ?? 1));
   }
 
-  return { one, school, tick, all, material };
+  /** The built body's numbers (length, bounds), how it swims and how fast: for keeping animals apart. */
+  const entry = (species) => pack.get(species).entry;
+  const mode = (species) => SPECIES[species].mode;
+  const speed = (species) => SPECIES[species].speed ?? 0.5;
+
+  /** Whether this pack has a body for the species (new ones may not be built yet). */
+  const has = (species) => !!SPECIES[species] && pack.names.includes(species);
+
+  return { one, school, tick, all, material, entry, mode, speed, has };
 }
 
 const tmp = new Matrix();

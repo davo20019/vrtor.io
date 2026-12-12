@@ -8,6 +8,7 @@
 //   be cleaned; Galápagos sharks patrolling the slope; a whale shark passing a few metres off the ledge (July to
 //   December); barberfish and king angelfish at the cleaning station over your head; turtles and eagle rays.
 import { Vector3 } from '@babylonjs/core';
+import { crowd } from './crowd.js';
 
 const TAU = Math.PI * 2;
 const rand = mulberry(7);
@@ -87,8 +88,10 @@ function waterRing(bedAt, cx, cz, r, y, count, depth, squash = 1, seed = 0) {
 
 // ------------------------------------------------------------------ Los Túneles
 
-export function tunelesLife(scene, animals, places, root) {
+export function tunelesLife(scene, animals0, places, root) {
   const { bedAt } = places;
+  const space = crowd(animals0, { floor: bedAt, ceiling: -0.05 });
+  const animals = space.animals;
   const start = new Vector3(places.start.x, 0, places.start.z);
   const actors = [];
   const add = (f) => actors.push(f);
@@ -114,6 +117,7 @@ export function tunelesLife(scene, animals, places, root) {
     a.beat = 0.045;
     a.bend = 0.56 * Math.sin(k * 2.4);
     resting.push(a);
+    space.hold(a);
   }
   // Two more cruising slowly round the channels near the bottom.
   for (let k = 0; k < 2; k++) {
@@ -146,6 +150,7 @@ export function tunelesLife(scene, animals, places, root) {
     a.beat = 0.13;
     a.tint = [[1,1,1],[.76,.8,.74],[1.24,1.12,.93]][k];
     grazers.push(a);
+    space.hold(a);
     let t = rand() * 10;
     add((dt) => {
       t += dt;
@@ -333,6 +338,7 @@ export function tunelesLife(scene, animals, places, root) {
     a.node.position.set(at.x, at.y + 0.045, at.z);
     a.node.rotation.y = Math.atan2(-dir.z, dir.x);
     seahorse = a;
+    space.hold(a);
   }
 
   return {
@@ -354,16 +360,21 @@ export function tunelesLife(scene, animals, places, root) {
     grazers,
     sealion,
     seahorse,
+    crowd: space,
     update(dt, eye) {
+      space.before();
       for (const f of actors) f(dt, eye);
+      space.after(dt, eye);
     },
   };
 }
 
 // ------------------------------------------------------------------ Darwin
 
-export function darwinLife(scene, animals, places, root) {
+export function darwinLife(scene, animals0, places, root) {
   const { heightAt, eye } = places;
+  const space = crowd(animals0, { floor: heightAt });
+  const animals = space.animals;
   const t0 = places.theatre;
   const sea = new Vector3(t0.seaward[0], 0, t0.seaward[1]);
   const along = new Vector3(sea.z, 0, -sea.x);
@@ -414,14 +425,16 @@ export function darwinLife(scene, animals, places, root) {
     school.commit();
   });
 
-  // Galápagos sharks patrolling along the slope below the ledge.
-  for (let k = 0; k < 3; k++) {
-    const a = animals.one('galapagos', { name: `galapagos-${k}`, scale: 0.9 + rand() * 0.2, parent: root });
+  // Galápagos sharks patrolling along the reef edge at about the divers' depth, crossing the view a few at a time
+  // (darwin.md: 19 % of the shark biomass, "patrol along the slope"; frames 2021-2025 show them passing the ledge).
+  for (let k = 0; k < 4; k++) {
+    const a = animals.one('galapagos', { name: `galapagos-${k}`, scale: 0.85 + rand() * 0.25, parent: root });
     const pts = [];
+    const reach = 24 + k * 7, out = 8 + k * 3.5, lift = [-1.2, 0.4, 1.6, -0.2][k];
     for (let j = 0; j < 8; j++) {
       const s = (j / 8) * TAU;
-      const q = eye.add(along.scale(Math.sin(s) * (30 + k * 6))).add(sea.scale(10 + Math.cos(s) * 8 + k * 3));
-      q.y = eye.y - 4 - k * 2.5;
+      const q = eye.add(along.scale(Math.sin(s) * reach)).add(sea.scale(out + Math.cos(s) * (3 + k)));
+      q.y = eye.y + lift + Math.sin(s * 2 + k) * 0.8;
       pts.push(ground(q, 2));
     }
     const path = loop(pts);
@@ -432,6 +445,28 @@ export function darwinLife(scene, animals, places, root) {
       a.bend = turn * 2;
       a.node.rotation.z = -turn * 0.8;
     });
+  }
+
+  // Silky sharks out in the blue, higher in the water (darwin.md: "mostly in the blue / under the boat").
+  if (animals.has('silky')) {
+    for (let k = 0; k < 3; k++) {
+      const a = animals.one('silky', { name: `silky-${k}`, scale: 0.9 + rand() * 0.2, parent: root });
+      const pts = [];
+      for (let j = 0; j < 7; j++) {
+        const s = (j / 7) * TAU;
+        const q = eye.add(along.scale(Math.sin(s) * (30 + k * 8))).add(sea.scale(20 + k * 5 + Math.cos(s) * 7));
+        q.y = eye.y + 4 + k * 2.5 + Math.sin(s * 2) * 1.5;
+        pts.push(q);
+      }
+      const path = loop(pts);
+      let d = rand() * path.total;
+      add((dt) => {
+        d += dt * 0.95;
+        const turn = follow(a.node, path, d, 1.5);
+        a.bend = turn * 2;
+        a.node.rotation.z = -turn * 0.8;
+      });
+    }
   }
 
   // The whale shark: a slow pass along the edge of the ledge, 8 m off, then away into the blue and round again
@@ -461,8 +496,8 @@ export function darwinLife(scene, animals, places, root) {
   {
     const nt = 90;
     const mill = animals.school('trevally', nt, { parent: root, sizes: 0.12 });
-    const c = eye.add(sea.scale(9)).add(up(7));
-    const f = Array.from({ length: nt }, () => ({ r: 2.2 + rand() * 2.6, a: rand() * TAU, y: (rand() - 0.5) * 3.2, w: 0.09 + rand() * 0.03, ph: rand() * TAU }));
+    const c = eye.add(sea.scale(13)).add(along.scale(-4)).add(up(3.2));
+    const f = Array.from({ length: nt }, () => ({ r: 2.2 + rand() * 3.2, a: rand() * TAU, y: (rand() - 0.5) * 4.2, w: 0.09 + rand() * 0.03, ph: rand() * TAU }));
     const q = new Vector3();
     let tt = 0;
     add((dt) => {
@@ -483,11 +518,12 @@ export function darwinLife(scene, animals, places, root) {
   // all facing into the water that comes from the south-east (darwin.md: schools "large enough to block out the sun",
   // 18 % of the fish biomass; the predominant current from the south-east).
   {
-    const nc = 200;
+    const nc = 320;
     const wall = animals.school('creolefish', nc, { parent: root, sizes: 0.15 });
     const into = Math.atan2(0.707, -0.707);
     const f = Array.from({ length: nc }, () => {
-      const o = eye.add(along.scale((rand() - 0.5) * 28)).add(sea.scale(2 + rand() * 9)).add(up(1.5 + rand() ** 0.8 * 10));
+      // Thickest a few metres off and just above the ledge, thinning upward and outward, as in the frames.
+      const o = eye.add(along.scale((rand() - 0.5) * 22 * (0.6 + 0.4 * rand()))).add(sea.scale(3.5 + rand() ** 1.4 * 11)).add(up(-1 + rand() ** 1.5 * 9));
       ground(o, 1.2);
       return { o, ph: rand() * TAU, h: into + (rand() - 0.5) * 0.5 };
     });
@@ -506,28 +542,56 @@ export function darwinLife(scene, animals, places, root) {
     });
   }
 
-  // The cleaning station over your head: barberfish and king angelfish; surgeonfish grazing the boulders; turtles and
-  // eagle rays along the slope.
-  fishCloud(animals, add, root, 'barberfish', 18, eye.add(sea.scale(1.5)).add(up(1.8)), 2.5);
-  fishCloud(animals, add, root, 'angelfish', 6, eye.add(along.scale(3)).add(up(1.2)), 3);
+  // The cleaning station: barberfish and king angelfish round a boulder a few metres in front, where the hammerheads
+  // come in to be cleaned, and more over the divers' heads (darwin.md: they "swarm right above the divers' heads").
+  fishCloud(animals, add, root, 'barberfish', 14, ground(eye.add(sea.scale(3.2)).add(along.scale(1.5)).add(up(-0.4)), 0.8), 1.8);
+  fishCloud(animals, add, root, 'barberfish', 8, eye.add(sea.scale(0.8)).add(up(1.6)), 1.6);
+  fishCloud(animals, add, root, 'angelfish', 6, ground(eye.add(sea.scale(4)).add(along.scale(-2)).add(up(-0.6)), 0.9), 2.4);
+  // Razor surgeonfish grazing the boulders in a school along the ledge in front.
   {
     const pts = [];
     for (let j = 0; j < 8; j++) {
       const s = (j / 8) * TAU;
-      const q = eye.add(along.scale(Math.sin(s) * 10)).add(sea.scale(-6 + Math.cos(s) * 4));
+      const q = eye.add(along.scale(Math.sin(s) * 11)).add(sea.scale(3.5 + Math.cos(s) * 2.5));
       q.y = -1000;
-      pts.push(ground(q, 1.2));
+      pts.push(ground(q, 1.0));
     }
     fishSchool(animals, add, root, 'surgeonfish', 30, loop(pts), 0.35, 1.5);
   }
-  for (let k = 0; k < 2; k++) {
-    const a = animals.one('turtle', { name: `turtle-${k}`, parent: root });
+  // Mexican hogfish picking over the rock, and a moray with its head out of a gap between boulders.
+  if (animals.has('hogfish')) {
+    fishCloud(animals, add, root, 'hogfish', 3, ground(eye.add(sea.scale(2.6)).add(along.scale(-1)).add(up(-0.8)), 0.5), 2.2);
+  }
+  if (animals.has('moray')) {
+    const a = animals.one('moray', { name: 'moray', parent: root });
+    const at = eye.add(sea.scale(2.4)).add(along.scale(2.6));
+    at.y = -1000;
+    ground(at, 0.12);
+    a.node.position.copyFrom(at);
+    a.node.rotation.y = Math.atan2(-sea.x, -sea.z) + 0.6;
+    a.node.rotation.x = -0.25;
+    space.hold(a);
+  }
+  // Green turtles: one resting on the rubble in front, one swimming along the reef.
+  {
+    const a = animals.one('turtle', { name: 'turtle-0', parent: root });
+    const at = eye.add(sea.scale(4.6)).add(along.scale(-3.4));
+    at.y = -1000;
+    ground(at, 0.2);
+    a.node.position.copyFrom(at);
+    a.node.rotation.set(0.12, Math.atan2(along.x, along.z) + 0.4, 0);
+    a.pace = 0.1;
+    a.beat = 0.12;
+    space.hold(a);
+  }
+  {
+    const a = animals.one('turtle', { name: 'turtle-1', parent: root });
     const pts = [];
     for (let j = 0; j < 6; j++) {
       const s = (j / 6) * TAU;
-      const q = eye.add(along.scale(Math.sin(s) * (14 + k * 8))).add(sea.scale(-8 + Math.cos(s) * 6));
+      const q = eye.add(along.scale(Math.sin(s) * 16)).add(sea.scale(4 + Math.cos(s) * 3));
       q.y = -1000;
-      pts.push(ground(q, 2.5 + k));
+      pts.push(ground(q, 1.8));
     }
     const path = loop(pts);
     let d = rand() * path.total;
@@ -537,12 +601,13 @@ export function darwinLife(scene, animals, places, root) {
       a.node.rotation.z = -turn * 0.6;
     });
   }
+  // Spotted eagle rays, three in a line, flying along the reef edge a little above the ledge.
   {
     const pts = [];
     for (let j = 0; j < 8; j++) {
       const s = (j / 8) * TAU;
-      const q = eye.add(along.scale(Math.sin(s) * 26)).add(sea.scale(2 + Math.cos(s) * 12));
-      q.y = eye.y + 3 + Math.sin(s * 2) * 2;
+      const q = eye.add(along.scale(Math.sin(s) * 26)).add(sea.scale(9 + Math.cos(s) * 6));
+      q.y = eye.y + 1.2 + Math.sin(s * 2) * 1.2;
       pts.push(ground(q, 2));
     }
     const path = loop(pts);
@@ -557,8 +622,32 @@ export function darwinLife(scene, animals, places, root) {
       });
     });
   }
+  // Now and then a sea lion comes down from the surface, darts through the fish over the ledge and goes back up
+  // (darwin.md: occasional, also at the safety stop). One round takes about two minutes, a quarter of it in sight.
+  {
+    const a = animals.one('sealion', { name: 'sealion', parent: root });
+    const path = loop([
+      eye.add(sea.scale(30)).add(along.scale(-20)).add(up(14)),
+      eye.add(sea.scale(14)).add(along.scale(-10)).add(up(5)),
+      eye.add(sea.scale(4)).add(along.scale(-3)).add(up(1.6)),
+      eye.add(sea.scale(5)).add(along.scale(4)).add(up(0.8)),
+      eye.add(sea.scale(9)).add(along.scale(8)).add(up(3)),
+      eye.add(sea.scale(24)).add(along.scale(18)).add(up(12)),
+      eye.add(sea.scale(60)).add(up(16)),
+    ]);
+    let d = path.total * 0.85, t = 0;
+    add((dt) => {
+      t += dt;
+      d += dt * 2.2;
+      const turn = follow(a.node, path, d, 1.2);
+      a.bend = Math.max(-0.9, Math.min(0.9, turn * 3));
+      a.node.rotation.z = -turn * 1.5 + Math.max(0, Math.sin(t * 0.37)) ** 10 * Math.PI;
+      a.pace = 1.6;
+    });
+  }
 
   return {
+    crowd: space,
     whale,
     school,
     cue(name) {
@@ -583,7 +672,9 @@ export function darwinLife(scene, animals, places, root) {
       wd = 84;
     },
     update(dt, at) {
+      space.before();
       for (const f of actors) f(dt, at);
+      space.after(dt, at);
     },
   };
 }

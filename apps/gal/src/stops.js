@@ -96,7 +96,7 @@ export const STOPS = [
     kicker: 'Darwin · 11 of 13',
     title: 'The Theatre, 18 m down',
     body: 'Divers follow a slope of rounded boulders down to a ledge at about 18 m, hold on to bare rock with one hand, and watch the blue. The current here often runs at three knots or more; the boulders give some shelter.',
-    fact: 'Sharks make up about three quarters of the weight of fish here, the most measured anywhere: 12.4 tonnes a hectare.',
+    fact: 'Sharks make up about three quarters of the weight of fish here, the most measured anywhere: 12.4 tonnes a hectare. Around you: Pacific creolefish in a wall off the reef, bigeye trevally milling, razor surgeonfish grazing, barberfish and king angelfish at the cleaning station, Galápagos sharks along the edge, green turtles, eagle rays, and now and then a sea lion.',
   },
   {
     place: 'darwin',
