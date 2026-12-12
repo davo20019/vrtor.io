@@ -13,6 +13,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 from swimmers import turtle, surgeonfish
+import reef as ruled  # noqa: E402
 from kits import cephalofoil, fish, flippered, ray, seahorse  # noqa: E402
 from sdf import Pack, mesh, normals, smin  # noqa: E402
 
@@ -570,13 +571,15 @@ SPECIES = {
   'turtle': turtle,
   'sealion': lambda: flippered(SEALION),
   'penguin': lambda: flippered(PENGUIN),
-  'barberfish': lambda: fish(BARBERFISH),
-  'angelfish': lambda: fish(ANGELFISH),
+  'barberfish': ruled.barberfish,
+  'angelfish': ruled.angelfish,
   'surgeonfish': surgeonfish,
   'seahorse': lambda: seahorse(SEAHORSE),
-  'trevally': lambda: fish(TREVALLY),
-  'sergeant': lambda: fish(SERGEANT),
-  'creolefish': lambda: fish(CREOLEFISH),
+  'trevally': ruled.trevally,
+  'sergeant': ruled.sergeant,
+  'creolefish': ruled.creolefish,
+  'hogfish': ruled.hogfish,
+  'moray': ruled.moray,
 }
 
 
@@ -593,11 +596,13 @@ def build(names):
   pack = Pack()
   for name in names:
     print(name)
-    if name in ('turtle', 'surgeonfish'):
-      v, faces, n, extra, meta = SPECIES[name]()
+    built = SPECIES[name]()
+    if len(built) == 5:
+      # Ruled surfaces (swimmers.py, reef.py): already triangles, normals and parts.
+      v, faces, n, extra, meta = built
       pack.add(name, v, faces, n, extra=extra, meta=meta)
       continue
-    g, f, parts, meta = SPECIES[name]()
+    g, f, parts, meta = built
     print(f'  grid {g.shape}, step {g.step * 1000:.1f} mm')
     tris = meta.pop('triangles', TRIANGLES.get(name, 9000))
     v, faces, n = mesh(g, f, tris)

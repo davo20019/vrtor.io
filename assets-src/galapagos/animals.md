@@ -1346,3 +1346,82 @@ moving slowly near the bottom, repeatedly got within about 0.3 m (one foot) of s
 iguanas, which seemed unaware of him; they surface to breathe
 every few minutes and swim back to shore to bask (95 % never dive).
 
+
+## Part E. Reef fish rebuilt as ruled bodies, and two new species: Mexican hogfish, Panamic green moray
+
+All in `reef.py` (geometry) and `apps/gal/src/reef.js` (skin). Each body is closed rings along the length with a
+superellipse section, each fin a single double-sided sheet (fin materials draw both faces), the eyes a lens of their
+own (part 7) on the near species and painted on the schooled ones. Numbers are fractions of total length (TL) from the
+snout. Outlines were measured by extracting the silhouette of a side drawing or photo every 0.05 TL and overlaying the
+model on it (scratch tools `envelope.py`, `overlay.py`). Colours are true pigment sampled from flash or aquarium photos;
+the scene's water then takes the reds away at depth, as it does in natural-light photos.
+
+Triangles per species after this pass (before in brackets): barberfish 1416 (900), king angelfish 1220 (1000),
+Panamic sergeant major 1088 (600), Pacific creolefish 322 (350), bigeye trevally 536 (700), hogfish 1128 (new),
+moray 1504 (new). Seahorse 1500, sea lion 7779 and penguin 2000 are unchanged in geometry.
+
+Shading budget: the Quest is fragment-bound at Darwin, so every pattern is a handful of analytic shapes (no loops,
+at most one noise call, no trig chains), and every mark fades to its average once it nears a pixel (`fadeAt`), so a
+single far evaluation without the 4-tap filter reads the same.
+
+### E.1 Barberfish (Johnrandallia nigrirostris), 0.16 m TL
+
+Outline measured on the Gilbert & Starks 1904 plate (public domain), checked on Ilyes and Panama Bay photos: body depth
+0.63 TL with fins, spine tips 0.46 at s 0.30, 0.51 at 0.35, 0.53 at 0.45; soft dorsal 0.43 at 0.6, 0.39 at 0.7, 0.33 at
+0.8; anal -0.27 to -0.28 at 0.60 to 0.725; pelvic tip at s 0.45, y -0.376; caudal truncate, 0.25 high; eye at s 0.127,
+y 0.063, radius 0.03. Marks as in C.2: white face ahead of the gill cover, black nose, brown-black nape band bordered
+white, black band along the soft dorsal's base. Pectorals row (labriform).
+
+### E.2 King angelfish (Holacanthus passer), adult male, 0.25 m TL
+
+Outline on the FAO 1995 figure (top 0.075 at 0.05, 0.21 at 0.15, 0.28 at 0.30, 0.315 at 0.50; bottom -0.165 at 0.15,
+-0.21 to -0.23 from 0.35 to 0.90) and Keats' Galápagos photos for the drawn-out soft dorsal and anal points (to 0.97
+TL). Blue-grey body dotted darker, one narrow white bar behind the pectoral widening upward, orange lines and a blue edge
+on the dorsal and anal, yellow tail and pectorals, white pelvics (the male's), a preopercle spine, a yellow lip spot.
+
+### E.3 Panamic sergeant major (Abudefduf troschelii), 0.16 m TL
+
+Outline on the FAO drawing (top 0.23 at 0.20, 0.33 at 0.40 to 0.45 with the fin, peduncle 0.10 at 0.80, lobes 0.18 and
+-0.15) and FishBase (depth about 0.46 TL). Bars measured on a true-colour side photo (Wikimedia Commons, Hectonichus)
+and checked on Galápagos photos (iNat 108058895, 10338919): five bars centred at 0.24, 0.41, 0.575, 0.69 and 0.78 TL
+(the last on the tail's root), each slanting back about 0.19 TL per TL of height; yellow above between the bars to
+0.62 TL; silvery white below; a black spot at the pectoral's base; tail and pectorals pale grey. It rows with long
+pectorals; the body wave is small.
+
+### E.4 Pacific creolefish (Paranthias colonus), 0.30 m TL
+
+FishBase (depth 0.28, head 0.22, SL 0.75, FL 0.84) and Heemstra 1991; photos iNat 428457513 (flash, true colour) and
+12425620 (natural light). Fusiform, the dorsal half folded when cruising (0.03 to 0.04 TL over the back), a deeply
+forked tail with an orange-red margin, three small white spots along the back and two on the tail's root, a red-blue
+spot at the pectoral's base, the eye painted at s 0.072. 322 triangles: 10 sides, 13 rings resampled closer at the
+ends, single-sheet fins with two points a row.
+
+### E.5 Bigeye trevally (Caranx sexfasciatus), 0.65 m TL
+
+Outline from the FAO WCP drawing (B.3): top 0.141 at 0.20, second dorsal lobe 0.261 at 0.5, peduncle 0.037 at 0.8;
+bottom -0.087 at 0.20, anal lobe -0.174 at 0.55; tail lobes 0.113. Scutes from 0.55 TL as a soft darker keel, a small
+black spot on the gill cover's upper corner, the second dorsal's lobe tipped white, the big eye painted (radius 0.027).
+536 triangles.
+
+### E.6 Mexican hogfish (Bodianus diplotaenia), terminal male, 0.55 m TL
+
+FishBase: max 76 cm, common 45 cm; D XII; posterior dorsal and anal rays forming filamentous lobes; very large
+individuals with a narrow yellow vertical bar right behind the pectoral; juveniles red, females with two black stripes;
+5 to 76 m. Built as the terminal male, the commonest large adult in Darwin and Wolf photos (iNat 203391647 at Darwin,
+411289378 by Itai Grisaru, 343374592 at Wolf), with the forehead hump: the profile rises steeply to 0.12 TL at 0.09 and
+rounds over (0.14 at 0.13). Overlay on 411289378: eye at s 0.13, y 0.04; pectoral low, base 0.03 to 0.10 under the
+snout's level, tip at 0.35 TL; depth 0.28 TL; tail lunate, the upper lobe to 1.1 TL. Colour: salmon body, the head
+redder, a white chin and throat below a line from the mouth's corner back under the pectoral, the yellow bar at 0.40
+TL slanting back toward the belly, dark-red pectorals, fin points dusky with pale blue edges. Females (red with two
+black stripes) are not built.
+
+### E.7 Panamic green moray (Gymnothorax castaneus), 1.0 m TL
+
+FishBase: to 150 cm TL, 3 to 36 m, hides in crevices by day and "constantly opens and closes its mouth" to breathe;
+Zenodo treatment to 155 cm; San Diego NHM Ocean Oasis: compressed, very elongate and muscular, sharply pointed snout,
+fang-like teeth, green, greenish brown or brown, occasionally small white spots. Photos (iNat 148405869, 197090695,
+228806323, 60109305): nearly uniform olive to brown-green, a pale blue-white iris, a pale mouth lining. Head 0.13 TL,
+jaws to 0.065, the head deep and blunt (0.05 TL at 0.055), body depth 0.09; the dorsal skin fold from over the gill
+opening to the tail tip, the anal from the vent at 0.47. The lower jaw is its own part (8), hinged at the corner of
+the mouth; motion mode `lurk` opens it on the breath (about 0.4 Hz) and sways the front third slowly. Placement in a
+crevice is the scene's job.
