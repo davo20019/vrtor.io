@@ -65,32 +65,44 @@ vec3 greenTurtle(vec3 p, float s, float px) {
     color *= .94+.36*(noise3(p*112.)-.5);
     color = mix(color,cream*.76,1.-smoothstep(-.77,.01,vM.y));
     color *= (.61+.47*wrist)*(.85+.29*folds);
-  } else if (part==6.) {
-    // Wrap the crown and cheeks in one continuous field. The lighter
-    // jaw, dark mouth line and paired nostrils meet at the blunt beak.
+  } else if (part==6. || part==8.) {
+    // Broad paired prefrontals, smaller cheek scutes and a worn,
+    // striated upper beak. Keep the scale network off the jaw and nose.
     float angle = atan(p.x,p.y+.006);
-    vec2 grid = vec2(angle*3.5,s*51.);
-    vec3 head = scales(grid+.16*folds,px*56.);
-    head *= .68+.54*noise3(p*96.);
-    float neck = smoothstep(.116,.175,s+.008*(folds-.5));
-    vec3 skin = mix(vec3(.121,.097,.053),vec3(.31,.264,.167),folds);
+    float brow = smoothstep(.011,.044,p.y);
+    vec2 grid = vec2(angle*mix(3.15,2.22,brow),s*36.);
+    float fleck = noise3(p*vec3(143.,133.,98.));
+    vec3 head = scales(grid+.21*folds+.09*fleck,px*45.);
+    head *= (.51+.64*fleck+.29*grain)*vec3(1.16,.94,.81);
+    float neck = smoothstep(.106,.157,s+.009*(folds-.5));
+    float wrinkle = .5+.5*sin(579.*s+6.9*folds+43.*p.y+1.5*fleck+63.*x);
+    vec3 skin = mix(vec3(.091,.073,.044),vec3(.42,.32,.222),folds);
+    skin *= .66+.58*fleck+.23*(wrinkle-.5)*fade;
     color = mix(head,skin,neck);
-    float line = p.y+.006+.14*s+.004*cos(s*73.);
-    float beak = 1.-smoothstep(.022,.081,s+max(0.,line)*1.32);
-    color = mix(color,cream,(1.-smoothstep(-.026,-.008,line))*.84+beak*.13);
-    color = mix(color,vec3(.34,.303,.208),beak*.82);
-    float mouth = (1.-smoothstep(.0005,.002+px,abs(line)))*(1.-smoothstep(.05,.092,s));
-    float nose = length(vec3(x-.012,p.y-.015,s-.004));
-    color *= 1.-.94*max(mouth,1.-smoothstep(.002,.004+px,nose));
-    float orbit = length(vec2(p.y-.016,s-.05));
-    color = mix(color,vec3(.025,.023,.018),1.-smoothstep(.013,.019,orbit));
-    color += .12*(1.-smoothstep(.0003,.002+px,abs(orbit-.012)))*smoothstep(.012,.028,p.y);
-    color *= 1.-.51*smoothstep(.183,.256,s);
+    float line = p.y+.007+.204*s-.0016*sin(128.*s);
+    float beak = 1.-smoothstep(.026,.073,s+.44*max(line,0.)+.006*(folds-.5));
+    float horn = noise3(p*vec3(425.,36.,380.));
+    float ridge = 1.-smoothstep(.001,.009,x+.0018*fleck);
+    vec3 bill = mix(vec3(.066,.055,.047),vec3(.405,.32,.218),.38*folds+.48*ridge);
+    bill *= .67+.41*fleck+.29*horn;
+    color = mix(color,bill,beak);
+    float jaw = part==8. ? 1. : 1.-smoothstep(-.018,-.005,line+.004*fleck);
+    color = mix(color,cream*(.77+.42*fleck+.23*(horn-.5)),jaw*.93);
+    float mouth = (1.-smoothstep(.0007,.002+px,abs(line)))*(1.-smoothstep(.051,.093,s));
+    float nose = length(vec2(x-.012+.25*(p.y-.015),(p.y-.015)*1.54));
+    float nares = (1.-smoothstep(.002,.0047+px,nose))*(1.-smoothstep(.005,.012,s));
+    color *= 1.-.90*max(mouth,nares);
+    float orbit = length(vec2((p.y-.016)*1.23,s-.05));
+    float crease = .5+.5*cos(orbit*1460.+5.*fleck+3.*folds);
+    color *= 1.-.28*crease*fade*(1.-smoothstep(.014,.021,orbit));
+    color = mix(color,vec3(.029,.025,.018),1.-smoothstep(.011,.015+px,orbit));
+    color *= 1.-.46*smoothstep(.182,.254,s);
   } else {
-    float r = length(vec2(p.y-.016,s-.05));
-    color = mix(vec3(.002),vec3(.176,.121,.072),smoothstep(.004,.007,r));
-    color *= 1.-.88*smoothstep(.008,.010,r);
-    color += vec3(.56)*(1.-smoothstep(.0003,.0021+px,length(vec2(p.y-.020,s-.047))));
+    vec2 d = vec2(p.y-.016,s-.05);
+    float r = length(d);
+    color = mix(vec3(.002),vec3(.12,.067,.028),smoothstep(.0046,.0065,r));
+    color *= 1.-.89*smoothstep(.007,.010,r);
+    color += vec3(.21,.26,.29)*(1.-smoothstep(.0004,.002+px,length(d-vec2(.003,-.003))));
   }
   return color*(1.+.37*(grain-.5)*fade);
 }

@@ -74,7 +74,11 @@ float birdShade(vec4 perch, float size) {
   float bill = 1.-smoothstep(.0,.071,segment(p,head,f*.31-slope*.474));
   vec2 feet = vec2(abs(dot(delta.xz,vec2(f.y,-f.x)))-.06, (dot(delta.xz,f)-.05)*.63);
   float contact = 1.-smoothstep(.018,.078,length(feet));
-  return 1.-(1.-.77*contact)*(1.-.73*max(max(body,tail),max(neck,bill*.68)));
+  // The top of the ledge rolls off into a vertical face. Fade the
+  // projection across that shoulder before reaching the culling bounds.
+  float ledge = (1.-smoothstep(.065,.24,abs(delta.y))) * (1.-smoothstep(.72,1.,dot(delta.xz,delta.xz)));
+  float shadow = 1.-(1.-.77*contact)*(1.-.73*max(max(body,tail),max(neck,bill*.68)));
+  return ledge * shadow;
 }
 #endif
 vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
@@ -236,7 +240,10 @@ void main() {
     }
     c *= 1.-shade_*smoothstep(.0,.54,n0.y)*(1.-smoothstep(10.,16.,far));
   }
-  if (vP.y > 1.) c *= 1. - max(birdShade(perch0,1.), birdShade(perch1,.93));
+  if (vP.y > 1.) {
+    float facing = smoothstep(-.08,.51,dot(n0,sunDir));
+    c *= 1. - facing * max(birdShade(perch0,1.),birdShade(perch1,.93));
+  }
   c *= 1.0 - column.a * (1.0 - smoothstep(0.16, 0.6, clearance));
 #endif
   // Wet faces glint just above the waterline.

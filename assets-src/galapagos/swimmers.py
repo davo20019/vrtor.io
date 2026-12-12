@@ -78,12 +78,29 @@ def turtle():
               (.89,-.019,-.064,.085),(.929,-.028,-.045,.023),(.998,-.031,-.038,.003)],28,2)
   # Blunt upper beak, cheekbones and folded neck. An overlap lets the turtle
   # lift its chin while the shell stays rigid.
-  b.trunk(6, [(0,.009,-.009,.009),(.006,.022,-.016,.024),(.024,.037,-.028,.042),
-              (.052,.049,-.037,.055),(.087,.052,-.044,.061),(.117,.043,-.045,.058),
-              (.15,.026,-.041,.050),(.172,.022,-.042,.047),(.20,.024,-.046,.053),
-              (.235,.028,-.052,.069),(.302,.019,-.066,.108)],32,3)
+  # The upper and lower rhamphotheca meet at a curved, recessed bite
+  # line. Flatter sides at the cheek, a lip that overhangs the chin.
+  def skull(s,top,bottom,w,c,h):
+    cheek = np.clip((.118-s)/.055,0,1)
+    y = (top+bottom+h*(top-bottom))*.5
+    x = w*np.sign(c)*abs(c)**(1-.25*cheek)
+    x *= 1-.042*cheek*np.exp(-((y-.016)/.013)**2-((s-.05)/.014)**2)
+    return x,y,.5-s
+  b.rings(6,[(0,.012,-.007,.009),(.004,.024,-.008,.024),(.014,.031,-.012,.035),
+             (.027,.037,-.019,.044),(.047,.048,-.026,.054),(.067,.052,-.033,.059),
+             (.092,.051,-.045,.061),(.12,.043,-.047,.056),(.148,.028,-.045,.049),
+             (.171,.023,-.044,.046),(.198,.025,-.05,.053),(.235,.028,-.061,.069),
+             (.302,.019,-.066,.108)],44,4,skull)
+  b.trunk(8,[(.005,-.004,-.013,.012),(.012,.001,-.023,.025),(.028,.002,-.032,.035),
+             (.049,.002,-.039,.043),(.071,.001,-.043,.047),(.092,-.003,-.043,.044),
+             (.12,-.012,-.039,.037),(.142,-.024,-.036,.019)],32,3)
   for side in (1,-1):
-    b.eye(side,.049,.016,.050,.008,.011,16)
+    # Shallow cornea within an elliptical lid angled slightly forward.
+    def lid(d,r,c,h):
+      u,v = .013*r*c,.0105*r*h
+      return (side*(.05+.88*d-.42*u-.16*v),.016+v+.16*d,.45+.42*d+.90*u)
+    b.rings(6,[(-.006,1.62),(.002,1.33),(.004,1.06),(.003,.92),(-.006,.9)],24,1,lid)
+    b.rings(7,[(-.005,1),(.003,.96),(.005,.77),(.006,.45),(.0065,.02)],24,1,lid)
 
   # x, y, distance aft, half chord, thickness. Broad shoulder, swept wrist,
   # then a much thinner blade. Hind paddles trail alongside the tail.

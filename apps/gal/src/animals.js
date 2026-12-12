@@ -10,6 +10,7 @@
 import { Matrix, Mesh, Quaternion, RawTexture, Texture, TransformNode, Vector3, Vector4 } from '@babylonjs/core';
 import { loadPack } from './pack.js';
 import { DIVERS, SPINE, STROKE } from './divers.js';
+import { RELIEF, SKIN } from './relief.js';
 import { REEF } from './reef.js';
 import { SHARKS } from './sharks.js';
 import { SWIMMERS } from './swimmers.js';
@@ -174,8 +175,9 @@ void main() {
   if (part>=6.) {
     float look = (.048*sin(ph*.49)+.035)*smoothstep(.24,.375,p.z/len);
     vec3 pivot = len*vec3(0.,0.,.284);
-    p = pivot + turn(p-pivot,vec3(1,0,0),look);
-    n = turn(n,vec3(1,0,0),look);
+    float yaw = .115*sin(ph*.31+.9)*smoothstep(.24,.36,p.z/len);
+    p = pivot + turn(turn(p-pivot,vec3(1,0,0),look),vec3(0,1,0),yaw);
+    n = turn(turn(n,vec3(1,0,0),look),vec3(0,1,0),yaw);
   }
 #endif
   int k = int(part + 0.5) - 1;
@@ -274,6 +276,8 @@ ${DIVERS}
 ${SWIMMERS}
 ${REEF}
 ${SHARKS}
+${RELIEF}
+${SKIN}
 vec3 pattern(vec3 q, float s, float footprint) {
   vec3 c = vec3(0.5);
   float mottle = noise(q.xz * 6.0 + q.y * 3.0) * 0.5 + noise(q.zy * 23.0) * 0.5;
@@ -361,6 +365,10 @@ void main() {
   // Silver along curved flanks. The reflected light changes as a fish banks.
   if (vPart<.5) base += vec3(.037,.052,.059)*pow(max(0.,1.-abs(n.y)),3.)*(.34+.66*abs(n.z));
 #endif
+  vec3 smoothN = n;
+#ifndef FAR
+  skinRelief(base,n,vQ/len,s,footprint);
+#endif
   vec3 c = lit(base * (1.0 + 0.24 * skin), n, vP);
   c += waterUp * 0.052 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0) * max(0.0, n.y);
   // Wet skin: a soft sheen toward the light, a dark rim at the edge.
@@ -368,7 +376,7 @@ void main() {
 #if defined(SHARK) || defined(RAY) || defined(SP_SEALION) || defined(SP_PENGUIN)
   // Highlights widen with how fast the normal turns across the pixel, so a sharp one never lands on and off a pixel
   // as the head moves (notes on flicker: spread()).
-  float spread = 0.5 * (length(dFdx(n)) + length(dFdy(n)));
+  float spread = 0.5 * (length(dFdx(smoothN)) + length(dFdy(smoothN)));
   float rough = sqrt(2.0 / 42.0) + spread;
   float p40 = max(2.0 / (rough * rough) - 2.0, 1.0);
   c += sunColor * pow(max(dot(n, h), 0.0), p40) * 0.05 * (p40 / 40.0) * exp(-absorb * max(surface - vP.y, 0.0));
@@ -381,7 +389,7 @@ void main() {
   c += (sunColor*.31+waterUp)*shine*pow(max(dot(n,h),.0),11.)*exp(-absorb.g*max(surface-vP.y,0.));
 #endif
 #if defined(SP_TURTLE) || defined(SP_SURGEONFISH)
-  if (vPart>6.5) c += .46*waterUp*pow(max(dot(n,h),0.),58.);
+  if (abs(vPart-7.)<.25) c += .46*waterUp*pow(max(dot(n,h),0.),58.);
 #endif
 #if defined(SHARK) || defined(RAY)
   {
@@ -403,17 +411,21 @@ function register() {
   shader('galAnimal', VERTEX, FRAGMENT);
 }
 
-// Start both transfers together and share one GPU texture between sites.
-// If the image is unavailable, keep the turtles visible with olive shells.
+// Start the transfers together and share textures between both sites.
+// Keep the animals visible even if a texture fails to download.
 export async function loadAnimals(scene, base, onProgress) {
-  const texture = new Promise(resolve => {
-    const map = new Texture(base + 'carapace.webp', scene, false, false, Texture.TRILINEAR_SAMPLINGMODE,
+  const texture = (file, fallback, repeat=false) => new Promise(resolve => {
+    const map = new Texture(base + file, scene, false, false, Texture.TRILINEAR_SAMPLINGMODE,
       () => resolve(map),
-      () => resolve(RawTexture.CreateRGBATexture(new Uint8Array([101,83,61,255]), 1, 1, scene)));
-    map.wrapU = map.wrapV = Texture.CLAMP_ADDRESSMODE;
+      () => resolve(RawTexture.CreateRGBATexture(new Uint8Array(fallback), 1, 1, scene)));
+    map.wrapU = map.wrapV = repeat ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE;
   });
-  const [pack, carapace] = await Promise.all([loadPack(base + 'animals.bin', onProgress), texture]);
-  return { ...pack, carapace };
+  const [pack, carapace, integument] = await Promise.all([
+    loadPack(base+'animals.bin', onProgress),
+    texture('carapace.webp',[101,83,61,255]),
+    texture('integument.png',[133,128,128,128],true),
+  ]);
+  return { ...pack, carapace, integument };
 }
 
 /**
@@ -431,10 +443,11 @@ export function createAnimals(scene, pack, look) {
     const sp = SPECIES[species];
     const m = look.make('galAnimal', {
       attributes: ['position', 'normal', 'part', ...(instanced ? ['world0', 'world1', 'world2', 'world3', 'school'] : [])],
-      samplers: species === 'turtle' ? ['carapace'] : [],
+      samplers: species === 'turtle' ? ['carapace','integument'] : ['integument'],
       uniforms,
       defines: [`#define MODE_${sp.mode.toUpperCase()}`, `#define SP_${species.toUpperCase()}`, ...(far ? ['#define FAR'] : [])],
     });
+    m.setTexture('integument',pack.integument);
     if (species === 'turtle') m.setTexture('carapace', pack.carapace);
     m.backFaceCulling = false;
     const e = pack.get(species).entry;

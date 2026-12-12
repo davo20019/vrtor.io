@@ -96,6 +96,7 @@ vec3 seaLion(vec3 p,float s,float px) {
   if (k>0. && k<5.) {
     float web = k<3. ? smoothstep(.078,.177,x) : smoothstep(.83,.93,s);
     c = mix(c,vec3(.027,.020,.016)*(.74+.53*wash),web);
+    if (k<3.) c *= .57+.43*smoothstep(.066,.119,x);
   } else if (k==8.) {
     c *= .35+.44*abs(vM.x);
   } else if (s<.25) {
@@ -113,6 +114,8 @@ vec3 seaLion(vec3 p,float s,float px) {
     c *= 1.-.69*softEdge(abs(jaw),.0014,aa)*(1.-smoothstep(.046,.066,s));
     if (k==10.) c *= .82+.18*wash;
   }
+  // Occlusion in the fold behind each foreflipper.
+  if (k==0.) c *= 1.-.31*exp(-240.*(s-.276)*(s-.276)-530.*(y+.038)*(y+.038))*smoothstep(.045,.077,x);
   return c*(1.+1.28*fur);
 }
 #endif
@@ -138,15 +141,16 @@ vec3 penguin(vec3 p,float s,float px) {
   }
   // The narrow white facial stripe arcs over the eye, around the cheek
   // and under the chin. It meets the dark throat bib behind the jaw.
-  float arc = length(vec2((s-.144)*.80,y+.003));
+  float arc = length(vec2((s-.144)*.80,y+.003+.17*(s-.144)));
   float stripe = softEdge(abs(arc-.039+.004*barbs+.0025*flecks),.0046,aa)*smoothstep(.11,.143,s+max(y,0.));
   float chin = (1.-smoothstep(-.035,-.024,y))*(1.-smoothstep(.151,.177,s));
-  float flank = y+.006+.009*flecks-.027*smoothstep(.28,.54,s);
+  float flank = y+.006+.006*flecks+.005*barbs-.027*smoothstep(.28,.54,s);
   float belly = (1.-smoothstep(-aa,aa,flank))*smoothstep(.224,.255,s)*(1.-smoothstep(.79,.899,s));
   float band = softEdge(abs(s-.285-8.9*x*x+.006*flecks),.017,aa);
   float edge = softEdge(abs(flank+.028),.012,aa)*smoothstep(.31,.361,s);
   float speck = spots(vec2(s+.41*p.x,y-.61*x+.54*s),.068,.064,px)*smoothstep(.34,.43,s);
   float breast = belly*(1.-max(band,edge))*(1.-speck*.86);
+  ivory *= .92+.19*noise3(p*vec3(35.,41.,14.));
   vec3 c = mix(black,ivory,max(breast,max(chin,stripe)));
   float skin = softEdge(length(orbit*vec2(.66,1.)),.015,aa)*smoothstep(.09,.128,s);
   float gape = softEdge(abs(y+.010-.25*(s-.093)),.008,aa)*(1.-smoothstep(.109,.128,s));

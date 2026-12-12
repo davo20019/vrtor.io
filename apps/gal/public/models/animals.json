@@ -288,10 +288,10 @@
   "disc": 0.47
  },
  "turtle": {
-  "vertices": 5196,
+  "vertices": 7384,
   "vertexOffset": 317276,
-  "indexOffset": 369236,
-  "indices": 31068,
+  "indexOffset": 391116,
+  "indices": 44160,
   "index32": false,
   "lo": [
    -0.6908,
@@ -386,10 +386,10 @@
   ]
  },
  "sealion": {
-  "vertices": 5748,
-  "vertexOffset": 431372,
-  "indexOffset": 488852,
-  "indices": 33876,
+  "vertices": 5820,
+  "vertexOffset": 479436,
+  "indexOffset": 537636,
+  "indices": 34308,
   "index32": false,
   "lo": [
    -0.474,
@@ -484,10 +484,10 @@
   ]
  },
  "penguin": {
-  "vertices": 2458,
-  "vertexOffset": 556604,
-  "indexOffset": 581184,
-  "indices": 14640,
+  "vertices": 2542,
+  "vertexOffset": 606252,
+  "indexOffset": 631672,
+  "indices": 15144,
   "index32": false,
   "lo": [
    -0.19133,
@@ -583,8 +583,8 @@
  },
  "barberfish": {
   "vertices": 842,
-  "vertexOffset": 610464,
-  "indexOffset": 618884,
+  "vertexOffset": 661960,
+  "indexOffset": 670380,
   "indices": 4248,
   "index32": false,
   "lo": [
@@ -643,8 +643,8 @@
  },
  "angelfish": {
   "vertices": 737,
-  "vertexOffset": 627380,
-  "indexOffset": 634752,
+  "vertexOffset": 678876,
+  "indexOffset": 686248,
   "indices": 3708,
   "index32": false,
   "lo": [
@@ -703,8 +703,8 @@
  },
  "surgeonfish": {
   "vertices": 962,
-  "vertexOffset": 642168,
-  "indexOffset": 651788,
+  "vertexOffset": 693664,
+  "indexOffset": 703284,
   "indices": 5676,
   "index32": false,
   "lo": [
@@ -721,8 +721,8 @@
  },
  "seahorse": {
   "vertices": 4582,
-  "vertexOffset": 663140,
-  "indexOffset": 708960,
+  "vertexOffset": 714636,
+  "indexOffset": 760456,
   "indices": 27348,
   "index32": false,
   "lo": [
@@ -739,8 +739,8 @@
  },
  "trevally": {
   "vertices": 377,
-  "vertexOffset": 763656,
-  "indexOffset": 767428,
+  "vertexOffset": 815152,
+  "indexOffset": 818924,
   "indices": 1788,
   "index32": false,
   "lo": [
@@ -757,8 +757,8 @@
  },
  "sergeant": {
   "vertices": 649,
-  "vertexOffset": 771004,
-  "indexOffset": 777496,
+  "vertexOffset": 822500,
+  "indexOffset": 828992,
   "indices": 3264,
   "index32": false,
   "lo": [
@@ -817,8 +817,8 @@
  },
  "creolefish": {
   "vertices": 245,
-  "vertexOffset": 784024,
-  "indexOffset": 786476,
+  "vertexOffset": 835520,
+  "indexOffset": 837972,
   "indices": 1104,
   "index32": false,
   "lo": [
@@ -835,8 +835,8 @@
  },
  "hogfish": {
   "vertices": 651,
-  "vertexOffset": 788684,
-  "indexOffset": 795196,
+  "vertexOffset": 840180,
+  "indexOffset": 846692,
   "indices": 3384,
   "index32": false,
   "lo": [
@@ -895,8 +895,8 @@
  },
  "moray": {
   "vertices": 2624,
-  "vertexOffset": 801964,
-  "indexOffset": 828204,
+  "vertexOffset": 853460,
+  "indexOffset": 879700,
   "indices": 15096,
   "index32": false,
   "lo": [

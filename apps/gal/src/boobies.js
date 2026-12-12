@@ -1,5 +1,6 @@
 import { Mesh, Ray, Vector3, Vector4 } from '@babylonjs/core';
 import { COMMON, shader } from './water.js';
+import { RELIEF } from './relief.js';
 import { boobyMesh } from './boobyMesh.js';
 
 // A bird holds its gaze, glances around, then returns to watching its mate.
@@ -43,6 +44,7 @@ const fragment = `
 varying vec3 vP, vN, local, part;
 varying float individual;
 ${COMMON}
+${RELIEF}
 // Filter out the barbs and streaks as they get smaller than a pixel.
 float fibres(vec3 p, float footprint) {
   return mix(noise3(p),.5,smoothstep(.27,1.05,footprint));
@@ -55,6 +57,19 @@ void main() {
   float px = max(length(dFdx(q)),length(dFdy(q)));
   float fuzz = fibres(q*vec3(520.,245.,410.),px*480.);
   float broad = noise3(q*36.+individual);
+  // Flow down the neck onto the breast and back over the folded wings.
+  float axis = q.y-.50*q.z+.38*q.z*q.z;
+  vec2 wingUV = vec2(axis+.18*q.x, -q.z-.4*q.y)/vec2(.28,.295);
+  float head = smoothstep(.34,.494,q.y);
+  float forward = q.z-mix(.019,.117,head);
+  float angle = abs(q.x)+abs(forward) < .00001 ? 0. : atan(q.x,forward);
+  vec2 breastUV = vec2(angle*1.27324,-q.y*7.3);
+  vec2 crownUV = vec2(q.x,q.z)*10.;
+  vec4 breast = texture2D(integument,breastUV+individual*.43);
+  vec4 crown = texture2D(integument,crownUV);
+  vec4 wing = texture2D(integument,wingUV+individual*.38);
+  vec4 plumage = mix(breast,crown,smoothstep(.52,.565,q.y));
+  float h = 0.;
   float glint = 0.;
   vec3 brown = vec3(.052,.034,.024);
   vec3 bone = vec3(.69,.655,.584);
@@ -81,7 +96,9 @@ void main() {
     // barbs recede below the pixel footprint.
     float clusters = fibres(vec3(flow.x*124.,flow.y*116.,flow.z*29.),px*112.);
     neck *= .59+.75*clusters;
+    neck *= .53+.80*plumage.r+.18*plumage.b;
     color = mix(color,neck,bib);
+    color *= .80+.38*plumage.r;
     // The mantle runs up to the streaked nape between the shoulders.
     float scapula = smoothstep(.26,.32,q.y)*(1.-smoothstep(.354,.407,q.y))
                   * (1.-smoothstep(.013,.054,q.z+.027*(flecks-.5)));
@@ -90,19 +107,17 @@ void main() {
     // Slate bare skin joins the bill base to the orbital ring.
     vec2 face = (q.zy-vec2(.164,.508))/vec2(.031,.025);
     float mask = 1.-smoothstep(.88,1.07,length(face)+.09*(broad-.5));
-    color = mix(color,vec3(.045,.065,.074),mask);
+    float eyelid = length(q.zy-vec2(.16,.521));
+    float folds = .5+.5*sin(1180.*eyelid+5.*broad+2.*fuzz)*(1.-smoothstep(.01,.016,eyelid));
+    vec3 slate = mix(vec3(.027,.04,.058),vec3(.091,.127,.145),broad);
+    color = mix(color,slate*(.87+.22*folds+.34*(fuzz-.5)),mask);
+    h = mix(.0015*plumage.g+.00053*plumage.b,.00014*folds,mask);
     color *= .82+.36*fuzz+.22*(broad-.5)+.22*(flecks-.5);
     color *= .51+.49*smoothstep(.08,.257,q.y);
     color *= 1.-.29*smoothstep(.075,.119,abs(q.x))*(1.-smoothstep(.29,.35,q.y));
   } else if (k < 3.5) {
     // Scalloped rows of smaller feathers over long folded primaries.
-    float axis = q.y-.50*q.z+.38*q.z*q.z;
-    vec2 grid = vec2(axis*45., (q.z+.4*q.y)*22.) + (broad-.5)*.31;
-    grid.x += floor(grid.y)*.5;
-    vec2 cell = fract(grid)-.5;
-    float edge = abs(cell.y+.32-1.45*cell.x*cell.x);
-    float rim = (1.-smoothstep(.01,.11,edge))*(1.-smoothstep(.002,.009,px));
-    float hue = (noise(floor(grid))-.5)*(1.-smoothstep(.004,.018,px));
+    h = k<1.5 ? .0032*wing.g+.00038*wing.b : .00051*wing.b;
     float strand = fibres(vec3(q.x*268.,axis*313.,q.z*35.), px*290.);
     float light = smoothstep(.19,.338,q.y-.28*q.z);
     color = mix(vec3(.022,.017,.015),vec3(.125,.089,.063),light);
@@ -110,7 +125,7 @@ void main() {
     if (k < 1.5) {
       float coverts = smoothstep(.225,.31,axis+.021*broad);
       float vanes = fibres(vec3(axis*102.,q.z*14.,q.x*38.),px*99.);
-      color *= mix(.46+.87*vanes,1.+.59*hue+.69*rim,coverts);
+      color *= mix(.46+.87*vanes,.19+1.61*wing.r,coverts);
       color *= 1.-.28*(1.-smoothstep(.0,.09,abs(q.y-.26-.23*q.z)));
     } else {
       color *= (.36+.63*smoothstep(.0,.72,part.z)) * (1.-.51*pow(abs(part.y),5.));
@@ -120,7 +135,11 @@ void main() {
     float seam = q.y - (.491 - .177*(q.z-.19) - .0017*cos(29.*q.z));
     color = mix(vec3(.052,.074,.087),vec3(.154,.184,.191),smoothstep(.154,.295,q.z));
     float grooves = fibres(q*vec3(254.,389.,27.),px*342.);
-    color *= .76+.29*broad+.18*fuzz+.42*(grooves-.5);
+    color *= .63+.38*broad+.38*fuzz+.72*(grooves-.5);
+    h = .00029*grooves;
+    // Irregular horn at the base and a shallow groove along each side.
+    float channel = abs(seam-.015+.048*(q.z-.18));
+    color *= 1.-.39*(1.-smoothstep(.0003,.0017+px,channel));
     color += vec3(.045,.043,.041)*smoothstep(.004,.024,seam);
     color *= 1.-.85*(1.-smoothstep(.0004,.0018+px*.45,abs(seam)));
     color *= 1.-.58*smoothstep(.296,.332,q.z);
@@ -130,7 +149,10 @@ void main() {
     float pupil = mix(.0036,.0026,individual);
     color = mix(vec3(.46,.49,.283),vec3(.009,.013,.011),smoothstep(.006,.0077,r));
     color = mix(vec3(.002,.003,.004),color,smoothstep(pupil-.0005,pupil+.0004,r));
-    glint = .22;
+    float radial = r < .00001 ? 0. : atan(part.y,part.z);
+    float spokes = sin(radial*43.+broad*3.)*(1.-smoothstep(.0001,.0007,px));
+    color *= .88+.21*spokes+.24*(broad-.5);
+    glint = .19;
     color += vec3(.41)*(1.-smoothstep(.0004,.0015+px*.3,length(part.yz-vec2(.0019,.0022))))*(1.-smoothstep(.001,.004,px));
     float t = time*(1.+.17*individual)+8.3*individual;
     float lid = smoothstep(.988,.999,cos(t*1.28+.48*sin(t*.93)));
@@ -144,6 +166,7 @@ void main() {
   } else {
     color = vec3(.048,.042,.037);
   }
+  n = reliefNormal(n,h,px);
   float sun = max(dot(n,sunDir),0.);
   vec3 sky = vec3(.29,.35,.425) * (.88+.56*n.y);
   if (k<3.5) sky *= .82+.33*broad;
@@ -153,9 +176,10 @@ void main() {
   gl_FragColor = screen(through_(c,vP),1.);
 }`;
 
-export function nestingPair(scene, look, ground, root) {
+export function nestingPair(scene, look, ground, root, integument) {
   shader('galBooby',vertex,fragment);
-  const material = look.make('galBooby', { attributes: ['position','normal','detail'] });
+  const material = look.make('galBooby', { attributes: ['position','normal','detail'], samplers: ['integument'] });
+  material.setTexture('integument',integument);
   material.backFaceCulling = false;
   const pair = [];
   const lava = (x,z) => scene.pickWithRay(new Ray(new Vector3(x,5,z),Vector3.Down(),5),

@@ -1462,7 +1462,7 @@ crevice is the scene's job.
 
 ### Sea lion and penguin close-ups
 
-`divers.py` now builds the sea lion (11,292 triangles) and penguin (4,880 triangles).
+`divers.py` now builds the sea lion (11,436 triangles) and penguin (5,048 triangles).
 See the measurements in D.2 and D.3. The [sea lion face](https://i.natgeofe.com/n/48eb2673-f4c5-43e1-8c87-33705369d676/07GalapagosGallery.jpg)
 and [swimming penguin](https://www.robertharding.com/preview/979-3558/adult-galapagos-penguin-spheniscus-mendiculus-foraging-underwater-small/)
 were visual references. Both models have separate eyes, jaws and paired limbs.
@@ -1485,3 +1485,22 @@ The hammerhead has a raised orbit at each end of the cephalofoil.
 The cownose has two rounded rostral lobes. The whale shark's spots
 follow the curvature of the back and switch to a frontal projection
 across the nose. Each spot uses one offset and radius across its diameter.
+
+### Surface detail at swimming distance
+
+The turtle in `swimmers.py` has 14,720 triangles. Parts 6 through 8
+form the neck and skull, eyes and chin. They rotate together with a
+gradual bend at the base of the neck.
+
+Run `uv run --no-project --with numpy --with scipy --with pillow python integument.py`
+from this directory to regenerate the shared 512 × 512 texture.
+Its four channels store feather pigment, feather height, directional
+fur and scale height. The alpha channel carries data, so preserve it
+when encoding the PNG. The shaders use the surface gradient in world
+space and fade fine relief as the pixel footprint grows.
+
+Visual references for this pass included the
+[green turtle](https://www.divephotoguide.com/underwater-photography-travel/article/filming-galapagos-adventure-master-liveaboards/),
+[scalloped hammerhead](https://pulitzercenter.org/stories/galapagos-wildlife-haven-enough-protect-rare-scalloped-hammerhead-shark)
+and [blue-footed booby](https://www.roughguides.com/ecuador/best-time-to-visit-galapagos-islands/).
+The runtime assets use generated geometry and texture data.

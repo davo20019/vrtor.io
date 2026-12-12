@@ -310,10 +310,7 @@ vec3 reefDetail(vec3 c,vec3 p,float s,float px) {
     float lip = stripe(y-mouthY+.215*s-.92*s*s,.0029,aa)*(1.-smoothstep(.05,.104,s));
     c *= 1.-.65*cover*slit-.81*lip;
     c += vec3(.039,.038,.033)*cover*stripe(operculum+.009,.0035,aa);
-    vec2 scaleUV = vec2(s+.24*y*y+.006*clouds,y+.032*s*s-.016*clouds);
-    vec2 cells = scaleCells(scaleUV,.014,px);
     float flank = smoothstep(.16,.31,s)*(1.-smoothstep(.67,.84,s));
-    c *= 1.+flank*(.075*cells.y-.159*cells.x+.026);
     c *= .88+.19*smoothstep(-.39,.53,-vM.y)+.26*clouds+.32*fleck*fadeAt(.019,px);
     float lateral = y-.041+.037*s+.017*sin(6.*s);
     c *= 1.-.22*flank*stripe(lateral,.002,aa);
