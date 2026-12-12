@@ -589,6 +589,10 @@ TRIANGLES = {
 }
 
 
+# Species drawn in schools of dozens to hundreds: these also get a far body.
+SCHOOLED = {'hammerhead', 'trevally', 'creolefish', 'barberfish', 'angelfish', 'sergeant', 'cownose', 'hogfish'}
+
+
 def build(names):
   pack = Pack()
   for name in names:
@@ -609,6 +613,11 @@ def build(names):
       v, n = np.r_[v, wv], np.r_[n, wn]
       extra = np.r_[extra, np.full(len(wv), 5)]
     pack.add(name, v, faces, n, extra=extra, meta=meta)
+    if name in SCHOOLED:
+      # The far body for schools: a quarter of the triangles, drawn for the members more than a few dozen body lengths
+      # off, where each is only a few dozen pixels (apps/gal/src/animals.js school()).
+      lv, lf, ln = mesh(g, f, max(80, tris // 4))
+      pack.add(name + '.lo', lv, lf, ln, extra=parts(lv), meta=dict(meta))
   OUT.parent.mkdir(parents=True, exist_ok=True)
   pack.save(OUT)
 

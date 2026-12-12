@@ -85,20 +85,22 @@ function viewportScalingSupported() {
  * Sets up WebXR for `scene`. Returns null when the browser can't do immersive VR.
  * `floorMeshes` are where teleport can land; `start` is where the viewer
  * stands on entering ({ position: Vector3 on the floor, lookAt: Vector3 }).
- * `maxResolution` caps the eye buffer for heavy scenes; `foveation` sets the default
+ * `maxResolution` caps the eye buffer for heavy scenes; `minResolution` lets the adaptive resolution go lower than
+ * usual (1.1) when the frame rate needs it; `resolution` pins it (as `?res=` does, which still wins); `foveation` sets the default
  * edge softening. `walk: false` leaves the left stick to teleport as well (no thumbstick walking); `walk: { speed }` sets how fast it walks (m/s, or a function).
  * `near: false` turns off touching things with a fingertip, for a subject with thousands of meshes and none that can be
  * touched: Babylon tests them all, every frame, for each hand. `handColors` recolours the tracked hands
  * ({ base, fresnel, fingerColor, tipFresnel }, Babylon's customColors); `ownHands: true` draws none, for a subject that draws its own. For comparing on the headset: `?fov=0..1`, `?res=1..1.5` pins the resolution.
  */
-export async function createXr(scene, { floorMeshes = [], start = null, maxResolution = MAX_RESOLUTION_SCALE, foveation = FOVEATION, walk = true, near = true, handColors = null, ownHands = false } = {}) {
+export async function createXr(scene, { floorMeshes = [], start = null, maxResolution = MAX_RESOLUTION_SCALE, minResolution = MIN_RESOLUTION_SCALE, resolution: pin = null, foveation = FOVEATION, walk = true, near = true, handColors = null, ownHands = false } = {}) {
   if (!(await xrSupported())) return null;
   steadyPicture(scene);
 
   const fovParam = numberParam('fov');
   const fov = fovParam === null ? foveation : Math.min(1, Math.max(0, fovParam));
   const resParam = numberParam('res');
-  const pinned = resParam === null ? null : Math.min(MAX_RESOLUTION_SCALE, Math.max(0.5, resParam));
+  const want = resParam ?? pin;
+  const pinned = want === null ? null : Math.min(MAX_RESOLUTION_SCALE, Math.max(0.5, want));
   const adaptive = viewportScalingSupported();
   const eyeBuffer = eyeBufferMemory();
   // The layer is made after the session starts, from these options; its size is set then.
@@ -255,7 +257,7 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
     resolution = adaptive
       ? new AdaptiveResolution(
           pinned === null
-            ? { allocated, start: Math.min(RESOLUTION_SCALE, allocated), floor: Math.min(MIN_RESOLUTION_SCALE, allocated) }
+            ? { allocated, start: Math.min(RESOLUTION_SCALE, allocated), floor: Math.min(minResolution, allocated) }
             : { allocated, start: pinned, floor: pinned, ceiling: pinned },
         )
       : null;

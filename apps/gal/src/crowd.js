@@ -9,6 +9,8 @@
 import { Vector3 } from '@babylonjs/core';
 
 const CELL = 2.5;
+/** How far from the visitor (summed over x, y and z) animals are kept apart: past the clear water at Darwin. */
+const SIGHT = 45;
 let ids = 0;
 
 /**
@@ -93,6 +95,7 @@ export function crowd(animals, { floor = () => null, ceiling = null } = {}) {
   }
 
   const grid = new Map();
+  let held = 0, frame = 0;
   const big = [];
   // Cells as one number: 1024 cells a side is 2.5 km, more than either place.
   const key = (x, y, z) => ((x + 512) * 1024 + (y + 512)) * 1024 + (z + 512);
@@ -130,10 +133,18 @@ export function crowd(animals, { floor = () => null, ceiling = null } = {}) {
         list.push(g);
       }
     }
-    const rate = Math.min(1, dt * 5);
-    if (rate > 0) {
+    // Pushing apart runs every other frame (the offsets ease, so nothing shows) and only within sight of the visitor:
+    // on the Quest's processor the whole crowd every frame cost 3.6 ms.
+    held += dt;
+    frame++;
+    const rate = Math.min(1, held * 5);
+    const busy = rate > 0 && (frame & 1) === 0;
+    const spent = held;
+    if (busy) held = 0;
+    if (busy) {
+      for (const g of agents) g.near = !eye || Math.abs(g.p.x - eye.x) + Math.abs(g.p.y - eye.y) + Math.abs(g.p.z - eye.z) < SIGHT;
       for (const g of agents) {
-        if (g.big) continue;
+        if (g.big || !g.near) continue;
         const cx = Math.floor(g.p.x / CELL), cy = Math.floor(g.p.y / CELL), cz = Math.floor(g.p.z / CELL);
         for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
           const list = grid.get(key(cx + dx, cy + dy, cz + dz));
@@ -141,8 +152,8 @@ export function crowd(animals, { floor = () => null, ceiling = null } = {}) {
           for (const h of list) if (h !== g && order(g, h)) separate(g, h, rate);
         }
       }
-      for (const g of big) for (const h of agents) if (h !== g && (!h.big || order(g, h))) separate(g, h, rate);
-      if (eye) for (const g of agents) if (!g.fixed) visitor(g, eye, rate);
+      for (const g of big) if (g.near) for (const h of agents) if (h !== g && h.near && (!h.big || order(g, h))) separate(g, h, rate);
+      if (eye) for (const g of agents) if (!g.fixed && g.near) visitor(g, eye, rate);
     }
     // Ease back to the path, keep within reach of it, out of the rock and under the surface.
     const ease = Math.exp(-dt * 0.45);
@@ -164,13 +175,13 @@ export function crowd(animals, { floor = () => null, ceiling = null } = {}) {
         const over = q.y + g.r - ceiling;
         if (over > 0) g.off.y -= Math.min(g.off.y, over);
       }
-      // Turn into the dodge: the sideways part of how the offset moves, against the animal's own speed.
-      if (dt > 0) {
-        const vx = (g.off.x - g.was.x) / dt, vz = (g.off.z - g.was.z) / dt;
+      // Turn into the dodge: the sideways part of how the push moved it, against the animal's own speed.
+      if (busy && spent > 0) {
+        const vx = (g.off.x - g.was.x) / spent, vz = (g.off.z - g.was.z) / spent;
         const side = vx * g.f.z - vz * g.f.x;
-        const want = Math.max(-0.5, Math.min(0.5, Math.atan2(side, Math.max(g.speed, 0.15) * 1.5)));
-        g.yaw += (want - g.yaw) * Math.min(1, dt * 3);
+        g.want = Math.max(-0.5, Math.min(0.5, Math.atan2(side, Math.max(g.speed, 0.15) * 1.5)));
       }
+      g.yaw += ((g.want ?? 0) - g.yaw) * Math.min(1, dt * 3);
     }
     // Write the results.
     for (const g of agents) {

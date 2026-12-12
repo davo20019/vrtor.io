@@ -426,6 +426,7 @@ void main() {
   vec3 base = yellowtail(vQ/len,s,foot)*tint;
 #else
   vec3 base = pattern(vQ, s, footprint);
+#ifndef FAR
   if (foot > 0.001) {
     vec3 a = 0.33 * (dx + dy), b = 0.33 * (dx - dy);
     vec3 filtered = 0.25 * (pattern(vQ + a, s, footprint) + pattern(vQ - a, s, footprint)
@@ -433,8 +434,13 @@ void main() {
     base = mix(base, filtered, smoothstep(0.001, 0.003, foot));
   }
 #endif
+#endif
   // Fine, body-locked mottling dissolves before the markings get subpixel.
+#ifdef FAR
+  float skin = 0.0;
+#else
   float skin = (noise3(vQ * 48.0) - 0.5) * (1.0 - smoothstep(0.003, 0.012, foot * len));
+#endif
   vec3 c = lit(base * (1.0 + 0.24 * skin), n, vP);
   c += waterUp * 0.052 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0) * max(0.0, n.y);
   // Wet skin: a soft sheen toward the light, a dark rim at the edge.
@@ -475,15 +481,15 @@ export function createAnimals(scene, pack, look) {
   const geometry = new Map();
   const uniforms = ['phase', 'beat', 'bend', 'len', 'zHead', 'wave', 'flap', 'span', 'hinge', 'axis', 'reach', 'tint'];
 
-  function material(species, instanced) {
-    const key = `${species}${instanced ? ':school' : ''}`;
+  function material(species, instanced, far = false) {
+    const key = `${species}${instanced ? ':school' : ''}${far ? ':far' : ''}`;
     if (materials.has(key)) return materials.get(key);
     const sp = SPECIES[species];
     const m = look.make('galAnimal', {
       attributes: ['position', 'normal', 'part', ...(instanced ? ['world0', 'world1', 'world2', 'world3', 'school'] : [])],
       samplers: species === 'turtle' ? ['carapace'] : [],
       uniforms,
-      defines: [`#define MODE_${sp.mode.toUpperCase()}`, `#define SP_${species.toUpperCase()}`],
+      defines: [`#define MODE_${sp.mode.toUpperCase()}`, `#define SP_${species.toUpperCase()}`, ...(far ? ['#define FAR'] : [])],
     });
     if (species === 'turtle') m.setTexture('carapace', pack.carapace);
     m.backFaceCulling = false;
@@ -550,13 +556,24 @@ export function createAnimals(scene, pack, look) {
     return a;
   }
 
-  /** Many of one kind, drawn at once: you move each through `set(i, position, heading, pitch, roll)`. */
+  /**
+   * Many of one kind, drawn at once: you move each through `set(i, position, heading, pitch, roll)`, then `commit()`.
+   * Where the pack has a far body (`<species>.lo`), members further off than about 25 body lengths are drawn with it:
+   * they are a few dozen pixels there, and hundreds of full bodies cost the Quest more than anything else in the sea.
+   */
   function school(species, count, { name = species, scale = 1, sizes = 0.12, parent = null } = {}) {
     const sp = SPECIES[species];
-    const m = mesh(species, `${name}-school`);
-    m.parent = parent;
-    m.material = material(species, true);
-    m.alwaysSelectAsActiveMesh = true;
+    const lod = pack.names.includes(species + '.lo');
+    const make = (geo, label, isFar = false) => {
+      const m = mesh(geo, label);
+      m.parent = parent;
+      m.material = material(species, true, isFar);
+      m.alwaysSelectAsActiveMesh = true;
+      return m;
+    };
+    const m = make(species, `${name}-school`);
+    const far = lod ? make(species + '.lo', `${name}-school-far`, true) : null;
+    // Every member's own matrix and stroke (phase, strength), then what each mesh draws this frame.
     const matrices = new Float32Array(16 * count);
     const extra = new Float32Array(2 * count);
     const size = new Float32Array(count);
@@ -567,11 +584,21 @@ export function createAnimals(scene, pack, look) {
       Matrix.IdentityToRef(tmp);
       tmp.copyToArray(matrices, i * 16);
     }
-    m.thinInstanceSetBuffer('matrix', matrices, 16, false);
-    m.thinInstanceRegisterAttribute('school', 2);
-    m.thinInstanceSetBuffer('school', extra, 2, true);
-    const a = { species, mesh: m, count, phase: 0, beat: 1, bend: 0, hz: sp.hz, size, tint: null };
+    const buffers = (target) => {
+      const mat = lod ? new Float32Array(16 * count) : matrices;
+      const ex = lod ? new Float32Array(2 * count) : extra;
+      if (lod) { mat.set(matrices); ex.set(extra); }
+      target.thinInstanceSetBuffer('matrix', mat, 16, false);
+      target.thinInstanceRegisterAttribute('school', 2);
+      target.thinInstanceSetBuffer('school', ex, 2, !lod);
+      return { mat, ex };
+    };
+    const nearBuf = buffers(m);
+    const farBuf = far ? buffers(far) : null;
+    if (far) far.thinInstanceCount = 0;
+    const a = { species, mesh: m, far, count, phase: 0, beat: 1, bend: 0, hz: sp.hz, size, tint: null };
     m.metadata = { animal: a };
+    if (far) far.metadata = { animal: a };
     const q = new Quaternion();
     const scl = new Vector3();
     const pos = new Vector3();
@@ -582,7 +609,32 @@ export function createAnimals(scene, pack, look) {
       Matrix.ComposeToRef(scl, q, pos, tmp);
       tmp.copyToArray(matrices, i * 16);
     };
-    a.commit = () => m.thinInstanceBufferUpdated('matrix');
+    const e = pack.get(species).entry;
+    const reach = Math.min(16, Math.max(4, 18 * (e.length ?? e.hi[2] - e.lo[2]) * scale));
+    const eye = new Vector3();
+    a.commit = () => {
+      if (!far) return m.thinInstanceBufferUpdated('matrix');
+      const cam = scene.activeCamera;
+      if (cam) eye.copyFrom(cam.globalPosition);
+      if (parent) Vector3.TransformCoordinatesToRef(eye, parent.getWorldMatrix().clone().invert(), eye);
+      let n = 0, f = 0;
+      const r2 = reach * reach;
+      for (let i = 0; i < count; i++) {
+        const o = i * 16;
+        const dx = matrices[o + 12] - eye.x, dy = matrices[o + 13] - eye.y, dz = matrices[o + 14] - eye.z;
+        const into = dx * dx + dy * dy + dz * dz < r2 ? nearBuf : farBuf;
+        const k = into === nearBuf ? n++ : f++;
+        into.mat.set(matrices.subarray(o, o + 16), k * 16);
+        into.ex[k * 2] = extra[i * 2];
+        into.ex[k * 2 + 1] = extra[i * 2 + 1];
+      }
+      m.thinInstanceCount = n;
+      far.thinInstanceCount = f;
+      m.thinInstanceBufferUpdated('matrix');
+      m.thinInstanceBufferUpdated('school');
+      far.thinInstanceBufferUpdated('matrix');
+      far.thinInstanceBufferUpdated('school');
+    };
     all.push(a);
     return a;
   }

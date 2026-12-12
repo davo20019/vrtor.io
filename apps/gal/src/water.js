@@ -127,7 +127,8 @@ vec3 lit(vec3 base, vec3 n, vec3 p) {
   vec3 amb = mix(waterLevel * 1.4, waterUp * 1.15, up * up) * exp(-absorb * 0.5 * d) + waterDown * 0.5 * (1.0 - up);
   // The dappled sun: sharp near the top, washed out deeper.
   float sharp = exp(-d * 0.24 - length(eye - p) * 0.045) * caustic;
-  float dapple = 1.0 + sharp * (web(p.xz - p.y * sunDir.xz * 0.85) * 1.6 - 0.75);
+  // Deep down (the ledge at Darwin) it is under 2 %: skip the pattern there, it costs every pixel.
+  float dapple = sharp > 0.02 ? 1.0 + sharp * (web(p.xz - p.y * sunDir.xz * 0.85) * 1.6 - 0.75) : 1.0 + sharp * 0.05;
 #ifdef LAGOON
   // Project the sun through the arch onto the bottom and passing animals.
   vec2 at = p.xz + sunDir.xz * (0.85 * d + 0.65);
