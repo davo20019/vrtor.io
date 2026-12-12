@@ -326,14 +326,26 @@ function grainTexture(scene) {
   const n = 512;
   const tex = new DynamicTexture('grain', { width: n, height: n }, scene, true);
   const ctx = tex.getContext();
-  ctx.fillStyle = '#6a6a6a';
-  ctx.fillRect(0, 0, n, n);
+  // Independent, periodic detail channels. Fine grit in red, tufts in green and
+  // broad patches of seed heads and dry turf in blue. Mipmaps average each back to grey.
+  const field = ctx.createImageData(n, n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const at = 4 * (y*n + x);
+    const noise = (k) => valueNoise(x*k/n, y*k/n, k) - 0.5;
+    field.data[at] = 128 + 150*(hash(x, y) - 0.5) + 100*noise(128);
+    field.data[at+1] = 128 + 148*noise(41) + 90*noise(97);
+    field.data[at+2] = 128 + 130*noise(9) + 95*noise(22);
+    field.data[at+3] = 255;
+  }
+  ctx.putImageData(field, 0, 0);
   ctx.lineCap = 'round';
+  let seed = 51;
+  const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296;
   for (let i = 0; i < 16000; i++) {
-    const x = Math.random() * n, y = Math.random() * n, a = Math.random() * 6.283, l = 4 + Math.random() * 7;
-    const v = Math.round(60 + 105 * (i / 16000) + Math.random() * 40);
-    ctx.strokeStyle = `rgba(${v},${v},${v},0.75)`;
-    ctx.lineWidth = 1 + Math.random() * 1.6;
+    const x = random() * n, y = random() * n, a = random() * 6.283, l = 4 + random() * 7;
+    const v = Math.round(35 + 145 * (i / 16000) + random() * 40);
+    ctx.strokeStyle = `rgba(${v},${v},${v},0.58)`;
+    ctx.lineWidth = 1 + random() * 1.6;
     for (const ox of x < 24 ? [0, n] : x > n - 24 ? [0, -n] : [0]) {
       for (const oy of y < 24 ? [0, n] : y > n - 24 ? [0, -n] : [0]) {
         ctx.beginPath();
@@ -449,7 +461,12 @@ void main() {
 
   // Steep rock: the photo has only a smear here. The rock's colour is the photo's, averaged over the smear; its
   // texture is limestone's, projected from the side (two scales, so it doesn't repeat); its light is the sun's.
-  float steep = smoothstep(0.72, 0.42, n.y);
+  float steep = 1.0 - smoothstep(0.42, 0.72, n.y);
+  // Sunlit grass is warmer than the cool, shaded sides of the valley. Bring out
+  // relief in the meadows while retaining the fields and roads in the photo.
+  float green = smoothstep(0.012, 0.085, color.g - max(color.r, color.b)) * (1.0 - steep);
+  float sunlit = max(dot(n, sunDir), 0.0);
+  color *= mix(vec3(1.0), vec3(0.92, 1.01, 0.96) + vec3(0.25, 0.20, 0.04)*sunlit, green);
   if (steep > 0.0) {
     // Heavily blurred, so the smear's streaks are gone and only the wall's own colour is left.
     vec3 average = texture2D(photo, vUv, 8.0).rgb;
@@ -484,14 +501,22 @@ void main() {
   color *= mix(vec3(1.0), vec3(0.56, 0.60, 0.68), clouded);
 
 #ifdef CLOSE
-  if (d < 420.0) {
-    float green = smoothstep(0.0, 0.10, color.g - max(color.r, color.b)) * (1.0 - steep);
-    float g1 = texture2D(grain, vPos.xz * 0.67).r - 0.46;
-    float g2 = texture2D(grain, vPos.zx * 0.117 + 0.37).r - 0.46;
-    float near = 1.0 - smoothstep(6.0, 60.0, d);
-    float mid = 1.0 - smoothstep(60.0, 420.0, d);
-    color *= 1.0 + mix(0.5, 1.15, green) * near * g1 + mix(0.35, 0.6, green) * mid * g2 * (1.0 - steep);
-    color += vec3(0.07, 0.055, 0.0) * green * near * g2;
+  if (d < 580.0 && steep < 1.0) {
+    // Ground-locked scales with different bearings, so proximity reveals texture
+    // without repeating the same square across a field.
+    vec2 uv = mat2(0.8, 0.6, -0.6, 0.8) * vPos.xz;
+    vec3 pasture = texture2D(grain, uv / 34.0, ${SOFT}).rgb - 0.5;
+    vec3 turf = texture2D(grain, vPos.xz / 5.3, ${SOFT}).rgb - 0.5;
+    float closeUp = 1.0 - smoothstep(24.0, 150.0, d);
+    float mid = 1.0 - smoothstep(160.0, 580.0, d);
+    float scatter = dot(pasture.gb, vec2(0.65, 0.48)) + 0.65*turf.b;
+    float textureLight = scatter*mid + dot(turf.rg, vec2(0.70, 0.75))*closeUp;
+    if (d < 32.0) {
+      vec3 grit = texture2D(grain, uv / 1.45, ${SOFT}).rgb - 0.5;
+      textureLight += (grit.r + 0.42*grit.g)*(1.0 - smoothstep(5.0, 32.0, d));
+    }
+    color *= 1.0 + (1.0 - steep)*mix(0.38, 1.06, green)*textureLight;
+    color += vec3(0.115, 0.056, -0.035)*green*mid*scatter;
   }
 #endif
   gl_FragColor = vec4(throughAir(color, vPos), 1.0);

@@ -6,8 +6,8 @@ import { AIR_UNIFORMS, bindAir } from './air.js';
 
 const REACH = 3;          // squares out from yours
 const SQUARE = 1.8;       // metres a side
-const BLADES = 2600;      // a square
-const SHOW_BELOW = 14;    // metres up
+const BLADES = 1450;      // a square
+const SHOW_BELOW = 9;    // metres up
 
 Effect.ShadersStore.soarGrassVertexShader = `
 precision highp float;
@@ -29,13 +29,15 @@ void main() {
   ground = mix(ground, sqrt(max(ground, 0.0)), 0.16);
   float green = smoothstep(0.0, 0.04, ground.g - max(ground.r, ground.b));
   float d = distance(eyeAt, vec3(at.x, y, at.y));
-  float grow = green * (1.0 - smoothstep(4.5, 8.0, d));
+  // Broad tufts with a few taller seed stalks and shorter grass in between.
+  float tuft = 0.84 + 0.25*sin(dot(at, vec2(3.2, 4.1))) * sin(dot(at, vec2(6.4, -2.7)));
+  float grow = green * tuft * (1.0 - smoothstep(4.5, 8.0, d));
   float tip = step(0.001, position.y);
   float sway = tip * 0.012 * sin(time * 2.1 + at.x * 1.3 + at.y * 0.9);
   vec3 p = vec3(at.x, y - 0.004, at.y);
   p.xz += bend.zw * (1.0 - tip) * mix(1.0, 2.4, smoothstep(2.0, 7.0, d)) * grow;
   p += vec3(bend.x + sway, position.y, bend.y + sway * 0.6) * grow * tip;
-  vColor = mix(ground * 0.8, ground * vec3(1.75, 1.6, 1.2), tip * (0.6 + 0.4 * fract(bend.x * 91.0)));
+  vColor = mix(ground * 0.8, ground * vec3(1.68, 1.78, 1.14), tip * (0.6 + 0.4 * fract(bend.x * 91.0)));
   gl_Position = viewProjection * vec4(p, 1.0);
   vFragmentDepth = 1.0 + gl_Position.w;
 }`;
@@ -55,7 +57,7 @@ export function createGrass(scene, terrain) {
   const positions = new Float32Array(BLADES * 9), bend = new Float32Array(BLADES * 12), index = new Uint16Array(BLADES * 3);
   for (let i = 0; i < BLADES; i++) {
     const x = Math.random(), z = Math.random(), h = 0.07 + 0.16 * Math.random() ** 1.6;
-    const a = Math.random() * 6.283, b = Math.random() * 6.283, lean = h * (0.2 + 0.5 * Math.random()), w = 0.004 + 0.004 * Math.random();
+    const a = Math.random() * 6.283, b = Math.random() * 6.283, lean = h * (0.2 + 0.5 * Math.random()), w = 0.005 + 0.005 * Math.random();
     for (let k = 0; k < 3; k++) {
       positions.set([x, k === 2 ? h : 0, z], i * 9 + k * 3);
       const s = k === 0 ? -w : k === 1 ? w : 0;

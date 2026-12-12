@@ -25,6 +25,7 @@ import { createWings } from './wings.js';
 import { createAudio } from './audio.js';
 import { createBirds } from './birds.js';
 import { createGliders } from './gliders.js';
+import { createWoods } from './woods.js';
 import { createGrass } from './grass.js';
 import { createTouch } from './touch.js';
 import './style.css';
@@ -48,11 +49,11 @@ const TIME_SCALE = Math.min(4, Math.max(0.25, Number(params.get('speed')) || 1))
  * ground drops away. `air`: start already flying, this high above the ground (m).
  */
 const PERCHES = [
-  { id: 'murren', name: 'Mürren', line: 'The cliff edge at Mürren, 1,640 m', at: [2634980, 1156560], toward: 90 },
-  { id: 'staubbach', name: 'Staubbach Falls', line: 'Beside the top of Staubbach Falls, 300 m above Lauterbrunnen', at: [2635690, 1159990], toward: 100 },
-  { id: 'wengen', name: 'Wengen', line: 'Wengen, on its terrace above the valley', at: [2636980, 1161640], toward: 255 },
-  { id: 'jungfrau', name: 'Jungfrau', line: 'The summit of the Jungfrau, 4,158 m', at: [2640194, 1154068], toward: 330, summit: true },
-  { id: 'air', name: 'In the air', line: 'Already flying, 400 m above Lauterbrunnen', at: [2636100, 1161200], toward: 190, air: 400 },
+  { id: 'murren', name: 'Mürren', at: [2634980, 1156560], toward: 90 },
+  { id: 'staubbach', name: 'Staubbach Falls', at: [2635690, 1159990], toward: 100 },
+  { id: 'wengen', name: 'Wengen', at: [2636980, 1161640], toward: 255 },
+  { id: 'jungfrau', name: 'Jungfrau', at: [2640194, 1154068], toward: 330, summit: true },
+  { id: 'air', name: 'In the air', at: [2636100, 1161200], toward: 190, air: 400 },
 ];
 /** Cowbells: the alps of Mürren, Gimmelwald, Wengen, Isenfluh, Wengernalp and Stechelberg's meadows (LV95). */
 const HERDS = [[2634400, 1156900], [2634300, 1155300], [2637500, 1161900], [2635300, 1163300], [2638600, 1159300], [2635900, 1154200]];
@@ -100,7 +101,7 @@ camera.attachControl(true);
 
 const audio = createAudio();
 const wings = createWings(scene);
-let terrain = null, clouds = null, falls = null, air = null, flight = null, birds = null, gliders = null, grass = null, rig = null, card = null, feel = null;
+let terrain = null, clouds = null, falls = null, air = null, flight = null, birds = null, gliders = null, grass = null, woods = null, rig = null, card = null, feel = null;
 let river = [];
 const inXr = () => !!rig?.inXr();
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -149,27 +150,36 @@ function goTo(next = perch) {
   session = { started: performance.now(), lean: null, offered: false, strokeWas: 0, said: new Set(), headingWas: 0 };
   if (perch.air) {
     flight.stand(spot.x, spot.z, spot.heading, terrain.groundAt(spot.x, spot.z) + perch.air);
-    flight.state.phase = 'standing';
     flight.launch(12.5, 0);
   } else flight.stand(spot.x, spot.z, spot.heading);
+  lastHeading = flight.state.heading;
+  woods.clearAt(flight.state.pos);
   placeViewer();
-  session.lean = null;
   clouds.scatter(new Vector3(spot.x, 0, spot.z), air.thermals);
-  showCard();
   log.note('perch', { id: perch.id, x: Math.round(spot.x), z: Math.round(spot.z) });
 }
 /** Puts the viewer where the flight is: standing (feet on the ground), or in the air. */
-function placeViewer() {
+let moving = false;
+async function placeViewer() {
   const s = flight.state;
   const feet = new Vector3(s.pos.x, s.pos.y - EYE, s.pos.z);
   const look = feet.add(new Vector3(Math.sin(s.face), 0, Math.cos(s.face)).scale(10));
   terrain.update(new Vector3(s.pos.x, s.pos.y, s.pos.z), 0, true);
   if (inXr()) {
-    rig.moveTo(feet, look.add(new Vector3(0, EYE - 0.4, 0)), null, { eyeHeight: EYE });
+    // The old head pose is still live until the fade and reference-space change finish.
+    moving = true;
+    card.hide();
+    try {
+      await rig.moveTo(feet, look.add(new Vector3(0, EYE - 0.4, 0)), null, { eyeHeight: EYE });
+    } finally {
+      moving = false;
+    }
+    if (!inXr()) return;
   } else {
     camera.position.set(s.pos.x, s.pos.y, s.pos.z);
     camera.setTarget(new Vector3(look.x, s.pos.y - 2.5, look.z));
   }
+  showCard();
 }
 
 // --- Inputs ---------------------------------------------------------------------------------
@@ -180,7 +190,7 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   audio.start();
   if (!flight) return;
-  if ((e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') && flight.state.phase === 'standing' && !perch.air) {
+  if ((e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') && flight.state.phase === 'standing') {
     e.preventDefault();
     takeOff();
   }
@@ -327,7 +337,14 @@ function takeOff() {
 
 /** Debug only (`?debug`): wings held as a script says, for testing in a headset nobody is wearing. */
 let debugInput = null;
-const lastPos = new Vector3();
+// Babylon samples the two eye poses before onBeforeRender. Moving the parent camera there leaves
+// the eyes behind its vignette, mist and wings for one frame (more than a metre in a dive).
+// Apply the step only once both eyes have drawn, ready for the next XR reference space.
+const xrStep = new Vector3();
+scene.onAfterRenderObservable.add(() => {
+  if (inXr() && !moving) rig.camera.position.addInPlace(xrStep);
+  xrStep.setAll(0);
+});
 let time = 0;
 let readoutAt = 0;
 let songAt = 0;
@@ -339,13 +356,17 @@ scene.onBeforeRenderObservable.add(() => {
   const dt = Math.min(0.1, engine.getDeltaTime() / 1000) * TIME_SCALE;
   time += dt;
   const s = flight.state;
-  let input = inXr() ? headsetInput(dt) : keyboardInput(dt);
-  if (debugInput) input = { ...input, ...debugInput };
-  s.easy = prefs.easy;
-
-  lastPos.set(s.pos.x, s.pos.y, s.pos.z);
-  const steps = Math.max(1, Math.ceil(dt / 0.011));
-  for (let i = 0; i < steps; i++) flight.step(dt / steps, input);
+  const paused = moving || (inXr() ? card.visible : !ui.card.hidden);
+  let input = { spread: 1, flap: 0, beat: -1 };
+  if (!paused) {
+    xrStep.set(s.pos.x, s.pos.y, s.pos.z);
+    input = inXr() ? headsetInput(dt) : keyboardInput(dt);
+    if (debugInput) input = { ...input, ...debugInput };
+    s.easy = prefs.easy;
+    const steps = Math.max(1, Math.ceil(dt / 0.011));
+    for (let i = 0; i < steps; i++) flight.step(dt / steps, input);
+    xrStep.set(s.pos.x - xrStep.x, s.pos.y - xrStep.y, s.pos.z - xrStep.z);
+  }
 
   // A downstroke starting: its sound, and the hands feel the air.
   const strokeNow = input.flap > 0.15;
@@ -357,14 +378,8 @@ scene.onBeforeRenderObservable.add(() => {
     feel?.land();
   }
 
-  // Move the viewer with the flight; in the headset by the step (your own head moves stay yours).
   const cam = active();
-  if (inXr()) {
-    cam.position.x += s.pos.x - lastPos.x;
-    cam.position.y += s.pos.y - lastPos.y;
-    cam.position.z += s.pos.z - lastPos.z;
-    if (card?.visible) card.mesh.position.addInPlaceFromFloats(s.pos.x - lastPos.x, s.pos.y - lastPos.y, s.pos.z - lastPos.z);
-  } else {
+  if (!inXr()) {
     cam.position.set(s.pos.x, s.pos.y, s.pos.z);
     // A flat screen turns its view with you, and leans a little with the bank (only here: in a headset that's sickening).
     let yaw = s.phase === 'flying' ? s.heading - lastHeading : 0;
@@ -384,8 +399,10 @@ scene.onBeforeRenderObservable.add(() => {
   birds.update(time, dt, eye);
   gliders.update(time);
   grass.update(eye, flight.aboveGround());
-  updateWings(input);
-  feel?.update(s, input, time, dt);
+  woods.update(eye);
+  if (paused) wings.update(null);
+  else updateWings(input);
+  if (!paused) feel?.update(s, input, time, dt);
 
   // Comfort: the edges of the view dim as your path turns, or swoops up or down.
   const turnRate = s.phase === 'flying' ? Math.abs(Math.atan2(Math.sin(s.heading - session.headingWas), Math.cos(s.heading - session.headingWas))) / Math.max(dt, 1e-3) : 0;
@@ -393,7 +410,7 @@ scene.onBeforeRenderObservable.add(() => {
   const swoop = Math.abs(s.vel.y - lastClimb) / Math.max(dt, 1e-3);
   lastClimb = s.vel.y;
   const k = { off: 0, gentle: 1, strong: 1.8 }[prefs.comfort] ?? 1;
-  vignette.set(inXr() ? k * Math.min(0.8, turnRate * 0.55 + Math.max(0, swoop - 1.5) * 0.06 + s.pull * 0.3 + Math.max(0, s.airspeed - 26) * 0.012) : 0);
+  vignette.set(inXr() && !paused ? k * Math.min(0.8, turnRate * 0.55 + Math.max(0, swoop - 1.5) * 0.06 + s.pull * 0.3 + Math.max(0, s.airspeed - 26) * 0.012) : 0);
 
   // Sound: the air past you, from where you are and which way your ears face.
   cam.getDirectionToRef(Vector3.RightReadOnly, earRight);
@@ -403,7 +420,7 @@ scene.onBeforeRenderObservable.add(() => {
   const into = (earRight.x * rel.x + earRight.y * rel.y + earRight.z * rel.z) / sp;
   const f = cam.getDirection(Vector3.Forward()), u = cam.getDirection(Vector3.Up());
   audio.update({
-    airspeed: s.phase === 'standing' ? 2 + Math.hypot(w.x, w.z) : s.airspeed,
+    airspeed: paused || s.phase === 'standing' ? 2 + Math.hypot(w.x, w.z) : s.airspeed,
     ears: [-into, into],
     dive: clamp01(1 - input.spread),
     listener: { x: eye.x, y: eye.y, z: eye.z, fx: f.x, fy: f.y, fz: f.z, ux: u.x, uy: u.y, uz: u.z },
@@ -558,34 +575,35 @@ function cardContent() {
   ];
   if (s.phase === 'standing') {
     return {
-      kicker: `Lauterbrunnen valley · ${perch.line}`,
-      title: perch.air ? 'You’re flying' : 'Spread your arms',
+      kicker: `${perch.name} · ${Math.round(s.pos.y - EYE + terrain.meta.reference).toLocaleString('en')} m above sea level`,
+      title: 'Spread your arms',
       body: inXr()
         ? (rig.comfort.oneHand()
           ? 'Hold your hand out: it is both your wings. Tip it to turn, raise its front to slow down, beat it down to climb. Pull the trigger to step off.'
-          : 'Arms out, you glide. Beat them to climb. Lean them to turn tighter; turn yourself to turn. Fold or sweep them back to dive; push them forward to slow down and land. Lean forward over the edge to go, or pull a trigger. A or X brings this back.')
+          : 'Spread your arms to glide. Beat them to climb, tilt to turn, tuck to dive and reach forward to land. Pull a trigger or lean forward to take off. A or X pauses flight.')
         : touch ? 'Tap Fly to step off. Push the stick up to beat your wings, sideways to turn, down to slow down and land.'
         : 'Space steps off. W or Space beats your wings, A and D turn, S slows you down and lands you, Shift dives.',
-      fact: 'The valley is the real one: swisstopo’s heights to 2 m and its aerial photos to 10 cm, and 24 waterfalls where OpenStreetMap has them. Staubbach Falls drops 297 m off the cliff on your left as you head into the valley.',
+      fact: 'Look for Staubbach Falls, where the water drops 297 m into the Lauterbrunnen valley.',
       actions: [{ label: 'Fly', primary: true, onClick: () => { hideCard(); if (s.phase === 'standing' && !inXr()) takeOff(); } }, ...places.slice(0, 4), ...options],
     };
   }
   return {
     kicker: `In the air · ${Math.round(flight.aboveGround())} m above the ground`,
-    title: 'You’re flying',
-    body: 'Flying goes on while this card is open. Go to another place, or keep flying.',
-    fact: 'Rising air: birds circling, and the slopes facing the sun, lift you. Circle in it with your arms out to climb.',
-    actions: [{ label: 'Keep flying', primary: true, onClick: hideCard }, ...places.slice(0, 5), ...options],
+    title: 'Flight paused',
+    body: 'Choose another place or resume here at the same speed.',
+    fact: 'Watch for circling birds. Glide in a circle with them to ride the rising air.',
+    actions: [{ label: 'Resume flight', primary: true, onClick: hideCard }, ...places.slice(0, 5), ...options],
   };
 }
 function showCard() {
+  if (moving && inXr()) return;
   const c = cardContent();
   session.offered = true;
   session.lean = null;
   if (inXr()) {
     ui.card.hidden = true;
     card.setContent({ ...c, onClose: hideCard });
-    card.place(rig.headPosition(), rig.headForward(), null, { distance: 1.2, drop: 0.2, glide: false });
+    card.place(rig.headPosition(), rig.headForward(), null, { distance: 1.1, drop: 0.13, scale: 1.13, glide: false });
     setLasers(true);
     return;
   }
@@ -609,6 +627,12 @@ function hideCard() {
   ui.card.hidden = true;
   card?.hide();
   setLasers(false);
+  // Pointing at a button isn't a wingbeat or the trigger press that launches you.
+  handWas.left = handWas.right = null;
+  if (inXr()) {
+    snapReady = false;
+    for (const c of rig.xr.input.controllers) edge(c, 'xr-standard-trigger');
+  }
   if (session) session.lean = null;
 }
 function setLasers(on) {
@@ -619,7 +643,7 @@ function setLasers(on) {
 }
 ui.action.addEventListener('click', () => {
   audio.start();
-  if (flight?.state.phase === 'standing' && !perch.air) takeOff();
+  if (flight?.state.phase === 'standing') takeOff();
   else showCard();
 });
 // A phone turned to look round looks round.
@@ -641,6 +665,7 @@ async function start() {
     birds = createBirds(scene, air.thermals, terrain);
     gliders = createGliders(scene, terrain, air.thermals);
     grass = createGrass(scene, terrain);
+    woods = createWoods(scene, terrain, clouds.shade);
     const herd = HERDS.map((h) => { const p = local(h); return { ...p, y: terrain.groundAt(p.x, p.z) + 2 }; });
     const church = local(CHURCH);
     audio.setPlaces({
@@ -666,7 +691,7 @@ async function start() {
     engine.runRenderLoop(() => scene.render());
     addEventListener('resize', () => engine.resize());
     if (await xrSupported()) {
-      rig = await createXr(scene, { floorMeshes: [], near: false, walk: false, ownHands: true });
+      rig = await createXr(scene, { floorMeshes: [], near: false, walk: false, ownHands: true, minResolution: 1, maxResolution: 1.25 });
       if (rig) {
         rig.camera.minZ = camera.minZ;
         rig.camera.maxZ = camera.maxZ;
@@ -688,7 +713,6 @@ async function start() {
           if (entered) {
             chestYaw = null;
             placeViewer();
-            setTimeout(showCard, 400);
           } else {
             card.hide();
             const s = flight.state;

@@ -13,6 +13,10 @@ Everything in the valley is built from open data, processed by `scripts/prepare-
 | Waterfalls, their streams and the two Lütschine rivers (`terrain/falls.json`, `terrain/river.json`) | © OpenStreetMap contributors | ODbL 1.0 |
 | Draco and Basis (KTX2) decoders in `draco/`, `ktx2/` | Google, Binomial, Babylon.js | Apache 2.0 |
 
+Nearby trees (`terrain/woods.bin`) are estimates from SWISSIMAGE © swisstopo. The brightness and
+positions come from the photographs. Heights and species are illustrative. Run `scripts/prepare-soar-woods.py`
+after preparing the terrain, and `scripts/prepare-soar-foliage.py` to draw the branches and leaves.
+
 Made here, from nothing: the rock of the cliffs, the waterfalls' water and mist, the wings, the birds, the paragliders,
 the clouds and every sound (synthesised in the browser). The thermals are placed on sunny meadows by hand; their strength
 is typical, not measured.
