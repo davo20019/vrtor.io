@@ -38,6 +38,12 @@ ${COMMON}
 vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
 vec3 hex(float h) { return srgb(vec3(floor(h / 65536.0), mod(floor(h / 256.0), 256.0), mod(h, 256.0)) / 255.0); }
 
+/** How much of a pattern with coordinate x to keep: 1 while a cycle spans a few pixels, 0 once it nears one (a head
+ * never holds still, and finer detail lands on a different pixel every frame: notes on flicker). */
+float keep(float x) { return 1.0 - smoothstep(0.18, 0.45, fwidth(x)); }
+float keep2(vec2 x) { vec2 w = fwidth(x); return 1.0 - smoothstep(0.18, 0.45, max(w.x, w.y)); }
+float keep3(vec3 x) { vec3 w = fwidth(x); return 1.0 - smoothstep(0.18, 0.45, max(w.x, max(w.y, w.z))); }
+
 /** The normal tilted by a height field h over the surface (from screen derivatives). */
 vec3 bumped(vec3 n, vec3 p, float h, float k) {
   vec3 dpx = dFdx(p), dpy = dFdy(p);
@@ -59,24 +65,28 @@ void main() {
     // Candelabra stem: STEM_RIBS ribs round it, each a rounded crest with a narrow groove between; areoles of grey
     // felt and spines every AREOLE m along each crest.
     float a = vUV.x * STEM_RIBS;
-    float crest = 1.0 - abs(fract(a) - 0.5) * 2.0;
+    float ribs = keep(a);
+    float crest = mix(0.62, 1.0 - abs(fract(a) - 0.5) * 2.0, ribs);
     float h = pow(crest, 0.6) * 0.012;
-    n = bumped(n, vP, h, near_ * smoothstep(0.1, 0.3, dot(n, v)));
+    n = bumped(n, vP, h, near_ * ribs * smoothstep(0.1, 0.3, dot(n, v)));
     base = mix(hex(STEM_GROOVE), hex(STEM_CREST), smoothstep(0.2, 0.9, crest));
-    base *= 0.85 + 0.3 * noise(vec2(vUV.x * 40.0, vUV.y * 3.0));
+    base *= 1.0 + 0.3 * (noise(vec2(vUV.x * 40.0, vUV.y * 3.0)) - 0.5) * keep(vUV.x * 40.0);
     // Old joints go grey, low down and a joint at a time: green young joints above (photos at Cabo Rosa).
     float joint = floor(vUV.y / SEGMENT);
     float old = step(hash(vec2(joint, floor(vUV.y * 0.0 + vP.x * 3.0 + vP.z * 7.0))), smoothstep(2.2, 0.4, vUV.y));
-    base = mix(base, hex(STEM_OLD) * (0.85 + 0.3 * noise(vec2(vUV.x * 30.0, vUV.y * 6.0))), old * 0.85);
+    base = mix(base, hex(STEM_OLD) * (1.0 + 0.3 * (noise(vec2(vUV.x * 30.0, vUV.y * 6.0)) - 0.5) * keep(vUV.x * 30.0)), old * 0.85);
     vec2 g = vec2(fract(a) - 0.5, fract(vUV.y / AREOLE + floor(a) * 0.5) - 0.5);
     float areole = 1.0 - smoothstep(0.12, 0.2, length(g * vec2(1.0, 1.2)));
-    base = mix(base, hex(SPINE), areole * near_ * smoothstep(0.6, 1.0, crest));
+    // Too small to see, the felt and spines are just a paler sheen on the crests.
+    float aw = min(ribs, keep(vUV.y / AREOLE));
+    areole = mix(0.06, areole, aw);
+    base = mix(base, hex(SPINE), areole * near_ * mix(0.7, smoothstep(0.6, 1.0, crest), aw));
   } else if (k < 1.5) {
     // Prickly pear pad: matt green with areoles in a diamond lattice, each with yellow spines.
     vec2 g = vUV * PAD_AREOLES;
     g.x += 0.5 * floor(g.y);
     vec2 f = fract(g) - 0.5;
-    float areole = 1.0 - smoothstep(0.08, 0.16, length(f));
+    float areole = mix(0.05, 1.0 - smoothstep(0.08, 0.16, length(f)), keep2(g));
     base = hex(PAD) * (0.85 + 0.3 * noise(vUV * 12.0));
     base = mix(base, hex(PAD_SPINE), areole * near_);
   } else if (k < 2.5) {
@@ -87,24 +97,27 @@ void main() {
     // Mangrove stems and prop roots: grey-brown bark with fine lenticels; under water a furry skin of olive algae, and
     // patches of orange and red sponge and pale oysters and barnacles near the surface.
     vec2 s = vec2(vUV.x * 0.15, vUV.y);
-    base = hex(ROOT) * (0.8 + 0.4 * noise(s * vec2(60.0, 9.0)));
+    base = hex(ROOT) * (1.0 + 0.4 * (noise(s * vec2(60.0, 9.0)) - 0.5) * keep2(s * vec2(60.0, 9.0)));
     float wet = smoothstep(0.12, -0.08, vP.y - surface);
-    vec3 algae = hex(ROOT_WET) * (0.75 + 0.5 * noise(s * 70.0)) * (0.85 + 0.3 * noise(vP.xz * 3.0 + vP.y));
+    vec3 algae = hex(ROOT_WET) * (1.0 + 0.5 * (noise(s * 70.0) - 0.5) * keep2(s * 70.0)) * (0.85 + 0.3 * noise(vP.xz * 3.0 + vP.y));
     base = mix(base, algae, wet);
-    float sponge = smoothstep(0.78, 0.82, noise(s * 16.0 + 3.0)) * wet;
+    // Soft-edged by the pixel's footprint, so the patches don't twinkle as the head moves.
+    float ws = fwidth(noise(s * 16.0 + 3.0)) * 1.5;
+    float sponge = smoothstep(0.78 - ws, 0.82 + ws, noise(s * 16.0 + 3.0)) * wet * keep2(s * 16.0);
     base = mix(base, mix(hex(11815225.0), hex(9132841.0), noise(s * 30.0)), sponge * 0.8);
-    float shell = smoothstep(0.75, 0.8, noise(s * 45.0 + 9.0)) * smoothstep(-0.7, -0.15, vP.y - surface) * wet;
+    float shell = smoothstep(0.75, 0.8, noise(s * 45.0 + 9.0)) * keep2(s * 45.0) * smoothstep(-0.7, -0.15, vP.y - surface) * wet;
     base = mix(base, hex(12895920.0), shell * 0.7);
   } else if (k < 4.5) {
     // The canopy: leaves 6 to 12 cm long, glossy yellow-green over darker gaps.
-    float leaf = noise3(vP * 18.0) * 0.6 + noise3(vP * 41.0) * 0.4;
+    // Each octave goes to its middle as it nears a pixel.
+    float leaf = mix(0.5, noise3(vP * 18.0), keep3(vP * 18.0)) * 0.6 + mix(0.5, noise3(vP * 41.0), keep3(vP * 41.0)) * 0.4;
     float gap = smoothstep(0.35, 0.2, leaf);
     base = mix(hex(LEAF), hex(LEAF_YOUNG), smoothstep(0.55, 0.8, leaf)) * (1.0 - 0.6 * gap);
     // Shade inside and under the crown.
     base *= mix(0.45, 1.0, smoothstep(-0.6, 0.6, n.y));
-    n = bumped(n, vP, leaf * 0.05, near_);
+    n = bumped(n, vP, leaf * 0.05, near_ * keep3(vP * 18.0));
   } else if (k > 5.5) {
-    base = hex(FRUIT) * (0.8 + 0.3 * noise(vUV * 60.0));
+    base = hex(FRUIT) * (0.95 + 0.3 * (noise(vUV * 60.0) - 0.5) * keep2(vUV * 60.0));
   } else {
     // The lava of an islet under the mangroves: dark and rough, grey with salt above the water.
     base = mix(hex(2763045.0), hex(5131595.0), noise3(vP * 2.0)) * (0.8 + 0.4 * noise3(vP * 9.0));

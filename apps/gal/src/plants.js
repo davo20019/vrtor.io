@@ -284,7 +284,8 @@ function mangroveIslet(out, m, bedAt, rand, detail = 1, ground = out) {
     const q = c.add(new Vector3(Math.cos(a) * r * rx, 0, Math.sin(a) * r * rz));
     const top = M.skirt + (crown - M.skirt) * (1 - 0.75 * r * r) * (0.85 + rand() * 0.25);
     const size = (0.45 + rand() * 0.55) * Math.max(1, Math.sqrt((m.w * m.d) / lumps));
-    const sy = Math.min(size * 0.7, (top - M.skirt) * 0.5 + 0.3);
+    // Never below the skirt: a clump dipping into the sea is cut flat by the surface, a plate seen from under it.
+    const sy = Math.min(size * 0.8, Math.max(0.12, (top - M.skirt * 0.6) / 2.1));
     blob(out, q.add(new Vector3(0, top - sy, 0)), size, sy, size, AXES, KIND.leaves, 0.22, rand, { seg: 8, rings: 5 });
     if (k % 4 === 0 && r < 0.8) {
       const stem = [q.add(new Vector3(0, 0.2, 0)), q.add(new Vector3((rand() - 0.5) * 0.4, top * 0.5, (rand() - 0.5) * 0.4)), q.add(new Vector3((rand() - 0.5) * 0.5, top * 0.85, (rand() - 0.5) * 0.5))];

@@ -63,6 +63,10 @@ float cracks(vec2 p, float size) {
   return 1.0 - smoothstep(0.02, 0.02 + aa + 0.03, e);
 }
 
+/** 1 while a pattern of coordinate x spans a few pixels a cycle, 0 as it nears one: finer detail sparkles as the head moves. */
+float keep3(vec3 x) { vec3 w = fwidth(x); return 1.0 - smoothstep(0.18, 0.45, max(w.x, max(w.y, w.z))); }
+float keep2(vec2 x) { vec2 w = fwidth(x); return 1.0 - smoothstep(0.18, 0.45, max(w.x, w.y)); }
+
 vec3 rock(vec3 p, vec3 n) {
 #ifdef CACTUS
   // Ribbed grey-green stems, paler on the ribs.
@@ -101,7 +105,7 @@ vec3 rock(vec3 p, vec3 n) {
   vec3 sand = srgb(vec3(0.60, 0.60, 0.54)) * (0.85 + 0.25 * noise(p.xz * 3.0));
   // Shell grit and rubble at the sand's edge, against the rock.
   float s = coverAt(up);
-  sand = mix(sand, srgb(vec3(0.42, 0.42, 0.38)) * (0.7 + 0.6 * noise(p.xz * 14.0)), smoothstep(0.7, 0.2, s) * 0.6);
+  sand = mix(sand, srgb(vec3(0.42, 0.42, 0.38)) * (1.0 + 0.6 * (noise(p.xz * 14.0) - 0.5) * keep2(p.xz * 14.0)), smoothstep(0.7, 0.2, s) * 0.6);
   return mix(c, sand, s);
 #else
   if (y > 0.35) {
@@ -137,7 +141,7 @@ vec3 rock(vec3 p, vec3 n) {
   vec3 sand = srgb(vec3(0.68, 0.68, 0.58)) * (0.85 + 0.2 * noise(p.xz * 2.0));
   // Ripples in the open sand.
   sand *= 0.92 + 0.08 * sin(dot(p.xz, vec2(2.6, 1.1)) * 3.0 + 2.0 * noise(p.xz * 0.6)) * detail;
-  vec3 coarse = srgb(vec3(0.30, 0.33, 0.27)) * (0.7 + 0.6 * noise(p.xz * 30.0) * detail + 0.3 * (1.0 - detail));
+  vec3 coarse = srgb(vec3(0.30, 0.33, 0.27)) * (1.0 + 0.6 * (noise(p.xz * 30.0) - 0.5) * detail * keep2(p.xz * 30.0));
   sand = mix(sand, coarse, shade);
   return mix(c, sand, flat_ * low * smoothstep(0.35, 0.6, fbm3(p * 0.35 + 3.0) + 0.25));
 #endif
@@ -157,7 +161,7 @@ void main() {
   float far = length(vP - eye);
   // The lava's own relief, finer than the mesh: lumps, blisters and gas holes; faded out with distance before it
   // can shimmer.
-  float h = 0.35 * noise3(vP * 1.6) + 0.18 * noise3(vP * 4.3 + 3.1) + 0.06 * noise3(vP * 11.0 + 7.7);
+  float h = 0.35 * noise3(vP * 1.6) * keep3(vP * 1.6) + 0.18 * noise3(vP * 4.3 + 3.1) * keep3(vP * 4.3) + 0.06 * noise3(vP * 11.0 + 7.7) * keep3(vP * 11.0);
   vec3 n = bumped(n0, vP, h, exp(-far * 0.09) * smoothstep(0.05, 0.25, abs(dot(n0, normalize(eye - vP)))));
   vec3 base = rock(vP, n0);
   vec3 c = lit(base, n, vP);

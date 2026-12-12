@@ -398,7 +398,17 @@ void main() {
   vec3 n = normalize(vN), v = normalize(eye - vP);
   if (dot(n, v) < -0.2) n = -n;
   float s = clamp((zHead - vQ.z) / len, 0.0, 1.0);
-  vec3 base = pattern(vQ, s);
+  // Spots, bars and lines a few millimetres wide fall under a pixel a few metres off, and sparkle as the head moves:
+  // there the pattern is averaged over the pixel's footprint (four samples a third of a pixel out).
+  vec3 dx = dFdx(vQ), dy = dFdy(vQ);
+  float foot = max(length(dx), length(dy)) / len;
+  vec3 base;
+  if (foot > 0.0015) {
+    vec3 a = 0.33 * (dx + dy), b = 0.33 * (dx - dy);
+    base = 0.25 * (pattern(vQ + a, s) + pattern(vQ - a, s) + pattern(vQ + b, s) + pattern(vQ - b, s));
+  } else {
+    base = pattern(vQ, s);
+  }
   vec3 c = lit(base, n, vP);
   // Wet skin: a soft sheen toward the light, a dark rim at the edge.
   vec3 h = normalize(v + sunDir);
