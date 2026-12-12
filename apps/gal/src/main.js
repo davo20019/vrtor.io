@@ -5,7 +5,7 @@
 // float face down at the surface or hold the ledge at depth; the left stick swims, the tour moves you.
 import { ArcRotateCamera, Color4, Engine, Scene, Vector3 } from '@babylonjs/core';
 import { beside, createCard, createFlatWalk, createMenuControls, createPresence, createXr, mountPresenceControls, orbitPose, presenceCard, continueInVr, WALK_HINT, xrPose, xrSupported } from '@vrtor/xr-shell';
-import { loadPack } from './pack.js';
+import { loadAnimals } from './animals.js';
 import { buildTuneles, SNORKEL_EYE } from './tuneles.js';
 import { buildDarwin } from './darwin.js';
 import { STOPS, WELCOME } from './stops.js';
@@ -53,7 +53,7 @@ const AREA = { tuneles: 0, darwin: 1 };
 let rig = null;
 let walk = null;
 let presence = null;
-const animalModels = loadPack(`${BASE}models/animals.bin`, p => {
+const animalModels = loadAnimals(scene, `${BASE}models/`, p => {
   ui.pct.textContent = `${Math.round(p * 30)}%`;
 });
 /** The places, once built. */

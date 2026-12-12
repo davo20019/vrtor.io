@@ -7,7 +7,8 @@
 // - turtles, sea lions and penguins: the flippers turn about their roots (parts 1 to 4 of the mesh), with a little
 //   twist on each stroke; the body may undulate a little as well.
 // Colours are worked out in the fragment shader from where on the body a point is, so spots stay sharp up close.
-import { Matrix, Mesh, Quaternion, Texture, TransformNode, Vector3, Vector4 } from '@babylonjs/core';
+import { Matrix, Mesh, Quaternion, RawTexture, Texture, TransformNode, Vector3, Vector4 } from '@babylonjs/core';
+import { loadPack } from './pack.js';
 import { SWIMMERS } from './swimmers.js';
 import { COMMON, REFRACTION, shader } from './water.js';
 
@@ -452,6 +453,19 @@ function register() {
   shader('galAnimal', VERTEX, FRAGMENT);
 }
 
+// Start both transfers together and share one GPU texture between sites.
+// If the image is unavailable, keep the turtles visible with olive shells.
+export async function loadAnimals(scene, base, onProgress) {
+  const texture = new Promise(resolve => {
+    const map = new Texture(base + 'carapace.webp', scene, false, false, Texture.TRILINEAR_SAMPLINGMODE,
+      () => resolve(map),
+      () => resolve(RawTexture.CreateRGBATexture(new Uint8Array([101,83,61,255]), 1, 1, scene)));
+    map.wrapU = map.wrapV = Texture.CLAMP_ADDRESSMODE;
+  });
+  const [pack, carapace] = await Promise.all([loadPack(base + 'animals.bin', onProgress), texture]);
+  return { ...pack, carapace };
+}
+
 /**
  * Makes the materials and meshes for the animals of a place. `pack`: the loaded animals.bin; `look`: the place's water.
  */
@@ -471,11 +485,7 @@ export function createAnimals(scene, pack, look) {
       uniforms,
       defines: [`#define MODE_${sp.mode.toUpperCase()}`, `#define SP_${species.toUpperCase()}`],
     });
-    if (species === 'turtle') {
-      const map = new Texture(import.meta.env.BASE_URL + 'models/carapace.webp', scene, false, false);
-      map.wrapU = map.wrapV = Texture.CLAMP_ADDRESSMODE;
-      m.setTexture('carapace', map);
-    }
+    if (species === 'turtle') m.setTexture('carapace', pack.carapace);
     m.backFaceCulling = false;
     const e = pack.get(species).entry;
     const len = e.length ?? e.hi[2] - e.lo[2];
