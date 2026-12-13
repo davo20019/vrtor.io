@@ -38,3 +38,5 @@ assets-src/*/fit/**/*.png
 assets-src/*/fit/**/*.jpg
 assets-src/*/fit/**/*.jpeg
 .claude/scheduled_tasks.lock
+# Pompeii: downloaded inputs (scan, DEM, photos) stay local
+assets-src/pomp/raw/

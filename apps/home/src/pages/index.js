@@ -21,6 +21,7 @@ import sol from './sol.js';
 import fly from './fly.js';
 import jump from './jump.js';
 import soar from './soar.js';
+import pomp from './pomp.js';
 import orca from './orca.js';
 import bdy from './bdy.js';
 import hrt from './hrt.js';
@@ -45,5 +46,5 @@ import snd from './snd.js';
 import gal from './gal.js';
 
 export const PAGES = Object.fromEntries(
-  [giza, wall, taj, mpc, rms, apo, iss, moon, hole, sol, spc, fly, jump, soar, orca, bdy, hrt, cel, mona, sacre, starry, cena, david, scream, wave, sistine, bayeux, qin, bosch, pearl, saturn, cyb, rds, ecl, uni, deep, gal, dino, taurus, peak, brain, aif, snd].map((p) => [p.code, p]),
+  [giza, wall, taj, mpc, rms, apo, iss, moon, hole, sol, spc, fly, jump, soar, orca, bdy, hrt, cel, mona, sacre, starry, cena, david, scream, wave, sistine, bayeux, qin, bosch, pearl, saturn, cyb, rds, ecl, uni, deep, gal, dino, taurus, pomp, peak, brain, aif, snd].map((p) => [p.code, p]),
 );

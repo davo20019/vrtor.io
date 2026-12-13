@@ -19,6 +19,8 @@ const EARTH = { name: 'Earth', code: 'geo', service: 'GEO' };
 const JUMP = { name: 'Parachute', code: 'jump', service: 'JUMP' };
 // Fly like a bird down the Lauterbrunnen valley, from swisstopo data (apps/soar).
 const SOAR = { name: 'Fly like a bird', code: 'soar', service: 'SOAR' };
+// Pompeii on 23 October 79: the Forum, Via di Mercurio and the House of the Vettii (apps/pomp).
+const POMP = { name: 'Pompeii', code: 'pomp', service: 'POMP' };
 // A full-size Cybertruck to walk around and sit in, built with the building-3d-replicas skill (apps/cyb).
 const CYB = { name: 'Cybertruck', code: 'cyb', service: 'CYB' };
 // The second-generation Roadster revealed on 15 October 2026, built the same way from the reveal photos (apps/rds).
@@ -215,6 +217,11 @@ export const SUBJECTS = {
   earth: EARTH,
 
   jump: JUMP,
+
+  pomp: POMP,
+  pompeii: POMP,
+  pompei: POMP,
+  vettii: POMP,
 
   soar: SOAR,
   bird: SOAR,

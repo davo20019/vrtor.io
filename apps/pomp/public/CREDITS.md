@@ -1,0 +1,25 @@
+# Pompeii before the eruption (/pomp): sources
+
+Built by `assets-src/pomp/prepare_site.py`, `prepare_terrain.py` and `prepare_textures.py`, and in `src/`.
+Accessed December 2026.
+
+| What | Source | Licence |
+| --- | --- | --- |
+| Streets, blocks, house fronts, doors and their addresses (`site/site.json`) | © OpenStreetMap contributors | ODbL 1.0 |
+| Forum: colonnades, temple, arches, paving and its slope, measured from the scan | CyArk, Pompeii Forum laser scan | CC BY-NC 4.0 |
+| Forum statue bases; House of the Vettii plan | August Mau, *Pompeii: Its Life and Art* (1899), figures | Public domain |
+| Election notices (text, place) | *Corpus Inscriptionum Latinarum* IV | Public domain texts; lettering redrawn here |
+| Heights in the town (spot heights, Eschebach layer) | Pompeii Bibliotheca et Mappa (PBMP), Eric Poehler et al. | Credited; terms per the project |
+| Land outside the town (`site/far*`, `site/near*`) | TINITALY 1.1, INGV (Tarquini et al.) | CC BY 4.0 |
+| 79 shoreline, beach ridges, lagoon, Sarno course | Digitised from Aiello et al. 2024 (figures 1b, 8a); Sarno upstream © OpenStreetMap contributors | Facts from the paper; ODbL for the river line |
+| `tex/paving`, `forum`, `tufa`, `opus`, `wood`, `stucco_col`, `grass` | Poly Haven (grey_stone_path, large_grey_tiles, medieval_blocks_03, broken_wall, old_planks_02, white_stucco, leafy_grass) | CC0 |
+| `tex/sidewalk`, `plaster`, `marble`, `soil`, leaf cards | ambientCG (Ground111, Plaster001, Marble001, Ground023, LeafSet022, LeafSet017) | CC0 |
+| `models/equestrian.glb` | Equestrian statue of Marcus Aurelius (Musei Capitolini), scan by leifchri92 on Sketchfab, via the Objaverse copy | CC BY 4.0 |
+| `models/togatus.glb`, `child_goose.glb` | Arringatore (Florence) and Child with Goose (cast, Vienna), scans by Oliver Laric, threedscans.com | No copyright claimed by the author |
+| `models/standing2.glb` | Pudicitia, plaster cast KAS199, Statens Museum for Kunst, Copenhagen | Public domain (SMK open data) |
+
+The models were reduced, cleaned and given a plain bronze or marble material here.
+
+Made here, from nothing: the buildings' shapes above what survives, the roofs, the colours of the house fronts,
+the shops and their goods, the market stalls, the garden's planting, the tiles texture, and the sound.
+The Forum's statues stand in for lost ones: none of these models comes from Pompeii.
