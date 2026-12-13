@@ -10,7 +10,7 @@ const BASE = import.meta.env.BASE_URL;
 
 // The photographs were scaled taking room n's back wall as 3.86 m wide; the plan, fitted to the house's mapped
 // outline, makes it 3.17 m. The plan rules, so rooms n and p are scaled by the ratio (dado and pictures together).
-const SCALE = { n: 0.82, p: 0.82 };
+const SCALE = { n: 0.82, p: 0.884 };   // p: its east wall, 3.86 m in the photographs, is 3.41 m between the plan's walls
 // Places that are not rooms in the plan's list: a point inside each, to tell which face of a wall is theirs.
 const INSIDE = { fauces: [(ENTRANCE[0][0] + ENTRANCE[1][0]) / 2, ENTRANCE[0][1]] };
 

@@ -1,210 +1,258 @@
 [
- {
-  "file": "n-east.webp",
-  "room": "n",
-  "wall": [
-   677,
-   828,
-   677,
-   908
-  ],
-  "from": 0,
-  "y0": 0,
-  "w": 3.86,
-  "h": 2.81,
-  "title": "East wall of room n",
-  "en": "East wall of room n, yellow Fourth Style decoration with the death of Pentheus at its centre."
- },
- {
-  "file": "n-north.webp",
-  "room": "n",
-  "wall": [
-   569,
-   828,
-   677,
-   828
-  ],
-  "from": 0.45,
-  "y0": 0,
-  "w": 4.43,
-  "h": 3.63,
-  "title": "North wall of room n",
-  "en": "North wall of room n, with the infant Hercules strangling the serpents at its centre."
- },
- {
-  "file": "n-south.webp",
-  "room": "n",
-  "wall": [
-   677,
-   908,
-   569,
-   908
-  ],
-  "from": 0,
-  "y0": 0,
-  "w": 4.8,
-  "h": 4.11,
-  "title": "South wall of room n",
-  "en": "South wall of room n, with the punishment of Dirce at its centre."
- },
- {
-  "file": "panel-pentheus.jpg",
-  "room": "n",
-  "wall": [
-   677,
-   828,
-   677,
-   908
-  ],
-  "from": 1.37,
-  "y0": 1.225,
-  "w": 1.145,
-  "h": 1.205,
-  "title": "The death of Pentheus",
-  "en": "Pentheus, king of Thebes, is torn apart by the Maenads for spying on the rites of Dionysus."
- },
- {
-  "file": "panel-hercules.jpg",
-  "room": "n",
-  "wall": [
-   569,
-   828,
-   677,
-   828
-  ],
-  "from": 1.95,
-  "y0": 1.233,
-  "w": 1.185,
-  "h": 1.21,
-  "title": "Hercules strangling the serpents",
-  "en": "The infant Hercules strangles the two serpents sent by Juno while Amphitryon and Alcmene look on."
- },
- {
-  "file": "panel-dirce.jpg",
-  "room": "n",
-  "wall": [
-   677,
-   908,
-   569,
-   908
-  ],
-  "from": 1.72,
-  "y0": 1.27,
-  "w": 1.155,
-  "h": 1.229,
-  "title": "The punishment of Dirce",
-  "en": "Amphion and Zethus tie Dirce to a wild bull to avenge their mother Antiope."
- },
- {
-  "file": "panel-ixion.jpg",
-  "room": "p",
-  "wall": [
-   723,
-   320,
-   723,
-   406
-  ],
-  "from": 1.14,
-  "y0": 1.25,
-  "w": 1.13,
-  "h": 1.23,
-  "title": "The punishment of Ixion",
-  "en": "Ixion is bound to a wheel before Hera, punished by Zeus for desiring her."
- },
- {
-  "file": "panel-daedalus.jpg",
-  "room": "p",
-  "wall": [
-   569,
-   320,
-   723,
-   320
-  ],
-  "from": 2.49,
-  "y0": 1.25,
-  "w": 1.13,
-  "h": 1.19,
-  "title": "Daedalus and Pasiphae",
-  "en": "Daedalus presents Pasiphae with the wooden cow he built for her."
- },
- {
-  "file": "panel-ariadne.jpg",
-  "room": "p",
-  "wall": [
-   723,
-   406,
-   569,
-   406
-  ],
-  "from": 2.49,
-  "y0": 1.25,
-  "w": 1.13,
-  "h": 1.18,
-  "title": "Dionysus finds Ariadne",
-  "en": "Dionysus finds Ariadne asleep on Naxos after Theseus abandoned her."
- },
- {
-  "file": "priapus.jpg",
-  "room": "fauces",
-  "wall": [
-   847,
-   583,
-   925,
-   583
-  ],
-  "from": 0.1,
-  "y0": 1.9,
-  "w": 0.49,
-  "h": 1.02,
-  "title": "Priapus weighing himself",
-  "en": "Priapus, god of fertility, weighs his phallus against a bag of coins, a sign of the household's wealth."
- },
- {
-  "file": "x1-west.jpg",
-  "room": "x1",
-  "wall": [
-   617,
-   198,
-   617,
-   142
-  ],
-  "from": 0.705,
-  "y0": 0.98,
-  "w": 0.81,
-  "h": 0.654,
-  "title": "Lovers on a bed (west wall)",
-  "en": "A man and a woman make love on a bed, the woman astride the man."
- },
- {
-  "file": "x1-north.jpg",
-  "room": "x1",
-  "wall": [
-   617,
-   142,
-   675,
-   142
-  ],
-  "from": 0.745,
-  "y0": 0.98,
-  "w": 0.81,
-  "h": 0.643,
-  "title": "Lovers on a bed (north wall)",
-  "en": "A faded scene of a couple on a bed; only the woman and the bed survive clearly."
- },
- {
-  "file": "x1-east.jpg",
-  "room": "x1",
-  "wall": [
-   675,
-   142,
-   675,
-   198
-  ],
-  "from": 0.705,
-  "y0": 0.98,
-  "w": 0.81,
-  "h": 0.706,
-  "title": "Lovers on a bed (east wall)",
-  "en": "A man and a woman make love on a bed, the man seated behind her."
- }
+  {
+    "file": "n-east.webp",
+    "room": "n",
+    "wall": [
+      677,
+      828,
+      677,
+      908
+    ],
+    "from": 0,
+    "y0": 0,
+    "w": 3.86,
+    "h": 2.81,
+    "title": "East wall of room n",
+    "en": "East wall of room n, yellow Fourth Style decoration with the death of Pentheus at its centre."
+  },
+  {
+    "file": "n-north.webp",
+    "room": "n",
+    "wall": [
+      569,
+      828,
+      677,
+      828
+    ],
+    "from": 0.45,
+    "y0": 0,
+    "w": 4.43,
+    "h": 3.63,
+    "title": "North wall of room n",
+    "en": "North wall of room n, with the infant Hercules strangling the serpents at its centre."
+  },
+  {
+    "file": "n-south.webp",
+    "room": "n",
+    "wall": [
+      677,
+      908,
+      569,
+      908
+    ],
+    "from": 0,
+    "y0": 0,
+    "w": 4.8,
+    "h": 4.11,
+    "title": "South wall of room n",
+    "en": "South wall of room n, with the punishment of Dirce at its centre."
+  },
+  {
+    "file": "panel-pentheus.jpg",
+    "room": "n",
+    "wall": [
+      677,
+      828,
+      677,
+      908
+    ],
+    "from": 1.37,
+    "y0": 1.225,
+    "w": 1.145,
+    "h": 1.205,
+    "title": "The death of Pentheus",
+    "en": "Pentheus, king of Thebes, is torn apart by the Maenads for spying on the rites of Dionysus."
+  },
+  {
+    "file": "panel-hercules.jpg",
+    "room": "n",
+    "wall": [
+      569,
+      828,
+      677,
+      828
+    ],
+    "from": 1.95,
+    "y0": 1.233,
+    "w": 1.185,
+    "h": 1.21,
+    "title": "Hercules strangling the serpents",
+    "en": "The infant Hercules strangles the two serpents sent by Juno while Amphitryon and Alcmene look on."
+  },
+  {
+    "file": "panel-dirce.jpg",
+    "room": "n",
+    "wall": [
+      677,
+      908,
+      569,
+      908
+    ],
+    "from": 1.72,
+    "y0": 1.27,
+    "w": 1.155,
+    "h": 1.229,
+    "title": "The punishment of Dirce",
+    "en": "Amphion and Zethus tie Dirce to a wild bull to avenge their mother Antiope."
+  },
+  {
+    "file": "p-east.webp",
+    "room": "p",
+    "wall": [
+      723,
+      320,
+      723,
+      406
+    ],
+    "from": 0,
+    "y0": 0,
+    "w": 3.86,
+    "h": 5.33,
+    "title": "East wall of room p",
+    "en": "East wall of room p, Fourth Style red panels and painted architecture with the punishment of Ixion at its centre."
+  },
+  {
+    "file": "p-north.webp",
+    "room": "p",
+    "wall": [
+      569,
+      320,
+      723,
+      320
+    ],
+    "from": 0,
+    "y0": 0,
+    "w": 6.05,
+    "h": 5.33,
+    "title": "North wall of room p",
+    "en": "North wall of room p, with Daedalus showing Pasiphae the wooden cow at its centre."
+  },
+  {
+    "file": "p-south.webp",
+    "room": "p",
+    "wall": [
+      723,
+      406,
+      569,
+      406
+    ],
+    "from": 0,
+    "y0": 0,
+    "w": 6.05,
+    "h": 5.33,
+    "title": "South wall of room p",
+    "en": "South wall of room p, with Dionysus finding the sleeping Ariadne at its centre."
+  },
+  {
+    "file": "panel-ixion.jpg",
+    "room": "p",
+    "wall": [
+      723,
+      320,
+      723,
+      406
+    ],
+    "from": 1.317,
+    "y0": 1.53,
+    "w": 1.136,
+    "h": 1.223,
+    "title": "The punishment of Ixion",
+    "en": "Ixion is bound to a wheel before Hera, punished by Zeus for desiring her."
+  },
+  {
+    "file": "panel-daedalus.jpg",
+    "room": "p",
+    "wall": [
+      569,
+      320,
+      723,
+      320
+    ],
+    "from": 2.477,
+    "y0": 1.53,
+    "w": 1.122,
+    "h": 1.324,
+    "title": "Daedalus and Pasiphae",
+    "en": "Daedalus presents Pasiphae with the wooden cow he built for her."
+  },
+  {
+    "file": "panel-ariadne.jpg",
+    "room": "p",
+    "wall": [
+      723,
+      406,
+      569,
+      406
+    ],
+    "from": 2.46,
+    "y0": 1.53,
+    "w": 1.096,
+    "h": 1.283,
+    "title": "Dionysus finds Ariadne",
+    "en": "Dionysus finds Ariadne asleep on Naxos after Theseus abandoned her."
+  },
+  {
+    "file": "priapus.jpg",
+    "room": "fauces",
+    "wall": [
+      847,
+      583,
+      925,
+      583
+    ],
+    "from": 0.1,
+    "y0": 1.9,
+    "w": 0.49,
+    "h": 1.02,
+    "title": "Priapus weighing himself",
+    "en": "Priapus, god of fertility, weighs his phallus against a bag of coins, a sign of the household's wealth."
+  },
+  {
+    "file": "x1-west.jpg",
+    "room": "x1",
+    "wall": [
+      617,
+      198,
+      617,
+      142
+    ],
+    "from": 0.705,
+    "y0": 0.98,
+    "w": 0.81,
+    "h": 0.654,
+    "title": "Lovers on a bed (west wall)",
+    "en": "A man and a woman make love on a bed, the woman astride the man."
+  },
+  {
+    "file": "x1-north.jpg",
+    "room": "x1",
+    "wall": [
+      617,
+      142,
+      675,
+      142
+    ],
+    "from": 0.745,
+    "y0": 0.98,
+    "w": 0.81,
+    "h": 0.643,
+    "title": "Lovers on a bed (north wall)",
+    "en": "A faded scene of a couple on a bed; only the woman and the bed survive clearly."
+  },
+  {
+    "file": "x1-east.jpg",
+    "room": "x1",
+    "wall": [
+      675,
+      142,
+      675,
+      198
+    ],
+    "from": 0.705,
+    "y0": 0.98,
+    "w": 0.81,
+    "h": 0.706,
+    "title": "Lovers on a bed (east wall)",
+    "en": "A man and a woman make love on a bed, the man seated behind her."
+  }
 ]
