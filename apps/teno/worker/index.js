@@ -1,0 +1,11 @@
+// Static Tenochtitlan build, served through the VRtor home Worker's TENO binding.
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const res = await env.ASSETS.fetch(request);
+    if (!res.ok || !url.pathname.startsWith("/teno/assets/")) return res;
+    const out = new Response(res.body, res);
+    out.headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    return out;
+  },
+};

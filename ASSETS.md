@@ -38,6 +38,7 @@ overview.
 | Parachute | `apps/jump/index.html`, `apps/jump/public/models/ec135.json` |
 | Fly like a bird | [apps/soar/public/CREDITS.md](apps/soar/public/CREDITS.md) |
 | Pompeii | [apps/pomp/public/CREDITS.md](apps/pomp/public/CREDITS.md) |
+| Tenochtitlan | [apps/teno/public/CREDITS.md](apps/teno/public/CREDITS.md) |
 | Cybertruck | `apps/cyb/public/models/cybertruck.json`, `apps/cyb/public/bigsur/bigsur.json` |
 
 ## By licence
@@ -55,7 +56,7 @@ and prints round them, and the Bearded Slave (a cast's scan, Statens Museum for 
 alongside).
 
 **CC BY 4.0**: reuse with attribution.
-The Terracotta Army's armoured body (th1ng) and face (pixelmitherer), both scans from Sketchfab; HHMI Janelia's OpenOrganelle scan of a macrophage (the cell); BodyParts3D (human body, heart, the head in the Sound Lab); the Rodero et al. average-heart CT; the real heart (Human Organ Atlas, donor LADAF-2021-17, doi:10.15151/ESRF-DC-1634390196); Ministerio de Cultura Perú's Pompeii's sounds: recordings on freesound.org by Metzik, lefthandwinnie, YleArkisto, dobroide, MichiJung, klankbeeld, leonseptavaux, Garuda1982 and Artninja (CC BY 4.0) and GuntherDorksen (CC BY 3.0), listed in apps/pomp/public/CREDITS.md.
+The Terracotta Army's armoured body (th1ng) and face (pixelmitherer), both scans from Sketchfab; HHMI Janelia's OpenOrganelle scan of a macrophage (the cell); BodyParts3D (human body, heart, the head in the Sound Lab); the Rodero et al. average-heart CT; the real heart (Human Organ Atlas, donor LADAF-2021-17, doi:10.15151/ESRF-DC-1634390196); Ministerio de Cultura Perú's Pompeii's sounds: recordings on freesound.org by Metzik, lefthandwinnie, YleArkisto, dobroide, MichiJung, klankbeeld, leonseptavaux, Garuda1982 and Artninja (CC BY 4.0) and GuntherDorksen (CC BY 3.0), listed in apps/pomp/public/CREDITS.md. Tenochtitlan's sounds: recordings on freesound.org by Benboncan, imagefilm.berlin, dobroide and YleArkisto (CC BY 4.0), listed in apps/teno/public/CREDITS.md.
 Machu Picchu model; the Taj Mahal's cenotaph photograph (Wellcome Collection); "EC135" by NG; the Cafe-Misti and
 Keynote hall venues; Solar System Scope's Saturn, Venus, Neptune and cloud maps; Sentinel-2 cloudless 2016 imagery by EOX.
 MBARI's scans of the Octopus Garden, a whale fall and its robot (deep sea); the Colossi of Memnon scan by INSIGHT (total eclipse); DESI Data Release 1, Cosmicflows-4, the
@@ -72,7 +73,8 @@ from photographs by Biswarup Ganguly, Dey.sandip and Rob Pinion.
 **Copernicus**: the relief round the Great Pyramid (WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence
 and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA) and its ground (contains
 modified Copernicus Sentinel data 2026); Everest's far mountains (Copernicus DEM GLO-30, the same notice) and colours
-(contains modified Copernicus Sentinel data 2023 to 2025); attribution required.
+(contains modified Copernicus Sentinel data 2023 to 2025); the Valley of Mexico round Tenochtitlan (Copernicus DEM
+GLO-30, the same notice); attribution required.
 
 **CC BY-SA 3.0**: the refectory's left wall in the Last Supper (a photograph on Wikimedia Commons).
 

@@ -40,3 +40,5 @@ assets-src/*/fit/**/*.jpeg
 .claude/scheduled_tasks.lock
 # Pompeii: downloaded inputs (scan, DEM, photos) stay local
 assets-src/pomp/raw/
+# Tenochtitlan: downloaded inputs (DEM tiles, sound) stay local
+assets-src/teno/raw/

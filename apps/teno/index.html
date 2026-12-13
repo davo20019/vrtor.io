@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-XH9FQG8X8F"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+
+    gtag('config', 'G-XH9FQG8X8F');
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Tenochtitlan, 8 November 1519 · VRtor</title>
+  <meta name="description" content="Walk the causeway across Lake Texcoco toward Tenochtitlan at dawn on 8 November 1519, to where Moctezuma met Cortés, and stand on the Templo Mayor. Free in your VR headset's browser." />
+  <link rel="canonical" href="https://vrtor.io/teno/" />
+  <meta name="theme-color" content="#13161a" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta property="og:title" content="Tenochtitlan, 8 November 1519 · VRtor" />
+  <meta property="og:description" content="Cross the lake to Tenochtitlan on the morning Moctezuma met Cortés. Free educational VR." />
+  <meta property="og:url" content="https://vrtor.io/teno/" />
+</head>
+<body>
+  <canvas id="scene" tabindex="0" aria-label="Tenochtitlan in 3D"></canvas>
+  <header class="top"><a class="brand" href="/">VRtor<span>Tenochtitlan</span></a><span class="place">IZTAPALAPA CAUSEWAY, 8 NOVEMBER 1519</span></header>
+  <div class="loading" role="status"><p>Crossing the lake…</p><p class="loading-pct">0%</p><button class="btn" data-retry hidden>Try again</button></div>
+  <section class="card" aria-live="polite" hidden><button class="card-close" type="button" aria-label="Close card">×</button><p class="card-kicker"></p><h1 class="card-title"></h1><p class="card-body"></p><blockquote class="card-quote" hidden></blockquote><p class="card-source" hidden></p><p class="card-fact"></p><div class="card-actions"></div></section>
+  <button class="vr-cta" type="button" data-enter-vr hidden><span class="vr-cta-text"><strong>Enter VR</strong><small>Stand on the causeway</small></span></button>
+  <nav class="bar" aria-label="Experience controls"><button class="btn" type="button" data-learn disabled>Learn</button><div class="presence-controls"></div><p class="hint" hidden>Drag to look · WASD to walk · Shift to hurry</p><button class="btn" type="button" data-sound aria-pressed="true" hidden>Sound</button></nav>
+  <nav class="walk-pad" aria-label="Walking controls"><button class="btn" data-move="w" aria-label="Walk forward">↑</button><button class="btn" data-move="a" aria-label="Walk left">←</button><button class="btn" data-move="s" aria-label="Walk backward">↓</button><button class="btn" data-move="d" aria-label="Walk right">→</button></nav>
+  <details class="credits"><summary>About this experience</summary>
+    <p>The valley's ground is Copernicus DEM GLO-30 (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA). Mexico City's buildings are taken off it, and the lakes are put back at the level of the shore towns the chronicles name; today's city has sunk up to 10 m, so the shoreline is a reconstruction, good to a few hundred metres.</p>
+    <p>The Templo Mayor's size and turn are from the excavations (Proyecto Templo Mayor, INAH: López Luján 2001 and 2017; Šprajc 2000); its top stage is gone, so its height (about 45 m with the shrines) and colours are the scholars' estimates. The sacred precinct's buildings stand where they were found under today's streets. The houses, canals, calpolli temples, the dike's height and the bridges' places are reconstructed from Cortés, Díaz and the 1524 Nuremberg map, not measured.</p>
+    <p>Words: Bernal Díaz del Castillo, The True History of the Conquest of New Spain, translated by A. P. Maudslay (1908 to 1916); Hernán Cortés, Second Letter, translated by F. A. MacNutt (1908); the Spanish of Bernardino de Sahagún's Florentine Codex, Book 12, translated here. All public domain. The people are simple figures dressed after the codices and the chroniclers; their faces are not portraits.</p>
+    <p>Tlatelolco's temple, where Díaz stood four days later, is drawn as a smaller twin of Tenochtitlan's; its last stage's size is not known. The meeting follows Cortés, Díaz and the Mexica account in Sahagún, which agree on the place, the canopy, the lords sweeping the ground and the gifts, and differ on how many lords held Moctezuma's arms.</p>
+    <p>Sounds are real recordings from freesound.org (CC0 and CC BY, listed in <a href="CREDITS.md" target="_blank" rel="noopener">CREDITS.md</a>). No music or conch shells: none is recorded for that morning.</p>
+    <p>This educational experience is free, without ads, subscriptions or paid-product promotion.</p>
+  </details>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

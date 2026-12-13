@@ -49,6 +49,7 @@ export const SUBJECTS = [
   { code: 'gal', port: 8833 },
   { code: 'soar', port: 8834 },
   { code: 'pomp', port: 8835 },
+  { code: 'teno', port: 8853 },
 ];
 
 export const HOME = { code: 'home', port: 8790 };

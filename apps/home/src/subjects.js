@@ -21,6 +21,8 @@ const JUMP = { name: 'Parachute', code: 'jump', service: 'JUMP' };
 const SOAR = { name: 'Fly like a bird', code: 'soar', service: 'SOAR' };
 // Pompeii on 23 October 79: the Forum, Via di Mercurio and the House of the Vettii (apps/pomp).
 const POMP = { name: 'Pompeii', code: 'pomp', service: 'POMP' };
+// Tenochtitlan on 8 November 1519: the causeway, the meeting at Huitzillan, the Templo Mayor (apps/teno).
+const TENO = { name: 'Tenochtitlan', code: 'teno', service: 'TENO' };
 // A full-size Cybertruck to walk around and sit in, built with the building-3d-replicas skill (apps/cyb).
 const CYB = { name: 'Cybertruck', code: 'cyb', service: 'CYB' };
 // The second-generation Roadster revealed on 15 October 2026, built the same way from the reveal photos (apps/rds).
@@ -222,6 +224,13 @@ export const SUBJECTS = {
   pompeii: POMP,
   pompei: POMP,
   vettii: POMP,
+
+  teno: TENO,
+  tenochtitlan: TENO,
+  aztec: TENO,
+  mexica: TENO,
+  moctezuma: TENO,
+  'mexico-1519': TENO,
 
   soar: SOAR,
   bird: SOAR,
