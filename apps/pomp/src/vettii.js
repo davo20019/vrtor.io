@@ -39,6 +39,8 @@ const PAINT = {
   // with the dado's top and the main zone's top in metres (room n's scaled to the plan, as its paintings are).
   n: [[0.6, 0.39, 0.38, 1], [0.74, 0.54, 0.32, 1], [0.57, 0.33, 0.13, 1], 0.51, 2.25],
   p: [[0.39, 0.48, 0.55, 1], [0.79, 0.63, 0.47, 1], [0.88, 0.71, 0.5, 1], 0.6, 2.9],
+  // White ground framed in red, the paintings in the middle of three walls (Pompeii in Pictures, room x').
+  x1: [[0.55, 0.27, 0.2, 1], [0.9, 0.86, 0.78, 1]],
   q: [[0.41, 0.36, 0.33, 1], [0.92, 0.28, 0.24, 1], [0.92, 0.28, 0.24, 1], 0.7, 3.6],
   r: [[0.58, 0.18, 0.12, 1], [0.86, 0.82, 0.72, 1]],
   in: [[0.6, 0.56, 0.5, 1], [0.86, 0.83, 0.77, 1]],
