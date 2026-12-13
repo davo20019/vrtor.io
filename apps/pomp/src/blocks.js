@@ -58,9 +58,10 @@ export function buildBlocks(b, site, { skip = null, extra = [] } = {}) {
   for (const nt of NOTICES) {
     const spot = findNotice(nt, fronts);
     if (!spot) continue;
-    placedNotices.push({ nt, ...spot });
     const [w, h] = nt.size, { edge } = spot, [s, y] = fit(edge, spot.s, w, spot.y);
     const [x0, z0] = edge.P(s - w / 2), [x1, z1] = edge.P(s + w / 2), d = 0.014, base = edge.level(s);
+    const [cx, cz] = edge.P(s);
+    placedNotices.push({ nt, x: cx + edge.out[0] * d, y: base + y + h / 2, z: cz + edge.out[1] * d, nx: edge.out[0], nz: edge.out[1], w, h, title: `CIL IV ${nt.cil}`, en: nt.en });
     const p0 = [x1 + edge.out[0] * d, base + y, z1 + edge.out[1] * d], p1 = [x0 + edge.out[0] * d, base + y, z0 + edge.out[1] * d];
     b.quad('notices', p0, p1, [p1[0], p1[1] + h, p1[2]], [p0[0], p0[1] + h, p0[2]], [[nt.uv.u0, nt.uv.v0], [nt.uv.u1, nt.uv.v0], [nt.uv.u1, nt.uv.v1], [nt.uv.u0, nt.uv.v1]]);
   }

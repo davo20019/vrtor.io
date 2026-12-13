@@ -1,0 +1,162 @@
+[
+ {
+  "file": "n-east.jpg",
+  "room": "n",
+  "wall": [
+   677,
+   828,
+   677,
+   908
+  ],
+  "from": 0,
+  "y0": 0,
+  "w": 3.86,
+  "h": 2.81,
+  "title": "Room n, back wall",
+  "en": "The wall around the death of Pentheus: yellow panels framed in red, with painted views of buildings between them."
+ },
+ {
+  "file": "n-north.jpg",
+  "room": "n",
+  "wall": [
+   569,
+   828,
+   677,
+   828
+  ],
+  "from": 0.45,
+  "y0": 0,
+  "w": 4.43,
+  "h": 3.63,
+  "title": "Room n, north wall",
+  "en": "The wall around the infant Hercules strangling the snakes."
+ },
+ {
+  "file": "n-south.jpg",
+  "room": "n",
+  "wall": [
+   677,
+   908,
+   569,
+   908
+  ],
+  "from": 0,
+  "y0": 0,
+  "w": 4.8,
+  "h": 4.11,
+  "title": "Room n, south wall",
+  "en": "The wall around the punishment of Dirce."
+ },
+ {
+  "file": "panel-pentheus.jpg",
+  "room": "n",
+  "wall": [
+   677,
+   828,
+   677,
+   908
+  ],
+  "from": 1.37,
+  "y0": 1.225,
+  "w": 1.145,
+  "h": 1.205,
+  "title": "The death of Pentheus",
+  "en": "King Pentheus of Thebes, who banned the worship of Bacchus, is torn apart by the god's maenads, his mother among them."
+ },
+ {
+  "file": "panel-hercules.jpg",
+  "room": "n",
+  "wall": [
+   569,
+   828,
+   677,
+   828
+  ],
+  "from": 1.95,
+  "y0": 1.233,
+  "w": 1.185,
+  "h": 1.21,
+  "title": "The infant Hercules",
+  "en": "The baby Hercules strangles the snakes Juno sent to kill him, while Amphitryon and Alcmene watch."
+ },
+ {
+  "file": "panel-dirce.jpg",
+  "room": "n",
+  "wall": [
+   677,
+   908,
+   569,
+   908
+  ],
+  "from": 1.72,
+  "y0": 1.27,
+  "w": 1.155,
+  "h": 1.59,
+  "title": "The punishment of Dirce",
+  "en": "The twins Amphion and Zethus tie Dirce to a bull to avenge their mother Antiope."
+ },
+ {
+  "file": "panel-ixion.jpg",
+  "room": "p",
+  "wall": [
+   723,
+   320,
+   723,
+   406
+  ],
+  "from": 1.14,
+  "y0": 1.25,
+  "w": 1.13,
+  "h": 1.23,
+  "title": "Ixion on the wheel",
+  "en": "Ixion, who tried to seduce Juno, is bound to a fiery wheel by Vulcan as Mercury and Juno look on."
+ },
+ {
+  "file": "panel-daedalus.jpg",
+  "room": "p",
+  "wall": [
+   569,
+   320,
+   723,
+   320
+  ],
+  "from": 2.49,
+  "y0": 1.25,
+  "w": 1.13,
+  "h": 1.19,
+  "title": "Daedalus and Pasiphae",
+  "en": "Daedalus shows Queen Pasiphae the wooden cow he has built for her."
+ },
+ {
+  "file": "panel-ariadne.jpg",
+  "room": "p",
+  "wall": [
+   723,
+   406,
+   569,
+   406
+  ],
+  "from": 2.49,
+  "y0": 1.25,
+  "w": 1.13,
+  "h": 1.18,
+  "title": "Ariadne on Naxos",
+  "en": "Ariadne, left asleep on Naxos by Theseus, whose ship sails away, is found by Dionysus."
+ },
+ {
+  "file": "priapus.jpg",
+  "room": "fauces",
+  "wall": [
+   847,
+   583,
+   925,
+   583
+  ],
+  "from": 0.1,
+  "y0": 1.9,
+  "w": 0.49,
+  "h": 1.02,
+  "title": "Priapus at the door",
+  "en": "The god Priapus weighs his huge phallus against a bag of money: a charm to guard the house and its wealth."
+ }
+]

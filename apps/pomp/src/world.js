@@ -12,6 +12,7 @@ import { buildBlocks } from './blocks.js';
 import { buildForum, F, pav } from './forum.js';
 import { buildVettii } from './vettii.js';
 import { M } from './vettii-plan.js';
+import { hangFrescoes } from './frescoes.js';
 import { paintNotices } from './notices.js';
 import { createMaterials } from './mats.js';
 import { createSky } from './sky.js';
@@ -135,6 +136,9 @@ export async function buildWorld(engine, onProgress) {
   // The garden's plants and the town's few trees, as leaf cards.
   plants(scene, vettii);
 
+  // The Vettii's paintings, where the photographs of them have been straightened (public/fresco).
+  const frescoes = await hangFrescoes(scene);
+
   // One shadow map round the viewer, drawn again only as they move.
   const shadows = new ShadowGenerator(2048, sun);
   shadows.usePercentageCloserFiltering = true; shadows.bias = 0.0008; shadows.normalBias = 0.03;
@@ -181,7 +185,7 @@ export async function buildWorld(engine, onProgress) {
   onProgress?.(1);
   return {
     scene, sun, floors, walk, at, spots: SPOTS, start: SPOTS.forum, statues, addCaster, fountains: [...streets.fountains, ...vettii.fountains],
-    vettii, forum, ready: [...meshes, ...cityHouses], heightAt: ground, notices: blocks.notices,
+    vettii, forum, ready: [...meshes, ...cityHouses], heightAt: ground, notices: blocks.notices, captions: [...blocks.notices, ...frescoes.captions],
   };
 }
 

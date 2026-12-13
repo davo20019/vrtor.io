@@ -19,7 +19,7 @@ export default {
     { title: 'Stand in the Forum', text: 'The paving, the colonnades, the temple and the arches are laid out from CyArk\'s laser scan of the Forum. The square rises 3 m from south to north, as it does today.' },
     { title: 'Climb to the Temple of Jupiter', text: 'Its podium is 3.2 m high. From the top you look back down the whole Forum. On this morning it is still being repaired after the earthquake of 62.' },
     { title: 'Read the election notices', text: 'Real notices from the Corpus of Latin Inscriptions are painted on the street fronts where they were found, each with its English translation: who the neighbours wanted as magistrate.' },
-    { title: 'Go into the House of the Vettii', text: 'Laid out from August Mau\'s plan of 1899: the entrance, the atrium with its basin and strongboxes, the garden with its fountains, and the rooms round it.' },
+    { title: 'Go into the House of the Vettii', text: 'Laid out from August Mau\'s plan of 1899: the entrance, the atrium with its basin and strongboxes, the garden with its fountains, and the painted rooms: Pentheus, Hercules and Dirce in one, Ixion, Daedalus and Ariadne in another, and Priapus by the door.' },
     { title: 'Listen to the town', text: 'Fountains, carts on the paving, masons at work on the Forum, swallows overhead, and the quiet inside the house.' },
     { title: 'Look at Vesuvius', text: 'Before 79 it had one broad, flat, barren top, as Strabo described it. The cone you see today grew later.' },
   ],
@@ -36,7 +36,7 @@ export default {
   made: [
     'The Forum is measured. Its paving, colonnades, temple podium and steps, and its two arches come from CyArk\'s laser scan of the Forum, so their sizes and places are those of the ruins. What stood above the ruins, the upper storeys, the roofs and the temple\'s full columns, is reconstructed.',
     'The streets are mapped. Their lines, the house fronts, doors and shops follow OpenStreetMap, and their heights the survey points of the Pompeii Bibliotheca et Mappa project. The House of the Vettii is laid out from August Mau\'s plan of 1899. The colours of most house fronts, the shops\' goods and the garden\'s planting are reconstructions.',
-    'The notices are real, the statues are not. The election notices are real texts, painted where they were found. The Forum\'s statues were taken away or melted down long ago, so scans of other Roman statues stand in for them. Vesuvius and the coast of 79 are reconstructions from the published studies.',
+    'The notices are real, the statues are not. The election notices are real texts, painted where they were found, and the paintings in the House of the Vettii are photographs of its walls today, straightened to size, with what has been lost since 79 repainted from the matching side of the same wall. The Forum\'s statues were taken away or melted down long ago, so scans of other Roman statues stand in for them. Vesuvius and the coast of 79 are reconstructions from the published studies.',
   ],
   faq: [
     { q: 'Can you walk around Pompeii in VR?', a: 'Yes. Open vrtor.io/pomp in a VR headset\'s browser and press Enter VR. You stand in the Forum on 23 October 79, the day before the eruption, and can walk to the Temple of Jupiter, up Via di Mercurio and into the House of the Vettii. It is free, and also works on a computer or a phone.' },

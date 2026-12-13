@@ -35,9 +35,11 @@ const PAINT = {
   c: [[0.1, 0.09, 0.08, 1], [0.6, 0.15, 0.1, 1]],
   l: [[0.12, 0.1, 0.09, 1], [0.62, 0.17, 0.11, 1]],
   m: [[0.12, 0.1, 0.09, 1], [0.62, 0.17, 0.11, 1]],
-  n: [[0.14, 0.1, 0.08, 1], [0.78, 0.6, 0.3, 1]],
-  p: [[0.14, 0.1, 0.08, 1], [0.8, 0.64, 0.33, 1]],
-  q: [[0.1, 0.09, 0.08, 1], [0.13, 0.11, 0.1, 1]],
+  // Rooms whose walls are photographed (public/fresco): dado, main zone and upper zone as the photographs average,
+  // with the dado's top and the main zone's top in metres (room n's scaled to the plan, as its paintings are).
+  n: [[0.6, 0.39, 0.38, 1], [0.74, 0.54, 0.32, 1], [0.57, 0.33, 0.13, 1], 0.51, 2.25],
+  p: [[0.39, 0.48, 0.55, 1], [0.79, 0.63, 0.47, 1], [0.88, 0.71, 0.5, 1], 0.6, 2.9],
+  q: [[0.41, 0.36, 0.33, 1], [0.92, 0.28, 0.24, 1], [0.92, 0.28, 0.24, 1], 0.7, 3.6],
   r: [[0.58, 0.18, 0.12, 1], [0.86, 0.82, 0.72, 1]],
   in: [[0.6, 0.56, 0.5, 1], [0.86, 0.83, 0.77, 1]],
   v: [[0.6, 0.56, 0.5, 1], [0.88, 0.85, 0.79, 1]],
@@ -194,9 +196,13 @@ function wallSeg(b, grid, x1, y1, x2, y2, t) {
     const [f0, f1] = s > 0 ? [a, c] : [c, a];
     const base = k === 'out' ? Math.min(FL, streetLevel(...f0) + KERB) - 0.1 : (k === 'm' ? GL : FL) - 0.02;
     const base1 = k === 'out' ? Math.min(FL, streetLevel(...f1) + KERB) - 0.1 : base;
-    const sh = k === 'out' ? 1.6 : 1.0, sb = k === 'out' ? Math.max(base, base1) + sh : FL + sh;
+    const scheme = paint(k), sh = k === 'out' ? 1.6 : scheme[3] ?? 1.0, sb = k === 'out' ? Math.max(base, base1) + sh : FL + sh;
     b.wall('plaster', f0[0], f0[1], f1[0], f1[1], base, base1, sb, sb, { tile: 2, cb: soc.map((v, i) => (i < 3 ? v * 0.8 : 1)), ct: soc, vy0: 0 });
-    b.wall('plaster', f0[0], f0[1], f1[0], f1[1], sb, sb, top, top, { tile: 2, cb: up, ct: up.map((v, i) => (i < 3 ? v * (outer && k === 'out' ? 0.95 : 0.88) : 1)) });
+    if (scheme[2]) {
+      const mt = Math.min(top - 0.2, FL + scheme[4]);
+      b.wall('plaster', f0[0], f0[1], f1[0], f1[1], sb, sb, mt, mt, { tile: 2, cb: up, ct: up });
+      b.wall('plaster', f0[0], f0[1], f1[0], f1[1], mt, mt, top, top, { tile: 2, cb: scheme[2], ct: scheme[2].map((v, i) => (i < 3 ? v * 0.85 : 1)) });
+    } else b.wall('plaster', f0[0], f0[1], f1[0], f1[1], sb, sb, top, top, { tile: 2, cb: up, ct: up.map((v, i) => (i < 3 ? v * (outer && k === 'out' ? 0.95 : 0.88) : 1)) });
   }
   const c = [M(p[0] + nx * h, p[1] + ny * h), M(q[0] + nx * h, q[1] + ny * h), M(q[0] - nx * h, q[1] - ny * h), M(p[0] - nx * h, p[1] - ny * h)];
   b.floor('plaster', [c], () => top, { col: [0.7, 0.68, 0.64, 1] });

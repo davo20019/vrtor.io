@@ -5,6 +5,7 @@ import { buildWorld, V } from './world.js';
 import { createAudio } from './audio.js';
 import { local } from './forum.js';
 import { STATUES } from './statues.js';
+import { createCaptions } from './captions.js';
 import './style.css';
 
 const $ = (s) => document.querySelector(s);
@@ -82,7 +83,8 @@ async function statues() {
   for (const s of [...world.statues, ...world.vettii.statuettes]) (groups[s.kind] ??= []).push(s);
   const look = {
     bronze: Object.assign(new StandardMaterial('statue-bronze', scene), { diffuseColor: Color3.FromHexString('#4a3a28'), specularColor: Color3.FromHexString('#5a4c38'), specularPower: 32 }),
-    marble: Object.assign(new StandardMaterial('statue-marble', scene), { diffuseColor: Color3.FromHexString('#e8e2d6'), specularColor: Color3.FromHexString('#2a2a28'), specularPower: 16 }),
+    // Marble was finished with wax (ganosis) and painted; without the paint's evidence for these figures, its warm waxed ground.
+    marble: Object.assign(new StandardMaterial('statue-marble', scene), { diffuseColor: Color3.FromHexString('#e2d5bc'), specularColor: Color3.FromHexString('#3a352c'), specularPower: 24 }),
   };
   for (const [kind, list] of Object.entries(groups)) {
     const file = STATUES[kind];
@@ -142,6 +144,7 @@ async function start() {
     createMenuControls(scene, rig, panel, { open: () => { open = true; render(); }, close });
   }
   let stepAcc = 0;
+  const captions = createCaptions(scene, world.captions);
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(0.1, engine.getDeltaTime() / 1000);
     const head = inXr() ? rig.headPosition() : walker.position;
@@ -150,6 +153,7 @@ async function start() {
     const house = pointIn(head.x, head.z, world.vettii.outline);
     const [gx, gz] = world.vettii.garden;
     audio.update(dt, { near, forum, house, garden: Math.hypot(head.x - gx, head.z - gz), masons: Math.hypot(u + 18, v - 100) });
+    captions.update(head, inXr() ? rig.headForward() : walker.getDirection(Vector3.Forward()));
     if (inXr()) return;
     const forward = (keys.has('w') || keys.has('arrowup')) - (keys.has('s') || keys.has('arrowdown')), side = (keys.has('d') || keys.has('arrowright')) - (keys.has('a') || keys.has('arrowleft'));
     if (!forward && !side) return;

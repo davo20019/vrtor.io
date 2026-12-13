@@ -76,6 +76,8 @@ modified Copernicus Sentinel data 2026); Everest's far mountains (Copernicus DEM
 
 **CC BY-SA 3.0**: the refectory's left wall in the Last Supper (a photograph on Wikimedia Commons).
 
+**CC BY-SA 4.0**: the House of the Vettii's paintings in Pompeii (`apps/pomp/public/fresco/`), straightened from photographs on Wikimedia Commons; share-alike for the images.
+
 **ODbL**: OpenStreetMap-derived data (`apps/mpc/public/models/citadel-*.json`,
 `apps/cyb/public/bigsur/map.json`, `apps/soar/public/terrain/falls.json` and `river.json`, `apps/wall/public/site/site.json`, `apps/pomp/public/site/site.json`, `apps/giza/public/site`, whose buildings are Microsoft's); share-alike for derived databases.
 
