@@ -39,6 +39,7 @@ overview.
 | Fly like a bird | [apps/soar/public/CREDITS.md](apps/soar/public/CREDITS.md) |
 | Pompeii | [apps/pomp/public/CREDITS.md](apps/pomp/public/CREDITS.md) |
 | Tenochtitlan | [apps/teno/public/CREDITS.md](apps/teno/public/CREDITS.md) |
+| Tutankhamun's tomb | [apps/tut/public/CREDITS.md](apps/tut/public/CREDITS.md) |
 | Cybertruck | `apps/cyb/public/models/cybertruck.json`, `apps/cyb/public/bigsur/bigsur.json` |
 
 ## By licence
@@ -48,7 +49,7 @@ Smithsonian CC0 scans (Apollo 11 command module Columbia, 1903 Wright Flyer); NA
 (Perseverance, the Space Station, Moon, Earth, the planets, the Milky Way); Poly Haven and ambientCG textures; USGS terrain and NAIP imagery; Mapzen
 terrain tiles; the Mona Lisa (C2RMF scan) and the Coronation of Napoleon (photograph), both
 public-domain paintings; the Starry Night, Scream, Last Supper, Great Wave, Vermeer, Bosch, Goya and Bayeux Tapestry photographs and most of the Sistine Chapel's, the paintings
-and prints round them, and the Bearded Slave (a cast's scan, Statens Museum for Kunst); the US National Park Service orca recording.
+and prints round them, and the Bearded Slave (a cast's scan, Statens Museum for Kunst); the US National Park Service orca recording; Carter and Mace's The Tomb of Tut.ankh.Amen, vol. I (1923), quoted in Tutankhamun's tomb.
 
 **MIT**: Microsoft Rocketbox avatars and animations.
 

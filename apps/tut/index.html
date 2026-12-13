@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-XH9FQG8X8F"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+
+    gtag('config', 'G-XH9FQG8X8F');
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Tutankhamun's tomb, November 1922 · VRtor</title>
+  <meta name="description" content="Go down the sixteen steps to the sealed doors of Tutankhamun's tomb and be there when Howard Carter holds up a candle: the Antechamber as it lay in 1922. Free in your VR headset's browser." />
+  <link rel="canonical" href="https://vrtor.io/tut/" />
+  <meta name="theme-color" content="#14100c" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta property="og:title" content="Tutankhamun's tomb, November 1922 · VRtor" />
+  <meta property="og:description" content="Be there when Howard Carter looks into Tutankhamun's tomb by candlelight. Free educational VR." />
+  <meta property="og:url" content="https://vrtor.io/tut/" />
+</head>
+<body>
+  <canvas id="scene" tabindex="0" aria-label="Tutankhamun's tomb in 3D"></canvas>
+  <header class="top"><a class="brand" href="/">VRtor<span>Tutankhamun</span></a><span class="place">VALLEY OF THE KINGS, NOVEMBER 1922</span></header>
+  <div class="loading" role="status"><p>Going down to the tomb…</p><p class="loading-pct">Loading the 3D engine</p><button class="btn" data-retry hidden>Try again</button></div>
+  <section class="card" aria-live="polite" hidden><button class="card-close" type="button" aria-label="Close card">×</button><p class="card-kicker"></p><h1 class="card-title"></h1><p class="card-body"></p><p class="card-fact"></p><div class="card-actions"></div></section>
+  <p class="said" aria-live="polite" hidden></p>
+  <button class="vr-cta" type="button" data-enter-vr hidden><span class="vr-cta-text"><strong>Enter VR</strong><small>Stand at the top of the steps</small></span></button>
+  <nav class="bar" aria-label="Experience controls"><button class="btn" type="button" data-learn disabled>Story</button><div class="presence-controls"></div><p class="hint" hidden>Drag to look · WASD to walk</p><button class="btn" type="button" data-sound aria-pressed="true" hidden>Sound</button></nav>
+  <nav class="walk-pad" aria-label="Walking controls"><button class="btn" data-move="w" aria-label="Walk forward">↑</button><button class="btn" data-move="a" aria-label="Walk left">←</button><button class="btn" data-move="s" aria-label="Walk backward">↓</button><button class="btn" data-move="d" aria-label="Walk right">→</button></nav>
+  <details class="credits"><summary>About this experience</summary>
+    <p>The tomb's size, slopes and doorways are the Theban Mapping Project's survey of KV62. Inside the Antechamber, every object stands where the excavators' 1:10 plan of the room (Lindsley Hall and Walter Hauser, 1922-23, Griffith Institute, Oxford) draws it, as Harry Burton photographed it, at the size on Howard Carter's object cards. The words quoted are from Carter and Mace, <i>The Tomb of Tut.ankh.Amen</i>, vol. I (1923, public domain).</p>
+    <p>What is simplified: the objects are built from their measured sizes in plain shapes, so the carving of the animal heads and the statues, the inlay and the painted scenes are not there. The seals on the doors are drawn from Carter's descriptions of them, not copied. The valley round the steps is a stand-in for its real shape. The lamps' places on 27 November are not recorded. No photograph of 26 November exists: the people are here only as their recorded words. Sounds are made in the browser. Textures are drawn from noise. Full list: <a href="CREDITS.md" target="_blank" rel="noopener">CREDITS.md</a>.</p>
+    <p>This educational experience is free, without ads, subscriptions or paid-product promotion.</p>
+  </details>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
