@@ -464,7 +464,6 @@ async function start() {
         walk: { speed: 0.8 },
         maxResolution: 1,
         profile: () => XR_QUALITY[here],
-        projection: /OculusBrowser/.test(navigator.userAgent),
         foveation: .5,
       });
     }
