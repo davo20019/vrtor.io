@@ -193,7 +193,8 @@ function facade(b, edge) {
   }
   edge.holes = keep.map((f) => [f.c - f.w / 2 - 0.35, f.c + f.w / 2 + 0.35]);
   // Each property its own socle red (or its recorded paint).
-  const reds = [[0.58, 0.16, 0.11], [0.64, 0.2, 0.13], [0.52, 0.14, 0.1], [0.6, 0.24, 0.15], [0.55, 0.12, 0.1]];
+  // Red ochre, about #9a4d3a on the wall (surviving socles on Via dell'Abbondanza, faded; Mau ch. LIV: a dark base, white above).
+  const reds = [[0.68, 0.34, 0.26], [0.72, 0.38, 0.28], [0.64, 0.31, 0.24], [0.7, 0.36, 0.27], [0.66, 0.32, 0.25]];
   const look = (s) => {
     const p = props.find((q) => s >= q.t0 * L - 0.3 && s <= q.t1 * L + 0.3);
     const st = p?.addr && STYLE[p.addr];

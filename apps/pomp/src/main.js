@@ -82,9 +82,10 @@ async function statues() {
   const groups = {};
   for (const s of [...world.statues, ...world.vettii.statuettes]) (groups[s.kind] ??= []).push(s);
   const look = {
-    bronze: Object.assign(new StandardMaterial('statue-bronze', scene), { diffuseColor: Color3.FromHexString('#4a3a28'), specularColor: Color3.FromHexString('#5a4c38'), specularPower: 32 }),
+    // Bronze kept polished, as the town's honorific statues were: a dark diffuse under a strong warm highlight.
+    bronze: Object.assign(new StandardMaterial('statue-bronze', scene), { diffuseColor: Color3.FromHexString('#3a2c1e'), specularColor: Color3.FromHexString('#c8a070'), specularPower: 48 }),
     // Marble was finished with wax (ganosis) and painted; without the paint's evidence for these figures, its warm waxed ground.
-    marble: Object.assign(new StandardMaterial('statue-marble', scene), { diffuseColor: Color3.FromHexString('#e2d5bc'), specularColor: Color3.FromHexString('#3a352c'), specularPower: 24 }),
+    marble: Object.assign(new StandardMaterial('statue-marble', scene), { diffuseColor: Color3.FromHexString('#e2d9cb'), specularColor: Color3.FromHexString('#3a352c'), specularPower: 24 }),
   };
   for (const [kind, list] of Object.entries(groups)) {
     const file = STATUES[kind];

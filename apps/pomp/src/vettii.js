@@ -31,7 +31,7 @@ function roomAt(px, py) {
 
 /** Wall paint by room: [socle, upper] colours (the fresco panels go over these where they're known). */
 const PAINT = {
-  out: [[0.6, 0.18, 0.12, 1], [0.93, 0.91, 0.86, 1]],
+  out: [[0.68, 0.34, 0.26, 1], [0.94, 0.92, 0.88, 1]],
   c: [[0.1, 0.09, 0.08, 1], [0.6, 0.15, 0.1, 1]],
   l: [[0.12, 0.1, 0.09, 1], [0.62, 0.17, 0.11, 1]],
   m: [[0.12, 0.1, 0.09, 1], [0.62, 0.17, 0.11, 1]],

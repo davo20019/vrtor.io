@@ -163,13 +163,13 @@ function plinthColumn(b, x, y, z) {
 function unfinished(b, x, y, z, rnd) {
   const n = Math.floor(rnd() * 5);
   const h = [0, 0.9, 1.8, 2.7, LOW.h - 0.36][n];
-  b.box('tufa', x, y + 0.1, z, 1.05, 0.2, 1.05, YAW, { tile: 1 });
-  if (h) b.cylinder('tufa', x, y + 0.2, z, 0.43, 0.4, h, { seg: 16, tile: 1, top: true });
-  if (n === 4) b.box('tufa', x, y + 0.2 + h + 0.12, z, 1.0, 0.24, 1.0, YAW, { tile: 1 });
+  b.box('forum', x, y + 0.1, z, 1.05, 0.2, 1.05, YAW, { tile: 1 });
+  if (h) b.cylinder('forum', x, y + 0.2, z, 0.43, 0.4, h, { seg: 16, tile: 1, top: true });
+  if (n === 4) b.box('forum', x, y + 0.2 + h + 0.12, z, 1.0, 0.24, 1.0, YAW, { tile: 1 });
   if (rnd() < 0.45) {
     const a = rnd() * 6.28, d = 1.6 + rnd();
     const cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d;
-    b.box('tufa', cx, y + 0.42, cz, 0.84, 0.84, 0.9, a, { tile: 1 });
+    b.box('forum', cx, y + 0.42, cz, 0.84, 0.84, 0.9, a, { tile: 1 });
   }
 }
 function scaffold(b, x, z, y, rnd) {
@@ -223,7 +223,10 @@ function basilicaFront(b) {
   pieces.push([at, BASILICA[1]]);
   for (const [v0, v1] of pieces) {
     const [x0, z0] = F(BACKW, v0), [x1, z1] = F(BACKW, v1);
-    b.wall('plaster', x0, z0, x1, z1, y0 - 0.1, y0 - 0.1, y0 + H, y0 + H, { tile: 2, cb: [0.92, 0.88, 0.8, 1], ct: [0.86, 0.83, 0.77, 1] });
+    // Outside, Mau ch. VIII: "below, a yellow base with a projecting red border along the upper edge; above, a plain white surface".
+    b.wall('plaster', x0, z0, x1, z1, y0 - 0.1, y0 - 0.1, y0 + 1.4, y0 + 1.4, { tile: 2, cb: [0.86, 0.66, 0.36, 1], ct: [0.92, 0.72, 0.4, 1] });
+    b.wall('plaster', x0, z0, x1, z1, y0 + 1.4, y0 + 1.4, y0 + 1.58, y0 + 1.58, { tile: 2, cb: [0.68, 0.34, 0.26, 1], ct: [0.68, 0.34, 0.26, 1] });
+    b.wall('plaster', x0, z0, x1, z1, y0 + 1.58, y0 + 1.58, y0 + H, y0 + H, { tile: 2, cb: [0.96, 0.94, 0.9, 1], ct: [0.9, 0.88, 0.84, 1] });
   }
   for (const [a, c] of gaps) {
     const [x0, z0] = F(BACKW, a), [x1, z1] = F(BACKW, c);
@@ -252,13 +255,13 @@ function basilicaFront(b) {
 function temple(b, grid) {
   const { u0, u1, v0, v1, podium, cu } = TEMPLE, base = pav(110.3), top = base + podium;
   const [cx, cz] = F(cu + 0.0, (v0 + v1) / 2), Lp = v1 - v0, Wp = u1 - u0;
-  b.box('stucco', cx, base + podium / 2 - 0.1, cz, Wp, podium + 0.2, Lp, YAW, { tile: 1.5 });
-  b.box('stucco', cx, top - 0.12, cz, Wp + 0.3, 0.24, Lp + 0.3, YAW, { tile: 1.5 });
-  b.box('stucco', cx, base + 0.2, cz, 16.8, 0.4, Lp + 0.7, YAW, { tile: 1.5 });
+  b.box('stucco', cx, base + podium / 2 - 0.1, cz, Wp, podium + 0.2, Lp, YAW, { tile: 1.5, col: [0.93, 0.91, 0.87, 1] });
+  b.box('stucco', cx, top - 0.12, cz, Wp + 0.3, 0.24, Lp + 0.3, YAW, { tile: 1.5, col: [0.93, 0.91, 0.87, 1] });
+  b.box('stucco', cx, base + 0.2, cz, 16.8, 0.4, Lp + 0.7, YAW, { tile: 1.5, col: [0.93, 0.91, 0.87, 1] });
   // The platform, and stairs to it at each end (reconstructed).
   const pv0 = 110.31, pv1 = 114.27, pu0 = -8.65, pu1 = 10.2, ph = 1.85;
   const [px, pz] = F((pu0 + pu1) / 2, (pv0 + pv1) / 2);
-  b.box('stucco', px, base + ph / 2 - 0.1, pz, pu1 - pu0, ph + 0.2, pv1 - pv0, YAW, { tile: 1.5 });
+  b.box('stucco', px, base + ph / 2 - 0.1, pz, pu1 - pu0, ph + 0.2, pv1 - pv0, YAW, { tile: 1.5, col: [0.93, 0.91, 0.87, 1] });
   b.box('marble', px, base + ph + 0.04, pz, pu1 - pu0 + 0.2, 0.08, pv1 - pv0 + 0.2, YAW, { tile: 1 });
   grid.paint([[F(pu0, pv0), F(pu1, pv0), F(pu1, pv1), F(pu0, pv1)]], () => base + ph + 0.08);
   const flights = [[pu0 + 0.1, pu0 + 1.7], [pu1 - 1.7, pu1 - 0.1]], n1 = 9, r1 = ph / n1, t1 = 0.42;
@@ -290,12 +293,24 @@ function temple(b, grid) {
   for (let k = 1; k < 4; k++) for (const u of [-5.69, 7.37]) cols.push([u, 117.24 + k * 2.65]);
   for (const [u, v] of cols) {
     const [x, z] = F(u, v);
-    b.cylinder('marble', x, top, z, D * 0.6, D * 0.58, 0.18, { seg: 16, top: true });
-    b.cylinder('marble', x, top + 0.18, z, D * 0.53, D * 0.5, 0.28, { seg: 16 });
-    b.cylinder('marble', x, top + 0.46, z, D / 2, D * 0.43, H - 1.56, { seg: 18, flutes: 24, tile: 1.5 });
-    b.cylinder('capital', x, top + H - 1.1, z, D * 0.43, D * 0.72, 0.96, { seg: 16, tile: 1 });
-    b.box('marble', x, top + H - 0.07, z, 1.36, 0.14, 1.36, YAW, { tile: 1 });
+    // Tufa under white stucco (Mau ch. VIII), dulled and patchy after the earthquake: about #d3cec5.
+    const dirt = [0.95, 0.93, 0.9, 1];
+    b.cylinder('stucco_col', x, top, z, D * 0.6, D * 0.58, 0.18, { seg: 16, top: true, col: dirt });
+    b.cylinder('stucco_col', x, top + 0.18, z, D * 0.53, D * 0.5, 0.28, { seg: 16, col: dirt });
+    b.cylinder('stucco_col', x, top + 0.46, z, D / 2, D * 0.43, H - 1.56, { seg: 18, flutes: 24, tile: 1.5, col: dirt });
+    b.cylinder('capital', x, top + H - 1.1, z, D * 0.43, D * 0.72, 0.96, { seg: 16, tile: 1, col: dirt });
+    b.box('stucco_col', x, top + H - 0.07, z, 1.36, 0.14, 1.36, YAW, { tile: 1, col: dirt });
     grid.blockDisc(x, z, 0.58);
+  }
+  // Still being mended seventeen years after the earthquake: scaffolds at the front corners, and new blocks and drums
+  // lying cut on the platform below (Mau found it used as a stonecutters' yard).
+  const rt = seeded(62);
+  scaffold(b, ...F(-5.73, 117.64), top, rt);
+  scaffold(b, ...F(7.34, 117.64), top, rt);
+  for (let k = 0; k < 9; k++) {
+    const u = -8.2 + rt() * 2.4 + (k > 4 ? 15.6 : 0), v = 110.9 + rt() * 2.6, [x, z] = F(u, v), y = pav(110.31) + 1.85;
+    if (k % 3 === 0) b.cylinder('forum', x, y, z, 0.46, 0.46, 0.6 + rt() * 0.3, { seg: 16, top: true });
+    else b.box('forum', x, y + 0.3, z, 0.6 + rt() * 0.6, 0.6, 0.9 + rt() * 0.8, YAW + rt() * 0.4, { tile: 1 });
   }
   // Cella: outer 14.0 m wide, walls 1.0 m (the front 0.9), door 4.2 m, antae 1.1 m forward of the front wall.
   const cw0 = cu - 7.0, cw1 = cu + 7.0, cf = 128.3, cb = 146.9;
