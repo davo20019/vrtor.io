@@ -23,7 +23,8 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const round = (v) => Math.round(v * 100) / 100;
 
 export class AdaptiveResolution {
-  constructor({ allocated, start, floor, ceiling = allocated }) {
+  constructor({ allocated, start, floor, ceiling = allocated, onStable }) {
+    this.onStable = onStable;
     this.allocated = allocated;
     this.ceiling = Math.min(ceiling, allocated);
     this.floor = Math.min(floor, this.ceiling);
@@ -68,7 +69,9 @@ export class AdaptiveResolution {
       this.scale = Math.max(this.floor, round(this.scale - STEP_DOWN));
       this.cleanWindows = 0;
     } else if (share <= CLEAN_SHARE) {
-      if (++this.cleanWindows >= CLEAN_WINDOWS_TO_RAISE) {
+      this.cleanWindows++;
+      if (this.cleanWindows === 2) this.onStable?.(this.scale);
+      if (this.cleanWindows >= CLEAN_WINDOWS_TO_RAISE) {
         this.scale = Math.min(this.ceiling, round(this.scale + STEP_UP));
         this.cleanWindows = 0;
       }
@@ -76,4 +79,25 @@ export class AdaptiveResolution {
       this.cleanWindows = 0;
     }
   }
+}
+
+// Keep measurements separate for scenes with very different GPU costs.
+// Only a sustained run at the target refresh qualifies for storage.
+// A saved result seeds the next session. It never prevents adapting to
+// a colder headset, a busier view, or a different browser version.
+export function sceneResolution(allocated, profile, rate, storage = () => globalThis.localStorage) {
+  const key = 'vrtor.xr.scale.v1.' + profile.key + '.' + rate;
+  let saved;
+  try {
+    const value = Number(storage().getItem(key));
+    if (value >= profile.floor && value <= profile.ceiling) saved = value;
+  } catch { /* Private browsing can block storage. */ }
+  return new AdaptiveResolution({
+    allocated, ...profile, start: saved ?? profile.start,
+    onStable(scale) {
+      if (scale === saved) return;
+      saved = scale;
+      try { storage().setItem(key, String(scale)); } catch { /* Continue in memory. */ }
+    },
+  });
 }

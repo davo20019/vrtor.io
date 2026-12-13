@@ -50,6 +50,10 @@ camera.attachControl(canvas, true);
 const card = createCard(scene, { name: 'tour-card' });
 const sound = createSound();
 const AREA = { tuneles: 0, darwin: 1 };
+const XR_QUALITY = {
+  tuneles: { key: 'gal.tuneles', start: 1, floor: .85, ceiling: 1 },
+  darwin: { key: 'gal.darwin', start: .8, floor: .72, ceiling: .85 },
+};
 let rig = null;
 let walk = null;
 let presence = null;
@@ -453,14 +457,14 @@ async function start() {
   const stand = new Vector3(first.eye.x, first.eye.y - 1.6, first.eye.z);
   try {
     if (await xrSupported()) {
-      // Start at native resolution. The Darwin school can miss the
-      // Quest's 72 Hz budget even here, so leave room to back off.
+      // Each site learns its own starting scale on this headset.
       rig = await createXr(scene, {
         floorMeshes: swimFloors(),
         start: { position: stand, lookAt: first.look, covered: true },
         walk: { speed: 0.8 },
         maxResolution: 1,
-        minResolution: .85,
+        profile: () => XR_QUALITY[here],
+        projection: /OculusBrowser/.test(navigator.userAgent),
         foveation: .5,
       });
     }

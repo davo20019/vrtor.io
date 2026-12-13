@@ -24,7 +24,8 @@ import { FrameRateGovernor } from './frameRate.js';
 import { createPanelLayers, quadLayersSupported } from './layers.js';
 import { PressAim } from './pressAim.js';
 import { chooseEyeBufferScale, eyeBufferMemory } from './eyeBuffer.js';
-import { AdaptiveResolution } from './resolution.js';
+import { AdaptiveResolution, sceneResolution } from './resolution.js';
+import { projectionTarget } from './projection.js';
 import { steadyPicture } from './steady.js';
 import { enableWalking } from './walk.js';
 import { createComfort } from './comfort.js';
@@ -89,11 +90,13 @@ function viewportScalingSupported() {
  * `maxResolution` caps the eye buffer for heavy scenes; `minResolution` lets the adaptive resolution go lower than
  * usual (1.1) when the frame rate needs it; `resolution` pins it (as `?res=` does, which still wins); `foveation` sets the default
  * edge softening. `walk: false` leaves the left stick to teleport as well (no thumbstick walking); `walk: { speed }` sets how fast it walks (m/s, or a function).
+ * `profile()` supplies a scene key and resolution limits for a learned 72 Hz setting.
+ * `projection` requests multisampled WebXR projection textures when supported.
  * `near: false` turns off touching things with a fingertip, for a subject with thousands of meshes and none that can be
  * touched: Babylon tests them all, every frame, for each hand. `handColors` recolours the tracked hands
  * ({ base, fresnel, fingerColor, tipFresnel }, Babylon's customColors); `ownHands: true` draws none, for a subject that draws its own. For comparing on the headset: `?fov=0..1`, `?res=1..1.5` pins the resolution.
  */
-export async function createXr(scene, { floorMeshes = [], start = null, maxResolution = MAX_RESOLUTION_SCALE, minResolution = MIN_RESOLUTION_SCALE, resolution: pin = null, foveation = FOVEATION, walk = true, near = true, handColors = null, ownHands = false } = {}) {
+export async function createXr(scene, { floorMeshes = [], start = null, maxResolution = MAX_RESOLUTION_SCALE, minResolution = MIN_RESOLUTION_SCALE, resolution: pin = null, profile = null, projection = false, foveation = FOVEATION, walk = true, near = true, handColors = null, ownHands = false } = {}) {
   if (!(await xrSupported())) return null;
   steadyPicture(scene);
 
@@ -141,9 +144,10 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
     if (!state.baseLayer || !session?.enabledFeatures?.includes('layers')) return updateRenderState(state);
     const { baseLayer, ...rest } = state;
     sessionManager._setBaseLayerWrapper(new WebXRWebGLLayerWrapper(baseLayer));
-    session.updateRenderState({ ...rest, layers: [baseLayer] });
+    session.updateRenderState({ ...rest, layers: [baseLayer.compositorLayer ?? baseLayer] });
   };
-  // Off unless asked for: see the note at the top (composited cards didn't line up with their clickable meshes).
+  const target = projection && pinned === null ? projectionTarget(scene.getEngine()._gl, xr.renderTarget, 2) : undefined;
+  // A projection layer does not opt the user into composited cards.
   const useQuadLayers = new URLSearchParams(location.search).get('layers') === '1' && quadLayersSupported();
   // What each controller points at, for the cursor drawn on panels composited as layers.
   const rays = new WeakMap();
@@ -247,6 +251,17 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
   let allocated = RESOLUTION_SCALE;
   let pendingFrames = 0;
   let resolution = null;
+  const profiles = new Map();
+  const selectProfile = () => {
+    if (!adaptive || pinned !== null || !profile) return;
+    const area = profile();
+    if (!profiles.has(area.key)) profiles.set(area.key, sceneResolution(allocated, area, governor.target));
+    const next = profiles.get(area.key);
+    if (resolution !== next) {
+      resolution = next;
+      resolution.hold(.5);
+    }
+  };
   sessionManager.onXRSessionInit.add(() => {
     allocated = adaptive
       ? chooseEyeBufferScale({ safe: RESOLUTION_SCALE, target: maxResolution, failedBefore: eyeBuffer.failedBefore() })
@@ -263,9 +278,13 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
             : { allocated, start: pinned, floor: pinned, ceiling: pinned },
         )
       : null;
-    resolution?.hold(2);
     lastFrameMs = 0;
-    governor = new FrameRateGovernor(sessionManager.supportedFrameRates);
+    const rates = sessionManager.supportedFrameRates;
+    // A steady target makes the learned scale comparable across visits.
+    governor = new FrameRateGovernor(profile && rates?.includes(72) ? [72] : rates);
+    profiles.clear();
+    selectProfile();
+    resolution?.hold(2);
     governor.hold(2);
     requestFrameRate(governor.target);
   });
@@ -273,6 +292,7 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
     // Every view asks for its share of the layer just before Babylon reads its viewport.
     const setViewport = sessionManager.trySetViewportForView.bind(sessionManager);
     sessionManager.trySetViewportForView = (viewport, view) => {
+      selectProfile();
       if (resolution) view.requestViewportScale?.(resolution.viewportScale);
       return setViewport(viewport, view);
     };
@@ -285,9 +305,16 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
     if (lastFrameMs) {
       const dt = nowMs - lastFrameMs;
       const periodMs = 1000 / (sessionManager.currentFrameRate || DEFAULT_FRAME_RATE);
+      if (profile && dt > 250) {
+        // The browser may reset the refresh rate when the headset wakes.
+        resolution?.hold(.5);
+        requestFrameRate(governor.target);
+      }
       requestFrameRate(governor.sample(dt, periodMs));
       // A lower refresh gives every frame more time: try that before giving up pixels.
-      if (governor.atMinimum) resolution?.sample(dt, periodMs);
+      if (governor.atMinimum && (!profile || !governor.target || sessionManager.currentFrameRate === governor.target)) {
+        resolution?.sample(dt, periodMs);
+      }
       if (dt < 250) frameMs = frameMs ? frameMs + (dt - frameMs) * 0.05 : dt;
     }
     lastFrameMs = nowMs;
@@ -341,7 +368,7 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
       hideVrProblem();
       try {
         // 'layers' is optional: a browser without it still enters, and panels stay in the eye buffer.
-        await base.enterXRAsync('immersive-vr', 'local-floor', undefined, useQuadLayers ? { optionalFeatures: ['layers'] } : {});
+        await base.enterXRAsync('immersive-vr', 'local-floor', target, useQuadLayers || target ? { optionalFeatures: ['layers'] } : {});
       } catch (error) {
         // A larger eye buffer that couldn't enter isn't tried again.
         if (pendingFrames) eyeBuffer.fail();
@@ -358,7 +385,7 @@ export async function createXr(scene, { floorMeshes = [], start = null, maxResol
      * sharper text; `interactive` adds a cursor where a controller points at it. Returns the undo.
      */
     mirrorPanel(panel, options) {
-      return panelLayers.mirror(panel, options);
+      return useQuadLayers ? panelLayers.mirror(panel, options) : () => {};
     },
     async exit() {
       if (inXr()) await base.exitXRAsync();
