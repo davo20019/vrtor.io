@@ -41,7 +41,8 @@ const PAINT = {
   p: [[0.39, 0.48, 0.55, 1], [0.79, 0.63, 0.47, 1], [0.88, 0.71, 0.5, 1], 0.6, 2.9],
   // White ground framed in red, the paintings in the middle of three walls (Pompeii in Pictures, room x').
   x1: [[0.55, 0.27, 0.2, 1], [0.9, 0.86, 0.78, 1]],
-  q: [[0.41, 0.36, 0.33, 1], [0.92, 0.28, 0.24, 1], [0.92, 0.28, 0.24, 1], 0.7, 3.6],
+  // q: cinnabar over a black predella that carries the Cupids' frieze, white architecture above (q-north.webp).
+  q: [[0.41, 0.36, 0.33, 1], [0.92, 0.28, 0.24, 1], [0.86, 0.82, 0.74, 1], 0.7, 3.3, [[0.2, 0.19, 0.2, 1], 0.8, 1.22]],
   r: [[0.58, 0.18, 0.12, 1], [0.86, 0.82, 0.72, 1]],
   in: [[0.6, 0.56, 0.5, 1], [0.86, 0.83, 0.77, 1]],
   v: [[0.6, 0.56, 0.5, 1], [0.88, 0.85, 0.79, 1]],
@@ -202,7 +203,13 @@ function wallSeg(b, grid, x1, y1, x2, y2, t) {
     b.wall('plaster', f0[0], f0[1], f1[0], f1[1], base, base1, sb, sb, { tile: 2, cb: soc.map((v, i) => (i < 3 ? v * 0.8 : 1)), ct: soc, vy0: 0 });
     if (scheme[2]) {
       const mt = Math.min(top - 0.2, FL + scheme[4]);
-      b.wall('plaster', f0[0], f0[1], f1[0], f1[1], sb, sb, mt, mt, { tile: 2, cb: up, ct: up });
+      const band = scheme[5];
+      if (band) {
+        const [bc, b0, b1] = band;
+        b.wall('plaster', f0[0], f0[1], f1[0], f1[1], sb, sb, FL + b0, FL + b0, { tile: 2, cb: up, ct: up });
+        b.wall('plaster', f0[0], f0[1], f1[0], f1[1], FL + b0, FL + b0, FL + b1, FL + b1, { tile: 2, cb: bc, ct: bc });
+        b.wall('plaster', f0[0], f0[1], f1[0], f1[1], FL + b1, FL + b1, mt, mt, { tile: 2, cb: up, ct: up });
+      } else b.wall('plaster', f0[0], f0[1], f1[0], f1[1], sb, sb, mt, mt, { tile: 2, cb: up, ct: up });
       b.wall('plaster', f0[0], f0[1], f1[0], f1[1], mt, mt, top, top, { tile: 2, cb: scheme[2], ct: scheme[2].map((v, i) => (i < 3 ? v * 0.85 : 1)) });
     } else b.wall('plaster', f0[0], f0[1], f1[0], f1[1], sb, sb, top, top, { tile: 2, cb: up, ct: up.map((v, i) => (i < 3 ? v * (outer && k === 'out' ? 0.95 : 0.88) : 1)) });
   }
@@ -262,15 +269,16 @@ function garden(b, grid, rnd) {
 }
 
 function lararium(b, grid) {
+  // Against the west wall (x0), facing east into the court: podium, two half-columns, a pediment; the painting
+  // behind is a photograph (frescoes.js).
   const [x0, y0, x1, y1] = LARARIUM, [cx, cz] = M((x0 + x1) / 2, (y0 + y1) / 2), yaw = YX;
-  const w = (x1 - x0) * PX, d = (y1 - y0) * PX;
-  // A podium, two half-columns and a pediment against the court's wall, the painting behind (fresco.js).
-  b.box('stucco', cx, FL + 0.6, cz, w, 1.2, d, yaw, { col: [0.92, 0.88, 0.8, 1] });
+  const w = (y1 - y0) * PX, d = (x1 - x0) * PX;
+  b.box('stucco', cx, FL + 0.6, cz, d, 1.2, w, yaw, { col: [0.92, 0.88, 0.8, 1] });
   for (const s of [-1, 1]) {
-    const [px, pz] = M((x0 + x1) / 2 + s * (w / PX / 2 - 4), y0 + 6);
+    const [px, pz] = M(x1 - 3, (y0 + y1) / 2 + s * (w / PX / 2 - 4));
     b.cylinder('stucco_col', px, FL + 1.2, pz, 0.09, 0.08, 1.5, { seg: 10 });
   }
-  const [tx, tz] = M((x0 + x1) / 2, y0 + 8);
-  b.box('stucco', tx, FL + 2.8, tz, w + 0.1, 0.2, 0.5, yaw, { col: [0.92, 0.88, 0.8, 1] });
-  grid.block([[M(x0, y0 - 4), M(x1, y0 - 4), M(x1, y1), M(x0, y1)]]);
+  const [tx, tz] = M(x0 + 7, (y0 + y1) / 2);
+  b.box('stucco', tx, FL + 2.8, tz, 0.55, 0.2, w + 0.1, yaw, { col: [0.92, 0.88, 0.8, 1] });
+  grid.block([[M(x0 - 4, y0), M(x1, y0), M(x1, y1), M(x0 - 4, y1)]]);
 }

@@ -63,7 +63,7 @@ export const COLUMNS = [
 export const IMPLUVIUM = { rim: [672, 574, 762, 660], basin: [683, 585, 750, 648] };
 /** The atrium's roof opening, a little larger than the basin. */
 export const COMPLUVIUM = [668, 570, 766, 664];
-/** The lararium in the kitchen court: a shrine on a podium against the wall. */
-export const LARARIUM = [717, 505, 762, 535];
+/** The lararium in the kitchen court v: a shrine on a podium against the court's west wall (Pompeii in Pictures VI.15.1). */
+export const LARARIUM = [735, 405, 750, 450];
 /** Entrance from Vicolo dei Vettii, and the back door. */
 export const ENTRANCE = [[927, 609], [847, 609]];

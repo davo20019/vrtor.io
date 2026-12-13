@@ -254,5 +254,149 @@
     "h": 0.706,
     "title": "Lovers on a bed (east wall)",
     "en": "A man and a woman make love on a bed, the man seated behind her."
+  },
+  {
+    "file": "lararium.jpg",
+    "room": "v",
+    "wall": [
+      729,
+      450,
+      729,
+      405
+    ],
+    "from": 0.322,
+    "y0": 1.45,
+    "w": 1.14,
+    "h": 0.97,
+    "title": "The lararium painting",
+    "en": "The household shrine: the Genius of the head of the house, with a libation bowl and an incense box, between two dancing Lares, above the sacred serpent."
+  },
+  {
+    "file": "q-north.webp",
+    "room": "q",
+    "wall": [
+      238,
+      89,
+      380,
+      89
+    ],
+    "from": 0,
+    "y0": 0.25,
+    "w": 5.65,
+    "h": 4.89,
+    "title": "North wall of room q",
+    "en": "North wall of the Room of the Cupids, black and red Fourth Style; the central picture is lost, the cupid frieze runs beneath the red panels."
+  },
+  {
+    "file": "frieze-bacchus.jpg",
+    "room": "q",
+    "wall": [
+      238,
+      89,
+      380,
+      89
+    ],
+    "from": 0.103,
+    "y0": 0.88,
+    "w": 1.194,
+    "h": 0.282,
+    "title": "Cupids celebrating Bacchus",
+    "en": "Cupids celebrate a festival of Bacchus, with the god riding in a chariot drawn by goats."
+  },
+  {
+    "file": "frieze-vestalia.jpg",
+    "room": "q",
+    "wall": [
+      238,
+      89,
+      380,
+      89
+    ],
+    "from": 4.398,
+    "y0": 0.88,
+    "w": 1.164,
+    "h": 0.282,
+    "title": "Cupids celebrating the Vestalia",
+    "en": "Cupids feast at the festival of Vesta beside a donkey decked with flowers."
+  },
+  {
+    "file": "frieze-fullers.jpg",
+    "room": "q",
+    "wall": [
+      380,
+      89,
+      380,
+      306
+    ],
+    "from": 0.233,
+    "y0": 0.88,
+    "w": 1.254,
+    "h": 0.282,
+    "title": "Cupid fullers",
+    "en": "Cupids wash, tread, brush and press cloth in a fullery."
+  },
+  {
+    "file": "frieze-goldsmiths.jpg",
+    "room": "q",
+    "wall": [
+      380,
+      89,
+      380,
+      306
+    ],
+    "from": 1.919,
+    "y0": 0.88,
+    "w": 1.323,
+    "h": 0.282,
+    "title": "Cupid goldsmiths",
+    "en": "Cupids work metal at a furnace and sell jewellery."
+  },
+  {
+    "file": "frieze-race.jpg",
+    "room": "q",
+    "wall": [
+      380,
+      89,
+      380,
+      306
+    ],
+    "from": 3.464,
+    "y0": 0.88,
+    "w": 1.672,
+    "h": 0.282,
+    "title": "Cupids racing chariots",
+    "en": "Cupids race chariots drawn by deer."
+  },
+  {
+    "file": "frieze-perfume.jpg",
+    "room": "q",
+    "wall": [
+      380,
+      89,
+      380,
+      306
+    ],
+    "from": 5.362,
+    "y0": 0.88,
+    "w": 1.315,
+    "h": 0.282,
+    "title": "Cupid perfume makers",
+    "en": "Cupids make perfumed oil and sell it to a seated customer."
+  },
+  {
+    "file": "frieze-wine.jpg",
+    "room": "q",
+    "wall": [
+      238,
+      306,
+      238,
+      89
+    ],
+    "from": 4.045,
+    "y0": 0.88,
+    "w": 0.51,
+    "h": 0.282,
+    "title": "Cupid wine sellers",
+    "en": "Cupids sell wine from a stack of amphorae."
   }
 ]
