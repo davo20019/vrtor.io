@@ -23,5 +23,24 @@ Accessed December 2026.
 The models were reduced, cleaned and given a plain bronze or marble material here.
 
 Made here, from nothing: the buildings' shapes above what survives, the roofs, the colours of the house fronts,
-the shops and their goods, the market stalls, the garden's planting, the tiles texture, and the sound.
+the shops and their goods, the market stalls, the garden's planting and the tiles texture.
+
+## Sound (`sound/*`)
+
+Recordings from freesound.org (numbers are freesound.org/s/<n>), cut, filtered of modern hum and wind, looped and
+mixed here (`assets-src/pomp/prepare_sound.py`).
+
+| Sound | Recordings | Licence |
+|---|---|---|
+| Fountain | bassimat 863058 (Alleghe); nickmaysoundmusic 460553 | CC0 |
+| Air and leaves | kvgarlic 709410; 37735i6 706661 | CC0 |
+| Crowd | gecop 640254 (CC0); Metzik 371222, Visby medieval market | CC0; CC BY 4.0 |
+| Room tone | composingatnight 697579 | CC0 |
+| Carts | lefthandwinnie 403159 (CC BY 4.0); Garuda1982 631829 (CC0); GuntherDorksen 328064 (CC BY 3.0); craigsmith 479734, 438194 (CC0) | as listed |
+| Masons | mondofred 321571; Artiom_Constantinov 841053 | CC0 |
+| Birds | YleArkisto 350968 (robin), dobroide 391336 (blackbird), MichiJung 870777, 870778 (jackdaw), klankbeeld 626298 (great tit), leonseptavaux 489580 (rock dove): CC BY 4.0. Kimskell 628949 (sparrows), claraluzia 751139 (blackbird): CC0 | as listed |
+| Donkeys | felix.blume 705300 (CC0); Garuda1982 539505 (CC BY 4.0) | as listed |
+| Dogs | Garuda1982 554600 (CC BY 4.0); IENBA 820267 (CC0) | as listed |
+| Steps | Kinoton 546827, ragamuffin 118985, kyles 637555 (CC0); Artninja 742971 (CC BY 4.0) | as listed |
+| Doors | dobroide 696191, Garuda1982 652321 (CC BY 4.0); Denis Chapon 191814 (CC0) | as listed |
 The Forum's statues stand in for lost ones: none of these models comes from Pompeii.

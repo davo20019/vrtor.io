@@ -55,7 +55,7 @@ and prints round them, and the Bearded Slave (a cast's scan, Statens Museum for 
 alongside).
 
 **CC BY 4.0**: reuse with attribution.
-The Terracotta Army's armoured body (th1ng) and face (pixelmitherer), both scans from Sketchfab; HHMI Janelia's OpenOrganelle scan of a macrophage (the cell); BodyParts3D (human body, heart, the head in the Sound Lab); the Rodero et al. average-heart CT; the real heart (Human Organ Atlas, donor LADAF-2021-17, doi:10.15151/ESRF-DC-1634390196); Ministerio de Cultura Perú's
+The Terracotta Army's armoured body (th1ng) and face (pixelmitherer), both scans from Sketchfab; HHMI Janelia's OpenOrganelle scan of a macrophage (the cell); BodyParts3D (human body, heart, the head in the Sound Lab); the Rodero et al. average-heart CT; the real heart (Human Organ Atlas, donor LADAF-2021-17, doi:10.15151/ESRF-DC-1634390196); Ministerio de Cultura Perú's Pompeii's sounds: recordings on freesound.org by Metzik, lefthandwinnie, YleArkisto, dobroide, MichiJung, klankbeeld, leonseptavaux, Garuda1982 and Artninja (CC BY 4.0) and GuntherDorksen (CC BY 3.0), listed in apps/pomp/public/CREDITS.md.
 Machu Picchu model; the Taj Mahal's cenotaph photograph (Wellcome Collection); "EC135" by NG; the Cafe-Misti and
 Keynote hall venues; Solar System Scope's Saturn, Venus, Neptune and cloud maps; Sentinel-2 cloudless 2016 imagery by EOX.
 MBARI's scans of the Octopus Garden, a whale fall and its robot (deep sea); the Colossi of Memnon scan by INSIGHT (total eclipse); DESI Data Release 1, Cosmicflows-4, the

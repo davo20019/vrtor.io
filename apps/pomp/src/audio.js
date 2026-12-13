@@ -1,71 +1,60 @@
-// What you hear: water running in the street fountains (they never stopped), the murmur of the Forum, a cart grinding
-// over the paving now and then, masons tapping at the west colonnade, swallows, the house's garden jets, your own
-// steps. All made here from noise (no files), and nothing starts until you press something, as browsers ask.
-// Off is remembered.
+// What you hear: recordings (public/sound, credited in CREDITS.md) of what Pompeii sounded like on an October day.
+// Water running in the street fountains (they never stopped), the murmur of the Forum, a cart grinding over the
+// paving now and then, masons dressing stone at the west colonnade and the temple, robins, sparrows and blackbirds
+// (no swallows: they have left by late October), a donkey or a dog far off, a door, the garden's jets, your own steps.
+// Nothing starts until you press something, as browsers ask. Off is remembered.
 const KEY = 'vrtor.pomp.sound';
+const BASE = import.meta.env.BASE_URL;
+const N = { cart: 5, chisel: 4, bird: 9, donkey: 2, dog: 3, door: 3, stone: 6, tile: 6 };
+const FILE = { cart: 'ev_cart', chisel: 'ev_chisel', bird: 'ev_bird', donkey: 'ev_donkey', dog: 'ev_dog', door: 'ev_door', stone: 'step_stone', tile: 'step_tile' };
+// Bed levels: the files are all at -20 LUFS, so these set the mix.
+const BEDS = { fountain: 0.9, garden: 0.7, crowd: 0.55, inside: 0.35, air: 0.5 };
 
 export function createAudio() {
-  let ctx = null, master = null, noise = null, on = true;
+  let ctx = null, master = null, on = true;
   try { on = localStorage.getItem(KEY) !== 'off'; } catch {}
-  const beds = {};
-  let cart = 6, chisel = 2, bird = 3, here = { x: 0, y: 0, z: 0 };
-  let mix = { water: 0, crowd: 0, garden: 0, inside: 0, masons: 0 };
+  const beds = {}, clips = {};
+  const timer = { cart: 8, chisel: 2, bird: 3, far: 14, door: 25 };
+
+  async function load(name) {
+    const r = await fetch(`${BASE}sound/${name}.mp3`);
+    return ctx.decodeAudioData(await r.arrayBuffer());
+  }
 
   function build() {
     const AC = window.AudioContext ?? window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = on ? 0.9 : 0; master.connect(ctx.destination);
-    noise = makeNoise(ctx, 6);
-    beds.water = bed([['bandpass', 900, 0.5], ['highshelf', 3000, 0, 4]], 0.08, 0.9, 0.25);
-    beds.garden = bed([['bandpass', 1800, 0.7]], 0.04, 1.4, 0.3);
-    // Voices far off: a low band of noise with a slow, uneven swell.
-    beds.crowd = bed([['bandpass', 420, 1.2], ['lowpass', 900, 0.7]], 0.09, 0.13, 0.7);
-    beds.inside = bed([['lowpass', 140, 0.7]], 0.05, 0.05, 0.2);
-    beds.air = bed([['bandpass', 300, 0.4], ['lowpass', 700, 0.4]], 0.04, 0.07, 0.6);
-    beds.air.out.gain.value = 0.04;
+    for (const [k, level] of Object.entries(BEDS)) {
+      const out = ctx.createGain(); out.gain.value = 0; out.connect(master);
+      beds[k] = { out, level };
+      load(`bed_${k}`).then((buf) => {
+        const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+        src.connect(out); src.start(0, Math.random() * buf.duration);
+      }).catch((e) => console.warn('[pomp] sound', k, e));
+    }
+    for (const [k, n] of Object.entries(N)) {
+      clips[k] = [];
+      for (let i = 1; i <= n; i++) load(`${FILE[k]}_${i}`).then((b) => clips[k].push(b)).catch(() => undefined);
+    }
   }
 
-  function bed(filters, level, rate, depth) {
+  /** One clip of a kind, at a gain, panned, a little faster or slower so repeats don't sound the same. */
+  function play(kind, gain, { pan = 0, rate = 1, lowpass = 0 } = {}) {
+    const list = clips[kind];
+    if (!ctx || !on || !list?.length || gain <= 0.001) return;
     const src = ctx.createBufferSource();
-    src.buffer = noise; src.loop = true;
+    src.buffer = list[Math.floor(Math.random() * list.length)];
+    src.playbackRate.value = rate * (0.96 + Math.random() * 0.08);
     let node = src;
-    for (const [type, f, q, gain] of filters) {
-      const b = ctx.createBiquadFilter();
-      b.type = type; b.frequency.value = f; b.Q.value = q; if (gain) b.gain.value = gain;
-      node = node.connect(b);
-    }
-    const swell = ctx.createGain(); swell.gain.value = 1 - depth / 2;
-    const lfo = ctx.createOscillator(); lfo.frequency.value = rate;
-    const amt = ctx.createGain(); amt.gain.value = depth / 2;
-    lfo.connect(amt).connect(swell.gain);
-    const out = ctx.createGain(); out.gain.value = 0;
-    node.connect(swell).connect(out).connect(master);
-    src.start(0, Math.random() * 5); lfo.start();
-    return { out, level };
+    if (lowpass) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lowpass; node = node.connect(f); }
+    const g = ctx.createGain(); g.gain.value = gain; node = node.connect(g);
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; node = node.connect(p); }
+    node.connect(master);
+    src.start();
   }
-
-  function burst(freq, q, gain, ms, { type = 'bandpass', pan = 0, at = 0 } = {}) {
-    if (!ctx || !on) return;
-    const t = ctx.currentTime + at;
-    const src = ctx.createBufferSource(); src.buffer = noise;
-    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
-    const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-    if (p) { p.pan.value = pan; src.connect(f).connect(g).connect(p).connect(master); } else src.connect(f).connect(g).connect(master);
-    src.start(t, Math.random() * 4, ms / 1000 + 0.05);
-  }
-
-  /** A cart: iron tyres grinding on the lava blocks, the joints knocking, passing somewhere along the street. */
-  function passCart(level) {
-    const n = 14 + Math.floor(Math.random() * 10), pan = Math.random() * 1.6 - 0.8;
-    for (let k = 0; k < n; k++) {
-      const rise = Math.sin((k / n) * Math.PI);
-      burst(180 + Math.random() * 120, 2, 0.05 * level * rise, 140, { at: k * 0.16, pan: pan * (1 - k / n) });
-      if (Math.random() < 0.5) burst(900 + Math.random() * 600, 6, 0.03 * level * rise, 40, { at: k * 0.16 + 0.07, pan });
-    }
-  }
+  const side = () => Math.random() * 1.6 - 0.8;
 
   return {
     get on() { return on; },
@@ -80,51 +69,41 @@ export function createAudio() {
     },
     /**
      * Each frame, where you are: `near` is how close the nearest street fountain is (m), `forum` whether you're in
-     * the square, `house` whether you're inside the Vettii's walls, `garden` how close to its jets.
+     * the square, `house` whether you're inside the Vettii's walls, `garden` how close to its jets, `masons` how far
+     * from the stonecutters.
      */
     update(dt, { near = 99, forum = false, house = false, garden = 99, masons = 99 }) {
       if (!ctx) return;
       const t = ctx.currentTime;
-      mix = {
-        water: house ? 0 : Math.max(0, 1 - near / 18) ** 1.5,
-        garden: house ? Math.max(0.15, 1 - garden / 14) : 0,
-        crowd: forum ? 1 : house ? 0.12 : 0.35,
+      const mix = {
+        fountain: house ? 0 : Math.max(0, 1 - near / 18) ** 1.5,
+        garden: house ? Math.max(0.12, 1 - garden / 16) : 0,
+        crowd: forum ? 1 : house ? 0.08 : 0.3,
         inside: house ? 1 : 0,
+        air: house ? 0.15 : forum ? 0.5 : 0.8,
       };
-      for (const [k, v] of Object.entries(mix)) beds[k]?.out.gain.setTargetAtTime(v * beds[k].level, t, 0.4);
-      cart -= dt;
-      if (cart < 0) { cart = 9 + Math.random() * 22; if (!house) passCart(forum ? 0.4 : 1); }
-      chisel -= dt;
-      if (chisel < 0) {
-        const m = Math.max(0, 1 - masons / 60);
-        chisel = 0.55 + Math.random() * 0.5 + (Math.random() < 0.15 ? 3 : 0);
-        if (m > 0) burst(2400 + Math.random() * 900, 9, 0.05 * m, 60, { pan: -0.4 });
+      for (const [k, v] of Object.entries(mix)) beds[k]?.out.gain.setTargetAtTime(v * beds[k].level, t, 0.5);
+      // Indoors, the street comes through the walls muffled.
+      const muffle = house ? 900 : 0, far = house ? 0.35 : 1;
+      timer.cart -= dt;
+      if (timer.cart < 0) { timer.cart = 12 + Math.random() * 25; play('cart', (forum ? 0.25 : 0.7) * far, { pan: side(), lowpass: muffle }); }
+      timer.chisel -= dt;
+      if (timer.chisel < 0) {
+        const m = Math.max(0, 1 - masons / 70) ** 1.3;
+        timer.chisel = 3.5 + Math.random() * 2 + (Math.random() < 0.2 ? 6 : 0);
+        play('chisel', 0.8 * m * far, { pan: -0.4, lowpass: muffle });
       }
-      bird -= dt;
-      if (bird < 0) {
-        bird = 2 + Math.random() * 7;
-        const n = 2 + Math.floor(Math.random() * 4), pan = Math.random() * 2 - 1;
-        for (let k = 0; k < n; k++) {
-          const o = ctx.createOscillator(), g = ctx.createGain(), s = t + k * 0.11, p = ctx.createStereoPanner?.();
-          o.type = 'sine'; o.frequency.setValueAtTime(4200 + Math.random() * 1200, s); o.frequency.exponentialRampToValueAtTime(2600 + Math.random() * 600, s + 0.07);
-          g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(on ? 0.012 : 0, s + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.08);
-          if (p) { p.pan.value = pan; o.connect(g).connect(p).connect(master); } else o.connect(g).connect(master);
-          o.start(s); o.stop(s + 0.1);
-        }
+      timer.bird -= dt;
+      if (timer.bird < 0) {
+        timer.bird = (house ? 4 : 7) + Math.random() * 9;
+        play('bird', house ? 0.5 * Math.max(0.3, 1 - garden / 20) : forum ? 0.25 : 0.4, { pan: side() });
       }
+      timer.far -= dt;
+      if (timer.far < 0) { timer.far = 25 + Math.random() * 40; play(Math.random() < 0.55 ? 'donkey' : 'dog', 0.35 * far, { pan: side(), lowpass: muffle }); }
+      timer.door -= dt;
+      if (timer.door < 0) { timer.door = 40 + Math.random() * 50; if (!forum) play('door', 0.3 * far, { pan: side(), lowpass: muffle || 3000 }); }
     },
-    /** A footstep: hobnails on lava out in the street, a softer scuff on the house's floors. */
-    step(house) {
-      burst(house ? 420 + Math.random() * 100 : 2200 + Math.random() * 1200, house ? 1.4 : 2.5, house ? 0.07 : 0.05, house ? 110 : 70);
-    },
+    /** A footstep: a leather sole on lava and stone in the street, on the house's floors a softer step. */
+    step(house) { play(house ? 'tile' : 'stone', house ? 0.55 : 0.7, { pan: Math.random() * 0.2 - 0.1 }); },
   };
-}
-
-function makeNoise(ctx, seconds) {
-  const n = Math.round(seconds * ctx.sampleRate), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
-  let low = 0;
-  for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; low = low * 0.96 + w * 0.04; d[i] = low * 5 + w * 0.12; }
-  const f = Math.round(0.3 * ctx.sampleRate);
-  for (let i = 0; i < f; i++) { const k = i / f; d[n - f + i] = d[n - f + i] * (1 - k) + d[i] * k; }
-  return b;
 }
