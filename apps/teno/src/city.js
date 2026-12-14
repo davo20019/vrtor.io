@@ -9,9 +9,10 @@
 import { Mesh, MeshBuilder, Matrix, Quaternion, Vector3 } from '@babylonjs/core';
 import { Builder } from './builder.js';
 import { solidMaterial } from './shade.js';
-import { GRID_TURN, ISLAND, PLACES, ROUTE, grid, inside, seeded, ungrid, xz } from './geo.js';
+import { GRID_TURN, ISLAND, PLACES, ROUTE, ROUTE_S, along, grid, inside, seeded, ungrid, xz } from './geo.js';
 import { PALACES, PRECINCT, templo } from './templo.js';
-import { temple } from './causeway.js';
+import { temple, WIDTH } from './causeway.js';
+import { hull } from './people.js';
 
 const GROUND = 0.9;
 /**
@@ -21,6 +22,8 @@ const GROUND = 0.9;
 export const TLATELOLCO = { k: 0.85, y0: 1.5, rect: [-170, -320, 170, 160] };          // the city's blocks over the water
 const CHUNK = 420;
 const LOD_NEAR = 380, LOD_MID = 1500;
+// From the causeway's middle to the middle of the houses that front it.
+const FRONT = WIDTH / 2 + 3 + 12;
 
 /** Distance from [x, z] to the polyline `line`. */
 function distLine(x, z, line) {
@@ -36,45 +39,95 @@ function distEdge(x, z, poly) {
   return distLine(x, z, [...poly, poly[0]]);
 }
 
-const WHITE = ['#ebe5d8', '#e6dfd0', '#efe9dc', '#e2dacb'], ADOBE = ['#b49b7c', '#a98f70', '#c0a888'], OCHRE = ['#d9c7a4', '#d2bc94'];
-const ROOF = ['#d2cab8', '#c9c0ac', '#b5a891', '#a89a82'];
-const DOOR = '#2b231c', TEZONTLE = '#6c4236';
+// Díaz and Cortés: the houses whitewashed with lime, flat-roofed, the lords' houses of stone with flat roofs and
+// gardens on them; the commoners' of adobe on stone footings. Doorways without doors, closed by a hanging mat; a
+// wooden lintel over each; water spouts of wood or stone out through the parapets.
+const WHITE = ['#efeadf', '#ebe5d8', '#f2eee5', '#e7e0d1'], ADOBE = ['#c4ad8c', '#b9a07e', '#cdb898'], OCHRE = ['#e3d3b2', '#dccaa4'];
+const ROOF = ['#e6dfd1', '#e1d9c9', '#dad1bf'];
+const DOOR = '#1d1813', TEZONTLE = '#74463a', STONE = '#8d8473', WOOD = '#5a4532', MAT = '#a48a5a';
+const CLUTTER = ['#9a5a3a', '#8a4f33', '#b07a4a', '#c9a24a', '#6e5638', '#5f6a3a'];
+
+/** A doorway on the +z face of a wall ending at z = fz: dark opening, wooden lintel, sometimes a mat hung across. */
+function doorway(b, rnd, x, fz, y0, h = 2.0, w = 1.1) {
+  b.box(x, fz + 0.01, y0, y0 + h, w, 0.02, DOOR, { noTop: true, faces: [0, 0, 1, 0], ao: [0.3, 0.45] });
+  b.box(x, fz + 0.06, y0 + h, y0 + h + 0.22, w + 0.7, 0.14, WOOD, { ao: [0.7, 0.9] });
+  if (rnd() < 0.45) b.box(x, fz + 0.04, y0 + h * (0.35 + rnd() * 0.3), y0 + h, w * 0.96, 0.03, MAT, { noTop: true, faces: [0, 0, 1, 0], ao: [0.75, 0.95] });
+}
+
+/** A block of rooms rw x rd at (x, z), flat-roofed, with a coped parapet and a spout or two through it. */
+function rooms(b, rnd, x, z, rw, rd, h, wall, roof) {
+  b.box(x, z, 0, h, rw, rd, wall, { ao: [0.66, 1], top: roof });
+  // Parapet with a slightly wider coping, round the roof.
+  const t = 0.28;
+  b.box(x, z + rd / 2 - t / 2, h, h + 0.4, rw, t, wall, { ao: [0.92, 1] });
+  b.box(x, z - rd / 2 + t / 2, h, h + 0.4, rw, t, wall, { ao: [0.92, 1] });
+  b.box(x + rw / 2 - t / 2, z, h, h + 0.4, t, rd - 2 * t, wall, { ao: [0.92, 1] });
+  b.box(x - rw / 2 + t / 2, z, h, h + 0.4, t, rd - 2 * t, wall, { ao: [0.92, 1] });
+  b.tier(x, z, h + 0.4, h + 0.48, rw + 0.12, rd + 0.12, rw + 0.12, rd + 0.12, wall, { ao: [0.9, 1], noTop: true });
+  // A wooden spout through the parapet, draining the roof to the street side.
+  b.box(x + (rnd() - 0.5) * rw * 0.6, z + rd / 2 + 0.3, h + 0.05, h + 0.2, 0.16, 0.6, WOOD, { ao: [0.7, 0.9] });
+  // Things on the roof: pots, firewood, maize laid out to dry, a few plants in pots.
+  const n = (rnd() * 4) | 0;
+  for (let k = 0; k < n; k++) {
+    const px = x + (rnd() - 0.5) * (rw - 1.4), pz = z + (rnd() - 0.5) * (rd - 1.4), c = CLUTTER[(rnd() * CLUTTER.length) | 0], q = rnd();
+    if (q < 0.4) b.cylinder(px, pz, h, h + 0.35 + rnd() * 0.3, 0.22, 0.28, 7, c, { ao: [0.6, 1] });
+    else if (q < 0.65) b.box(px, pz, h, h + 0.3, 1.2, 0.5, '#6e5638', { ao: [0.6, 1] });
+    else if (q < 0.85) b.box(px, pz, h, h + 0.06, 1.6, 1.2, '#c9a24a', { ao: [0.8, 1] });
+    else { b.cylinder(px, pz, h, h + 0.3, 0.25, 0.28, 7, '#9a5a3a'); b.cylinder(px, pz, h + 0.3, h + 0.9, 0.45, 0.1, 6, '#5f6a3a', { ao: [0.7, 1] }); }
+  }
+}
 
 /** One house compound in the current frame, footprint about w x d, its street side +z. Detailed. */
 function house(b, rnd, w, d, kind) {
   const pick = (a) => a[(rnd() * a.length) | 0];
   const r = rnd();
-  const wall = r < 0.68 ? pick(WHITE) : r < 0.9 ? pick(ADOBE) : pick(OCHRE);
+  const wall = kind === 3 || r < 0.72 ? pick(WHITE) : r < 0.92 ? pick(ADOBE) : pick(OCHRE);
   const roof = pick(ROOF);
   const h = 2.8 + rnd() * 0.7;
-  const room = (x, z, rw, rd, hh = h) => {
-    b.box(x, z, 0, hh, rw, rd, wall, { ao: [0.72, 1], top: roof });
-    // A low parapet round the flat roof.
-    b.tier(x, z, hh, hh + 0.35, rw, rd, rw, rd, wall, { ao: [0.95, 1], noTop: true });
-  };
+  // The footing: a course of stone under the whole compound, the yard floor of lime on it.
+  b.box(0, 0, -0.05, 0.3, w + 0.4, d + 0.4, kind === 3 ? TEZONTLE : STONE, { ao: [0.6, 0.85], top: '#d9d0bd' });
+  b.push(0, 0.3, 0);
+  const H = h - 0.3;
   if (kind === 0) {
-    // A single block of rooms on the street, a yard behind.
-    room(0, d / 2 - 4, w * 0.9, 7.5);
-    b.box(0, d / 2 - 0.45, 0, 2.1, 1.1, 0.02, DOOR, { noTop: true, faces: [0, 0, 1, 0], ao: [0.35, 0.45] });
-    b.box(0, -d / 4, 0, 1.4, w * 0.85, 0.35, wall, { ao: [0.7, 1] });
+    // A single block of rooms on the street, a walled yard behind.
+    rooms(b, rnd, 0, d / 2 - 3.6, w * 0.9, 7, H, wall, roof);
+    doorway(b, rnd, (rnd() - 0.5) * w * 0.4, d / 2 - 0.1, 0);
+    for (const sx of [-1, 1]) b.box(sx * (w * 0.45 - 0.15), -d / 4 + 0.6, 0, 1.6, 0.3, d / 2 - 1.2, wall, { ao: [0.7, 1] });
+    b.box(0, -d / 2 + 0.15, 0, 1.6, w * 0.9, 0.3, wall, { ao: [0.7, 1] });
   } else if (kind === 1) {
     // L-shaped: a street wing and a side wing round a yard.
-    room(0, d / 2 - 3.5, w * 0.92, 7);
-    room(-w / 2 + 3.5, -1.5, 7, d - 9);
-    b.box(-w * 0.2, d / 2 + 0.01, 0, 2.1, 1.1, 0.02, DOOR, { noTop: true, faces: [0, 0, 1, 0], ao: [0.35, 0.45] });
+    rooms(b, rnd, 0, d / 2 - 3.5, w * 0.92, 7, H, wall, roof);
+    rooms(b, rnd, -w / 2 + 3.5, -1.5, 7, d - 9.2, H, wall, roof);
+    doorway(b, rnd, -w * 0.2, d / 2, 0);
+    doorway(b, rnd, w * 0.25, d / 2 - 7, 0, 1.9, 1.0);
+    b.box(w / 2 - 0.15, -d / 4, 0, 1.6, 0.3, d / 2, wall, { ao: [0.7, 1] });
   } else if (kind === 2) {
-    // Rooms round a patio (the commonest plan of a family compound).
-    room(0, d / 2 - 3, w, 6); room(0, -d / 2 + 3, w, 6);
-    room(-w / 2 + 3, 0, 6, d - 12); room(w / 2 - 3, 0, 6, d - 12);
-    b.box(0, d / 2 + 0.01, 0, 2.2, 1.3, 0.02, DOOR, { noTop: true, faces: [0, 0, 1, 0], ao: [0.35, 0.45] });
+    // Rooms round a patio (the commonest plan of a family compound), a tree or a maguey in the middle.
+    rooms(b, rnd, 0, d / 2 - 3, w, 6, H, wall, roof); rooms(b, rnd, 0, -d / 2 + 3, w, 6, H, wall, roof);
+    rooms(b, rnd, -w / 2 + 3, 0, 6, d - 12, H, wall, roof); rooms(b, rnd, w / 2 - 3, 0, 6, d - 12, H, wall, roof);
+    doorway(b, rnd, 0, d / 2, 0, 2.1, 1.3);
+    doorway(b, rnd, 0, d / 2 - 6, 0, 2.0, 1.1);
+    if (rnd() < 0.6) { b.cylinder(0, 0, 0, 1.6, 0.12, 0.1, 5, '#4a3f30', { noTop: true }); b.cylinder(0, 0, 1.4, 3.6, 1.3, 0.3, 7, '#4f5f34', { ao: [0.6, 1] }); }
+    else for (let k = 0; k < 5; k++) { const a = k * 1.26; b.prism([[0, 0], [Math.cos(a) * 0.9, Math.sin(a) * 0.9], [Math.cos(a + 0.2) * 0.9, Math.sin(a + 0.2) * 0.9]], 0, 0.8, '#6c7c58', { ao: [0.6, 1] }); }
   } else {
-    // A lord's house: a stone base of tezontle, two storeys on the street side.
-    b.box(0, 0, 0, 0.7, w, d, TEZONTLE, { ao: [0.6, 0.9], top: roof });
-    room(0, d / 2 - 3.5, w, 7, h + 0.6);
-    b.push(0, h + 0.95, d / 2 - 3.5); room(0, 0, w * 0.6, 5.5, 2.8); b.pop();
-    room(-w / 2 + 3, -2.5, 6, d - 9); room(w / 2 - 3, -2.5, 6, d - 9);
-    b.box(0, d / 2 + 0.01, 0.7, 2.9, 1.4, 0.02, DOOR, { noTop: true, faces: [0, 0, 1, 0], ao: [0.35, 0.45] });
+    // A lord's house: a stone base of tezontle, rooms round a patio, a second storey on the street side with a
+    // roof garden, a portico of square piers on the patio.
+    b.box(0, 0, 0, 0.6, w, d, TEZONTLE, { ao: [0.6, 0.9], top: '#d9d0bd' });
+    b.push(0, 0.6, 0);
+    rooms(b, rnd, 0, d / 2 - 3.5, w, 7, H + 0.6, wall, roof);
+    b.push(0, H + 0.6, d / 2 - 3.5);
+    rooms(b, rnd, 0, 0, w * 0.6, 5.5, 2.7, wall, roof);
+    for (let k = 0; k < 3; k++) b.box(-w * 0.4 + 1.6 + k * 1.4, -1.2, 0, 0.45, 1.1, 1.6, '#4c5a32', { ao: [0.7, 1] });
+    b.pop();
+    rooms(b, rnd, -w / 2 + 3, -2.5, 6, d - 9, H, wall, roof); rooms(b, rnd, w / 2 - 3, -2.5, 6, d - 9, H, wall, roof);
+    for (let k = 0; k < 4; k++) b.box(-w / 2 + 7 + k * ((w - 14) / 3), d / 2 - 7.6, 0, H, 0.5, 0.5, wall, { ao: [0.7, 1] });
+    b.box(0, d / 2 - 7.6, H - 0.35, H, w - 12, 0.7, WOOD, { ao: [0.7, 0.9] });
+    // A painted band under the parapet, red, as on the lords' houses in the codices.
+    b.box(0, d / 2 - 3.5, H + 0.2, H + 0.45, w + 0.02, 7.02, '#9b3b2d', { ao: [0.9, 1], noTop: true });
+    doorway(b, rnd, 0, d / 2, 0, 2.4, 1.6);
+    b.pop();
   }
+  b.pop();
   return { wall, roof, h };
 }
 
@@ -102,10 +155,10 @@ function cityLots() {
           const [x, z] = grid(u, vv);
           if (!inside(x, z, island)) continue;
           if (inPrecinct(u, vv, 22) || inPalace(u, vv) || inTlatelolco(u, vv)) continue;
-          if (distLine(x, z, routeIn) < 16) continue;
+          if (distLine(x, z, routeIn) < FRONT + LD + 4) continue;
           const edge = distEdge(x, z, island);
           const chin = edge < 260;
-          if (chin && rnd() < 0.72) { lots.push({ x, z, u, v: vv, chin: true }); continue; }
+          if (chin && rnd() < 0.5) { lots.push({ x, z, u, v: vv, chin: true }); continue; }
           const r = rnd();
           const kind = r < 0.3 ? 0 : r < 0.55 ? 1 : r < 0.9 ? 2 : 3;
           if (rnd() < 0.08) continue; // a garden or an empty lot
@@ -114,6 +167,17 @@ function cityLots() {
       }
       lots.push({ block: true, u0, u1, v0, v1 });
     }
+  }
+  // The houses that front the causeway where it runs on as the city's main street: a continuous row each side, doors
+  // onto the street, a strip of packed earth between them and the causeway's stone edge.
+  for (let s = ROUTE_S[4] + 40; s < ROUTE_S[6] - 20; s += LW + 1.2) for (const side of [-1, 1]) {
+    const p = along(s), o = side * FRONT;
+    const x = p.x + p.dz * o, z = p.z - p.dx * o;
+    const [u, v] = ungrid(x, z);
+    if (!inside(x, z, island) || inPrecinct(u, v, 22) || inPalace(u, v)) continue;
+    if (rnd() < 0.06) continue;
+    const r = rnd(), kind = r < 0.25 ? 0 : r < 0.45 ? 1 : r < 0.8 ? 2 : 3;
+    lots.push({ x, z, u, v, yaw: Math.atan2(-p.dz * side, p.dx * side), w: LW - rnd() * 2, d: LD - rnd() * 3, kind, y: GROUND, seed: (rnd() * 1e9) | 0 });
   }
   return lots;
 }
@@ -156,8 +220,8 @@ function townLots(heightAt, levelAt) {
 }
 
 export function buildCity(scene, land) {
-  const mat = solidMaterial(scene, 'houses');
-  const groundMat = solidMaterial(scene, 'city-ground', { ground: true });
+  const mat = solidMaterial(scene, 'houses', { detail: true });
+  const groundMat = solidMaterial(scene, 'city-ground', { ground: true, detail: true });
   const lots = [...cityLots(), ...townLots(land.heightAt, land.levelAt)];
   const all = lots.filter((l) => l.kind !== undefined);
   // A temple for each calpolli, spaced through the city and the towns, in place of a house.
@@ -169,7 +233,7 @@ export function buildCity(scene, land) {
     if (placed.some(([x, z]) => Math.hypot(x - l.x, z - l.z) < (l.town ? 260 : 330))) continue;
     placed.push([l.x, l.z]);
     t.push(l.x, l.y, l.z, l.yaw);
-    temple(t, 0, 0, 12 + rnd() * 10, 4 + ((rnd() * 4) | 0), 0, { h: 1.35 + rnd() * 0.3 });
+    temple(t, 0, 0, 13 + rnd() * 10, 4 + ((rnd() * 4) | 0), 0, { h: 1.9 + rnd() * 0.6 });
     t.pop();
     l.temple = true;
   }
@@ -178,9 +242,33 @@ export function buildCity(scene, land) {
   const chunks = new Map();
   const key = (x, z) => `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`;
   for (const l of houses) { const k = key(l.x, l.z); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(l); }
+  // Canoes tied up along the blocks' stone edges, nose to tail in places, a few with cargo (the canals were the city's
+  // streets for goods: Cortés, Díaz).
+  const moored = new Map();
+  {
+    const r = seeded(4242);
+    for (const l of lots) {
+      if (!l.block) continue;
+      const [mx, mz] = grid((l.u0 + l.u1) / 2, (l.v0 + l.v1) / 2);
+      if (!inside(mx, mz, ISLAND) || distEdge(mx, mz, ISLAND) < 300) continue;
+      for (const [ua, va, ub, vb, out] of [[l.u0, l.v0, l.u1, l.v0, -1], [l.u0, l.v1, l.u1, l.v1, 1]]) {
+        for (let u = ua + 4 + r() * 20; u < ub - 4; u += 7 + r() * 30) {
+          const [x, z] = grid(u, va + out * 1.1);
+          const k = key(x, z);
+          if (!moored.has(k)) moored.set(k, []);
+          moored.get(k).push({ x, z, yaw: GRID_TURN + Math.PI / 2 + (r() - 0.5) * 0.12, cargo: r() < 0.45, y: land.levelAt(x, z) - 0.12 });
+        }
+      }
+    }
+  }
   const meshes = [];
+  for (const k of moored.keys()) if (!chunks.has(k)) chunks.set(k, []);
   for (const [k, list] of chunks) {
     const near = new Builder(), mid = new Builder(), far = new Builder();
+    for (const c of moored.get(k) ?? []) {
+      near.push(c.x, c.y, c.z, c.yaw); hull(near, c.cargo); near.pop();
+      mid.push(c.x, c.y, c.z, c.yaw); mid.box(0, 0, 0, 0.32, 0.66, 5.6, '#4a3826', { ao: [0.6, 0.9], top: '#2e231a' }); mid.pop();
+    }
     list.forEach((l, n) => {
       const rnd = seeded(l.seed);
       near.push(l.x, l.y, l.z, l.yaw);
@@ -189,11 +277,17 @@ export function buildCity(scene, land) {
       near.pop();
       mid.push(l.x, l.y, l.z, l.yaw);
       if (l.platform !== null && l.platform !== undefined) mid.box(0, 0, l.platform - 1.6 - l.y, 0, l.w + 3, l.d + 3, '#8a7d68', { ao: [0.6, 0.9], top: '#9d8f78', faces: [1, 1, 1, 1] });
-      mid.box(0, l.kind === 0 ? l.d / 2 - 4 : 0, 0, h + 0.35, l.kind === 0 ? l.w * 0.9 : l.w, l.kind === 0 ? 7.5 : l.d, wall, { ao: [0.72, 1], top: l.kind === 2 ? roof : roof });
+      // Mid distance: the blocks of rooms with their parapets, the patio open.
+      const blk = (x, z, w, d, hh = h) => { mid.box(x, z, 0, hh + 0.45, w, d, wall, { ao: [0.66, 1], top: roof }); };
+      if (l.kind === 0) blk(0, l.d / 2 - 3.6, l.w * 0.9, 7);
+      else if (l.kind === 1) { blk(0, l.d / 2 - 3.5, l.w * 0.92, 7); blk(-l.w / 2 + 3.5, -1.5, 7, l.d - 9.2); }
+      else { blk(0, l.d / 2 - 3, l.w, 6, l.kind === 3 ? h + 0.9 : h); blk(0, -l.d / 2 + 3, l.w, 6); blk(-l.w / 2 + 3, 0, 6, l.d - 12); blk(l.w / 2 - 3, 0, 6, l.d - 12); }
+      mid.box(0, l.d / 2 + 0.01, 0.3, 2.3, 1.2, 0.02, DOOR, { noTop: true, faces: [0, 0, 1, 0], ao: [0.3, 0.45] });
       mid.pop();
-      if (n % 4 === 0) {
+      // Far: every other compound, a little larger, so the white mass of the city holds together.
+      if (n % 2 === 0) {
         far.push(l.x, l.y, l.z, l.yaw);
-        far.box(0, 0, 0, h + 0.4, l.w * 1.7, l.d * 1.7, wall, { ao: [0.8, 1], top: roof, faces: [1, 1, 1, 1] });
+        far.box(0, 0, 0, h + 0.6, l.w * 1.3, l.d * 1.3, wall, { ao: [0.85, 1], top: roof, faces: [1, 1, 1, 1] });
         far.pop();
       }
     });
@@ -215,7 +309,7 @@ export function buildCity(scene, land) {
     const chin = distEdge(mx, mz, ISLAND) < 300 && on < 4;
     if (chin) continue;
     g.push(0, 0, 0, GRID_TURN);
-    g.floor(l.u0, l.v0, l.u1, l.v1, GROUND, '#b3a68e', 24);
+    g.floor(l.u0, l.v0, l.u1, l.v1, GROUND, '#a08c6e', 24);
     // Stone-faced sides down into the canal.
     g.box((l.u0 + l.u1) / 2, (l.v0 + l.v1) / 2, -1.6, GROUND, l.u1 - l.u0, l.v1 - l.v0, '#6f6656', { noTop: true, ao: [0.55, 0.85] });
     g.pop();
@@ -232,18 +326,17 @@ export function buildCity(scene, land) {
   t.floor(ra / TK, rb / TK, rc / TK, rd / TK, TY0 / TK, '#bdb5a5', 12);
   templo(t, TY0 / TK);
   t.pop();
-  // Tlatelolco's market south of its temple: rows of stalls under cotton awnings (Cortés: twice the size of
-  // Salamanca's square, more than 60,000 people a day).
-  for (let i = -8; i < 8; i++) for (let j = 0; j < 12; j++) {
-    const [x, z] = grid(ungrid(tx, tz)[0] + i * 15 + 7, ungrid(tx, tz)[1] - 120 - j * 16);
-    t.push(x, 1.5, z, GRID_TURN);
-    t.box(0, 0, 0, 0.6, 3, 2, '#7e6a4e', { ao: [0.6, 0.9] });
-    t.tier(0, 0, 2.0, 2.3, 4, 3, 3.6, 2.6, ['#e8e1d0', '#d7c9a6', '#c9b38a'][(i + j + 16) % 3], { ao: [0.9, 1] });
-    for (const [px, pz] of [[-1.8, -1.3], [1.8, -1.3], [-1.8, 1.3], [1.8, 1.3]]) t.box(px, pz, 0, 2.0, 0.1, 0.1, '#5a4632');
-    t.pop();
-  }
-  const temples = t.build(scene, 'calpolli-temples', solidMaterial(scene, 'temples'));
-  return { houses: meshes, ground, chinampas: chin, temples, count: houses.length };
+  // Tlatelolco's market south of its temple (Cortés: twice the size of Salamanca's square, more than 60,000 people a
+  // day; Díaz: each kind of goods in its own place). Stalls under awnings of woven mats or cotton on poles, goods
+  // laid out on mats on the ground, wider lanes between the trades.
+  const mk = new Builder();
+  market(mk, tx, tz);
+  const templeMat = solidMaterial(scene, 'temples', { detail: true });
+  const temples = t.build(scene, 'calpolli-temples', templeMat);
+  // The stalls are small: past 1.8 km they are not drawn at all.
+  const stalls = mk.build(scene, 'market-stalls', templeMat);
+  stalls.addLODLevel(1800, null);
+  return { houses: meshes, ground, chinampas: chin, temples, stalls, count: houses.length };
 }
 
 /** Chinampa beds round the island's edge and along the causeway's approach, with ahuejote willows. */
@@ -262,7 +355,7 @@ function chinampas(scene, lots, land) {
       const green = rnd();
       b.box(0, 0, -1.2, 0.45, 21, w, '#4e4130', { ao: [0.55, 0.85], top: green < 0.45 ? '#55603a' : green < 0.75 ? '#6b5b3c' : '#7c8048' });
       b.pop();
-      if (rnd() < 0.3) trees.push([...grid(l.u - 10 + rnd() * 20, l.v - 9 + k * 8 + w / 2), 0.45]);
+      if (rnd() < 0.12) trees.push([...grid(l.u - 10 + rnd() * 20, l.v - 9 + k * 8 + w / 2), 0.45]);
     }
   }
   // Willows along the causeway's last kilometre too, where gardens came up to it.
@@ -289,4 +382,47 @@ function willows(scene, spots) {
   m.thinInstanceSetBuffer('tint', tint, 4, true);
   m.thinInstanceRefreshBoundingInfo(false);
   return m;
+}
+
+/** The trades in the market, each with the colours of its goods (Díaz's list, in order: gold, silver and feathers;
+ * cloth; cacao; maize and beans; chillies; turkeys and game; fruit and vegetables; pottery; mats and seats; salt;
+ * obsidian blades; dyes and herbs; firewood and pine torches; paper; reeds and timber). */
+const TRADES = [
+  ['#c9a142', '#2f7a4a', '#d8d2c2'], ['#e8e2d2', '#b04232', '#2f5f8f', '#d6b45c'], ['#5a3a28', '#6b4630'], ['#d6b45a', '#e2c36a', '#3a2c24', '#8a5a3a'],
+  ['#b0362a', '#c4542e', '#8a2a22'], ['#3a3026', '#6b5a44', '#2a2420'], ['#6f8a3a', '#c98a2e', '#a43a2a', '#5f7a2a'], ['#a8603a', '#9a5034', '#7a4a32'],
+  ['#b8a070', '#a08860'], ['#efece6', '#dcd6ca'], ['#1e1e22', '#3a3a40'], ['#3a5a8a', '#b03a5a', '#d0a040', '#6a8a3a'],
+  ['#6e5638', '#5a4630'], ['#e9e4d6', '#d8d0bc'], ['#8a7a4a', '#6a5a38'],
+];
+const AWNING = ['#c2a774', '#b89a64', '#cdb586', '#e6dfcf', '#a88c5c', '#d6c49a'];
+
+function market(t, tx, tz) {
+  const r = seeded(1112);
+  const [tu, tv] = ungrid(tx, tz);
+  // Lanes of stalls in sections, one trade to a section, 6 x 5 sections.
+  for (let su = 0; su < 6; su++) for (let sv = 0; sv < 5; sv++) {
+    const trade = TRADES[(su * 5 + sv * 7) % TRADES.length];
+    const u0 = tu - 140 + su * 47, v0 = tv - 112 - sv * 44;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      if (r() < 0.12) continue;
+      const u = u0 + i * 10 + (r() - 0.5) * 1.5, v = v0 - j * 9.5 + (r() - 0.5) * 1.5;
+      const [x, z] = grid(u, v);
+      const w = 2.6 + r() * 1.6, d = 2.2 + r() * 1.2, h = 1.9 + r() * 0.5, tilt = (r() - 0.5) * 0.3;
+      t.push(x, 1.5, z, GRID_TURN + (r() < 0.5 ? 0 : Math.PI) + (r() - 0.5) * 0.12);
+      // Poles and the awning, sloping a little to shed rain.
+      for (const [px, pz] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) t.box(px, pz, 0, h + (pz > 0 ? 0.25 : 0), 0.08, 0.08, '#5a4632', { ao: [0.7, 1] });
+      const aw = AWNING[(r() * AWNING.length) | 0];
+      t.poly([[-w / 2 - 0.2, h + 0.27, d / 2 + 0.2], [w / 2 + 0.2, h + 0.27, d / 2 + 0.2], [w / 2 + 0.2, h - 0.02 + tilt * 0.3, -d / 2 - 0.2], [-w / 2 - 0.2, h - 0.02 + tilt * 0.3, -d / 2 - 0.2]].reverse(), aw, 1);
+      t.poly([[-w / 2 - 0.2, h + 0.27, d / 2 + 0.2], [w / 2 + 0.2, h + 0.27, d / 2 + 0.2], [w / 2 + 0.2, h - 0.02 + tilt * 0.3, -d / 2 - 0.2], [-w / 2 - 0.2, h - 0.02 + tilt * 0.3, -d / 2 - 0.2]], aw, 0.6);
+      // A mat on the ground, goods in heaps, baskets and pots on it.
+      t.box(0, 0.2, 0, 0.02, w * 0.9, d * 0.7, '#b39a68', { ao: [0.9, 1] });
+      const n = 3 + ((r() * 5) | 0);
+      for (let k = 0; k < n; k++) {
+        const gx = (r() - 0.5) * w * 0.75, gz = 0.2 + (r() - 0.5) * d * 0.5, c = trade[(r() * trade.length) | 0], q = r();
+        if (q < 0.45) t.cylinder(gx, gz, 0.02, 0.22 + r() * 0.18, 0.3 + r() * 0.15, 0.04, 7, c, { ao: [0.75, 1] });
+        else if (q < 0.75) t.cylinder(gx, gz, 0.02, 0.3, 0.22, 0.26, 7, '#8a6a42', { ao: [0.7, 1], top: c });
+        else t.box(gx, gz, 0.02, 0.12 + r() * 0.2, 0.4 + r() * 0.4, 0.3 + r() * 0.3, c, { ao: [0.75, 1] });
+      }
+      t.pop();
+    }
+  }
 }

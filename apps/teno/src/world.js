@@ -10,6 +10,7 @@ import { TLATELOLCO, buildCity } from './city.js';
 import { buildMarket, buildMeeting, buildPeople } from './people.js';
 import { loadBodies } from './bodies.js';
 import { buildScenery } from './scenery.js';
+import { SunShadows } from './shadow.js';
 import { GRID_TURN, ISLAND, PLACES, ROUTE_S, along, inside, project, ungrid } from './geo.js';
 
 export const V = (x, y, z) => new Vector3(x, y, z);
@@ -103,6 +104,7 @@ export async function buildWorld(engine, onBytes) {
   const precinct = buildPrecinct(scene);
   const city = buildCity(scene, land);
   const scenery = buildScenery(scene);
+  const sun = new SunShadows(scene, () => [...city.houses, precinct.mesh, city.temples, city.stalls, causeways.mesh, causeways.stakes, meeting?.props]);
   let people = null, meeting = null, market = null;
   const floors = [causeways.walk, floorMeshes(scene)];
 
@@ -113,7 +115,7 @@ export async function buildWorld(engine, onBytes) {
   };
   const bridge = BRIDGES.map((b) => b.s).filter((s) => s > S0).sort((a, b) => a - b)[0];
   // On Tlatelolco's top, at the head of the stairs, looking south over the market to Tenochtitlan's temple.
-  const top = (() => { const t = TEMPLES[1], [x, z] = fromTemple(t, -4, 21); return { stand: V(x, topY(t), z), at: V(0, 20, 0) }; })();
+  const top = (() => { const t = TEMPLES[1], [x, z] = fromTemple(t, -21, 13); return { stand: V(x, topY(t), z), at: V(0, 20, 0) }; })();
   // At the foot of the Templo Mayor's stairs, between them.
   const templo = (() => { const t = TEMPLES[0], [x, z] = fromTemple(t, 0, 75), [lx, lz] = fromTemple(t, 0, 10); return { stand: V(x, PLAZA, z), at: V(lx, 24, lz) }; })();
   const spots = {
@@ -121,6 +123,8 @@ export async function buildWorld(engine, onBytes) {
     start: at(S0, 3.1, 400),
     bridge: at(bridge - 9, 1.5),
     xoloc: at(ROUTE_S[3] - 60),
+    // On the fort's north wall, beside the gate, over the merlons: the city across the last two kilometres of water.
+    xolocTop: (() => { const p = along(ROUTE_S[3] + 20 + 26), o = 6.5; return { stand: V(p.x + p.dz * o, CAUSEWAY + 3.4, p.z - p.dx * o), at: V(0, 30, 300) }; })(),
     edge: at(ROUTE_S[4] - 48),
     meeting: (() => { const p = along(MEET - 6.5), q = along(MEET + 2.2); return { stand: V(p.x - p.dz * 2.6, CAUSEWAY, p.z + p.dx * 2.6), at: V(q.x, CAUSEWAY + 1.3, q.z) }; })(),
     top,
@@ -134,6 +138,7 @@ export async function buildWorld(engine, onBytes) {
     const cam = scene.activeCamera;
     if (!cam) return;
     const e = cam.globalPosition;
+    sun.update(e);
     updateLight(e);
     scenery.update(e);
     // Crowds that stand still are drawn only from where they can be made out.
@@ -141,7 +146,7 @@ export async function buildWorld(engine, onBytes) {
     const near = (x, z, r) => Math.hypot(e.x - x, e.z - z) < r;
     market.standing.setEnabled(near(TLX, TLZ, 1600));
     meeting.standing.setEnabled(near(meeting.centre[0], meeting.centre[1], 1500));
-    if (market.standing.on) market.standing.update(e);
+    if (market.standing.on) market.standing.update(e, light.time);
     if (meeting.standing.on) meeting.standing.update(e);
   });
 

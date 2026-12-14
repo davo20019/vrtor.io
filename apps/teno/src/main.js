@@ -33,7 +33,7 @@ const PAGES = [
     source: 'Hernán Cortés, Second Letter, 1520 (tr. MacNutt)',
   },
   {
-    at: 'xoloc', title: 'Xoloc, where the causeways meet',
+    at: 'xolocTop', title: 'Xoloc, where the causeways meet',
     body: 'Here the causeway from Coyoacán joins this one, at a fort with two temple towers. About a thousand lords of the city came out to it, and each touched the ground and kissed his hand before Cortés: it took almost an hour. Look at the lake: Díaz says the towers and temples were full of people, and so were the canoes from every part of it.',
     quote: 'Another strong fortification, with two towers, surrounded by walls, twelve feet high with castellated tops.',
     source: 'Cortés, Second Letter (tr. MacNutt)',
@@ -61,7 +61,7 @@ const PAGES = [
     body: 'Moctezuma died in June 1520, a prisoner in his own city. Smallpox came that year. After a siege of almost three months, Tenochtitlan fell to the Spaniards and their allies on 13 August 1521 and was pulled down; Mexico City was built on its ruins, and the lake was drained. What you see here is put back together from the chroniclers, the codices and a century of digging under the city\'s streets.',
   },
 ];
-const PLACES = [['start', 'The causeway at dawn'], ['bridge', 'A bridge'], ['xoloc', 'Xoloc'], ['edge', 'The city\'s edge'], ['meeting', 'Huitzillan, the meeting'], ['templo', 'Foot of the Templo Mayor'], ['top', 'Top of Tlatelolco\'s temple']];
+const PLACES = [['start', 'The causeway at dawn'], ['bridge', 'A bridge'], ['xoloc', 'Xoloc'], ['xolocTop', 'On the wall at Xoloc'], ['edge', 'The city\'s edge'], ['meeting', 'Huitzillan, the meeting'], ['templo', 'Foot of the Templo Mayor'], ['top', 'Top of Tlatelolco\'s temple']];
 const controls = () => (inXr() ? 'Left stick: walk. Right stick: forward to teleport, left or right to turn. A or X opens and closes this card.' : 'Drag to look. Walk with WASD or the arrow keys, Shift to hurry.');
 function content() {
   if (people && presence) return presenceCard(presence, action, () => { people = false; render(); });
@@ -174,7 +174,7 @@ async function start() {
     const moved = lastHead ? Math.hypot(head.x - lastHead.x, head.z - lastHead.z) / Math.max(dt, 1e-3) : 0;
     lastHead = head.clone();
     const p = project(head.x, head.z);
-    const onWay = p.d < 8 && head.y < 6;
+    const onWay = p.d < 8 && head.y < 9;
     world.setHour(world.hourAt(V(head.x, head.y - EYE, head.z)));
     world.causeways.stakes.update(p.s);
     world.people?.update(dt, head, onWay ? Math.min(p.s, MEET - 8) : null, onWay && p.s < MEET - 8 ? Math.min(moved, 7) : 0, world.land);

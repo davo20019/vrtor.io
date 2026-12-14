@@ -80,7 +80,7 @@ function sweep(b, pts, section, colours, { from = 0, to = Infinity, step = 6, cu
 
 export function buildCauseways(scene) {
   const b = new Builder();
-  const mat = solidMaterial(scene, 'causeway');
+  const mat = solidMaterial(scene, 'causeway', { detail: true });
   // Section, left to right: batter of stone into the water, the top of packed earth, the other batter.
   const W = WIDTH / 2;
   const section = [[-W - 1.6, BED], [-W - 0.4, 0.05], [-W, TOP - 0.1], [-W + 0.4, TOP], [W - 0.4, TOP], [W, TOP - 0.1], [W + 0.4, 0.05], [W + 1.6, BED]];
@@ -284,7 +284,8 @@ function xoloc(b) {
   for (let z = -L2 + 0.8; z < L2; z += 1.6) for (const x of [-W2, W2]) b.box(x, z, H, H + 0.6, T, 0.8, WALL, { ao: [0.9, 1] });
   for (const z of [-L2, L2]) for (let x = -W2 + 0.8; x < W2; x += 1.6) if (Math.abs(x) > 3) b.box(x, z, H, H + 0.6, 0.8, T, WALL, { ao: [0.9, 1] });
   // The ground inside widens the causeway to the walls.
-  b.box(0, 0, -1.2, 0.02, 2 * W2, 2 * L2, '#a49580', { ao: [0.8, 1], faces: [0, 0, 0, 0] });
+  // (In small squares: a few large ones would let the lake show through them near the eye.)
+  b.floor(-W2, -L2, W2, L2, 0.02, '#a49580', 2.5);
   for (const sx of [-1, 1]) b.box(sx * (W2 - WIDTH / 2) / 2 + sx * WIDTH / 4, 0, -TOP - 2, -0.02, W2 - WIDTH / 2 + 2, 2 * L2 + 2, '#5a5348', { ao: [0.6, 0.9], noTop: true });
   // Two tower-shrines ("some buildings like towers, which are their oratories"), one each side, facing the road.
   for (const sx of [-1, 1]) temple(b, sx * 9.5, 8, 7, 6, -sx * Math.PI / 2);
@@ -305,11 +306,20 @@ export function temple(b, x, z, w, tiers, yaw = 0, { stucco = '#e6dfd0', shrine 
   const run = Math.min(top * 0.9, w * 0.55), sw = w * 0.32;
   b.stairs(0, w / 2 - run / 2 + 0.3, 0, top, sw, run, Math.max(4, Math.round(top / 0.3)), '#d8d0bf', { riser: '#c9c0ae' });
   // The shrine: walls, a band of paint, a flat roof and a crest.
-  const sz = s * 0.7;
-  b.box(0, -s * 0.12, top, top + 2.4, sz, sz * 0.8, shrine, { ao: [0.7, 1], front: '#ccc3b2' });
-  b.box(0, -s * 0.12 + sz * 0.4 + 0.01, top + 0.1, top + 1.9, sz * 0.35, 0.05, '#2a2420', { ao: [0.4, 0.5], noTop: true, faces: [0, 0, 1, 0] });
-  b.box(0, -s * 0.12, top + 2.4, top + 2.9, sz + 0.3, sz * 0.8 + 0.3, band, { ao: [0.8, 1] });
-  for (let k = 0; k < 4; k++) b.box(-sz / 2 + sz * (k + 0.5) / 4, -s * 0.12 + sz * 0.4, top + 2.9, top + 3.6, sz / 6, 0.3, '#e9e2d4', { ao: [0.9, 1] });
+  const sz = s * 0.7, cz = -s * 0.12, fz = cz + sz * 0.4;
+  b.box(0, cz, top, top + 2.8, sz, sz * 0.8, shrine, { ao: [0.66, 1] });
+  // Doorway with a wooden lintel, a painted band, the roof and a crest of two stages with stepped merlons.
+  b.box(0, fz + 0.01, top + 0.1, top + 2.0, sz * 0.32, 0.05, '#1c1713', { ao: [0.4, 0.5], noTop: true, faces: [0, 0, 1, 0] });
+  b.box(0, fz + 0.06, top + 2.0, top + 2.22, sz * 0.32 + 0.6, 0.12, '#5a4230', { ao: [0.7, 0.9] });
+  b.box(0, cz, top + 2.4, top + 2.8, sz + 0.06, sz * 0.8 + 0.06, band, { ao: [0.85, 1], noTop: true });
+  b.box(0, cz, top + 2.8, top + 3.05, sz + 0.4, sz * 0.8 + 0.4, '#ddd5c4', { ao: [0.8, 1] });
+  b.tier(0, cz - 0.2, top + 3.05, top + 4.2, sz * 0.8, sz * 0.45, sz * 0.75, sz * 0.4, band, { ao: [0.85, 1], top: '#e2dacb' });
+  const m = Math.max(3, Math.round(sz * 0.8 / 0.9));
+  for (let k = 0; k < m; k++) {
+    const mx = -sz * 0.38 + (sz * 0.76 * (k + 0.5)) / m;
+    b.box(mx, cz - 0.2 + sz * 0.2, top + 4.2, top + 4.5, 0.55, 0.22, '#ece6da', { ao: [0.9, 1] });
+    b.box(mx, cz - 0.2 + sz * 0.2, top + 4.5, top + 4.75, 0.28, 0.22, '#ece6da', { ao: [0.9, 1] });
+  }
   b.pop();
   return top;
 }

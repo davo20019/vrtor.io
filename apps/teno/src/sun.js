@@ -23,9 +23,9 @@ const KEYS = [
   { at: -4, sun: C('#000000'), zenith: C('#16264a'), horizon: C('#6d6e80'), glow: C('#b0583a'), sky: C('#26314c'), ground: C('#141210'), haze: 0.000016 },
   { at: 0, sun: C('#b05828'), zenith: C('#1f3f78'), horizon: C('#a3a0a6'), glow: C('#e88a48'), sky: C('#3a4a68'), ground: C('#2a2018'), haze: 0.000015 },
   { at: 5, sun: C('#ffbe84'), zenith: C('#2a56a0'), horizon: C('#bcbcbe'), glow: C('#f6b27a'), sky: C('#55678a'), ground: C('#4a3a2a'), haze: 0.000014 },
-  { at: 15, sun: C('#ffe4c4'), zenith: C('#2f66b4'), horizon: C('#c6ccd2'), glow: C('#f2d8b0'), sky: C('#6c80a4'), ground: C('#5e5040'), haze: 0.000013 },
-  { at: 35, sun: C('#fff2de'), zenith: C('#2c62b4'), horizon: C('#c4d0dc'), glow: C('#f6ead6'), sky: C('#7890b4'), ground: C('#66584a'), haze: 0.000012 },
-  { at: 60, sun: C('#fff6ea'), zenith: C('#2a5eb0'), horizon: C('#c0cede'), glow: C('#fff6ea'), sky: C('#7c94b8'), ground: C('#6a5c4c'), haze: 0.000012 },
+  { at: 15, sun: C('#ffe4c4'), zenith: C('#2f66b4'), horizon: C('#c6ccd2'), glow: C('#f2d8b0'), sky: C('#64769a'), ground: C('#6e5e4a'), haze: 0.000013 },
+  { at: 35, sun: C('#fff2de'), zenith: C('#2c62b4'), horizon: C('#c4d0dc'), glow: C('#f6ead6'), sky: C('#6a7c9e'), ground: C('#7c6c58'), haze: 0.000012 },
+  { at: 60, sun: C('#fff6ea'), zenith: C('#2a5eb0'), horizon: C('#c0cede'), glow: C('#fff6ea'), sky: C('#6e80a2'), ground: C('#80705c'), haze: 0.000012 },
 ];
 const SUN_POWER = 3.2, SKY_POWER = 1.15;
 
@@ -39,7 +39,7 @@ export function setTime(hours) {
   const a = KEYS[i], b = KEYS[i + 1], t = Math.max(0, Math.min(1, (deg - a.at) / (b.at - a.at)));
   const mix = (k) => Color3.Lerp(a[k], b[k], t);
   // The eye adapts: as the sun climbs, the lit world is brought down against the sky, as a camera would.
-  const e = 1 - 0.32 * Math.max(0, Math.min(1, (deg - 8) / 25));
+  const e = 1 - 0.4 * Math.max(0, Math.min(1, (deg - 8) / 27));
   light.sun.copyFrom(mix('sun').scale(SUN_POWER * e));
   light.zenith.copyFrom(mix('zenith'));
   light.horizon.copyFrom(mix('horizon'));

@@ -54,8 +54,9 @@ HAIR = {'mex-m': (14, 11, 9), 'mex-f': (14, 11, 9), 'sp': (52, 36, 24)}
 # Each type: its body, what it wears and carries, its clips.
 TYPES = {
     'man': dict(body='mex-m', wear=['maxtlatl', 'tilma'], clips=['walk', 'idle']),
-    'lord': dict(body='mex-m', wear=['maxtlatl', 'tilma-long', 'sandals'], clips=['walk', 'idle']),
-    'moctezuma': dict(body='mex-m', wear=['maxtlatl', 'tilma-long', 'sandals', 'diadem'], clips=['idle']),
+    # Cortés: the two hundred lords who came with Moctezuma were barefoot; he alone was shod.
+    'lord': dict(body='mex-m', wear=['maxtlatl', 'tilma-long', 'jewels'], clips=['walk', 'idle']),
+    'moctezuma': dict(body='mex-m', wear=['maxtlatl', 'tilma-long', 'sandals', 'diadem', 'jewels'], clips=['idle']),
     'tlax': dict(body='mex-m', wear=['maxtlatl', 'ichcahuipilli', 'headband', 'spear', 'shield'], clips=['walk', 'idle']),
     'paddler': dict(body='mex-m', wear=['maxtlatl', 'paddle'], clips=['paddle']),
     'woman': dict(body='mex-f', wear=['cueitl', 'huipil'], clips=['walk', 'idle']),
@@ -232,7 +233,7 @@ def swatch_uv(rect, s, t):
 
 
 def tube(body, z_top, z_bot, rings, seg, off, swatch, a0=-math.pi, a1=math.pi, flare=0.0, rigid=0.3, rigid_bone='Hips',
-         ring_from=None, closed=True, flag=None, tile=(2, 3)):
+         ring_from=None, closed=True, flag=None, tile=(2, 3), folds=0.0):
     """Cloth round the body from z_top down to z_bot: each ring the body's outline there (or at ring_from(z)), pushed out
     by off and flared towards the bottom; angles a0..a1 (0 = the body's left, pi/2 = its back)."""
     part = Part()
@@ -249,8 +250,11 @@ def tube(body, z_top, z_bot, rings, seg, off, swatch, a0=-math.pi, a1=math.pi, f
         for k in range(seg + 1):
             a = a0 + (a1 - a0) * k / seg
             kk = int(((a + math.pi) / (2 * math.pi)) * 48) % 48
-            rad = r[kk] + off + flare * t * t
-            q = Vector((c[0] + math.cos(a) * rad, c[1] + math.sin(a) * rad, z))
+            # Cloth hangs in folds that open out towards the hem, and the hem itself is not quite level.
+            fold = folds * t * (0.5 + 0.5 * math.sin(a * 9 + 1.7 * math.sin(a * 3))) if folds else 0.0
+            rad = r[kk] + off + flare * t * t + fold
+            hem = folds * 0.6 * t * t * math.sin(a * 5 + 0.8) if folds else 0.0
+            q = Vector((c[0] + math.cos(a) * rad, c[1] + math.sin(a) * rad, z + hem))
             w = body.weights_at(q, rigid=rigid * (0.4 + 0.6 * t), rigid_bone=rigid_bone)
             row.append(part.vert(q, w))
         grid.append(row)
@@ -372,17 +376,17 @@ def dress(kind, body, rig, H):
         cy = body.ring(z(0.7), 0.025, 48)[0][1]
         sw = 'maguey' if kind == 'tilma' else 'cotton'
         top = shell(body, tilma_top(H, sh, cy), 0.018, sw)
-        hang = tube(body, z(0.6), bot, 12 if kind == 'tilma' else 16, 22, 0.03, sw,
+        hang = tube(body, z(0.6), bot, 12 if kind == 'tilma' else 16, 36, 0.03, sw,
                     a0=-0.12 * math.pi, a1=1.12 * math.pi, flare=0.06 if kind == 'tilma' else 0.12, rigid=0.6, rigid_bone='Spine1',
-                    ring_from=lambda zz: max(zz, z(0.66)))
+                    ring_from=lambda zz: max(zz, z(0.66)), folds=0.035)
         return merge(top, hang)
     if kind == 'huipil':
         # Woven in one piece, doubled over the shoulders: it covers them and the upper arms, and hangs to the hips.
         top = shell(body, huipil_top(H, sh), 0.016, 'cotton')
-        hem = tube(body, z(0.54), z(0.41), 6, 28, 0.03, 'cotton', flare=0.05, rigid=0.5, rigid_bone='Hips')
+        hem = tube(body, z(0.54), z(0.41), 6, 36, 0.03, 'cotton', flare=0.05, rigid=0.5, rigid_bone='Hips', folds=0.03)
         return merge(top, hem)
     if kind == 'cueitl':
-        return tube(body, z(0.57), z(0.12), 12, 28, 0.012, 'cotton', flare=0.07, rigid=0.55, ring_from=lambda zz: max(zz, z(0.46)), flag=(255, 255))
+        return tube(body, z(0.57), z(0.12), 12, 36, 0.012, 'cotton', flare=0.07, rigid=0.55, ring_from=lambda zz: max(zz, z(0.46)), flag=(255, 255), folds=0.03)
     if kind == 'ichcahuipilli':
         return tube(body, sh + 0.005, z(0.45), 10, 26, 0.03, 'quilted', flare=0.03, rigid=0.35, rigid_bone='Spine', flag=(0, 255))
     if kind == 'escaupil':
@@ -435,6 +439,16 @@ def dress(kind, body, rig, H):
             pk.tri(*ids, uv, (0, 255))
             q = merge(q, pk)
         return q
+    if kind == 'jewels':
+        # A lord's ear spools of gold and his lip plug (Codex Mendoza; Sahagún, Book 8).
+        hv = [(q, w) for q, w in zip(body.p.pos, body.p.wts) if w.get('Head', 0) > 0.5]
+        lobe = [q for q, w in hv if hc.z - 0.06 < q.z < hc.z - 0.02]
+        right = max(lobe, key=lambda q: q.x); left = min(lobe, key=lambda q: q.x)
+        mouth = [q for q, w in hv if abs(q.x - hc.x) < 0.012 and hc.z - 0.105 < q.z < hc.z - 0.07]
+        lip = min(mouth, key=lambda q: q.y) if mouth else Vector((hc.x, hc.y - hr, hc.z - 0.085))
+        return merge(disc_part(right + Vector((0.004, 0.004, -0.004)), (1, 0, 0), 0.016, 10, 'gold', 'Head', thick=0.008),
+                     disc_part(left + Vector((-0.004, 0.004, -0.004)), (-1, 0, 0), 0.016, 10, 'gold', 'Head', thick=0.008),
+                     disc_part(lip + Vector((0, -0.004, -0.004)), (0, -1, 0), 0.007, 8, 'gold', 'Head', thick=0.008))
     if kind == 'spear':
         # Held upright in the right hand: a 2.2 m shaft with an obsidian-edged head.
         base = rh + Vector((0, 0, -0.75)); tip = base + Vector((0, 0, 2.2))
@@ -514,8 +528,16 @@ def swatch_img(name, seed):
     f = noise((n, n), 8, seed) * 0.5 + noise((n, n), 2, seed + 1) * 0.5
     weave = (np.sin(x * math.pi / 1.5) * np.sin(y * math.pi / 1.5)) * 0.5 + 0.5
     def rgb(c, v): return np.stack([np.clip(c[i] * v, 0, 255) for i in range(3)], -1)
-    if name == 'cotton': img = rgb((236, 232, 222), 0.9 + 0.06 * weave + 0.06 * f)
-    elif name == 'maguey': img = rgb((236, 230, 214), 0.78 + 0.12 * weave + 0.16 * noise((n, n), 1, seed + 3) + 0.06 * f)
+    # Plain weave you can see: cotton fine and even, with a thread or two thicker here and there and a woven border
+    # stripe; maguey (ayate) coarse and open, its fibres uneven.
+    warp = 0.5 + 0.5 * np.sin(x * math.pi / 2.0); weft = 0.5 + 0.5 * np.sin(y * math.pi / 2.0)
+    slub = noise((n, n), 24, seed + 5)
+    if name == 'cotton':
+        img = rgb((238, 234, 224), 0.84 + 0.07 * warp * weft + 0.05 * (warp + weft) * 0.5 + 0.05 * slub + 0.05 * f)
+        img = np.where(((y % 64) < 5)[..., None], img * 0.88, img)
+    elif name == 'maguey':
+        open_ = (0.5 + 0.5 * np.sin(x * math.pi / 3.0)) * (0.5 + 0.5 * np.sin(y * math.pi / 3.0))
+        img = rgb((232, 224, 204), 0.66 + 0.2 * open_ + 0.12 * noise((n, n), 1, seed + 3) + 0.1 * slub)
     elif name == 'quilted':
         q = np.minimum(np.abs(((x + y) % 21) - 10.5), np.abs(((x - y) % 21) - 10.5)) / 10.5
         img = rgb((238, 234, 224), 0.72 + 0.26 * np.clip(q * 2, 0, 1) + 0.05 * f)

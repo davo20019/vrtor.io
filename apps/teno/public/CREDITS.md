@@ -15,9 +15,15 @@ Built by `assets-src/teno/prepare_terrain.py`, `prepare_people.py`, `prepare_hor
 | The horses (`people/horse.*`) | "The horse" by Carlos Villalba (sketchfab.com/carlosvillalba), sketchfab.com/3d-models/the-horse-1483a55c785d4379a25441681153cfce; scaled to 1.50 m at the withers, its lifted fore leg replaced by a mirror of the other, given a skeleton, saddle cloth and a walk here | CC BY 4.0 |
 | Words on the card | Bernal Díaz del Castillo, *The True History of the Conquest of New Spain*, tr. A. P. Maudslay (1908 to 1916); Hernán Cortés, Second Letter, tr. F. A. MacNutt (1908); Bernardino de Sahagún, Florentine Codex, Book 12, Spanish text, translated here | Public domain |
 
+The houses follow the descriptions of flat-roofed, whitewashed adobe and stone houses on stone footings with patios,
+parapets and roof gardens (Cortés, Second Letter; the Anonymous Conqueror; Díaz); the palaces' courts and colonnades the
+same; the shrines' stepped merlons and painted friezes the Templo Mayor excavations and the Florentine Codex; the
+market's sections by trade Díaz (ch. 92) and Cortés. The lords at the meeting are barefoot and Moctezuma alone shod
+(Cortés); their gold ear spools and lip plugs after the Codex Mendoza and Sahagún, Book 8.
+
 Made here, from nothing: the houses and their plans, the canal grid, the calpolli temples' places, the towns round
 the lake, the chinampas and willows, the bridges' places along the causeway, the fort at Xoloc, the dike's height,
-Tlatelolco's temple (drawn as a smaller twin of Tenochtitlan's: its last stage's size is not known), the market's stalls,
+Tlatelolco's temple (drawn as a smaller twin of Tenochtitlan's: its last stage's size is not known), the market's stalls and the goods on them, the palaces' plans,
 the colours of the shrines (after the codices: Tlaloc's blue and white, Huitzilopochtli's red and white), the people's
 clothes and arms (after the Florentine Codex, the Codex Mendoza, the Lienzo de Tlaxcala and Anawalt's *Indian Clothing
 Before Cortés*), the canoes, reeds, smoke, mist and the volcanoes' snowline. The people are not portraits.

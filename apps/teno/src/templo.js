@@ -78,9 +78,9 @@ export function buildPrecinct(scene) {
   palace(b, ...PALACES.moctezuma);
   // Axayacatl's palace (under the Monte de Piedad), where the Spaniards were lodged.
   palace(b, ...PALACES.axayacatl);
-  const mat = solidMaterial(scene, 'precinct');
+  const mat = solidMaterial(scene, 'precinct', { detail: true });
   const mesh = b.build(scene, 'precinct', mat);
-  const floor = g.build(scene, 'precinct-floor', solidMaterial(scene, 'precinct-floor', { ground: true }));
+  const floor = g.build(scene, 'precinct-floor', solidMaterial(scene, 'precinct-floor', { ground: true, detail: true }));
   return { mesh, floor };
 }
 
@@ -125,33 +125,69 @@ export function templo(b, y0 = PLAZA) {
   b.pop();
 }
 
+/**
+ * A shrine on the top, as the codices draw them (Florentine Codex Books 2 and 12, Durán, the Codex Ixtlilxochitl
+ * and Marquina's reconstruction): a walled room with one wide doorway under a wooden lintel, a painted frieze, and a
+ * tall roof crest in receding stages, each crowned with stepped merlons. Huitzilopochtli's in red with rows of
+ * white skulls; Tlaloc's in white with blue bands and jade discs.
+ */
 function shrine(b, x, z, y, god) {
   const W = 16, D = 13, H = 6.5;
   const tl = god === 'tlaloc';
-  const wall = tl ? '#ece8df' : '#ebe5da', band = tl ? '#2f6f9e' : '#a3312a', dark = '#1c1814';
+  const wall = tl ? '#eeeae1' : '#ece6db', band = tl ? '#2f6f9e' : '#a3312a', deep = tl ? '#244f78' : '#7e231e';
   b.push(x, y, z);
   b.box(0, 0, 0, 0.4, W + 2, D + 2, '#d9d1c1', { ao: [0.8, 1] });
-  b.box(0, 0, 0.4, H, W, D, wall, { ao: [0.7, 1] });
-  // The door, a dark opening on the west face.
-  b.box(0, D / 2 + 0.01, 0.4, 5.2, 4.6, 0.02, dark, { ao: [0.3, 0.4], noTop: true, faces: [0, 0, 1, 0] });
-  // Painted bands: Tlaloc's vertical blue stripes; Huitzilopochtli's red.
+  b.box(0, 0, 0.4, H, W, D, wall, { ao: [0.66, 1] });
+  // The doorway: a deep opening, wooden jambs and lintel, a cotton curtain half drawn (Durán: hung with bells).
+  b.box(0, D / 2 + 0.01, 0.4, 4.6, 4.2, 0.02, '#16120e', { ao: [0.3, 0.4], noTop: true, faces: [0, 0, 1, 0] });
+  for (const sx of [-1, 1]) b.box(sx * 2.2, D / 2 + 0.08, 0.4, 4.7, 0.3, 0.18, '#5a4230', { ao: [0.7, 0.9] });
+  b.box(0, D / 2 + 0.1, 4.6, 5.0, 5.0, 0.24, '#5a4230', { ao: [0.75, 0.95] });
+  b.box(-1.2, D / 2 + 0.04, 1.8, 4.6, 1.7, 0.03, tl ? '#e6e0d2' : '#d9cdb4', { ao: [0.8, 1], noTop: true, faces: [0, 0, 1, 0] });
+  // Painted wall: Tlaloc's vertical blue stripes; Huitzilopochtli's red panels.
   for (let k = 0; k < 7; k++) {
     const bx = -W / 2 + 0.9 + k * ((W - 1.8) / 6);
-    if (Math.abs(bx) < 2.8) continue;
-    b.box(bx, D / 2 + 0.03, 0.6, H - 0.4, 0.7, 0.05, band, { ao: [0.8, 1], noTop: true, faces: [0, 0, 1, 0] });
+    if (Math.abs(bx) < 2.9) continue;
+    b.box(bx, D / 2 + 0.03, 0.6, H - 0.7, 0.7, 0.05, band, { ao: [0.8, 1], noTop: true, faces: [0, 0, 1, 0] });
   }
-  b.box(0, 0, H - 0.5, H, W + 0.1, D + 0.1, band, { ao: [0.9, 1], noTop: true });
-  // The roof slab, and the tall crest over it.
-  b.box(0, 0, H, H + 0.6, W + 1.2, D + 1.2, '#d4ccbb', { ao: [0.8, 1] });
-  b.tier(0, -0.5, H + 0.6, H + 7.2, W - 0.6, D - 3, W - 2.2, D - 4.5, tl ? '#e9e6df' : band, { ao: [0.85, 1], top: tl ? band : '#e6e0d4', front: tl ? '#e9e6df' : band });
-  if (tl) {
-    // Blue bands up the crest and rings of jade discs (chalchihuitl).
-    for (let k = 0; k < 6; k++) b.box(-W / 2 + 1.7 + k * ((W - 3.4) / 5), D / 2 - 2.0, H + 0.8, H + 6.8, 0.8, 0.3, band, { ao: [0.9, 1] });
-    for (let k = 0; k < 5; k++) b.cylinder(-W / 2 + 2.6 + k * ((W - 5.2) / 4), D / 2 - 1.75, H + 3.2, H + 3.25, 0.5, 0.5, 10, '#1f5f8c');
-  } else {
-    // Rows of white skulls painted on the red crest.
-    for (let r = 0; r < 3; r++) for (let k = 0; k < 11; k++) b.cylinder(-W / 2 + 2.0 + k * ((W - 4.0) / 10), D / 2 - 1.85 - r * 0.25, H + 1.7 + r * 1.8, H + 2.05 + r * 1.8, 0.2, 0.17, 8, '#e6dfd2', { ao: [0.9, 1] });
+  // The frieze round the top of the walls: a band of the god's colour with a row of studs in relief.
+  b.box(0, 0, H - 0.9, H, W + 0.12, D + 0.12, band, { ao: [0.85, 1], noTop: true });
+  for (let k = 0; k < 18; k++) {
+    const fx = -W / 2 + 0.5 + k * ((W - 1) / 17);
+    b.box(fx, D / 2 + 0.1, H - 0.68, H - 0.22, 0.34, 0.1, tl ? '#e9e4d8' : '#efe9dc', { ao: [0.85, 1] });
   }
+  // The roof, then the crest in three receding stages.
+  b.box(0, 0, H, H + 0.4, W + 1.0, D + 1.0, '#d9d1c1', { ao: [0.8, 1] });
+  const stages = [[W - 0.8, D - 2.4, 2.4], [W - 2.6, D - 4.0, 2.2], [W - 4.6, D - 5.4, 1.9]];
+  let y0 = H + 0.4;
+  stages.forEach(([sw, sd, sh], i) => {
+    const body = tl ? (i % 2 ? band : '#ebe7de') : (i % 2 ? '#ece6db' : band);
+    b.tier(0, -0.6, y0, y0 + sh, sw, sd, sw - 0.3, sd - 0.3, body, { ao: [0.8, 1], top: '#ddd5c4' });
+    // The front of each stage: Huitzilopochtli's rows of skulls in relief; Tlaloc's jade discs on a blue band.
+    const fz = -0.6 + sd / 2 - 0.1;
+    if (tl) {
+      b.box(0, fz + 0.06, y0 + sh * 0.3, y0 + sh * 0.7, sw - 0.8, 0.06, band, { ao: [0.85, 1], noTop: true, faces: [0, 0, 1, 0] });
+      const n = Math.floor(sw / 1.4);
+      for (let k = 0; k < n; k++) { const dx = -sw / 2 + 0.7 + k * ((sw - 1.4) / Math.max(1, n - 1)); b.box(dx, fz + 0.12, y0 + sh * 0.36, y0 + sh * 0.64, 0.5, 0.08, '#2f8a6a', { ao: [0.85, 1] }); }
+    } else {
+      const n = Math.floor(sw / 0.62);
+      for (let row = 0; row < 2; row++) for (let k = 0; k < n; k++) {
+        const dx = -sw / 2 + 0.35 + k * ((sw - 0.7) / Math.max(1, n - 1)), yy = y0 + 0.35 + row * sh * 0.45;
+        b.box(dx, fz + 0.1, yy, yy + 0.4, 0.34, 0.12, '#ece5d6', { ao: [0.85, 1] });
+        b.box(dx - 0.08, fz + 0.17, yy + 0.2, yy + 0.3, 0.08, 0.01, '#3a2a22', { noTop: true, faces: [0, 0, 1, 0] });
+        b.box(dx + 0.08, fz + 0.17, yy + 0.2, yy + 0.3, 0.08, 0.01, '#3a2a22', { noTop: true, faces: [0, 0, 1, 0] });
+      }
+    }
+    // Stepped merlons along the stage's top edge, front and back.
+    const m = Math.floor(sw / 1.1);
+    for (const ez of [-0.6 - sd / 2 + 0.25, -0.6 + sd / 2 - 0.25]) for (let k = 0; k < m; k++) {
+      const mx = -sw / 2 + 0.55 + k * ((sw - 1.1) / Math.max(1, m - 1)), top = y0 + sh;
+      const mc = tl ? '#f0ece4' : (i % 2 ? '#efe9dc' : '#f0ebe1');
+      b.box(mx, ez, top, top + 0.35, 0.7, 0.3, mc, { ao: [0.85, 1] });
+      b.box(mx, ez, top + 0.35, top + 0.65, 0.4, 0.3, mc, { ao: [0.9, 1] });
+      b.box(mx, ez, top + 0.65, top + 0.85, 0.16, 0.3, mc, { ao: [0.95, 1] });
+    }
+    y0 += sh;
+  });
   b.pop();
 }
 
@@ -226,8 +262,27 @@ function palace(b, u, v, w, d, storeys) {
   // Inner wings between the courtyards.
   for (let i = 1; i < nx; i++) b.box(-w / 2 + (w * i) / nx, 0, 0, h, t * 0.8, d - 2 * t, col, { ao: [0.7, 1] });
   for (let j = 1; j < nz; j++) b.box(0, -d / 2 + (d * j) / nz, 0, h * (storeys > 1 ? 0.5 : 1), w - 2 * t, t * 0.8, col, { ao: [0.7, 1] });
-  // The red band along the roof's edge, and the courtyards' floors.
+  // The red band along the roof's edge, a parapet with a coping above it.
   b.box(0, 0, h - 0.5, h - 0.1, w + 0.05, d + 0.05, '#9b3b2d', { noTop: true, ao: [0.9, 1] });
+  for (const [cx, cz, ww, dd] of [[0, d / 2 - 0.2, w, 0.4], [0, -d / 2 + 0.2, w, 0.4], [w / 2 - 0.2, 0, 0.4, d], [-w / 2 + 0.2, 0, 0.4, d]]) b.box(cx, cz, h, h + 0.7, ww, dd, col, { ao: [0.85, 1] });
+  // Each courtyard: a polished stucco floor, a colonnade of square piers on all four sides under a flat beamed roof
+  // ("great courts... with rooms all round, and colonnades": Cortés and the Anonymous Conqueror), a tree or two.
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const x0 = -w / 2 + (w * i) / nx + (i ? t * 0.4 : t), x1 = -w / 2 + (w * (i + 1)) / nx - (i < nx - 1 ? t * 0.4 : t);
+    const z0 = -d / 2 + (d * j) / nz + (j ? t * 0.4 : t), z1 = -d / 2 + (d * (j + 1)) / nz - (j < nz - 1 ? t * 0.4 : t);
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, pw = x1 - x0, pd = z1 - z0, P = 3.2, ph = 3.4;
+    b.floor(x0, z0, x1, z1, 0.03, '#ddd4c2', 12);
+    // The portico roof: a ring 3.2 m deep, the open court in the middle left open.
+    for (const [rx, rz, rw, rd] of [[cx, z0 + P / 2, pw, P], [cx, z1 - P / 2, pw, P], [x0 + P / 2, cz, P, pd - 2 * P], [x1 - P / 2, cz, P, pd - 2 * P]]) {
+      b.box(rx, rz, ph, ph + 0.45, rw, rd, '#e2dacb', { ao: [0.6, 1] });
+    }
+    for (let x = x0 + P; x <= x1 - P + 0.01; x += P) for (const z of [z0 + P, z1 - P]) b.box(x, z, 0, ph, 0.55, 0.55, col, { ao: [0.55, 1] });
+    for (let z = z0 + 2 * P; z <= z1 - 2 * P + 0.01; z += P) for (const x of [x0 + P, x1 - P]) b.box(x, z, 0, ph, 0.55, 0.55, col, { ao: [0.55, 1] });
+    // The painted band under the portico's eave.
+    for (const [rx, rz, rw, rd] of [[cx, z0 + P, pw - 2 * P, 0.06], [cx, z1 - P, pw - 2 * P, 0.06], [x0 + P, cz, 0.06, pd - 2 * P], [x1 - P, cz, 0.06, pd - 2 * P]]) b.box(rx, rz, ph, ph + 0.45, rw + 0.6, rd + 0.6, '#9b3b2d', { noTop: true, ao: [0.8, 1] });
+    // Doorways in the back walls of the portico.
+    for (let x = x0 + P * 1.5; x < x1 - P; x += P * 3) for (const [z, f] of [[z0 + 0.01, [0, 0, 1, 0]], [z1 - 0.01, [1, 0, 0, 0]]]) b.box(x, z, 0, 2.4, 1.5, 0.02, '#1f1a15', { noTop: true, faces: f, ao: [0.3, 0.4] });
+  }
   // Doorways along the long sides (Durán: twenty entrances to the Casas Nuevas).
   for (let k = 0; k < Math.round(w / 12); k++) {
     const px = -w / 2 + 6 + k * 12;

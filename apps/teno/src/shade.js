@@ -2,7 +2,7 @@
 // the ground, the water, the buildings and the people. Depth is logarithmic (worked out per vertex, so the GPU's early
 // depth test still works): the view runs from your feet to Popocatepetl, 70 km off, and an ordinary depth buffer
 // can't tell a house 5 km away from the one behind it.
-import { Color3, Effect, ShaderMaterial, Vector3 } from '@babylonjs/core';
+import { Color3, Effect, Matrix, RawTexture, ShaderMaterial, Vector3 } from '@babylonjs/core';
 
 /** The camera's far plane (m): the valley's far side and the volcanoes are inside it. */
 export const FAR = 200000;
@@ -39,6 +39,8 @@ uniform float haze;
 uniform float mist;
 uniform vec3 eye;
 uniform float time;
+// How much of the sun reaches the point being shaded (set from the shadow map before lit(), where there is one).
+float sunVis = 1.0;
 
 // The sky's colour looking along dir (unit): blue overhead, paler and warmer at the horizon, glowing round the sun.
 vec3 skyColour(vec3 dir) {
@@ -72,7 +74,7 @@ vec3 aerial(vec3 col, vec3 p) {
 // Diffuse light on a surface with normal n (unit) and albedo a; ao darkens what the sky can't reach.
 vec3 lit(vec3 a, vec3 n, float ao) {
   float sunUp = smoothstep(-0.03, 0.06, sunDir.y);
-  vec3 d = sunColor * max(dot(n, sunDir), 0.0) * sunUp;
+  vec3 d = sunColor * max(dot(n, sunDir), 0.0) * sunUp * sunVis;
   vec3 amb = mix(groundLight, skyLight, n.y * 0.5 + 0.5) * ao;
   return a * (d + amb);
 }
@@ -85,19 +87,55 @@ vec3 finish(vec3 c) {
 }
 `;
 
+// The sun's shadows, from a depth map drawn round the eye (shadow.js): 3 x 3 samples, fading out at its edges.
+Effect.IncludesShadersStore.tenoShadow = `
+uniform mat4 shadowMatrix;
+uniform sampler2D shadowMap;
+uniform vec3 shadowParams;   // texel size, bias, on
+float unpackDepth(vec4 c) { return dot(c, vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0)); }
+float sunShadow(vec3 p, vec3 n) {
+  if (shadowParams.z < 0.5) return 1.0;
+  vec4 q = shadowMatrix * vec4(p + n * 0.32, 1.0);
+  vec3 s = q.xyz / q.w;
+  vec2 uv = s.xy * 0.5 + 0.5;
+  vec2 e = min(uv, 1.0 - uv);
+  if (min(e.x, e.y) < 0.0) return 1.0;
+  // A box filter two texels wide, on texel centres, weighted by where the point falls between them: nine taps, and
+  // edges that slide smoothly instead of stepping texel by texel.
+  float z = s.z * 0.5 + 0.5 - shadowParams.y, t = shadowParams.x, sum = 0.0;
+  vec2 f = uv / t - 1.0, b = floor(f), fr = f - b;
+  vec3 wx = vec3(1.0 - fr.x, 1.0, fr.x), wy = vec3(1.0 - fr.y, 1.0, fr.y);
+  for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) {
+    vec2 c = (b + vec2(float(i), float(j)) + 0.5) * t;
+    sum += wx[i] * wy[j] * step(z, unpackDepth(texture2D(shadowMap, c)));
+  }
+  return mix(1.0, sum / 4.0, smoothstep(0.0, 0.06, min(e.x, e.y)));
+}`;
+
 const LIGHT_UNIFORMS = ['sunDir', 'sunColor', 'skyLight', 'groundLight', 'zenith', 'horizon', 'glow', 'haze', 'mist', 'eye', 'time'];
 const mats = new Set();
 
-/** A ShaderMaterial that is lit and hazed by `light`. */
-export function shaderMaterial(scene, name, shader, { attributes = ['position', 'normal'], uniforms = [], samplers = [], defines = [], needAlphaBlending = false } = {}) {
+/** The sun's shadow map and its matrix, once shadow.js has made them; a white texel until then. */
+export const sunShadow = { map: null, matrix: Matrix.Identity(), params: new Vector3(0, 0, 0) };
+const shadowed = new Set();
+let blank = null;
+
+/** A ShaderMaterial that is lit and hazed by `light`; with `shadow`, it also takes the sun's shadows. */
+export function shaderMaterial(scene, name, shader, { attributes = ['position', 'normal'], uniforms = [], samplers = [], defines = [], needAlphaBlending = false, shadow = false } = {}) {
   const m = new ShaderMaterial(name, scene, shader, {
     attributes,
-    uniforms: ['world', 'viewProjection', ...LIGHT_UNIFORMS, ...uniforms],
-    samplers,
-    defines,
+    uniforms: ['world', 'viewProjection', ...LIGHT_UNIFORMS, ...uniforms, ...(shadow ? ['shadowMatrix', 'shadowParams'] : [])],
+    samplers: [...samplers, ...(shadow ? ['shadowMap'] : [])],
+    defines: [...defines, ...(shadow ? ['#define SUN_SHADOW'] : [])],
     needAlphaBlending,
   });
   mats.add(m);
+  if (shadow) {
+    blank ??= new RawTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, 5, scene, false);
+    m.setTexture('shadowMap', blank);
+    shadowed.add(m);
+    m.onDisposeObservable.add(() => shadowed.delete(m));
+  }
   m.onDisposeObservable.add(() => mats.delete(m));
   return m;
 }
@@ -117,6 +155,11 @@ export function updateLight(eye) {
     m.setFloat('mist', light.mist);
     m.setVector3('eye', light.eye);
     m.setFloat('time', light.time);
+  }
+  for (const m of shadowed) {
+    if (sunShadow.map) m.setTexture('shadowMap', sunShadow.map);
+    m.setMatrix('shadowMatrix', sunShadow.matrix);
+    m.setVector3('shadowParams', sunShadow.params);
   }
 }
 
@@ -172,15 +215,57 @@ Effect.ShadersStore.tenoSolidFragmentShader = `
 #extension GL_EXT_frag_depth : enable
 precision highp float;
 #include<tenoLight>
+#ifdef SUN_SHADOW
+#include<tenoShadow>
+#endif
 varying vec3 vPos;
 varying vec3 vNormal;
 varying vec4 vColor;
 #ifdef FRAG_DEPTH
 varying float vDepth;
 #endif
+#ifdef DETAIL
+float dh(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float dn(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(dh(i), dh(i + vec2(1, 0)), f.x), mix(dh(i + vec2(0, 1)), dh(i + vec2(1, 1)), f.x), f.y);
+}
+// Lime plaster, stone and packed earth: grain, trowel marks and stains, worked out from where the surface is.
+// Fine grain fades out with distance so nothing shimmers in the headset.
+vec3 detail(vec3 a, vec3 n, float ao) {
+  float dist = length(vPos - eye);
+  float fine = 1.0 - smoothstep(6.0, 40.0, dist), mid = 1.0 - smoothstep(40.0, 600.0, dist);
+  vec3 p = mod(vPos, 2048.0);
+  bool up = abs(n.y) > 0.7;
+  vec2 q = up ? p.xz : vec2(p.x * abs(n.z) + p.z * abs(n.x), p.y);
+  float lum = dot(a, vec3(0.3, 0.55, 0.15));
+  float g = (dn(q * 9.0) - 0.5) * 0.10 * fine + (dn(q * 2.1 + 7.0) - 0.5) * 0.10 * fine;
+  float blot = (dn(q * 0.45) - 0.5) * 0.16 * mid + (dn(q * 0.06 + 3.0) - 0.5) * 0.12;
+  vec3 c = a * (1.0 + g + blot);
+  if (!up) {
+    // Walls: rain streaks down from the parapet, splash and damp along the foot, worn where people pass.
+    float streak = smoothstep(0.55, 0.9, dn(vec2(q.x * 1.7, q.y * 0.12 + dn(vec2(q.x * 0.5, 1.0)) * 3.0))) * mid;
+    float foot = (1.0 - smoothstep(0.62, 0.95, ao)) * (0.75 + 0.5 * dn(q * vec2(0.8, 3.0)));
+    c *= 1.0 - 0.13 * streak * lum - 0.22 * foot;
+    c = mix(c, c * vec3(0.93, 0.88, 0.8), foot * 0.6);
+  } else {
+    // Floors: swept dust and wear, darker in the joints of the stucco.
+    float wear = dn(q * 0.25 + 11.0);
+    c = mix(c, c * vec3(0.96, 0.93, 0.87), smoothstep(0.4, 0.8, wear) * 0.5);
+  }
+  return c;
+}
+#endif
 void main() {
   vec3 n = normalize(vNormal);
-  vec3 c = lit(vColor.rgb, n, vColor.a);
+  vec3 a = vColor.rgb;
+#ifdef DETAIL
+  a = detail(a, n, vColor.a);
+#endif
+#ifdef SUN_SHADOW
+  sunVis = sunShadow(vPos, n);
+#endif
+  vec3 c = lit(a, n, vColor.a);
   gl_FragColor = vec4(finish(aerial(c, vPos)), 1.0);
 #ifdef FRAG_DEPTH
   // Large flat ground near the eye: depth exact per pixel, so feet and walls meet it where they should.
@@ -189,10 +274,11 @@ void main() {
 }`;
 
 /** The material for coloured-part geometry; `instanced` for thin-instanced meshes (with a per-instance `tint`). */
-export function solidMaterial(scene, name, { instanced = false, ground = false } = {}) {
+export function solidMaterial(scene, name, { instanced = false, ground = false, detail = false, shadow = true } = {}) {
   const m = shaderMaterial(scene, name, { vertex: 'tenoSolid', fragment: 'tenoSolid' }, {
     attributes: ['position', 'normal', 'color', ...(instanced ? ['tint'] : [])],
-    defines: [...(instanced ? ['#define TINTED'] : []), ...(ground ? ['#define FRAG_DEPTH'] : [])],
+    defines: [...(instanced ? ['#define TINTED'] : []), ...(ground ? ['#define FRAG_DEPTH'] : []), ...(detail ? ['#define DETAIL'] : [])],
+    shadow,
   });
   m.backFaceCulling = true;
   return m;

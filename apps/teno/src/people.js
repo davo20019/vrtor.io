@@ -265,7 +265,9 @@ export function buildPeople(scene, bodies) {
         if (rr() > dens * (row ? 0.5 : 1)) continue;
         const o = side * (WIDTH / 2 - 0.45 - row * 0.7 - rr() * 0.2);
         const x = p.x + p.dz * o + (rr() - 0.5) * 0.25, z = p.z - p.dx * o + (rr() - 0.5) * 0.25;
-        const yaw = Math.atan2(-p.dz * side, p.dx * side) + (rr() - 0.5) * 1.1;
+        // Turned to the column: across the causeway where it is passing them, back down it where it is still coming.
+        const tp = along(Math.max(s - 190, Math.min(s + 48, ss)));
+        const yaw = Math.atan2(tp.x - x, tp.z - z) + (rr() - 0.5) * 0.7;
         const q = rr();
         const kind = q < 0.5 ? 'man' : q < 0.85 ? 'woman' : 'lord';
         const tint = kind === 'man' ? MAGUEY[(rr() * 5) | 0] : kind === 'woman' ? HUIPIL[(rr() * 6) | 0] : LORDLY[(rr() * 8) | 0];
@@ -275,13 +277,16 @@ export function buildPeople(scene, bodies) {
       if (rr() < 0.1) for (const side of [-1, 1]) {
         if (rr() < 0.4) continue;
         const o = side * (WIDTH / 2 + 4 + rr() * 30);
+        // Not inside the fort at Xoloc.
+        if (Math.abs(ss - ROUTE_S[3] - 20) < 34 && Math.abs(o) < 18) continue;
         const x = p.x + p.dz * o, z = p.z - p.dx * o;
         const yaw = Math.atan2(p.dx, p.dz) + (rr() - 0.5) * 0.8 + (rr() < 0.5 ? Math.PI : 0);
         const y = levelAt(x, z) + 0.15;
         watchers.push({ canoe: true, x, y: y - 0.2, z, yaw });
         const fx = Math.sin(yaw), fz = Math.cos(yaw);
         for (const [at, kind] of [[-2.2, 'paddler'], [0.4, rr() < 0.5 ? 'woman' : 'man'], [1.6, 'man']]) {
-          const look = Math.atan2(-p.dz * Math.sign(o), p.dx * Math.sign(o)) * 0 + yaw + (kind === 'paddler' ? 0 : (rr() - 0.5) * 1.6);
+          const tp = along(Math.max(s - 190, Math.min(s + 48, ss)));
+          const look = kind === 'paddler' ? yaw : Math.atan2(tp.x - x, tp.z - z) + (rr() - 0.5) * 0.8;
           watchers.push({ kind: kind === 'paddler' ? 'man' : kind, x: x + fx * at, y, z: z + fz * at, yaw: look, tint: kind === 'woman' ? HUIPIL[(rr() * 6) | 0] : MAGUEY[(rr() * 5) | 0], phase: rr(), tone: tone(rr), water: true });
         }
       }
@@ -364,6 +369,9 @@ export function buildPeople(scene, bodies) {
     update(dt, eye, s, speed, land) {
       shadows.begin();
       crowds.paddler?.begin();
+      // Off the causeway (the city, Tlatelolco's top on another day): the column and its watchers are not drawn.
+      if (s === null && !this._hidden) { this.hideColumn(); this.hideCrowd(); this._hidden = true; this._drawnFor = undefined; }
+      if (s !== null) this._hidden = false;
       if (s !== null && Math.abs(s - lastCrowdS) > 12) layCrowd(s, land.levelAt);
       if (s !== null) layColumn(s, speed);
       // The crowd's levels of detail follow the eye; redraw when it has moved.
@@ -389,13 +397,21 @@ export function buildPeople(scene, bodies) {
 
 /** People who stand in one place: laid again as the eye moves, so each is drawn at the right level of detail. */
 class Standing {
-  constructor(list) { this.list = list; this.at = null; this.on = true; }
-  update(eye) {
-    if (this.at && Math.hypot(eye.x - this.at.x, eye.y - this.at.y, eye.z - this.at.z) < 2) return;
+  /** People in place; those with `move` {dx, dz, len, speed} walk to and fro along a lane `len` m long. */
+  constructor(list) { this.list = list; this.at = null; this.on = true; this.moving = list.some((p) => p.move); }
+  update(eye, t = 0) {
+    if (!this.moving && this.at && Math.hypot(eye.x - this.at.x, eye.y - this.at.y, eye.z - this.at.z) < 2) return;
     this.at = eye.clone();
     const used = new Set(this.list.map((p) => p.crowd));
     for (const c of used) c.begin();
-    for (const p of this.list) p.crowd.add(p.x, p.y, p.z, p.yaw, p.tint, p.opts);
+    for (const p of this.list) {
+      const m = p.move;
+      if (!m) { p.crowd.add(p.x, p.y, p.z, p.yaw, p.tint, p.opts); continue; }
+      // Up the lane and back: turn round at each end.
+      const L = m.len, q = (t * m.speed + p.opts.phase * 2 * L) % (2 * L), back = q > L, d = (back ? 2 * L - q : q) - L / 2;
+      const sx = back ? -m.dx : m.dx, sz = back ? -m.dz : m.dz;
+      p.crowd.add(p.x + m.dx * d, p.y, p.z + m.dz * d, Math.atan2(sx, sz), p.tint, p.opts);
+    }
     for (const c of used) c.end();
   }
   setEnabled(on) {
@@ -429,23 +445,71 @@ export function buildMeeting(scene, people, bodies, at) {
   for (const o of [-0.62, 0.62]) put(lords, 3.25, o, yawOut, LORDLY[o < 0 ? 0 : 1]);
   for (const [ds, o] of [[2.1, -1.25], [2.1, 1.25], [4.4, -1.25], [4.4, 1.25]]) put(lords, ds, o, yawOut, LORDLY[3]);
   // The two lines along the street's edges, reaching back towards the city.
-  for (let ds = 6; ds < 92; ds += 0.85) for (const side of [-1, 1]) {
-    if (r() < 0.1) continue;
-    put(lords, ds + (r() - 0.5) * 0.3, side * (WIDTH / 2 - 0.9 - r() * 0.25), yawOut + side * 0.25 + (r() - 0.5) * 0.3, LORDLY[(r() * 8) | 0]);
+  // Not drilled ranks: close to the walls but in clusters and gaps, two deep here and there, turned towards the
+  // meeting (with eyes lowered: none might look him in the face, Díaz).
+  const [mx, mz] = P(2, 0);
+  for (let ds = 6; ds < 92; ds += 0.85 + r() * 0.5) for (const side of [-1, 1]) {
+    if (r() < 0.16) continue;
+    for (let row = 0; row < (r() < 0.3 ? 2 : 1); row++) {
+      const d = ds + (r() - 0.5) * 0.6 + row * 0.4, o = side * (WIDTH / 2 - 0.75 - row * 0.75 - r() * 0.45);
+      const [x, z] = P(d, o), toward = Math.atan2(mx - x, mz - z);
+      put(lords, d, o, toward + (r() - 0.5) * 0.9 * Math.min(1, ds / 20), LORDLY[(r() * 8) | 0], { pace: 0.6 + r() * 0.8 });
+    }
   }
   const standing = new Standing(list);
-  // The canopy: green feathers with gold, silver and pearls (Díaz), on four poles.
+  // The canopy: green feathers worked with gold and silver, with pearls and chalchihuites hanging from it (Díaz),
+  // on four gilded poles held by four lords.
   b.push(...P(3.3, 0).flatMap((v, k) => (k === 0 ? [v, TOP] : [v])), yawIn);
-  for (const [x, z] of [[-1.25, -1.15], [1.25, -1.15], [-1.25, 1.15], [1.25, 1.15]]) b.cylinder(x, z, 0.6, 2.75, 0.025, 0.025, 5, '#b8923a');
-  b.box(0, 0, 2.6, 2.72, 2.7, 2.5, '#2c5a36', { ao: [0.75, 1], top: '#356a3f' });
-  b.box(0, 0, 2.42, 2.6, 2.74, 2.54, '#a88a3e', { noTop: true, ao: [0.9, 1] });
-  for (let k = 0; k < 18; k++) b.box(-1.3 + (k % 9) * 0.325, k < 9 ? -1.28 : 1.28, 2.32, 2.42, 0.05, 0.03, '#e8e4dc');
+  for (const [x, z] of [[-1.25, -1.15], [1.25, -1.15], [-1.25, 1.15], [1.25, 1.15]]) {
+    b.cylinder(x, z, 0.75, 2.62, 0.03, 0.028, 6, '#c9a043', { ao: [0.8, 1] });
+    b.cylinder(x, z, 2.62, 2.72, 0.06, 0.04, 6, '#d8b04c');
+  }
+  const FEATHER = ['#1f6b45', '#23784c', '#1a5e3e', '#2b8656', '#17543a', '#2f7a4a'];
+  b.box(0, 0, 2.6, 2.66, 2.66, 2.46, '#1c4a32', { ao: [0.7, 0.9] });
+  // Rows of long quetzal feathers laid overlapping from the middle outwards, drooping over the edges.
+  for (let i = 0; i < 12; i++) for (let j = 0; j < 11; j++) {
+    const x = -1.35 + i * 0.245, z = -1.25 + j * 0.25, edge = Math.max(Math.abs(x) / 1.35, Math.abs(z) / 1.25);
+    const y = 2.66 + 0.06 * (1 - edge) - 0.05 * Math.max(0, edge - 0.85) * 6;
+    b.push(x, y, z, (r() - 0.5) * 0.5 + (x > 0 ? 0.15 : -0.15));
+    b.tier(0, 0, 0, 0.03, 0.16, 0.34, 0.11, 0.3, FEATHER[(r() * FEATHER.length) | 0], { ao: [0.8, 1], top: FEATHER[(r() * FEATHER.length) | 0] });
+    b.pop();
+  }
+  // The gold border, and what hangs from it all round.
+  b.box(0, 0, 2.58, 2.62, 2.72, 2.52, '#c8a142', { noTop: true, ao: [0.85, 1] });
+  // A fringe of feathers hanging over the edge all round.
+  for (let side = 0; side < 4; side++) for (let k = 0; k < 22; k++) {
+    const t = -1.33 + k * 0.127, along = side < 2;
+    const x = along ? t : (side === 2 ? -1.38 : 1.38), z = along ? (side === 0 ? -1.28 : 1.28) : t * 0.93;
+    b.push(x, 2.36 + r() * 0.05, z, along ? 0 : Math.PI / 2);
+    b.tier(0, 0, 0, 0.26, 0.09, 0.012, 0.05, 0.012, FEATHER[(r() * FEATHER.length) | 0], { ao: [0.75, 1] });
+    b.pop();
+  }
+  const HANG = ['#d9b54e', '#cfcfcf', '#f1ede4', '#3f8f6a'];
+  for (let side = 0; side < 4; side++) for (let k = 0; k < 11; k++) {
+    const t = -1.3 + k * 0.26, x = side < 2 ? t : (side === 2 ? -1.37 : 1.37), z = side < 2 ? (side === 0 ? -1.27 : 1.27) : t * 0.94;
+    let y = 2.36;
+    const n = 3 + (k % 3);
+    for (let m = 0; m < n; m++) {
+      const c = HANG[(k + m + side) % HANG.length], s2 = m === n - 1 ? 0.03 : 0.018;
+      b.box(x, z, y - 0.035, y, 0.004, 0.004, '#b89a4a');
+      b.cylinder(x, z, y - 0.035 - s2 * 1.3, y - 0.035, s2 * 0.6, s2 * 0.6, 6, c, { ao: [0.9, 1] });
+      y -= 0.035 + s2 * 1.3;
+    }
+  }
   b.pop();
   // The litter, set down behind him.
   b.push(...P(11, 0).flatMap((v, k) => (k === 0 ? [v, TOP] : [v])), yawIn);
-  for (const x of [-0.65, 0.65]) b.box(x, 0, 0.5, 0.58, 0.08, 4.2, '#6a4a2a');
-  b.box(0, 0, 0.58, 1.0, 1.1, 1.5, '#2f6e3a', { ao: [0.7, 1], top: '#c9a23c' });
-  b.box(0, -0.6, 1.0, 1.9, 1.1, 0.2, '#3c8448', { ao: [0.7, 1] });
+  // Carrying poles, a low seat with a high back, all faced with feathers and trimmed with gold.
+  for (const x of [-0.65, 0.65]) b.box(x, 0, 0.5, 0.58, 0.08, 4.2, '#6a4a2a', { ao: [0.7, 1] });
+  for (const [x, z] of [[-0.5, -0.65], [0.5, -0.65], [-0.5, 0.65], [0.5, 0.65]]) b.box(x, z, 0, 0.5, 0.07, 0.07, '#5a3f25');
+  b.box(0, 0, 0.58, 0.72, 1.12, 1.5, '#c8a142', { ao: [0.7, 1], top: '#d9c79a' });
+  b.box(0, 0.05, 0.72, 0.78, 0.95, 1.2, '#e8e1d0', { ao: [0.8, 1] });
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 7; j++) {
+    b.push(-0.5 + i * 0.2, 0.8 + j * 0.15, -0.63, 0);
+    b.box(0, 0, 0, 0.2, 0.18, 0.04, FEATHER[(i * 7 + j * 3) % FEATHER.length], { ao: [0.75, 1] });
+    b.pop();
+  }
+  b.box(0, -0.66, 1.85, 1.9, 1.16, 0.08, '#c8a142', { ao: [0.9, 1] });
   b.pop();
   // Cloths spread on the ground before him.
   for (let k = 0; k < 4; k++) {
@@ -459,17 +523,31 @@ export function buildMeeting(scene, people, bodies, at) {
 
 /** Tlatelolco's market, as seen four days later: buyers and sellers among the stalls (Cortés: 60,000 a day). */
 export function buildMarket(scene, people, bodies, [tx, tz]) {
-  const men = bodies.crowd('market-men', 'man', 700), women = bodies.crowd('market-women', 'woman', 500);
+  const men = bodies.crowd('market-men', 'man', 900), women = bodies.crowd('market-women', 'woman', 700);
   const r = seeded(60000);
   const [tu, tv] = ungrid(tx, tz);
   const list = [];
-  for (let k = 0; k < 1100; k++) {
-    const u = tu - 125 + r() * 250, v = tv - 116 - r() * 196;
-    const [x, z] = grid(u, v);
-    const man = r() < 0.55;
-    list.push({ crowd: man ? men : women, x, y: 1.5, z, yaw: r() * 6.28, tint: (man ? MAGUEY : HUIPIL)[(r() * 5) | 0], opts: { clip: 'idle', phase: r(), tone: tone(r), pace: 0.7 + r() * 0.6 } });
+  const g0 = grid(0, 0), g1 = grid(1, 0), g2 = grid(0, 1);
+  const du = [g1[0] - g0[0], g1[1] - g0[1]], dv = [g2[0] - g0[0], g2[1] - g0[1]];
+  const person = (u, v, yaw, move) => {
+    const [x, z] = grid(u, v), man = r() < 0.55;
+    list.push({ crowd: man ? men : women, x, y: 1.5, z, yaw, tint: (man ? MAGUEY : HUIPIL)[(r() * 5) | 0], move,
+      opts: { clip: move ? 'walk' : 'idle', phase: r(), tone: tone(r), pace: move ? move.speed / 1.02 : 0.7 + r() * 0.6 } });
+  };
+  // Sellers at their stalls, buyers stopping in front of them (the stalls are laid out in city.js's market()).
+  for (let su = 0; su < 6; su++) for (let sv = 0; sv < 5; sv++) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const u = tu - 140 + su * 47 + i * 10, v = tv - 112 - sv * 44 - j * 9.5;
+    if (r() < 0.8) person(u + (r() - 0.5) * 1.5, v + 0.3, r() * 6.28);
+    for (let k = (r() * 3) | 0; k > 0; k--) person(u + (r() - 0.5) * 3, v + 2.2 + r() * 1.2, Math.atan2(-dv[0], -dv[1]) + (r() - 0.5) * 1.2);
+  }
+  // People walking the lanes between the stalls, both ways.
+  for (let k = 0; k < 520; k++) {
+    const alongU = r() < 0.5;
+    const u = alongU ? tu - 140 + r() * 270 : tu - 140 + ((r() * 27) | 0) * 10 + 5, v = alongU ? tv - 107 - ((r() * 22) | 0) * 9.5 - 4.7 : tv - 110 - r() * 200;
+    const dir = alongU ? du : dv;
+    person(u + (r() - 0.5) * 1.2, v + (r() - 0.5) * 1.2, 0, { dx: dir[0], dz: dir[1], len: 20 + r() * 40, speed: 0.9 + r() * 0.5 });
   }
   return { men, women, standing: new Standing(list) };
 }
 
-export { lin, LORDLY, MAGUEY };
+export { lin, LORDLY, MAGUEY, hull };
