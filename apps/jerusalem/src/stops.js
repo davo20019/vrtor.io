@@ -293,30 +293,18 @@ export function buildStops(scene, w) {
     // The linen cloths lying where the body lay, the head end at the bench's far end (-x), and the head cloth rolled up
     // in a place by itself (John 20:7).
     const { x0, x1, z } = t.bench;
-    // The linen lying flat where the body was, fallen in on itself (John 20:5-7), not unwound: a long sheet with the
-    // slight rise of where the shoulders and the feet were, creased lengthwise, edges draped to the bench; stained here
-    // and there with the myrrh and aloes (John 19:39). The face cloth apart at the head end, folded (est. sizes: the
-    // sheet about 1.9 x 0.6 m on the body, the cloth 0.5 m square folded in four).
-    const linen = mat('#e6dfcc'), napkin = mat('#ebe5d4'), dawn = [];
-    linen.diffuseColor = new Color3(1.25, 1.2, 1.1); napkin.diffuseColor = new Color3(1.25, 1.21, 1.12);
-    {
-      const L = 1.85, W = 0.62, NU = 46, NV = 14, p = [], ind = [], cols = [], cx = (x0 + x1) / 2 + 0.22, y0 = t.benchTop + 0.004;
-      for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) {
-        const u = i / NU, v = j / NV - 0.5, edge = Math.max(0, 1 - Math.pow(Math.abs(v) / 0.5, 6));
-        const outline = 0.035 * Math.exp(-Math.pow(v / 0.2, 2)) * (0.55 + 0.45 * Math.exp(-Math.pow((u - 0.72) / 0.12, 2)) + 0.4 * Math.exp(-Math.pow((u - 0.08) / 0.06, 2)));
-        const creases = 0.006 * Math.sin(v * 22 + Math.sin(u * 5) * 2) + 0.003 * Math.sin(u * 31 + v * 6);
-        const h = (0.012 + outline + creases) * edge;
-        p.push(cx + (u - 0.5) * L, y0 + Math.max(0, h), z + v * W * (1 + 0.04 * Math.sin(u * 17)));
-        const stain = Math.max(0, Math.sin(u * 23 + 1.3) * Math.sin(v * 17 + 0.4) - 0.6) * 1.2;
-        cols.push(1 - stain * 0.28, 1 - stain * 0.36, 1 - stain * 0.55, 1);
+    // The linen lying where the body was, fallen in on itself (John 20:5-7), not unwound: the sheet, the bands with it,
+    // the face cloth apart at the head end, folded. Draped by a cloth simulation (assets-src/jerusalem/tomb.py).
+    const linen = mat('#ddd3bb'), dawn = [];
+    linen.diffuseColor = new Color3(1.15, 1.11, 1.03); linen.specularColor = new Color3(0.04, 0.04, 0.035); linen.specularPower = 8;
+    const list = [];
+    t.model?.then((m) => {
+      for (const k of ['sheet', 'strips', 'facecloth']) {
+        const o = m[k]; o.material = linen; o.receiveShadows = true; o.freezeWorldMatrix(); o.setEnabled(false);
+        list.push(o); props.dawn.push(o);
       }
-      for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const a0 = i * (NV + 1) + j, a1 = a0 + NV + 1; ind.push(a0, a1, a0 + 1, a0 + 1, a1, a1 + 1); }
-      const sheet = new Mesh('linen', scene), vd = new VertexData(), n = [];
-      VertexData.ComputeNormals(p, ind, n); Object.assign(vd, { positions: p, indices: ind, normals: n, colors: cols }); vd.applyToMesh(sheet);
-      b.add(sheet, linen);
-      // The face cloth: folded in four, the layers' edges just out of line.
-      for (let k = 0; k < 4; k++) { const f = b.add(MeshBuilder.CreateBox('linen', { width: 0.25, height: 0.006, depth: 0.25 }, scene), napkin); f.rotation.y = 0.35 + k * 0.04; f.position.set(x0 + 0.2 + k * 0.006, t.benchTop + 0.004 + k * 0.006, z - 0.1 + k * 0.004); }
-    }
+      t.onLinen?.(list);
+    });
     // Inside, as Peter went in after stooping to look (John 20:5-7): the cloths on the bench, the door behind you.
     spots.dawn = { stand: [t.door[0] - 1.1, t.door[1] - 0.75], look: [(x0 + x1) / 2, z, -1.1], y: t.floor };
     props.dawn = finish(b); people.dawn = dawn;

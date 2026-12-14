@@ -63,9 +63,9 @@ export function buildGolgotha(b, scene, mats, grid, ground) {
   const ax0 = -0.6 - 0.15 - bl, ax1 = -0.6 - 0.15, am = (ax0 + ax1) / 2, aw = (ax1 - ax0) / 2, bTop = floor + bh;
   prism(b, 'quarry', R(-w - 0.6, ax0, cw, back), low, rockTop, { tile: 3 });
   prism(b, 'quarry', R(ax1, 0, cw, back), low, rockTop, { tile: 3 });
-  prism(b, 'quarry', R(ax0, ax1, cw, cw + bd), low, bTop, { tile: 2 });
+  prism(b, 'quarry', R(ax0, ax1, cw, cw + bd), low, bTop - 0.06, { tile: 2 });   // under the chamber's own surface
   prism(b, 'quarry', R(ax0, ax1, cw + bd, back), low, rockTop, { tile: 3 });
-  prism(b, 'quarry', R(ax0, ax1, cw, cw + bd), bTop + ah - 0.04, rockTop, { tile: 3, top: false });
+  prism(b, 'quarry', R(ax0, ax1, cw, cw + bd), bTop + ah + 0.2, rockTop, { tile: 3, top: false });
   prism(b, 'quarry', R(-18, -w - 0.6, -fz, fz), low, (x, z) => Math.max(rockTop, rockUp(x, z) - 0.3), { tile: 3 });                                    // behind the chamber
   prism(b, 'quarry', R(-w - 0.6, 0, -cw, cw), floor + H, rockTop, { tile: 3 });                                    // over it
   // The front wall, 0.6 m of rock, with the low door.
@@ -74,38 +74,8 @@ export function buildGolgotha(b, scene, mats, grid, ground) {
   prism(b, 'quarry', R(-0.6, 0, -dw / 2, dw / 2), floor + dh, floor + H, { tile: 3, top: false });
   b.floor('quarry', [R(-0.6, 0, -dw / 2, dw / 2)], floor + dh, { tile: 3, down: true });
   b.floor('quarry', [R(-0.6, 0, -dw / 2, dw / 2)], floor, { tile: 3 });
-  // Inside, a skin of its own ('tombIn') 1 cm in from the rock: lit only by what comes in at the door.
-  {
-    const e = 0.01, X0 = O[0] - w - 0.6 + e, X1 = O[0] - 0.6 - e, Z0 = O[1] - cw + e, Z1 = O[1] + cw - e, y0 = floor + 0.005, y1 = floor + H - e;
-    // Each face both ways (the back one is against the rock and never seen), so no winding can hide it.
-    const wall = (ax, az, bx, bz, ya, yb) => { b.wall('tombIn', ax, az, bx, bz, ya, ya, yb, yb, { tile: 2 }); b.wall('tombIn', bx, bz, ax, az, ya, ya, yb, yb, { tile: 2 }); };
-    // Quads both ways too, the second pushed 1.5 cm back by `off` so the two never fight.
-    const quad = (p, q, r, t, uv, off) => { b.quad('tombIn', p, q, r, t, uv); const o = (v) => off(v); b.quad('tombIn', o(t), o(r), o(q), o(p), [...uv].reverse()); };
-    b.floor('tombIn', [ccw([[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]])], y0, { tile: 2 });
-    b.floor('tombIn', [ccw([[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]])], y1, { tile: 2, down: true });
-    wall(X0, Z1, X0, Z0, y0, y1);                                                   // the back (west), facing east
-    wall(X0, Z0, X1, Z0, y0, y1);                                                   // south, facing north
-    // The inside of the front wall, with the door.
-    const dz0 = O[1] - dw / 2, dz1 = O[1] + dw / 2;
-    wall(X1, Z0, X1, dz0, y0, y1); wall(X1, dz1, X1, Z1, y0, y1); wall(X1, dz0, X1, dz1, floor + dh, y1);
-    // North: the wall either side of the recess, its bench front, and over the arch; the arch's face in steps.
-    const xa = O[0] + ax0, xb = O[0] + ax1;
-    wall(X1, Z1, xb, Z1, y0, y1); wall(xa, Z1, X0, Z1, y0, y1);
-    wall(xb, Z1, xa, Z1, y0, bTop);
-    wall(xb, Z1, xa, Z1, bTop + ah, y1);
-    const N = 14, arc = Array.from({ length: N + 1 }, (_, k) => { const a = (k / N) * Math.PI; return [O[0] + am + Math.cos(a) * aw, bTop - 0.03 + Math.sin(a) * (ah + 0.03)]; });
-    const out = ([x, y, z]) => [O[0] + am + (x - O[0] - am) * 1.015, bTop + (y - bTop) * 1.02, z], back = (v) => v;
-    for (let k = 0; k < N; k++) {
-      const [xp, yp] = arc[k], [xq, yq] = arc[k + 1];
-      quad([xp, yp, Z1], [xq, yq, Z1], [xq, bTop + ah, Z1], [xp, bTop + ah, Z1], [[0, 0], [0.1, 0], [0.1, 0.1], [0, 0.1]], back);   // the spandrels
-      // The vault, from the wall's face back into the rock, and its back wall.
-      const zb = O[1] + cw + bd;
-      quad([xq, yq, Z1], [xp, yp, Z1], [xp, yp, zb + 0.02], [xq, yq, zb + 0.02], [[0, 0], [0.4, 0], [0.4, 0.3], [0, 0.3]], out);
-      b.raw('tombIn', [[O[0] + am, bTop, zb - e], [xp, yp, zb - e], [xq, yq, zb - e]], [0, 2, 1], { uv: [[0, 0], [0.5, 0.5], [0.6, 0.5]] });
-      b.raw('tombIn', [[O[0] + am, bTop, zb - e], [xp, yp, zb - e], [xq, yq, zb - e]], [0, 1, 2], { uv: [[0, 0], [0.5, 0.5], [0.6, 0.5]] });
-    }
-    b.floor('tombIn', [ccw([[xa - 0.02, Z1], [xb + 0.02, Z1], [xb + 0.02, O[1] + cw + bd], [xa - 0.02, O[1] + cw + bd]])], bTop + 0.005, { tile: 1 });
-  }
+  // Inside, the chamber's own surface, cut from the one rock with no joints (models/tomb.glb, assets-src/jerusalem/tomb.py),
+  // is loaded by world.js; it sits 2 to 4 cm inside the faces above, lit only by what comes in at the door.
   // Floors: the chamber, the forecourt; in front of the door, the channel the stone runs in, 0.5 m wide and 0.12 deep,
   // with a low kerb on its outer side where the stone stands rolled back (Kloner 1999: the tombs of Herod's family and
   // the "Tomb of the Kings" have the same).

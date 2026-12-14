@@ -92,6 +92,12 @@ async function start() {
   world = await buildWorld(engine, (p) => { ui.pct.textContent = `${Math.round(p * 100)}%`; }); scene = world.scene;
   people = createPeople(scene, { shadows: (m) => world.addCaster(m) });
   stops = buildStops(scene, world);
+  // The linen comes with the tomb's model: if it arrives while you are already at the tomb, put it there and light it.
+  world.golgotha.tomb.onLinen = (list) => {
+    if (now !== 'dawn') return;
+    for (const m of list) m.setEnabled(true);
+    world.golgotha.tomb.light([...people.meshes(), ...(stops.props.dawn ?? [])]);
+  };
   walker = new UniversalCamera('walk', V(0, 760, 0), scene);
   Object.assign(walker, { minZ: 0.05, maxZ: 70000, angularSensibility: 2200, inertia: 0, keysUp: [], keysDown: [], keysLeft: [], keysRight: [] });
   scene.activeCamera = walker; walker.attachControl($('#scene'), true);

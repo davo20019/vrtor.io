@@ -37,7 +37,10 @@ export function createMaterials(scene) {
   mat('lattice', { ...tex('plaster', { normal: 0.3 }), diffuseColor: new Color3(1.05, 1.03, 0.98) });
   mat('altar', { ...tex('rock', { normal: 0.6 }), diffuseColor: new Color3(1.15, 1.14, 1.12) });   // whitewashed (Middot 3:4)
   // Gold plate over the stone: the stone's grain shows through, a warm metallic highlight on it.
-  mat('gold', { ...tex('plaster', { normal: 0.25 }), diffuseColor: Color3.FromHexString('#b48a3c'), specularColor: Color3.FromHexString('#ffe0a0'), specularPower: 40, emissiveColor: Color3.FromHexString('#2a1d06') });
+  // Gold plate: dull in shade, a hot glint where the sun or moon catches it, never lit from within.
+  mat('gold', { ...tex('plaster', { normal: 0.15 }), diffuseColor: Color3.FromHexString('#8e6c2c'), specularColor: Color3.FromHexString('#ffd890'), specularPower: 90 });
+  // The Sanctuary's porch inside: the same white stone where little daylight reaches (est. a third).
+  mat('shade', { ...tex('ashlar', { v: 2, normal: 0.3 }), diffuseColor: new Color3(0.36, 0.34, 0.31) });
   mat('bronze', { diffuseColor: Color3.FromHexString('#7a5530'), specularColor: Color3.FromHexString('#d0a070'), specularPower: 32 });
   mat('dark', { diffuseColor: Color3.Black(), emissiveColor: Color3.FromHexString('#050403') });
   mat('ember', { diffuseColor: Color3.Black(), emissiveColor: Color3.FromHexString('#c8501a'), disableLighting: true });
@@ -83,31 +86,89 @@ export function createMaterials(scene) {
   }
   // The sky caught in the water toward the far side, as still water shows it at a low angle.
   made.water.emissiveFresnelParameters = new FresnelParameters({ leftColor: new Color3(0.5, 0.56, 0.58), rightColor: new Color3(0.04, 0.05, 0.04), power: 4, bias: 0.04 });
-  // Hewn limestone with the marks of the quarrymen's picks and claw chisels in parallel diagonal strokes, block by block
-  // (photographs of the Herodian quarry faces under the Holy Sepulchre and at the Garden Tomb's quarry, Jerusalem).
-  {
-    const t = new DynamicTexture('quarry', { width: 512, height: 512 }, scene, true), g = t.getContext();
-    let sd = 11; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
-    g.fillStyle = '#c6baa0'; g.fillRect(0, 0, 512, 512);
-    for (let k = 0; k < 1800; k++) { const v = 150 + r() * 70; g.fillStyle = `rgba(${v + 20},${v + 10},${v - 10},0.12)`; g.beginPath(); g.arc(r() * 512, r() * 512, 3 + r() * 16, 0, 6.3); g.fill(); }
-    // Blocks taken out leave panels, each dressed in rows of short pick and claw-chisel gouges in one direction.
-    for (let by = 0; by < 512; by += 128) for (let bx = -170; bx < 512; bx += 170) {
-      const ox = bx + ((by / 128) % 2) * 85, a = (r() < 0.5 ? 1 : -1) * (0.55 + r() * 0.35), ca = Math.cos(a), sa = Math.sin(a);
-      g.save(); g.beginPath(); g.rect(ox, by, 170, 128); g.clip();
-      g.fillStyle = `rgba(${r() < 0.5 ? '120,105,80' : '235,225,205'},0.08)`; g.fillRect(ox, by, 170, 128);
-      for (let row = -200; row < 300; row += 7) for (let q = 0; q < 200; q += 6 + r() * 5) {
-        const x = ox + 85 + ca * q - sa * row, y = by + 64 + sa * q + ca * row - 100, L = 3 + r() * 4;
-        if (x < ox - 5 || x > ox + 175 || y < by - 5 || y > by + 133) continue;
-        g.strokeStyle = r() < 0.6 ? 'rgba(85,72,55,0.3)' : 'rgba(245,235,215,0.22)'; g.lineWidth = 1.5 + r();
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x + ca * L, y + sa * L); g.stroke();
+  // Hewn limestone with the marks of the quarrymen's picks and claw chisels (photographs of the Herodian quarry faces
+  // under the Holy Sepulchre and of the rock-cut tombs in the Kidron and at Akeldama): one rock, no joints. Patches of
+  // short gouges in rows, each patch at its own angle where the cutter changed his stance, overlapping without edges;
+  // the stone's mottling under them. Drawn wrapping, so it tiles without seams.
+  const hewn = (name, N, seed) => {
+    const t = new DynamicTexture(name, { width: N, height: N }, scene, true), g = t.getContext();
+    let sd = seed; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    const wrap = (f) => { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { g.save(); g.translate(dx, dy); f(); g.restore(); } };
+    g.fillStyle = '#c8bca3'; g.fillRect(0, 0, N, N);
+    for (let k = 0; k < N * 3.5; k++) {
+      const v = 150 + r() * 70, x = r() * N, y = r() * N, rad = (3 + r() * 16) * N / 512, a = 0.08 + r() * 0.06;
+      wrap(() => { g.fillStyle = `rgba(${v + 20},${v + 10},${v - 10},${a})`; g.beginPath(); g.arc(x, y, rad, 0, 6.3); g.fill(); });
+    }
+    const S = N / 512;
+    for (let p = 0; p < 34; p++) {
+      const cx = r() * N, cy = r() * N, R0 = (60 + r() * 70) * S, ang = (r() - 0.5) * 2.4, ca = Math.cos(ang), sa = Math.sin(ang);
+      const pts = Array.from({ length: 9 }, (_, i) => { const q = (i / 9) * 6.283, rr = R0 * (0.65 + r() * 0.5); return [cx + Math.cos(q) * rr, cy + Math.sin(q) * rr]; });
+      const strokes = [];
+      for (let row = -R0 * 1.3; row < R0 * 1.3; row += (5 + r() * 3) * S) for (let q = -R0 * 1.3; q < R0 * 1.3; q += (5 + r() * 5) * S) {
+        const L = (3 + r() * 5) * S; if (r() < 0.25) continue;
+        strokes.push([cx + ca * q - sa * row, cy + sa * q + ca * row, L, r() < 0.6]);
       }
-      g.restore();
-      g.strokeStyle = 'rgba(70,58,44,0.18)'; g.lineWidth = 1.5; g.strokeRect(ox + 0.5, by + 0.5, 170, 128);
+      wrap(() => {
+        g.save(); g.beginPath(); g.moveTo(...pts[0]); for (const q of pts) g.lineTo(...q); g.closePath(); g.clip();
+        g.lineCap = 'round';
+        for (const [x, y, L, dark] of strokes) {
+          g.strokeStyle = dark ? 'rgba(92,78,60,0.13)' : 'rgba(246,236,216,0.11)'; g.lineWidth = (2 + r() * 1.6) * S;
+          g.beginPath(); g.moveTo(x, y); g.lineTo(x + ca * L, y + sa * L); g.stroke();
+        }
+        g.restore();
+      });
     }
     t.update(true); t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE; t.anisotropicFilteringLevel = 8;
+    return t;
+  };
+  {
+    const t = hewn('quarry', 512, 11);
     mat('quarry', { diffuseTexture: t, bumpTexture: made.rock.bumpTexture ?? null, specularColor: Color3.Black() });
-    // The chamber's inside: the same rock, lit only by what comes in at the door (world.js leaves it out of the sky light).
-    mat('tombIn', { diffuseTexture: t, specularColor: Color3.Black(), emissiveColor: new Color3(0.03, 0.027, 0.024) });
+    // The chamber's inside: finer, a 1.5 m repeat on the chamber's metre UVs, the rock's grain in the normal map; lit
+    // only by what comes in at the door (world.js leaves it out of the sky light).
+    const ti = hewn('hewn', 1024, 29); ti.uScale = ti.vScale = 1 / 1.5;
+    const bn = new Texture(`${BASE}tex/rock_normal.jpg`, scene); bn.uScale = bn.vScale = 1 / 1.2; bn.level = 0.7;
+    mat('tombIn', { diffuseTexture: ti, bumpTexture: bn, specularColor: Color3.Black(), emissiveColor: new Color3(0.012, 0.011, 0.01) });
+  }
+  // Gold sheathing: sheets hammered out by hand (est. 1.5 by 1 m, the size a goldsmith beats), nailed edge to edge over
+  // the stone. One repeat is 3 x 3 m (tile 3). Hammer dents in the normal map catch the light as a soft glint, the seams
+  // a faint darker line; no colour of its own beyond gold's (diffuse low, highlight warm and bright).
+  {
+    const N = 512, hgt = new Float32Array(N * N), col = new Float32Array(N * N);
+    let sd = 23; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < 4200; k++) {                                   // dents, 3 to 8 cm
+      const cx = r() * N, cy = r() * N, rad = 5 + r() * 9, d = 0.25 + r() * 0.35;
+      for (let y = Math.floor(cy - rad); y <= cy + rad; y++) for (let x = Math.floor(cx - rad); x <= cx + rad; x++) {
+        const q = ((x - cx) ** 2 + (y - cy) ** 2) / rad / rad; if (q >= 1) continue;
+        const i = ((y + N) % N) * N + ((x + N) % N); hgt[i] -= d * (1 - q) * (1 - q);
+      }
+    }
+    for (let k = 0; k < 60; k++) {                                      // broad patina, sheet to sheet
+      const cx = r() * N, cy = r() * N, rad = 40 + r() * 90, d = (r() - 0.5) * 0.3;
+      for (let y = Math.floor(cy - rad); y <= cy + rad; y++) for (let x = Math.floor(cx - rad); x <= cx + rad; x++) {
+        const q = ((x - cx) ** 2 + (y - cy) ** 2) / rad / rad; if (q >= 1) continue;
+        col[((y + N) % N) * N + ((x + N) % N)] += d * (1 - q);
+      }
+    }
+    const sx = N / 2, sy = N / 3;                                       // 1.5 m by 1 m sheets, every other row offset
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const row = Math.floor(y / sy), xx = (x + (row % 2) * sx / 2) % sx, yy = y % sy;
+      const e = Math.min(xx, sx - xx, yy, sy - yy);
+      if (e < 3) { hgt[y * N + x] += (3 - e) * 0.5; col[y * N + x] -= (3 - e) * 0.07; }
+    }
+    const tc = new DynamicTexture('goldC', { width: N, height: N }, scene, true), tn = new DynamicTexture('goldN', { width: N, height: N }, scene, true);
+    const ic = tc.getContext().createImageData(N, N), inn = tn.getContext().createImageData(N, N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = y * N + x, h = (dx, dy) => hgt[((y + dy + N) % N) * N + ((x + dx + N) % N)];
+      let nx = (h(-1, 0) - h(1, 0)) * 1.2, ny = (h(0, 1) - h(0, -1)) * 1.2; const L = Math.hypot(nx, ny, 1);
+      inn.data.set([(nx / L * 0.5 + 0.5) * 255, (ny / L * 0.5 + 0.5) * 255, (1 / L * 0.5 + 0.5) * 255, 255], i * 4);
+      const v = 1 + col[i] + hgt[i] * 0.02;
+      ic.data.set([214 * v, 168 * v, 82 * v, 255].map(c => Math.max(0, Math.min(255, c))), i * 4);
+    }
+    tc.getContext().putImageData(ic, 0, 0); tn.getContext().putImageData(inn, 0, 0); tc.update(true); tn.update(true);
+    for (const t of [tc, tn]) { t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE; t.anisotropicFilteringLevel = 8; t.uScale = t.vScale = 2 / 3; }
+    tn.level = 0.35;
+    Object.assign(made.gold, { diffuseTexture: tc, bumpTexture: tn, diffuseColor: new Color3(0.5, 0.45, 0.38), specularColor: new Color3(1.0, 0.82, 0.48), specularPower: 48 });
   }
   made.default = made.ashlar;
   // Doorways and windows are dark panels a few centimetres proud of their walls: pulled forward in depth so they

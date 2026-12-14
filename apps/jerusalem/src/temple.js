@@ -5,7 +5,7 @@
 // War 5.184-247); the courts and the Sanctuary from the Mishnah (Middot) placed as Ritmeyer places them, the Holy of
 // Holies on the Rock. Cubits are 0.525 m (site.js). What is reconstructed beyond those texts is marked "est." here and
 // listed in assets-src/jerusalem/spec.md.
-import { Color3, DynamicTexture, MeshBuilder, StandardMaterial, Texture, Vector3 } from '@babylonjs/core';
+import { Color3, DynamicTexture, Matrix, MeshBuilder, StandardMaterial, Texture, Vector3 } from '@babylonjs/core';
 import { C, LEVEL, PLATFORM, T, TYAW, AX, AN, PLACES } from './site.js';
 import { prism, thickWall, flight, rect, columns, ccw, inset } from './shapes.js';
 
@@ -418,6 +418,7 @@ function buildInner(b, scene, mats, grid, shadows) {
 
   // ---------------------------------------------------------------- the Sanctuary (Middot 4:6-7; War 5.207-226)
   const S0 = L.priests, top = S0 + 100 * C, floor = L.sanctuary;
+  const spikes = [];
   {
     // The foundation, 6 cubits: the twelve steps' height. The body behind (70 wide) and the porch (100 wide).
     prism(b, 'temple', TR(-27, 57, -35, 35), S0 - 0.2, floor, { tile: 6, topKey: 'paving' });
@@ -439,15 +440,28 @@ function buildInner(b, scene, mats, grid, shadows) {
     prism(b, 'temple', TR(68, 73, -10, 10), fy, top - 3 * C, { tile: 12.84, topKey: 'roof' });
     b.floor('temple', [TR(68, 73, -10, 10)], fy, { down: true, tile: 6 });
     const face = (v, y, w, h, key = 'gold', out = 0.06) => { const [px, pz] = T(73 + out / C / 2, v); b.box(key, px, y, pz, out, h, w, TYAW, { tile: 2 }); };
-    const ph = 8, gap = 1.2;
-    for (let y0 = 3; y0 + ph < 97; y0 += ph + gap) for (let v0 = -45 + gap; v0 + ph < 45; v0 += ph + gap) {
-      if (v0 + ph > -11 && v0 < 11 && y0 < 46) continue;                         // the opening, its lintels and frame
-      face((v0 + ph / 2), floor + (y0 + ph / 2) * C, ph * C, ph * C);
-    }
+    // Read from far off as Josephus saw it: white stone (War 5.223), the middle of the front sheathed in great plates of
+    // gold round the doorway (War 5.207-208, 222; est. how far they ran: the three middle bays, as in Avi-Yonah's
+    // model), framed by four pilasters (est.); the shoulders, 15 cubits each side wider than the house, left white.
+    // Each plate field is one surface; the hammered sheets and their seams are in the 'gold' texture, not in geometry.
+    for (const v of [-35, -23.5, -11.5, 11.5, 23.5, 35]) face(v, floor + 47 * C, 2.4 * C, 94 * C, 'temple', Math.abs(v) > 30 ? 0.4 : 0.75);
+    for (const sd of [-1, 1]) face(sd * 17.5, floor + 47.5 * C, 9.6 * C, 91 * C);
+    face(0, floor + 70 * C, 20.6 * C, 50 * C);
     // The opening, 20 cubits wide and 40 high, no doors (Middot 3:7; War 5.208), framed in gold; over it five beams,
     // each a cubit longer at both ends than the one below (Middot 3:7).
     for (const sd of [-1, 1]) face(sd * 10.75, floor + 20 * C, 1.5 * C, 40 * C, 'gold', 0.12);
     for (let k = 0; k < 5; k++) face(0, fy + (k + 0.5) * C, (22 + 2 * k) * C, C * 0.95, 'gold', 0.2 + k * 0.04);
+    // Inside the porch little daylight reaches: its walls, ceiling and floor drawn in shade ('shade'), so the doorway
+    // reads as deep from far off, with the vine's gold and the veil inside.
+    {
+      const e = 0.03, yA = floor + 0.01, yB = top - 13 * C - e;
+      const wall2 = (a, c, ya, yb) => { const [ax, az] = T(a[0], a[1]), [cx, cz] = T(c[0], c[1]); b.wall('shade', ax, az, cx, cz, ya, ya, yb, yb, { tile: 6 }); b.wall('shade', cx, cz, ax, az, ya, ya, yb, yb, { tile: 6 }); };
+      const ue = e / C;
+      wall2([57 + ue, -45 + ue], [57 + ue, 45 - ue], yA, yB);                               // the house's front
+      wall2([57 + ue, -45 + ue], [68 - ue, -45 + ue], yA, yB); wall2([57 + ue, 45 - ue], [68 - ue, 45 - ue], yA, yB);
+      wall2([68 - ue, -45 + ue], [68 - ue, -10], yA, yB); wall2([68 - ue, 10], [68 - ue, 45 - ue], yA, yB); wall2([68 - ue, -10], [68 - ue, 10], fy, yB);
+      b.floor('shade', [TR(57.05, 68, -44.9, 44.9)], floor + 0.012, { tile: 6 });
+    }
     // A gilt cornice under the parapet.
     face(0, top - 3.6 * C, 100 * C, 1.2 * C, 'gold', 0.3);
     prism(b, 'temple', TR(57, 68, -45, 45), top - 13 * C, top - 3 * C, { tile: 12.84, topKey: 'roof' });   // porch roof (est. 10 cubits thick)
@@ -457,12 +471,14 @@ function buildInner(b, scene, mats, grid, shadows) {
     prism(b, 'temple', TR(-27, 73, -50, 50), top - 3 * C, top - 3 * C + 0.01, { tile: 6, sides: false, topKey: 'roof' });
     for (const [u0, u1, v0, v1] of [[-27, 73, -50, -49], [-27, 73, 49, 50], [-27, -26, -50, 50], [72, 73, -50, 50]]) {
       prism(b, 'temple', TR(u0, u1, v0, v1), top - 3 * C, top, { tile: 3 });
-      // The spikes: sharp gilt rods a cubit high along the top, set close (War 5.224), every 0.6 m (est.).
+      // The spikes: sharp gilt rods a cubit high along the top, set close (War 5.224), every 0.6 m (est.); a gilt
+      // coping under them, so far off, where a rod is thinner than a pixel and is no longer drawn, the crest still reads.
       const L = Math.max(u1 - u0, v1 - v0) * C, n = Math.floor(L / 0.6);
       for (let k = 0; k <= n; k++) {
         const t = k / n, [sx, sz] = T(u1 - u0 > v1 - v0 ? u0 + (u1 - u0) * t : (u0 + u1) / 2, v1 - v0 > u1 - u0 ? v0 + (v1 - v0) * t : (v0 + v1) / 2);
-        b.cylinder('gold', sx, top, sz, 0.05, 0.004, C, { seg: 4 });
+        spikes.push(sx, top + C / 2, sz);
       }
+      prism(b, 'gold', TR(u0, u1, v0, v1), top - 0.05, top + 0.12, { tile: 2 });
     }
     // Inside the porch: the Hekhal's doorway, 10 x 20 cubits (Middot 4:1), gilded doors folded back, the golden vine
     // above it (Middot 3:8; War 5.210), and the veil hung before it (War 5.212-214).
@@ -472,6 +488,14 @@ function buildInner(b, scene, mats, grid, shadows) {
     const [vx, vz] = T(57.3, 0);
     b.box('gold', vx, floor + 22 * C, vz, 0.3, 2 * C, 18 * C, TYAW, { tile: 1 });
     for (let k = 0; k < 14; k++) { const [gx, gz] = T(57.6, -8 + k * 1.2); b.box('gold', gx, floor + 21.2 * C - (k % 3) * 0.12, gz, 0.4, 0.5, 0.45, TYAW, { tile: 1 }); }
+  }
+  {
+    const sp = MeshBuilder.CreateCylinder('spikes', { diameterTop: 0.008, diameterBottom: 0.09, height: C, tessellation: 4 }, scene);
+    sp.material = mats.gold; sp.isPickable = false;
+    const M = new Float32Array((spikes.length / 3) * 16);
+    for (let k = 0; k < spikes.length / 3; k++) Matrix.Translation(spikes[k * 3], spikes[k * 3 + 1], spikes[k * 3 + 2]).copyToArray(M, k * 16);
+    sp.thinInstanceSetBuffer('matrix', M, 16, true); sp.thinInstanceRefreshBoundingInfo(false);
+    sp.addLODLevel(160, null);
   }
   const veil = makeVeil(scene, T(57.9, 0), floor);
   // Walking: the floors are painted above; now the walls come out of them, then the passages go back through.

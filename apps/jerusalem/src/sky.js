@@ -63,6 +63,16 @@ export function createSky(scene) {
   sunMat.imageProcessingConfiguration = plain;
   const sunDisc = MeshBuilder.CreatePlane('sun-disc', { size: 1 }, scene);
   sunDisc.material = sunMat; sunDisc.isPickable = false; sunDisc.infiniteDistance = true; sunDisc.applyFog = false; sunDisc.billboardMode = Mesh.BILLBOARDMODE_ALL;
+  // The aureole: moonlight scattered forward by the air and its dust, a soft glow a few degrees round a bright moon.
+  const auraTex = new DynamicTexture('moon-aura', { width: 128, height: 128 }, scene, true);
+  { const g = auraTex.getContext(), gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(0.12, 'rgba(255,255,255,0.22)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.05)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); auraTex.update(); }
+  const auraMat = new StandardMaterial('moon-aura', scene);
+  Object.assign(auraMat, { disableLighting: true, emissiveTexture: auraTex, opacityTexture: auraTex, diffuseColor: Color3.Black(), fogEnabled: false, backFaceCulling: false, alphaMode: 1 });
+  auraMat.imageProcessingConfiguration = plain;
+  const aura = MeshBuilder.CreatePlane('moon-aura', { size: 1 }, scene);
+  aura.material = auraMat; aura.isPickable = false; aura.infiniteDistance = true; aura.applyFog = false; aura.billboardMode = Mesh.BILLBOARDMODE_ALL;
   for (const m of [moon, sunDisc]) m.renderingGroupId = 0;
 
   function drawMoon(s) {
@@ -136,6 +146,7 @@ export function createSky(scene) {
       const pos = [], col = [];
       for (const [a, z, mag] of list) {
         if (a < 0.5) continue;
+        if (mag > 5 - 1.4 * moonUp) continue;   // a full moon drowns the faint stars
         const d = dirOf([a, z]).scale(R * 0.9), v = Math.max(0.08, Math.min(1, Math.pow(10, -0.4 * (mag - 0.5)) ** 0.5)) * show;
         pos.push(d.x, d.y, d.z); col.push(v, v * 0.98, v * 0.95, 1);
       }
@@ -148,6 +159,9 @@ export function createSky(scene) {
     const md = dirOf(s.moon), size = 2 * R * 0.9 * Math.tan(rad((s.eclipse?.moonRadius ?? 0.25)));
     moon.position.copyFrom(md.scale(R * 0.9)); moon.scaling.setAll(size * (256 / 240));
     moon.setEnabled(s.moon[0] > -1);
+    aura.position.copyFrom(md.scale(R * 0.89)); aura.scaling.setAll(2 * R * 0.89 * Math.tan(rad(5)));
+    aura.setEnabled(s.moon[0] > 0 && alt < -6 && (s.moonLit ?? 0) > 0.5);
+    auraMat.emissiveColor = new Color3(0.62, 0.66, 0.74).scale((s.moonLit ?? 0) * Math.min(1, (s.moon[0] + 1) / 12));
     drawMoon(s);
     // Low in the sky through thick air it is dimmer and warmer (est.).
     const air = Math.max(0.35, Math.min(1, (s.moon[0] + 1) / 12));
