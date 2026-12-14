@@ -158,7 +158,7 @@ async function start(){
     if(inXr()&&cardOpen&&!busy&&(people||(lesson<0&&world.active===SITE)))panel.setContent({...content(),tools:tools(),onClose:close});
   }});
   refreshBar=mountPresenceControls(presence,$('.presence-controls'));refreshBar(presence.state);
-  if(new URLSearchParams(location.search).has('xrdebug'))window.vrtorPresence=presence;
+  if(new URLSearchParams(location.search).has('xrdebug')){window.vrtorPresence=presence;window.__mpc={world,scene,walker,camera,engine,close,frameArea};}
   frameArea(true);
   try{if(await xrSupported()){rig=await createXr(scene,{floorMeshes:world.floors,start:{get position(){return world.stop().stand;},get lookAt(){return world.stop().at;}}});}}catch(e){console.warn('[mpc] VR unavailable',e);}
   if(rig){

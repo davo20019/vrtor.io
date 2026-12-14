@@ -14,7 +14,7 @@ The publisher identifies this [3D Warehouse model](https://3dwarehouse.sketchup.
 
 The primary experience uses this single connected model. The six detailed **CAST survey closeups** remain separate optional learning studies, retaining their [CC BY-NC 3.0 attribution and restrictions](./CREDITS.md). They are not geographically merged into this reconstruction.
 
-The elevation backdrop remains Mapzen Terrain Tiles, SRTM/GMTED2010 courtesy of USGS, now coloured with Sentinel-2 cloudless 2016 imagery by EOX (CC BY 4.0); see [survey and terrain credits](./CREDITS.md). To fit the connected model, the illustrative local join now flattens a 350 m radius and blends to the elevation relief by 600 m. Neither archaeological model is registered to that terrain.
+The model stands on the real ground: Copernicus DEM inside 10 km, Mapzen Terrain Tiles beyond, coloured with Sentinel-2 cloudless 2016 imagery by EOX (CC BY 4.0), the model carried onto the map by the landmark fit used for its masonry; see [the mountains round the citadel](./CREDITS.md#the-mountains-round-the-citadel).
 
 ## Photographed surfaces
 

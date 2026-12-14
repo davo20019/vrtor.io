@@ -1,0 +1,77 @@
+{
+ "center": [
+  -13.1635,
+  -72.5462
+ ],
+ "imagery": {
+  "texture": "../materials/site-near.jpg",
+  "extent": 3200,
+  "zoom": 15,
+  "sources": [
+   "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/15/17591/9779.jpg",
+   "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/15/17591/9780.jpg",
+   "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/15/17591/9781.jpg",
+   "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/15/17591/9782.jpg",
+   "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/15/17592/9779.jpg",
+   "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/15/17592/9780.jpg",
+   "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/15/17592/9781.jpg",
+   "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/15/17592/9782.jpg",
+   "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/15/17593/9779.jpg",
+   "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/15/17593/9780.jpg",
+   "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/15/17593/9781.jpg",
+   "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/15/17593/9782.jpg",
+   "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/15/17594/9779.jpg",
+   "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/15/17594/9780.jpg",
+   "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/15/17594/9781.jpg",
+   "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/15/17594/9782.jpg"
+  ],
+  "credit": "Sentinel-2 cloudless 2016 by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0, https://s2maps.eu"
+ },
+ "modelZero": 2388.3,
+ "toMap": {
+  "scale": 1.042793,
+  "rotation": [
+   [
+    0.942041,
+    -0.335499
+   ],
+   [
+    0.335499,
+    0.942041
+   ]
+  ],
+  "offset": [
+   117.504,
+   -42.405
+  ],
+  "note": "east, north (metres about center) = scale * rotation * (-x, -z) + offset, from the scene (x, z); heights are (elevation - modelZero) / scale"
+ },
+ "grids": {
+  "near": {
+   "extent": 3200,
+   "resolution": 321,
+   "file": "site-near-height.bin"
+  },
+  "mid": {
+   "extent": 10000,
+   "resolution": 401,
+   "file": "site-mid-height.bin"
+  },
+  "far": {
+   "extent": 40000,
+   "resolution": 257,
+   "file": "site-far-height.bin"
+  }
+ },
+ "format": "little-endian float32, scene units; rows south to north, columns west to east",
+ "sources": {
+  "near and mid": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S14_00_W073_00_DEM/Copernicus_DSM_COG_10_S14_00_W073_00_DEM.tif",
+  "far": "andes-far-height.bin (Mapzen Terrain Tiles, zoom 12)",
+  "summits": {
+   "Montaña Huayna Picchu": 2693,
+   "Huchuy Picchu": 2479,
+   "Cerro Putukusi": 2620,
+   "Montaña Machupicchu": 3061.28
+  }
+ }
+}

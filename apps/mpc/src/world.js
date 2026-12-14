@@ -41,7 +41,7 @@ export async function buildWorld(engine, onProgress) {
   const scans=(await scansResponse.json()).scans;
   const scene = new Scene(engine);
   scene.fogMode = Scene.FOGMODE_EXP2;
-  scene.fogDensity = .00005;
+  scene.fogDensity = .00008;
   const ip = scene.imageProcessingConfiguration;
   ip.toneMappingEnabled = true;
   ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;

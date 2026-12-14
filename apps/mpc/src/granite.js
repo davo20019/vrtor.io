@@ -199,6 +199,10 @@ export class GraniteMaterial extends MaterialPluginBase {
         #ifdef SITE_LAWN
         // Mown lawn varies in tone across a terrace; worn and fresh patches at two scales.
         groundColor*=mix(.82,1.12,texture2D(graniteGrainSampler,groundAt*.035).r)*mix(.92,1.06,texture2D(graniteGrainSampler,groundAt*.21+.5).r);
+        // Across a terrace, the grass is greener where it holds water and yellower where it dries: patches a few
+        // metres across and larger drifts (one noise texel is 4 m, then 13 m, read smoothly).
+        float lawnPatch=texture2D(graniteGrainSampler,groundAt*.00098+.27).r*.6+texture2D(graniteGrainSampler,groundAt*.0003+.71).r*.4;
+        groundColor*=mix(vec3(1.1,.98,.8),vec3(.86,1.04,1.2),smoothstep(.62,.9,lawnPatch))*mix(.9,1.07,lawnPatch);
         #endif
         #ifdef SITE_EARTH
         groundColor*=mix(.9,1.06,texture2D(graniteGrainSampler,groundAt*.05).r);
