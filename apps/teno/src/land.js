@@ -1,6 +1,7 @@
 // The valley: the ground (near and far grids from assets-src/teno/prepare_terrain.py), the lakes over it and the sky.
 import { Effect, Mesh, MeshBuilder, Texture, VertexData, Vector3, Vector4 } from '@babylonjs/core';
 import { shaderMaterial } from './shade.js';
+import { fetchBuffer, fetchImage } from './net.js';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -33,6 +34,13 @@ void main() {
   vec3 a = pow(texture2D(colours, vUv).rgb, vec3(2.2));
   // Snow is brighter than the photo-free colour map can say, and shines a little.
   float snow = smoothstep(0.55, 0.75, a.r) * smoothstep(0.55, 0.75, a.b);
+  // The volcanoes' snow and ice in 1519, at the end of the wet season and in the Little Ice Age: down to about
+  // 4,300 m (2,050 m over the lake), less on steep rock. Their glaciers have since shrunk to almost nothing.
+  float hN = fract(sin(dot(floor(vPos.xz / 90.0), vec2(12.9898, 78.233))) * 43758.5453);
+  float iceLine = 2050.0 + (hN - 0.5) * 220.0;
+  float ice = smoothstep(iceLine, iceLine + 140.0, vPos.y) * smoothstep(0.35, 0.6, n.y);
+  snow = max(snow, ice);
+  a = mix(a, vec3(0.82, 0.84, 0.88), ice);
   a *= 0.92;
   vec3 c = lit(a, n, 1.0);
   c += snow * sunColor * pow(max(dot(reflect(normalize(vPos - eye), n), sunDir), 0.0), 12.0) * 0.15;
@@ -53,7 +61,7 @@ function sampler(info, h) {
  * The ground as chunks of grid, each its own mesh so the ones behind you aren't drawn. Triangles wholly under the
  * water are left out (the water is opaque); `skip(x, z)` leaves out triangles another grid draws.
  */
-function grid(scene, name, info, h, levelAt, skip, chunks = 8) {
+function grid(scene, name, info, h, levelAt, skip, chunks = 8, image = null) {
   const n = info.n, N = n + 1, cell = info.size / n;
   const at = (i, j) => h[j * N + i];
   const nrm = (i, j) => {
@@ -62,7 +70,7 @@ function grid(scene, name, info, h, levelAt, skip, chunks = 8) {
     return [nx / L, 1 / L, nz / L];
   };
   const mat = shaderMaterial(scene, `land-${name}`, { vertex: 'tenoLand', fragment: 'tenoLand' }, { uniforms: ['uvMap'], samplers: ['colours'] });
-  const tex = new Texture(`${BASE}site/${name}.jpg`, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
+  const tex = new Texture(image, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE, null, null, null, false, '.webp');
   tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE;
   tex.anisotropicFilteringLevel = 4;
   mat.setTexture('colours', tex);
@@ -101,10 +109,18 @@ function grid(scene, name, info, h, levelAt, skip, chunks = 8) {
   return meshes;
 }
 
-export async function buildLand(scene) {
-  const get = async (f, kind) => { const r = await fetch(`${BASE}site/${f}`); if (!r.ok) throw new Error(`${f} could not load.`); return r[kind](); };
-  const [info, farBuf, nearBuf] = await Promise.all([get('site.json', 'json'), get('far.bin', 'arrayBuffer'), get('near.bin', 'arrayBuffer')]);
-  const dm = (buf) => Float32Array.from(new Int16Array(buf), (v) => v / 10);
+export async function buildLand(scene, track) {
+  const info = await (await fetch(`${BASE}site/site.json`)).json();
+  const [farBuf, nearBuf, farImg, nearImg] = await Promise.all([
+    fetchBuffer(`${BASE}site/far.bin.gz`, track), fetchBuffer(`${BASE}site/near.bin.gz`, track),
+    fetchImage(`${BASE}site/far.webp`, track), fetchImage(`${BASE}site/near.webp`, track),
+  ]);
+  // Heights in decimetres, each row stored as differences from the node before.
+  const dm = (buf) => {
+    const d = new Int16Array(buf), n = Math.round(Math.sqrt(d.length)), out = new Float32Array(d.length);
+    for (let j = 0; j < n; j++) { let v = 0; for (let i = 0; i < n; i++) { v += d[j * n + i]; out[j * n + i] = v / 10; } }
+    return out;
+  };
   const far = dm(farBuf), near = dm(nearBuf);
   const farAt = sampler(info.far, far), nearAt = sampler(info.near, near);
   const nf = info.near, margin = 2 * (nf.size / nf.n);
@@ -120,9 +136,9 @@ export async function buildLand(scene) {
   const lakeAt = (x, z) => Math.round((inNear(x, z) ? maskAt(lakes[0], info.near, x, z) : maskAt(lakes[1], info.far, x, z)) / 50);
   const levelAt = (x, z) => LEVELS[lakeAt(x, z)] ?? 0;
   const ground = [
-    ...grid(scene, 'near', info.near, near, levelAt, null, 8),
+    ...grid(scene, 'near', info.near, near, levelAt, null, 8, nearImg),
     // The far grid's edge overlaps the near one by a cell, under it, so no seam shows.
-    ...grid(scene, 'far', info.far, far, levelAt, (x, z) => inNear(x, z), 8),
+    ...grid(scene, 'far', info.far, far, levelAt, (x, z) => inNear(x, z), 8, farImg),
   ];
   // Where the near grid ends, its edge sits a hair above the far one's.
   for (const m of ground) if (m.name.startsWith('land-far')) m.position.y = -0.4;

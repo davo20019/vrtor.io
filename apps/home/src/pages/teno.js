@@ -6,11 +6,11 @@ export default {
   title: 'Tenochtitlan in VR: the causeway, 8 November 1519 | VRtor',
   description: 'Walk the causeway across the lake into Tenochtitlan on 8 November 1519, to where Moctezuma met Cortés, and climb its temples. Free in VR or a browser.',
   h1: 'Walk into Tenochtitlan, 8 November 1519',
-  lede: 'It is dawn on 8 November 1519. You stand on the causeway from Iztapalapa, in the middle of the lake, with Cortés\'s four hundred soldiers and a thousand Tlaxcalans. Ahead, on its island, is Mexico Tenochtitlan, the Mexica capital. Walk the 6 km across the water, past the bridges and the fort at Xoloc, to the street where Moctezuma comes out to meet them.',
+  lede: 'It is dawn on 8 November 1519. You stand on the causeway from Iztapalapa, in the middle of the lake, with Cortés\'s four hundred soldiers and a thousand Tlaxcalans. Ahead, on its island, is Mexico Tenochtitlan, the Mexica capital. Walk the last two kilometres across the water, past the fort at Xoloc and the bridges, to the street where Moctezuma comes out to meet them.',
   enter: 'Stand on the causeway',
   heroAlt: 'Tenochtitlan in VRtor: a white city of flat-roofed houses and canals on its island, willows at its edge, the causeway running in across the lake and mountains beyond',
   shots: [
-    { file: 'causeway', alt: 'A wooden bridge on the causeway, horsemen with lances ahead, people lining both sides and canoes crowded on the lake', caption: 'A bridge on the causeway: the beams could be lifted to cut the city off' },
+    { file: 'causeway', alt: 'A wooden bridge on the causeway, Spanish horsemen ahead, people lining both sides and dugout canoes on the lake, the city low on the horizon', caption: 'A bridge on the causeway: the beams could be lifted to cut the city off' },
     { file: 'meeting', alt: 'A street in Tenochtitlan: Moctezuma under a canopy of green feathers, lords in two lines along the walls, Cortés and Malintzin in front of him', caption: 'Huitzillan: Moctezuma comes out to meet Cortés' },
     { file: 'templo', alt: 'The Templo Mayor: a white stepped pyramid with two stairs side by side and two shrines on top, one blue and white, one red', caption: 'The Templo Mayor, with Tlaloc\'s shrine and Huitzilopochtli\'s' },
     { file: 'top', alt: 'The view south from the top of Tlatelolco\'s temple: the market full of people and stalls, the city beyond and the Templo Mayor in the distance', caption: 'From Tlatelolco\'s temple, over the market to the Templo Mayor' },

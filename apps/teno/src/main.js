@@ -5,11 +5,12 @@ import { MEET, S0, V, buildWorld } from './world.js';
 import { FAR, NEAR } from './shade.js';
 import { PLACES as SITES, ROUTE_S, along, project } from './geo.js';
 import { createAudio } from './audio.js';
+import { tracker } from './net.js';
 import './style.css';
 
 const $ = (s) => document.querySelector(s);
 const EYE = 1.62;
-const ui = { loading: $('.loading'), pct: $('.loading-pct'), card: $('.card'), kicker: $('.card-kicker'), title: $('.card-title'), body: $('.card-body'), quote: $('.card-quote'), source: $('.card-source'), fact: $('.card-fact'), actions: $('.card-actions'), vr: $('[data-enter-vr]'), learn: $('[data-learn]'), hint: $('.hint'), sound: $('[data-sound]'), place: $('.place') };
+const ui = { loading: $('.loading'), pct: $('.loading-pct'), card: $('.card'), kicker: $('.card-kicker'), title: $('.card-title'), body: $('.card-body'), quote: $('.card-quote'), source: $('.card-source'), fact: $('.card-fact'), actions: $('.card-actions'), vr: $('[data-enter-vr]'), learn: $('[data-learn]'), hint: $('.hint'), sound: $('[data-sound]'), place: $('.place'), more: $('.loading-more') };
 const engine = new Engine($('#scene'), true, { xrCompatible: true, stencil: true }, true);
 const keys = new Set();
 const audio = createAudio();
@@ -126,14 +127,15 @@ function signs() {
     }
     sign.setEnabled(true);
   };
-  put(S0 + 8, 3.9, { kicker: 'Causeway', title: 'To Mexico Tenochtitlan', body: 'About 6 km to the city along the causeway from Iztapalapa, built of stone and earth on stakes driven into the lakebed.' });
+  put(S0 + 8, 3.9, { kicker: 'Causeway', title: 'To Mexico Tenochtitlan', body: 'Stone and packed earth on stakes driven into the lakebed. The fort at Xoloc is just ahead, the city about two kilometres beyond.' });
   put(ROUTE_S[3] - 30, 3.9, { kicker: 'Xoloc', title: 'The fort at Xoloc', body: 'Where the causeway from Coyoacán joins: two towers and a wall with two gates (Cortés).' });
   put(ROUTE_S[4] - 40, -3.9, { kicker: 'Mexico Tenochtitlan', title: 'The city\'s edge', body: 'The last bridge. Beyond it the street runs straight to the sacred precinct.' });
   put(MEET - 9, 3.9, { kicker: 'Huitzillan', title: 'Huitzillan', body: 'Here, the Mexica account says, Moctezuma came out to meet Cortés.' });
 }
 
 async function start() {
-  world = await buildWorld(engine, (p) => { ui.pct.textContent = `${Math.round(p * 100)}%`; }); scene = world.scene;
+  // The bar counts the bytes really come in: the valley and the city first, then (below) the people.
+  world = await buildWorld(engine, tracker((l, t) => { ui.pct.textContent = t ? `${Math.min(99, Math.round((100 * l) / t))}%` : ''; })); scene = world.scene;
   walker = new UniversalCamera('walk', V(0, 40, 0), scene);
   Object.assign(walker, { minZ: NEAR, maxZ: FAR, fov: 1.0, angularSensibility: 2200, inertia: 0, keysUp: [], keysDown: [], keysLeft: [], keysRight: [] });
   scene.activeCamera = walker; walker.attachControl($('#scene'), true);
@@ -175,8 +177,8 @@ async function start() {
     const onWay = p.d < 8 && head.y < 6;
     world.setHour(world.hourAt(V(head.x, head.y - EYE, head.z)));
     world.causeways.stakes.update(p.s);
-    world.people.update(dt, head, onWay ? Math.min(p.s, MEET - 8) : null, onWay && p.s < MEET - 8 && moved > 0.3, world.land);
-    audio.update(dt, { s: onWay ? p.s : null, meet: Math.hypot(head.x - world.meeting.centre[0], head.z - world.meeting.centre[1]), high: head.y > 15, moving: moved > 0.3 });
+    world.people?.update(dt, head, onWay ? Math.min(p.s, MEET - 8) : null, onWay && p.s < MEET - 8 ? Math.min(moved, 7) : 0, world.land);
+    audio.update(dt, { s: onWay ? p.s : null, meet: Math.hypot(head.x - world.meetAt[0], head.z - world.meetAt[1]), high: head.y > 15, moving: moved > 0.3 });
     ui.place.textContent = place(p, head);
     if (inXr()) return;
     const forward = (keys.has('w') || keys.has('arrowup')) - (keys.has('s') || keys.has('arrowdown')), side = (keys.has('d') || keys.has('arrowright')) - (keys.has('a') || keys.has('arrowleft'));
@@ -197,6 +199,10 @@ async function start() {
   continueInVr(rig, ui.vr);
   if (new URLSearchParams(location.search).has('debug')) window.tenoDebug = { world, walker, goTo, engine, scene, V, Vector3, get feet() { return feet; } };
   ui.loading.hidden = true; ui.hint.hidden = false; ui.learn.disabled = false; ui.sound.hidden = false; render();
+  // Then the people, while you look.
+  ui.more.hidden = false;
+  await world.loadPeople(tracker((l, t) => { ui.more.textContent = `The people are coming… ${t ? Math.min(99, Math.round((100 * l) / t)) : 0}%`; }));
+  ui.more.hidden = true;
 }
 /** The line at the top: where you are, and when. */
 function place(p, head) {

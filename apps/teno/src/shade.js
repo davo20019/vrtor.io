@@ -19,6 +19,7 @@ export const light = {
   horizon: new Color3(0.8, 0.7, 0.6),
   glow: new Color3(1, 0.6, 0.3),
   haze: 0.000032,                          // extinction per metre near the lake
+  mist: 0,                                 // extra extinction per metre in the low layer over the water at dawn
   eye: new Vector3(),
   time: 0,
 };
@@ -35,6 +36,7 @@ uniform vec3 zenith;
 uniform vec3 horizon;
 uniform vec3 glow;
 uniform float haze;
+uniform float mist;
 uniform vec3 eye;
 uniform float time;
 
@@ -58,6 +60,10 @@ vec3 aerial(vec3 col, vec3 p) {
   float hy = max(abs(v.y), 1.0);
   float fall = (1.0 - exp(-hy / 1600.0)) * 1600.0 / hy;
   float tau = haze * d * mix(1.0, fall, clamp(hy / 200.0, 0.0, 1.0)) * exp(-max(eye.y, 0.0) / 1600.0);
+  // Mist lying on the lake in the first hours: a layer some 25 m deep, the part of the ray inside it.
+  float lo = min(eye.y, p.y), hi = max(eye.y, p.y);
+  float inside = hi - lo < 1.0 ? exp(-max(lo, 0.0) / 25.0) : 25.0 * (exp(-max(lo, 0.0) / 25.0) - exp(-max(hi, 0.0) / 25.0)) / (hi - lo);
+  tau += mist * d * inside;
   float t = 1.0 - exp(-tau);
   vec3 air = skyColour(normalize(vec3(dir.x, max(dir.y, 0.0) * 0.5 + 0.015, dir.z)));
   return mix(col, air, t);
@@ -79,7 +85,7 @@ vec3 finish(vec3 c) {
 }
 `;
 
-const LIGHT_UNIFORMS = ['sunDir', 'sunColor', 'skyLight', 'groundLight', 'zenith', 'horizon', 'glow', 'haze', 'eye', 'time'];
+const LIGHT_UNIFORMS = ['sunDir', 'sunColor', 'skyLight', 'groundLight', 'zenith', 'horizon', 'glow', 'haze', 'mist', 'eye', 'time'];
 const mats = new Set();
 
 /** A ShaderMaterial that is lit and hazed by `light`. */
@@ -108,6 +114,7 @@ export function updateLight(eye) {
     m.setColor3('horizon', light.horizon);
     m.setColor3('glow', light.glow);
     m.setFloat('haze', light.haze);
+    m.setFloat('mist', light.mist);
     m.setVector3('eye', light.eye);
     m.setFloat('time', light.time);
   }

@@ -414,3 +414,9 @@ body {
   .xr-ready .card { top:110px; max-height:calc(100dvh - 320px); }
 }
 
+
+.loading-more {
+  position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); margin: 0; padding: 8px 14px; border-radius: 999px;
+  background: rgba(20, 22, 26, 0.72); color: #f1e6cf; font-size: 13px; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.loading-more[hidden] { display: none; }

@@ -20,14 +20,15 @@ forest on the sierras, grassland above the trees, rock, and snow above about 4,4
 
 Outputs (heights in Int16 decimetres above the Laguna de Mexico, rows south to north, x east, z north, metres from
 the Templo Mayor):
-  far.bin / far.jpg     120 km square, 513 x 513 nodes; colours 2048 px
-  near.bin / near.jpg   24 km square round the city and the Iztapalapa causeway, 481 x 481 nodes; colours 2048 px
+  far.bin.gz / far.webp     120 km square, 513 x 513 nodes; colours 2048 px
+  near.bin.gz / near.webp   24 km square round the city and the Iztapalapa causeway, 481 x 481 nodes; colours 2048 px
   lakes-far.png, lakes-near.png   which lake each point is in (R: 0 land, 1 Mexico, 2 Texcoco, 3 Xochimilco-Chalco,
                         4 Xaltocan-Zumpango), and G: how far from the shore, for the shallows' colour
   site.json             the grids and levels
 
 Run: assets-src/teno/.venv/bin/python assets-src/teno/prepare_terrain.py
 """
+import gzip
 import json, math, os, urllib.request
 import numpy as np, rasterio
 from scipy import ndimage as nd
@@ -204,7 +205,9 @@ def build(name, x0, z0, size, n, tex):
     lat, lon = to_ll(X, Z)
     H = sample(SRC, lat, lon) - LEVEL
     q = (np.clip(np.round(H * 10), -32768, 32767)).astype('<i2')
-    q.tofile(os.path.join(OUT, f'{name}.bin'))
+    # Each row as differences from the node before (they gzip better); the page adds them back up.
+    d = np.diff(q.reshape(n + 1, n + 1), axis=1, prepend=0).astype('<i2')
+    with open(os.path.join(OUT, f'{name}.bin.gz'), 'wb') as f: f.write(gzip.compress(d.tobytes(), 9))
     # Colours and the lake map at texture resolution (rows north at the top of the image).
     Xt, Zt = grid(x0, z0, size, tex - 1)
     latt, lont = to_ll(Xt, Zt)
@@ -216,7 +219,7 @@ def build(name, x0, z0, size, n, tex):
     _, idx = nd.distance_transform_edt(LK == 0, return_indices=True)
     LK_NEAREST = LK[idx[0], idx[1]]
     col = colours(Xt, Zt, Ht, LK, D, LD, hash(name) % 1000)
-    Image.fromarray((col[::-1] * 255).astype('u1')).save(os.path.join(OUT, f'{name}.jpg'), quality=88)
+    Image.fromarray((col[::-1] * 255).astype('u1')).save(os.path.join(OUT, f'{name}.webp'), quality=80, method=6)
     m = 1024 if tex >= 2048 else 512
     lk_small = np.asarray(Image.fromarray(LK_NEAREST[::-1]).resize((m, m), Image.NEAREST))
     wet = np.asarray(Image.fromarray((LK[::-1] > 0).astype('u1') * 255).resize((m, m), Image.BILINEAR))

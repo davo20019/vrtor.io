@@ -22,8 +22,8 @@ const C = (h) => Color3.FromHexString(h).toLinearSpace();
 const KEYS = [
   { at: -4, sun: C('#000000'), zenith: C('#16264a'), horizon: C('#6d6e80'), glow: C('#b0583a'), sky: C('#26314c'), ground: C('#141210'), haze: 0.000016 },
   { at: 0, sun: C('#b05828'), zenith: C('#1f3f78'), horizon: C('#a3a0a6'), glow: C('#e88a48'), sky: C('#3a4a68'), ground: C('#2a2018'), haze: 0.000015 },
-  { at: 5, sun: C('#ffae68'), zenith: C('#2a56a0'), horizon: C('#bcbcbe'), glow: C('#f6b27a'), sky: C('#55678a'), ground: C('#4a3a2a'), haze: 0.000014 },
-  { at: 15, sun: C('#ffe2bc'), zenith: C('#2f66b4'), horizon: C('#c6ccd2'), glow: C('#f2d8b0'), sky: C('#6c80a4'), ground: C('#5e5040'), haze: 0.000013 },
+  { at: 5, sun: C('#ffbe84'), zenith: C('#2a56a0'), horizon: C('#bcbcbe'), glow: C('#f6b27a'), sky: C('#55678a'), ground: C('#4a3a2a'), haze: 0.000014 },
+  { at: 15, sun: C('#ffe4c4'), zenith: C('#2f66b4'), horizon: C('#c6ccd2'), glow: C('#f2d8b0'), sky: C('#6c80a4'), ground: C('#5e5040'), haze: 0.000013 },
   { at: 35, sun: C('#fff2de'), zenith: C('#2c62b4'), horizon: C('#c4d0dc'), glow: C('#f6ead6'), sky: C('#7890b4'), ground: C('#66584a'), haze: 0.000012 },
   { at: 60, sun: C('#fff6ea'), zenith: C('#2a5eb0'), horizon: C('#c0cede'), glow: C('#fff6ea'), sky: C('#7c94b8'), ground: C('#6a5c4c'), haze: 0.000012 },
 ];
@@ -47,6 +47,8 @@ export function setTime(hours) {
   light.sky.copyFrom(mix('sky').scale(SKY_POWER * e));
   light.ground.copyFrom(mix('ground'));
   light.haze = a.haze + (b.haze - a.haze) * t;
+  // Mist over the water after a cold November night, burning off as the sun climbs (inferred).
+  light.mist = 0.00007 * Math.max(0, 1 - Math.max(0, deg - 2) / 26);
   return { alt, az };
 }
 

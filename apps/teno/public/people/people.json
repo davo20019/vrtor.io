@@ -1,0 +1,145 @@
+{
+ "types": {
+  "man": {
+   "atlas": "mex-m",
+   "body": "mex-m",
+   "height": 1.6
+  },
+  "lord": {
+   "atlas": "mex-m-sandals",
+   "body": "mex-m",
+   "height": 1.6
+  },
+  "moctezuma": {
+   "atlas": "mex-m-sandals",
+   "body": "mex-m",
+   "height": 1.6
+  },
+  "tlax": {
+   "atlas": "mex-m",
+   "body": "mex-m",
+   "height": 1.6
+  },
+  "paddler": {
+   "atlas": "mex-m",
+   "body": "mex-m",
+   "height": 1.6
+  },
+  "woman": {
+   "atlas": "mex-f",
+   "body": "mex-f",
+   "height": 1.5
+  },
+  "sword": {
+   "atlas": "sp-beard-boots-doublet-hose",
+   "body": "sp",
+   "height": 1.66
+  },
+  "pike": {
+   "atlas": "sp-beard-boots-doublet-hose",
+   "body": "sp",
+   "height": 1.66
+  },
+  "bow": {
+   "atlas": "sp-beard-boots-doublet-hose",
+   "body": "sp",
+   "height": 1.66
+  },
+  "cortes": {
+   "atlas": "sp-beard-boots-doublet-hose",
+   "body": "sp",
+   "height": 1.66
+  },
+  "horse": {
+   "atlas": "horse",
+   "body": "horse",
+   "height": 1.5
+  }
+ },
+ "bodies": {
+  "mex-m": {
+   "bones": 31,
+   "frames": 182,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 34,
+     "fps": 30,
+     "speed": 1.1177
+    },
+    "idle": {
+     "start": 34,
+     "frames": 114,
+     "fps": 30,
+     "speed": 0.0095
+    },
+    "paddle": {
+     "start": 148,
+     "frames": 34,
+     "fps": 30,
+     "speed": 0.0112
+    }
+   }
+  },
+  "mex-f": {
+   "bones": 31,
+   "frames": 148,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 34,
+     "fps": 30,
+     "speed": 1.0117
+    },
+    "idle": {
+     "start": 34,
+     "frames": 114,
+     "fps": 30,
+     "speed": 0.0086
+    }
+   }
+  },
+  "sp": {
+   "bones": 31,
+   "frames": 262,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 34,
+     "fps": 30,
+     "speed": 1.2074
+    },
+    "idle": {
+     "start": 34,
+     "frames": 114,
+     "fps": 30,
+     "speed": 0.0103
+    },
+    "ride": {
+     "start": 148,
+     "frames": 114,
+     "fps": 30,
+     "speed": 0.0103
+    }
+   }
+  },
+  "horse": {
+   "bones": 20,
+   "frames": 158,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 38,
+     "fps": 30,
+     "speed": 1.2
+    },
+    "idle": {
+     "start": 38,
+     "frames": 120,
+     "fps": 30,
+     "speed": 0.0
+    }
+   }
+  }
+ }
+}

@@ -8,9 +8,9 @@
 // How high it stood over the water, and where each bridge was, nobody wrote down: 1.4 m, and a bridge about every
 // 1.2 km, are reconstructions. Built of stakes, stone and packed earth; wooden beams over each gap, which the
 // Mexica could lift away.
-import { Matrix, Mesh, MeshBuilder, Quaternion, Vector3, VertexData } from '@babylonjs/core';
+import { Effect, Matrix, Mesh, MeshBuilder, Quaternion, Vector3, VertexData } from '@babylonjs/core';
 import { Builder } from './builder.js';
-import { solidMaterial } from './shade.js';
+import { FAR, shaderMaterial, solidMaterial } from './shade.js';
 import { along, PLACES, ROUTE, ROUTE_S, xz } from './geo.js';
 
 export const TOP = 1.4;           // the causeway's top over the Laguna de Mexico
@@ -88,7 +88,7 @@ export function buildCauseways(scene) {
   colours.ao = [0.7, 0.85, 0.95, 1, 0.95, 0.85, 0.7];
   colours.end = '#6f675b';
   const cuts = BRIDGES.map(({ s, gap }) => [s - gap / 2, s + gap / 2]);
-  sweep(b, ROUTE, section, colours, { cuts });
+  const road = surface(scene, ROUTE, section, cuts);
 
   // The Coyoacan causeway, joining at Xoloc from the south-west; narrower.
   const xo = PLACES.xoloc, co = PLACES.coyoacan;
@@ -124,7 +124,131 @@ export function buildCauseways(scene) {
   const fort = xoloc(b);
   const mesh = b.build(scene, 'causeways', mat);
   const stakes = palisade(scene);
-  return { mesh, stakes, fort, walk: walkRibbon(scene) };
+  return { mesh, road, stakes, fort, walk: walkRibbon(scene) };
+}
+
+// --- The walked causeway's own surface: packed earth on top, dressed stone along the edges, rough stone down the
+// sides into the water, wet where the lake laps it. Worked out per pixel from where it is, fading to plain colour
+// with distance so nothing shimmers. ---
+Effect.ShadersStore.tenoRoadVertexShader = `
+precision highp float;
+attribute vec3 position;
+attribute vec3 normal;
+attribute vec2 uv;
+uniform mat4 viewProjection;
+varying vec3 vPos;
+varying vec3 vNormal;
+varying vec2 vUv;
+varying float vDepth;
+void main() {
+  vPos = position; vNormal = normal; vUv = uv;
+  gl_Position = viewProjection * vec4(position, 1.0);
+  // Depth per pixel (below): the causeway's long faces run right under your feet.
+  vDepth = 1.0 + gl_Position.w;
+}`;
+Effect.ShadersStore.tenoRoadFragmentShader = `
+#extension GL_EXT_frag_depth : enable
+precision highp float;
+#include<tenoLight>
+varying vec3 vPos;
+varying vec3 vNormal;
+varying vec2 vUv;
+varying float vDepth;
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+}
+float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p *= 2.03; a *= 0.5; } return s; }
+vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
+void main() {
+  float s = vUv.x, o = vUv.y, ao = abs(o);
+  float dist = length(vPos - eye);
+  // Fine detail fades out before it is smaller than a pixel.
+  float fine = 1.0 - smoothstep(12.0, 70.0, dist), mid = 1.0 - smoothstep(60.0, 400.0, dist);
+  // Wrapped, so the noise keeps its precision kilometres along.
+  s = mod(s, 512.0);
+  vec2 q = vec2(s, o);
+  vec3 c;
+  float wet = 0.0;
+  if (ao < ${(WIDTH / 2 - 0.42).toFixed(2)}) {
+    // Packed earth and gravel: lighter and smoother down the middle where everyone walks.
+    float n = fbm(q * 0.9) * mid + 0.5 * (1.0 - mid);
+    float grit = (vnoise(q * 14.0) - 0.5) * fine;
+    float pebble = smoothstep(0.8, 0.86, vnoise(q * 17.0 + 3.1)) * fine;
+    float worn = 1.0 - smoothstep(1.5, 4.2, ao);
+    c = mix(srgb(vec3(0.55, 0.5, 0.42)), srgb(vec3(0.68, 0.63, 0.54)), n * 0.8 + worn * 0.25);
+    c *= 1.0 + grit * 0.22;
+    c = mix(c, srgb(vec3(0.62, 0.6, 0.56)), pebble * 0.5);
+    // Ruts of feet and scattered stones at the sides, dust drifted to the edges.
+    c *= 1.0 - 0.08 * smoothstep(3.0, 4.4, ao) * mid;
+  } else if (ao < ${(WIDTH / 2 + 0.02).toFixed(2)}) {
+    // Dressed stone kerb: blocks about 0.9 m long.
+    float id = floor(s / 0.9), j = fract(s / 0.9);
+    float joint = (1.0 - smoothstep(0.0, 0.03, j) * smoothstep(1.0, 0.97, j)) * fine;
+    float tone = h21(vec2(id, 7.0));
+    c = srgb(mix(vec3(0.6, 0.57, 0.52), vec3(0.7, 0.66, 0.6), tone));
+    c *= 1.0 - joint * 0.5 + (vnoise(q * 9.0) - 0.5) * 0.15 * fine;
+  } else {
+    // Rough stone down the batter in courses, wet near the water, green where it stays wet.
+    float y = vPos.y;
+    float row = floor(y / 0.34), off = fract(row * 0.37) * 0.8;
+    float id = floor((s + off) / 0.75), jx = fract((s + off) / 0.75), jy = fract(y / 0.34);
+    float joint = (1.0 - smoothstep(0.0, 0.05, jx) * smoothstep(1.0, 0.95, jx) * smoothstep(0.0, 0.08, jy) * smoothstep(1.0, 0.92, jy)) * mid;
+    float tone = h21(vec2(id, row));
+    c = srgb(mix(vec3(0.42, 0.4, 0.37), vec3(0.58, 0.54, 0.48), tone)) * (1.0 - joint * 0.45);
+    float lap = 0.05 * sin(time * 1.6 + s * 0.45) + 0.03 * sin(time * 2.7 - s * 0.9);
+    wet = 1.0 - smoothstep(lap + 0.06, lap + 0.4, y);
+    c = mix(c, c * vec3(0.55, 0.62, 0.5), wet);
+    c = mix(c, srgb(vec3(0.3, 0.34, 0.22)), wet * smoothstep(0.3, 0.0, y - lap) * 0.5);
+    // A line of foam where the water breaks on the stone.
+    float foam = smoothstep(0.05, 0.0, abs(y - lap - 0.02)) * fine * (0.6 + 0.4 * vnoise(vec2(s * 3.0, time)));
+    c = mix(c, vec3(0.75), foam * 0.6);
+  }
+  vec3 n = normalize(vNormal);
+  vec3 col = lit(c, n, ao > ${(WIDTH / 2).toFixed(2)} ? 0.85 : 1.0);
+  // Wet stone shines towards the sun.
+  vec3 v = normalize(vPos - eye);
+  col += sunColor * pow(max(dot(reflect(v, n), sunDir), 0.0), 40.0) * wet * 0.3;
+  gl_FragColor = vec4(finish(aerial(col, vPos)), 1.0);
+  gl_FragDepthEXT = log2(vDepth) * ${(2 / Math.log2(FAR + 1)).toFixed(8)} * 0.5;
+}`;
+
+/** The walked causeway as one mesh with (s, offset) for the shader: its top, kerbs and sides. */
+function surface(scene, pts, section, cuts) {
+  const pos = [], nor = [], uv = [], ind = [];
+  const S = [0];
+  for (let i = 1; i < pts.length; i++) S.push(S[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L = S[S.length - 1];
+  const spans = [];
+  let s0 = 0;
+  for (const c of [...cuts].sort((p, q) => p[0] - q[0])) { if (c[0] > s0) spans.push([s0, c[0]]); s0 = c[1]; }
+  if (s0 < L) spans.push([s0, L]);
+  // Each section corner twice (flat-shaded strips), with its offset across.
+  const across = [];
+  for (let j = 0; j < section.length - 1; j++) across.push([section[j], section[j + 1]]);
+  for (const [a, z] of spans) {
+    const n = Math.max(1, Math.ceil((z - a) / 4));
+    for (const [[o0, y0], [o1, y1]] of across) {
+      const base = pos.length / 3;
+      for (let k = 0; k <= n; k++) {
+        const s = a + ((z - a) * k) / n, p = along(s);
+        // The face's normal: across (dz, -dx) and up, tilted by the section's slope.
+        const ox = p.dz, oz = -p.dx, d = Math.hypot(o1 - o0, y1 - y0);
+        const nx = (-(y1 - y0) / d) * ox, ny = (o1 - o0) / d, nz = (-(y1 - y0) / d) * oz;
+        for (const [o, y] of [[o0, y0], [o1, y1]]) {
+          pos.push(p.x + ox * o, y, p.z + oz * o); nor.push(nx, ny, nz); uv.push(s, o);
+        }
+        if (k) { const v = base + 2 * (k - 1); ind.push(v, v + 2, v + 3, v, v + 3, v + 1); }
+      }
+    }
+  }
+  const m = new Mesh('causeway-road', scene), vd = new VertexData();
+  Object.assign(vd, { positions: pos, normals: nor, uvs: uv, indices: ind }); vd.applyToMesh(m);
+  const mat = shaderMaterial(scene, 'causeway-road', { vertex: 'tenoRoad', fragment: 'tenoRoad' }, { attributes: ['position', 'normal', 'uv'] });
+  mat.backFaceCulling = false;
+  m.material = mat; m.isPickable = false; m.renderingGroupId = 1; m.freezeWorldMatrix();
+  return m;
 }
 
 /** Each gap's bridge: beams laid side by side across it on two sills, with a little room under for canoes. */

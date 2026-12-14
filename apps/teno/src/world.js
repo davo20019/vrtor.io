@@ -8,11 +8,14 @@ import { BRIDGES, TOP as CAUSEWAY, WIDTH, buildCauseways } from './causeway.js';
 import { PLAZA, PRECINCT, buildPrecinct } from './templo.js';
 import { TLATELOLCO, buildCity } from './city.js';
 import { buildMarket, buildMeeting, buildPeople } from './people.js';
+import { loadBodies } from './bodies.js';
+import { buildScenery } from './scenery.js';
 import { GRID_TURN, ISLAND, PLACES, ROUTE_S, along, inside, project, ungrid } from './geo.js';
 
 export const V = (x, y, z) => new Vector3(x, y, z);
-/** Where the walk starts, and where Moctezuma meets Cortés. */
-export const S0 = ROUTE_S[2] + 140;
+/** Where the walk starts (on the Iztapalapa causeway 400 m short of the fort at Xoloc, the city 2 km ahead), and where
+ * Moctezuma meets Cortés. */
+export const S0 = ROUTE_S[3] - 420;
 export const MEET = ROUTE_S[5];
 const CITY = 0.9;
 
@@ -82,7 +85,11 @@ function floorMeshes(scene) {
   return m;
 }
 
-export async function buildWorld(engine, onProgress) {
+/**
+ * The valley, the causeways and the city, then (loadPeople) the people. onBytes(loaded, total) reports what has come
+ * over the network so far.
+ */
+export async function buildWorld(engine, onBytes) {
   const scene = new Scene(engine);
   scene.skipPointerMovePicking = true;
   scene.clearColor = new Color4(0.5, 0.55, 0.6, 1);
@@ -91,16 +98,12 @@ export async function buildWorld(engine, onProgress) {
   scene.onNewMeshAddedObservable.add((m) => { if (m.renderingGroupId === 0 && m.name !== 'sky') m.renderingGroupId = 2; });
   scene.setRenderingAutoClearDepthStencil(1, true);
   scene.setRenderingAutoClearDepthStencil(2, true);
-  const land = await buildLand(scene);
-  onProgress?.(0.4);
+  const land = await buildLand(scene, onBytes);
   const causeways = buildCauseways(scene);
   const precinct = buildPrecinct(scene);
-  onProgress?.(0.6);
   const city = buildCity(scene, land);
-  onProgress?.(0.8);
-  const people = buildPeople(scene);
-  const meeting = buildMeeting(scene, people, MEET);
-  const market = buildMarket(scene, people, PLACES.tlatelolco);
+  const scenery = buildScenery(scene);
+  let people = null, meeting = null, market = null;
   const floors = [causeways.walk, floorMeshes(scene)];
 
   // Where the story stops: feet, and what to look at.
@@ -114,7 +117,8 @@ export async function buildWorld(engine, onProgress) {
   // At the foot of the Templo Mayor's stairs, between them.
   const templo = (() => { const t = TEMPLES[0], [x, z] = fromTemple(t, 0, 75), [lx, lz] = fromTemple(t, 0, 10); return { stand: V(x, PLAZA, z), at: V(lx, 24, lz) }; })();
   const spots = {
-    start: at(S0),
+    // At the column's east side, so the riders ahead don't stand between you and the city.
+    start: at(S0, 3.1, 400),
     bridge: at(bridge - 9, 1.5),
     xoloc: at(ROUTE_S[3] - 60),
     edge: at(ROUTE_S[4] - 48),
@@ -131,16 +135,28 @@ export async function buildWorld(engine, onProgress) {
     if (!cam) return;
     const e = cam.globalPosition;
     updateLight(e);
+    scenery.update(e);
     // Crowds that stand still are drawn only from where they can be made out.
+    if (!people) return;
     const near = (x, z, r) => Math.hypot(e.x - x, e.z - z) < r;
-    const m = near(TLX, TLZ, 1600), g = near(meeting.centre[0], meeting.centre[1], 1500);
-    market.men.mesh.setEnabled(m); market.women.mesh.setEnabled(m);
-    for (const c of [meeting.moct, meeting.cortes, meeting.malin, meeting.lords]) c.mesh.setEnabled(g);
+    market.standing.setEnabled(near(TLX, TLZ, 1600));
+    meeting.standing.setEnabled(near(meeting.centre[0], meeting.centre[1], 1500));
+    if (market.standing.on) market.standing.update(e);
+    if (meeting.standing.on) meeting.standing.update(e);
   });
-  onProgress?.(1);
 
-  return {
-    scene, land, causeways, precinct, city, people, meeting, floors, spots,
+  const world = {
+    scene, land, causeways, precinct, city, people, meeting, market, floors, spots,
+    /** Where Moctezuma and Cortés meet: [x, z]. */
+    meetAt: (() => { const p = along(MEET + 1.5); return [p.x, p.z]; })(),
+    /** The people: fetched after the place itself is up. */
+    async loadPeople(onPeopleBytes) {
+      const bodies = await loadBodies(scene, onPeopleBytes);
+      world.people = people = buildPeople(scene, bodies);
+      world.meeting = meeting = buildMeeting(scene, people, bodies, MEET);
+      world.market = market = buildMarket(scene, people, bodies, PLACES.tlatelolco);
+      return people;
+    },
     floorAt,
     /** One step from `feet` towards (x, z): where you end up. */
     walk(feet, x, z) {
@@ -153,7 +169,8 @@ export async function buildWorld(engine, onProgress) {
     hourAt(pos) {
       if (pos.y > 15) return 10.4;
       const p = project(pos.x, pos.z);
-      return 6.7 + 2.8 * Math.max(0, Math.min(1, (p.s - S0) / (MEET - S0)));
+      return 6.9 + 2.6 * Math.max(0, Math.min(1, (p.s - S0) / (MEET - S0)));
     },
   };
+  return world;
 }
