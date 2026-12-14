@@ -144,7 +144,7 @@ function strike(b, nx, ny, nz, { bounce, rub, roll }) {
 export function fly(b, dt, height, hard, onHit) {
   if (b.still) return;
   const { p, v, r: R_ = R } = b;
-  const n = Math.max(1, Math.min(60, Math.ceil((Math.hypot(v.x, v.y, v.z) * dt) / (R_ * 0.5)))), h = dt / n;
+  const n = Math.max(1, Math.min(300, Math.ceil((Math.hypot(v.x, v.y, v.z) * dt) / (R_ * 0.5)))), h = dt / n;
   for (let i = 0; i < n; i++) {
     p.x += v.x * h;
     p.y += v.y * h - 0.5 * G * h * h;

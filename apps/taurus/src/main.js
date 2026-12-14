@@ -862,7 +862,8 @@ scene.onBeforeRenderObservable.add(() => {
   // The machines' surfaces are got ready a little each frame, or at once when a rock is picked up.
   here.things.hard.more(rocks?.held ? 12000 : 3000);
   here.things.flag?.step(dt);
-  rocks?.step(dt, here.ground.height, here.things.hard);
+  // A rock in flight keeps the Moon's own time even through a slow frame (dt above stops at 50 ms, which would slow it).
+  rocks?.step(Math.min(0.25, engine.getDeltaTime() / 1000), here.ground.height, here.things.hard);
   const cam = scene.activeCamera ?? camera;
   head.copyFrom(inXr() ? rig.camera.globalPosition : camera.position);
   forward.copyFrom(cam.getDirection(Vector3.Forward()));

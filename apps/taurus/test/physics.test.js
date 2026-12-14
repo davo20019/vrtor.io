@@ -23,6 +23,13 @@ test('a throw goes v² sin 2a / g', () => {
   assert.ok(Math.abs(x - 98 / G) < 0.4, `${x}`);
   assert.ok(Math.abs(top - R - 49 / (2 * G)) < 0.05, `${top}`);
 });
+test('a slow frame neither slows a throw nor lets it through a wall', () => {
+  const b = rock([0, 10, 0], [3, 2, 0]);
+  fly(b, 0.25, flat, null);
+  assert.ok(Math.abs(b.p.y - (10 + 2 * 0.25 - 0.5 * G * 0.25 ** 2)) < 1e-9 && Math.abs(b.p.x - 0.75) < 1e-9 && Math.abs(b.v.y - (2 - G * 0.25)) < 1e-9);
+  const c = rock([0, 1.5, 0], [0.3, 0.5, 25]), h = wall();
+  for (let t = 0; t < 4; t += 0.25) { fly(c, 0.25, flat, h); assert.ok(c.p.z < 3, `${c.p.z}`); }
+});
 test('it comes to rest, and stays above the ground', () => {
   const b = rock([0, 1.5, 0], [4, 2, 1]);
   for (let t = 0; t < 60 && !b.still; t += 1 / 72) { fly(b, 1 / 72, flat, null); assert.ok(b.p.y >= R * 0.59); }
