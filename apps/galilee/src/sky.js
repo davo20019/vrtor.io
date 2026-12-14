@@ -46,7 +46,8 @@ function keyAt(e) {
 /** GLSL shared by every shader that sees the air: the sky's colour in a direction, and haze over a distance. */
 export const AIR_GLSL = /* glsl */ `
 uniform vec3 uSunDir, uZenith, uHorizon, uGlow, uBelt, uSunCol, uAmb;
-uniform float uHaze, uFog, uExpo;
+uniform float uHaze, uFog, uExpo, uCloud;
+uniform vec2 uCloudOff;
 vec3 skyColor(vec3 d) {
   d = normalize(d);
   float e = max(d.y, 0.0);
@@ -57,26 +58,43 @@ vec3 skyColor(vec3 d) {
   vec3 anti = normalize(vec3(-uSunDir.x, 0.0, -uSunDir.z));
   float a = max(dot(d, anti), 0.0);
   c += uBelt * a * a * smoothstep(0.02, 0.10, e) * (1.0 - smoothstep(0.12, 0.30, e));
-  // dust in the storm: a pale, warm, flat haze over everything low
-  c = mix(c, uHorizon * 0.9 + uGlow * 0.06, uHaze * (1.0 - smoothstep(0.0, 0.55, e)));
+  // dust in the storm: a pale, warm, flat haze over everything low, thickest toward the Golan it blows off (east)
+  float east = 0.55 + 0.45 * clamp(d.x / max(length(d.xz), 0.01), 0.0, 1.0);
+  c = mix(c, (uHorizon * 0.9 + uGlow * 0.06) * vec3(1.06, 1.0, 0.86), uHaze * east * (1.0 - smoothstep(0.0, 0.55 + 0.3 * east, e)));
   if (d.y < 0.0) c = mix(uHorizon, uHorizon * 0.6, min(1.0, -d.y * 4.0));
   return c;
+}
+float cHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float cNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(cHash(i), cHash(i + vec2(1, 0)), f.x), mix(cHash(i + vec2(0, 1)), cHash(i + vec2(1, 1)), f.x), f.y); }
+// Mid-level cloud (storm.md: in the most violent easterlies, bands of it; otherwise a clear sky). A layer about
+// 3 km up, stretched along the wind and carried west with it; each octave fades to its mean as it nears a pixel.
+vec3 cloudsOver(vec3 d, vec3 c) {
+  vec2 p = d.xz / max(d.y, 0.012) * 3.0 + uCloudOff;               // km on the layer
+  p *= vec2(0.55, 1.4);                                // bands across the wind
+  float fw = fwidth(p.x) + fwidth(p.y), n = 0.0, amp = 0.5, fr = 0.35;
+  for (int i = 0; i < 4; i++) { n += amp * mix(cNoise(p * fr), 0.5, smoothstep(0.25, 0.9, fw * fr)); fr *= 2.1; amp *= 0.5; }
+  float cov = smoothstep(1.0 - uCloud - 0.12, 1.0 - uCloud + 0.22, n) * smoothstep(0.012, 0.12, d.y) * step(0.01, uCloud);
+  // underside lit by what is left of the day: the west side warm, the rest the colour of the dusk, dark
+  float west = clamp(dot(normalize(d.xz), normalize(uSunDir.xz)), 0.0, 1.0);
+  vec3 under = uAmb * 0.38 + uGlow * 0.08 * west * west + uHorizon * 0.06;
+  return mix(c, under, cov * 0.92);
 }
 vec3 toScreen(vec3 c) { return pow(max(c, 0.0) * uExpo, vec3(1.0 / 2.2)); }
 vec3 airOver(vec3 lit, vec3 eyeDir, float dist) {
   // aerial perspective: the colour of the sky just above the horizon that way
   vec3 h = skyColor(vec3(eyeDir.x, max(eyeDir.y, 0.015), eyeDir.z));
-  float f = 1.0 - exp(-dist * uFog);
+  float f = 1.0 - exp(-dist * uFog * (1.0 + uHaze * 2.5 * max(eyeDir.x / max(length(eyeDir.xz), 0.01), 0.0)));
   return mix(lit, h, clamp(f, 0.0, 1.0));
 }
 `;
 Effect.IncludesShadersStore.galileeAir = AIR_GLSL;
-export const AIR_UNIFORMS = ['uSunDir', 'uZenith', 'uHorizon', 'uGlow', 'uBelt', 'uSunCol', 'uAmb', 'uHaze', 'uFog', 'uExpo'];
+export const AIR_UNIFORMS = ['uSunDir', 'uZenith', 'uHorizon', 'uGlow', 'uBelt', 'uSunCol', 'uAmb', 'uHaze', 'uFog', 'uExpo', 'uCloud', 'uCloudOff'];
 
 /** The air's current numbers; `set(deg, haze)` moves them, `bind(effect)` hands them to a shader. */
 export function createAir() {
   const air = {
-    sun: sunAt(5), haze: 0, fog: 0.00006, k: keyAt(5), expo: 1, eye: new Vector3(),
+    sun: sunAt(5), haze: 0, fog: 0.00006, k: keyAt(5), expo: 1, eye: new Vector3(), cloud: 0, cloudOff: [0, 0],
     set(deg, haze = 0, fog = 0.00006) {
       air.sun = sunAt(deg); air.haze = haze; air.fog = fog; air.k = keyAt(deg);
       // A sun under the horizon still lights the sky; the direction used for glow stays at its true place.
@@ -96,6 +114,8 @@ export function createAir() {
       effect.setFloat('uHaze', haze);
       effect.setFloat('uFog', air.fog);
       effect.setFloat('uExpo', air.expo);
+      effect.setFloat('uCloud', air.cloud);
+      effect.setFloat2('uCloudOff', air.cloudOff[0], air.cloudOff[1]);
     },
     /** For Babylon's own materials: light colours. */
     /** For Babylon's own materials, which light in screen space: the same light, brought to the screen's curve. */
@@ -121,7 +141,7 @@ export function createSky(scene, air) {
       #include<galileeAir>
       void main() {
         vec3 d = normalize(vDir);
-        vec3 c = skyColor(d);
+        vec3 c = cloudsOver(d, skyColor(d));
         // the sun's disc while it is up, about 1 deg so it never shrinks under a pixel
         float s = smoothstep(0.99980, 0.99992, dot(d, uSunDir)) * step(-0.01, uSunDir.y) * (1.0 - uHaze * 0.7);
         c += vec3(1.0, 0.78, 0.5) * s * 6.0 * smoothstep(-0.02, 0.0, d.y);

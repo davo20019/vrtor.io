@@ -4,7 +4,7 @@
 //
 // Waves (storm.md): an easterly at about 20 m/s over a 3 to 8 km fetch raises a short, steep sea, Hs 0.6 to 1.1 m,
 // peak period 2.6 to 3.3 s, wavelength 11 to 17 m, steepness Hs/L 0.08 to 0.10, running toward the west. Here
-// Hs 0.95 m, peak 14 m (3.0 s). In the scene the sea builds in about 20 s instead of the 45 to 90 minutes a real
+// Hs 1.1 m (the top of that range: a violent storm), peak 14 m (3.0 s). In the scene the sea builds in about 20 s instead of the 45 to 90 minutes a real
 // one takes: time is shortened, and the card says so. The dusk breeze is the dying westerly, Hs about 0.1 m.
 import { Effect, Mesh, RawTexture, ShaderMaterial, Texture, Vector3, VertexData, Constants, Matrix } from '@babylonjs/core';
 import { AIR_UNIFORMS } from './sky.js';
@@ -15,8 +15,8 @@ const deg = (d) => (d * Math.PI) / 180;
 /** [wavelength m, direction off the wind deg, weight] */
 const STORM = [[14, 0, 1.0], [10, -18, 0.75], [18, 12, 0.55], [7.5, 25, 0.5], [5.2, -30, 0.35], [3.6, 8, 0.25]];
 const BREEZE = [[4.2, 0, 1.0], [2.7, 22, 0.7], [1.8, -26, 0.5], [1.15, 10, 0.4]];
-const HS_STORM = 0.95, HS_BREEZE = 0.16;
-const Q = 1.25;
+const HS_STORM = 1.1, HS_BREEZE = 0.16;
+const Q = 1.5;
 
 function component(list, hs) {
   const w2 = list.reduce((s, [, , w]) => s + w * w, 0);
@@ -147,7 +147,7 @@ export function createLake(scene, { air, sea, root, mask, shadow, box, hull }) {
       }`,
     fragmentSource: /* glsl */ `precision highp float;
       varying vec3 vP; varying vec3 vN; varying float vJ; varying float vDist;
-      uniform vec3 uEye; uniform vec4 uBox; uniform sampler2D uMask, uShadow, uRipple;
+      uniform vec3 uEye; uniform vec4 uBox; uniform sampler2D uMask, uShadow, uRipple, uSkyline;
       uniform float uTime, uRough, uFoam, uSpread, uLoa;
       uniform vec2 uDrift;
       uniform mat4 uBoat[${NB}]; uniform float uBoats; uniform float uSheer[23];
@@ -171,15 +171,25 @@ export function createLake(scene, { air, sea, root, mask, shadow, box, hull }) {
         vec2 r1 = vP.xz / 5.3 + uDrift * uTime * 0.09, r2 = vP.xz / 1.7 - uDrift.yx * uTime * 0.17;
         vec3 a1 = texture2D(uRipple, r1).xzy * 2.0 - 1.0, a2 = texture2D(uRipple, r2).xzy * 2.0 - 1.0;
         float fw = (fwidth(vP.x) + fwidth(vP.z)) * uSpread;
-        float k1 = (1.0 - smoothstep(0.6, 3.0, fw)) * uRough, k2 = (1.0 - smoothstep(0.15, 1.0, fw)) * uRough;
-        vec3 n = normalize(vN + vec3(a1.x, 0.0, a1.z) * 0.55 * k1 + vec3(a2.x, 0.0, a2.z) * 0.35 * k2);
+        float k1 = (1.0 - smoothstep(0.25, 1.4, fw)) * uRough, k2 = (1.0 - smoothstep(0.08, 0.45, fw)) * uRough;
+        float chop = 0.55 + 0.4 * uFoam;
+        vec3 n = normalize(vN + vec3(a1.x, 0.0, a1.z) * chop * k1 + vec3(a2.x, 0.0, a2.z) * 0.35 * k2);
         vec3 nv = normalize(vec3(n.x * 0.6, n.y, n.z * 0.6));
         float cosv = max(dot(-vd, nv), 0.0);
         float fres = 0.02 + 0.98 * pow(1.0 - cosv, 5.0);
         // ripples too small to see still tilt the surface: far off, less of the sky comes back
-        fres *= 0.68 + 0.32 * k2;
+        fres *= (0.68 + 0.32 * k2) * (1.0 - 0.35 * uFoam);
         vec3 rd = reflect(vd, nv); rd.y = abs(rd.y);
-        vec3 sky = skyColor(rd);
+        vec3 sky = cloudsOver(rd, skyColor(rd));
+        // the hills round the lake, mirrored: their skyline seen from here (setSkyline), edge kept a pixel soft
+        float az = atan(rd.x, rd.z);
+        vec4 sk = texture2D(uSkyline, vec2(az / 6.2831853 + 0.5, 0.5));
+        float tanR = rd.y / max(length(rd.xz), 1e-3), tanE = sk.r * 0.25;
+        float edge = fwidth(tanR) * 1.5 + 0.002;
+        float hill = (1.0 - smoothstep(tanE - edge, tanE + edge, tanR)) * sk.a;
+        vec3 hd = normalize(vec3(rd.x, tanE * length(rd.xz), rd.z));
+        vec3 hillC = vec3(0.05, 0.055, 0.04) * (uAmb * 1.3 + uSunCol * 0.3 * max(uSunDir.y + 0.05, 0.0));
+        sky = mix(sky, airOver(hillC, hd, sk.g * 40000.0), hill);
         float sh = (uv.x > 0.0) ? texture2D(uShadow, uv).r : 1.0;
         // water body: olive green (spring bloom), lit from above and by the sky
         vec3 body = vec3(0.026, 0.046, 0.034) * (uAmb * 2.2 + uSunCol * max(uSunDir.y, 0.0) * sh * 0.6);
@@ -193,21 +203,40 @@ export function createLake(scene, { air, sea, root, mask, shadow, box, hull }) {
         // whitecaps where the crests fold, broken up, streaked along the wind
         vec2 sw = vec2(dot(vP.xz, uDrift), dot(vP.xz, vec2(-uDrift.y, uDrift.x)));
         float streak = vnoise(sw * vec2(0.35, 1.6) + uTime * 0.2) * vnoise(vP.xz * 0.9 - uDrift * uTime * 0.6);
-        float foam = smoothstep(0.85, 0.4, vJ) * uFoam;
-        foam = clamp(foam * (0.5 + streak * 1.6), 0.0, 1.0) + uFoam * 0.35 * smoothstep(0.45, 0.8, streak);
-        foam *= 1.0 - smoothstep(60.0, 260.0, vDist);
-        vec3 white = vec3(0.8) * (uAmb * 2.4 + uSunCol * max(uSunDir.y, 0.0) * sh) + sky * 0.25;
+        // breaking: where the crests crowd and fold, and on the highest crests in patches that come and go
+        // (whitecap cover about 10 to 22% at 20 to 25 m/s, Monahan and O'Muircheartaigh 1980)
+        float patchN = vnoise(sw * vec2(0.12, 0.3) + vec2(-uTime * 0.5, uTime * 0.07));
+        float crest = smoothstep(0.2, 0.75, vP.y) * smoothstep(0.35, 0.7, patchN);
+        float foam = max(smoothstep(0.95, 0.5, vJ), crest) * uFoam;
+        // torn into lace: finer noise, faded to its mean as it nears a pixel
+        vec2 lp = vP.xz * 1.9 - uDrift * uTime * 0.8;
+        float lace = mix(smoothstep(0.3, 0.7, vnoise(lp) * 0.6 + vnoise(lp * 2.7) * 0.4), 0.5, smoothstep(0.2, 0.7, fw * 2.7));
+        foam = clamp(foam * (0.35 + streak * 1.1) * (0.4 + 1.2 * lace), 0.0, 1.0) + uFoam * 0.3 * smoothstep(0.45, 0.8, streak);
+        // spume: long thin streaks blown along the wind, faded to their average as they near a pixel (flicker rule)
+        vec2 sp = sw * vec2(0.05, 1.3) + vec2(-uTime * 0.35, 0.0);
+        float spw = (fwidth(sp.x) + fwidth(sp.y)) * uSpread;
+        float spume = mix(smoothstep(0.6, 0.78, vnoise(sp)), 0.12, smoothstep(0.3, 0.9, spw)) * uFoam * 0.55;
+        foam = max(foam, spume);
+        // far off, foam patches shrink under a pixel: settle to their average cover (flicker rule)
+        foam = mix(foam, 0.16 * uFoam, smoothstep(0.3, 1.6, fw));
+        foam *= 1.0 - smoothstep(90.0, 400.0, vDist) * 0.6;
+        // foam scatters the whole sky's light: as bright as the sky overhead and round about, far above the dark water
+        vec3 white = vec3(0.85) * (uAmb * 2.4 + uZenith * 0.45 + uHorizon * 0.55 + uSunCol * max(uSunDir.y, 0.0) * sh);
         c = mix(c, white, clamp(foam, 0.0, 0.85));
         gl_FragColor = vec4(toScreen(airOver(c, vd, dist)), 1.0);
       }`,
   }, {
     attributes: ['position'],
     uniforms: ['world', 'viewProjection', 'uEye', 'uW', 'uA', 'uTime', 'uBox', 'uRough', 'uFoam', 'uSpread', 'uDrift', 'uBoat', 'uBoats', 'uSheer', 'uLoa', ...AIR_UNIFORMS],
-    samplers: ['uMask', 'uShadow', 'uRipple'],
+    samplers: ['uMask', 'uShadow', 'uRipple', 'uSkyline'],
   });
   mat.setTexture('uMask', mask);
   mat.setTexture('uShadow', shadow);
   mat.setTexture('uRipple', ripples);
+  const SKY_N = 512, skyData = new Uint8Array(SKY_N * 4);
+  const skyline = new RawTexture(skyData, SKY_N, 1, Constants.TEXTUREFORMAT_RGBA, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
+  skyline.wrapU = Texture.WRAP_ADDRESSMODE; skyline.wrapV = Texture.CLAMP_ADDRESSMODE;
+  mat.setTexture('uSkyline', skyline);
   mat.backFaceCulling = false;
   let boats = [];
   const W = new Float32Array(NW * 4), A = new Float32Array(NW * 4), B = new Float32Array(NB * 16);
@@ -222,7 +251,7 @@ export function createLake(scene, { air, sea, root, mask, shadow, box, hull }) {
     e.setVector3('uEye', air.eye);
     e.setFloat4('uBox', box.x0, box.x1, box.z0, box.z1);
     const wind = Math.max(sea.storm, sea.breeze * 0.5);
-    e.setFloat('uRough', 0.12 + 0.88 * wind);
+    e.setFloat('uRough', 0.03 + 0.97 * wind);
     e.setFloat('uFoam', Math.max(0, sea.storm - 0.25) / 0.75);
     e.setFloat('uSpread', TEXTURE_SPREAD ?? 1);
     const from = deg((sea.storm > sea.breeze * 0.4 ? sea.stormFrom : sea.breezeFrom) + 180);
@@ -235,7 +264,25 @@ export function createLake(scene, { air, sea, root, mask, shadow, box, hull }) {
     e.setFloat('uLoa', hull.loa);
   });
   mesh.material = mat;
-  return { mesh, setBoats(list) { boats = list; } };
+  return {
+    mesh,
+    setBoats(list) { boats = list; },
+    /** The skyline round lake-frame x, z for the hills' reflection: per direction, how high the hills stand. */
+    setSkyline(site, x0, z0) {
+      for (let i = 0; i < SKY_N; i++) {
+        const az = (i / SKY_N - 0.5) * 2 * Math.PI, dx = Math.sin(az), dz = Math.cos(az);
+        let best = 0, bd = 0;
+        for (let r = 60; r < 32000; r = r * 1.025 + 15) {
+          const h = site.at(x0 + dx * r, z0 + dz * r);
+          if (!Number.isFinite(h)) continue;
+          const t = (h - (r * r) / 12.74e6) / r;
+          if (t > best) { best = t; bd = r; }
+        }
+        skyData.set([Math.min(255, Math.round(best * 4 * 255)), Math.round((bd / 40000) * 255), 0, best > 0.002 ? 255 : 0], i * 4);
+      }
+      skyline.update(skyData);
+    },
+  };
 }
 
 /**
@@ -255,7 +302,7 @@ export function createBilge(scene, { air, boatNode, hull, root }) {
       void main() { vec4 w = world * vec4(position, 1.0); vW = w.xyz; gl_Position = viewProjection * w; }`,
     fragmentSource: /* glsl */ `precision highp float;
       varying vec3 vW;
-      uniform mat4 uInv; uniform sampler2D uTab; uniform float uLoa, uHmax, uTime; uniform vec3 uEyeW;
+      uniform mat4 uInv; uniform sampler2D uTab; uniform float uLoa, uHmax, uTime, uChurn; uniform vec3 uEyeW;
       #include<galileeAir>
       void main() {
         vec3 q = (uInv * vec4(vW, 1.0)).xyz;
@@ -263,11 +310,20 @@ export function createBilge(scene, { air, boatNode, hull, root }) {
         float b = texture2D(uTab, vec2(clamp(u / uLoa, 0.0, 1.0), clamp(q.y / uHmax, 0.0, 1.0))).r;
         if (u < 1.75 || u > 7.3 || abs(q.x) > b) discard;
         vec3 vd = normalize(vW - uEyeW);
-        float ripple = sin(q.x * 9.0 + uTime * 3.1) * sin(q.z * 7.0 - uTime * 2.3) * 0.12;
-        vec3 n = normalize(vec3(ripple, 1.0, ripple * 0.7));
+        // water thrown about: a slow slosh from side to side and short choppy ripples, more as the boat labours
+        float k = 0.12 + 0.35 * uChurn;
+        float r1 = sin(q.x * 7.0 + uTime * 3.1) * sin(q.z * 5.0 - uTime * 2.3);
+        float r2 = sin(q.x * 3.1 - q.z * 4.3 + uTime * 4.7) * 0.6;
+        vec3 n = normalize(vec3((r1 + r2) * k, 1.0, (r1 - r2) * k * 0.8));
         float fres = 0.02 + 0.98 * pow(1.0 - max(dot(-vd, n), 0.0), 5.0);
-        vec3 c = mix(vec3(0.03, 0.035, 0.028) * (uAmb * 2.0 + uSunCol * 0.3), skyColor(abs(reflect(vd, n)) * vec3(sign(reflect(vd, n).x), 1.0, sign(reflect(vd, n).z))), fres * 0.8);
-        gl_FragColor = vec4(toScreen(c), 0.88);
+        vec3 rd = reflect(vd, n); rd.y = abs(rd.y);
+        // murky: lake water stirred with the silt off the boat's floor
+        vec3 body = vec3(0.055, 0.05, 0.034) * (uAmb * 2.2 + uSunCol * 0.3);
+        vec3 c = mix(body, skyColor(rd), fres * 0.75);
+        // froth where it slaps against the planking and round the frames
+        float edgeF = smoothstep(b - 0.12, b, abs(q.x)) * (0.5 + 0.5 * sin(q.z * 11.0 + uTime * 5.0));
+        c = mix(c, vec3(0.55) * (uAmb * 2.0 + uSunCol * 0.2), clamp(edgeF * uChurn * 0.7, 0.0, 0.7));
+        gl_FragColor = vec4(toScreen(c), 0.9);
       }`,
   }, { attributes: ['position'], uniforms: ['world', 'viewProjection', 'uInv', 'uLoa', 'uHmax', 'uTime', 'uEyeW', ...AIR_UNIFORMS], samplers: ['uTab'], needAlphaBlending: true });
   mat.setTexture('uTab', tab);
@@ -281,15 +337,28 @@ export function createBilge(scene, { air, boatNode, hull, root }) {
     e.setMatrix('uInv', inv);
     e.setFloat('uLoa', hull.loa); e.setFloat('uHmax', hull.htab[hull.htab.length - 1]); e.setFloat('uTime', time);
     e.setVector3('uEyeW', eyeW);
+    e.setFloat('uChurn', churn);
   });
   mesh.material = mat;
   mesh.isPickable = false;
   mesh.alwaysSelectAsActiveMesh = true;
+  let churn = 0;
+  const tilt = { x: 0, z: 0, vx: 0, vz: 0 };
   return {
     mesh,
     /** `depth` over the ceiling (m); the sheet is put level through the boat's middle at that height. */
-    update(depth, t, eye) {
-      time = t; eyeW = eye; level = depth;
+    update(depth, t, eye, motion = null, storm = 0, dt = 0.016) {
+      time = t; eyeW = eye; level = depth; churn = storm;
+      // sloshing: the sheet lags the hull's roll and pitch and overshoots (a damped spring), so it runs to one side
+      // and back; it stays near level, as water does
+      if (motion) {
+        const kz = -motion.rollV * 0.35, kx = motion.pitchV * 0.25;
+        tilt.vz += ((kz - tilt.z) * 18 - tilt.vz * 3) * dt; tilt.z += tilt.vz * dt;
+        tilt.vx += ((kx - tilt.x) * 18 - tilt.vx * 3) * dt; tilt.x += tilt.vx * dt;
+        tilt.z = Math.max(-0.12, Math.min(0.12, tilt.z)); tilt.x = Math.max(-0.08, Math.min(0.08, tilt.x));
+        const f = Vector3.TransformNormal(new Vector3(0, 0, 1), boatNode.getWorldMatrix());
+        mesh.rotation.set(tilt.x, Math.atan2(f.x, f.z), tilt.z);
+      }
       mesh.setEnabled(depth > 0.005);
       if (depth <= 0.005) return;
       const m = boatNode.getWorldMatrix();

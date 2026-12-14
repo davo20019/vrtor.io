@@ -38,17 +38,33 @@ export async function loadBoat(scene) {
   return { hull, parts, materials: { pitch, wood, sack, linen } };
 }
 
-/** A sail `w` wide hanging `h` under the yard, bellied forward by `belly`; brailed, it is drawn up into folds. */
+// Brails: lines sewn to the sail's front through rings, running from its foot up over the yard and aft to the deck;
+// hauled, they gather the cloth up under the yard in soft bunches between them (Migdal mosaic; Roman reliefs; the
+// Kyrenia II and Ginosar museum replicas). Five here (estimate for a 4.8 m sail).
+const BRAILS = [0.1, 0.3, 0.5, 0.7, 0.9];
+
+/** A point on the sail's front at s (0..1 across) and r (0 at the yard, 1 at the foot), in the sail's frame. */
+function sailPoint(w, h, belly, folds, t, s, r) {
+  const x = (s - 0.5) * w;
+  // drawn up at each brail, sagging between them
+  const ph = (s - 0.1) / 0.2, bay = Math.floor(ph), sag = Math.pow(Math.sin(Math.PI * (ph - bay)), 2);
+  const uneven = 0.65 + 0.7 * ((Math.sin(bay * 12.9898 + 3.1) * 43758.5453) % 1 + 1) % 1;   // no two bunches alike
+  const hang = h * (1 - folds * (0.3 - 0.3 * sag * uneven));
+  const y = -r * hang;
+  const bell = Math.sin(Math.PI * s) * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, r * 1.1 + 0.05)));
+  const flutter = Math.sin(t * 7 + s * 9 + r * 5) * 0.03 * belly;
+  // the gathered cloth: a soft roll forward of the yard, and a few vertical creases where the brails pull it in
+  const bunch = folds * Math.sin(Math.PI * r) * (0.1 + 0.06 * sag);
+  const crease = folds * 0.025 * Math.sin((x * 2 * Math.PI) / 0.6) * Math.sin(Math.PI * r);
+  return [x, y, bell * belly + flutter + bunch + crease];
+}
+
+/** A sail `w` wide hanging `h` under the yard, bellied forward by `belly`; brailed (`folds` 1), gathered up. */
 function sailGeometry(w, h, belly, folds, t) {
-  const NX = 12, NY = 10, p = [], uv = [], idx = [];
+  const NX = 48, NY = 10, p = [], uv = [], idx = [];
   for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
     const s = i / NX, r = j / NY;
-    const x = (s - 0.5) * w;
-    const y = -r * h;
-    const bell = Math.sin(Math.PI * s) * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, r * 1.1 + 0.05)));
-    const flutter = Math.sin(t * 7 + s * 9 + r * 5) * 0.03 * belly;
-    const fold = folds * Math.sin(r * Math.PI * 7 + s * 2) * 0.09;
-    p.push(x, y, bell * belly + flutter + fold);
+    p.push(...sailPoint(w, h, belly, folds, t, s, r));
     uv.push(s * w / 1.2, r * Math.max(h, 0.5) / 1.2);
   }
   for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
@@ -88,7 +104,7 @@ export function createBoat(scene, kit, root, { name = 'boat', full = true } = {}
   sail.parent = mastNode; sail.position.set(0, hull.mast.yardY - 0.05, 0.08);
   const SAIL_W = 4.8, SAIL_H = 3.1;                    // estimates (spec.md)
   const sailVd = new VertexData();
-  let sailState = { h: SAIL_H, belly: 0.5, folds: 0 }, sailTarget = { ...sailState };
+  let sailState = { h: SAIL_H, belly: 0.5, folds: 0 }, sailTarget = { ...sailState }, sailT = 0;
   const drawSail = (t) => {
     const g = sailGeometry(SAIL_W, sailState.h, sailState.belly, sailState.folds, t);
     sailVd.positions = g.p; sailVd.indices = g.idx; sailVd.uvs = g.uv;
@@ -114,26 +130,32 @@ export function createBoat(scene, kit, root, { name = 'boat', full = true } = {}
     return pivot;
   });
   let lines = null;
+  // Rigging as the reconstruction has it (Charlton 1992; the Migdal mosaic): forestay and backstay, halyard,
+  // braces from the yard's ends aft, sheets from the sail's lower corners, and the brails down the sail's front.
   const linePoints = () => {
     const mh = hull.mast.height, yy = hull.mast.yardY, mz = hull.mast.u - mid;
-    const y0 = sailState.h, yaw = yardNode.rotation.y;
-    const yend = (s) => V(Math.cos(yaw) * s * 2.55, yy, mz + Math.sin(yaw) * s * 2.55);
-    const foot = (s) => V(Math.cos(yaw) * s * 2.35, yy - 0.05 - y0, mz + 0.1 + sailState.belly * 0.4);
-    const stemHead = V(0, 1.84, 8.93 - mid), sternHead = V(0, 2.0, 0.25 - mid);
+    const yaw = yardNode.rotation.y, c = Math.cos(yaw), sn = Math.sin(yaw);
+    const onSail = (s, r) => {
+      const [x, y, z] = sailPoint(SAIL_W, sailState.h, sailState.belly, sailState.folds, sailT, s, r);
+      const zz = z + 0.03;                              // just in front of the cloth
+      return V(x * c + zz * sn, yy - 0.05 + y, mz + 0.08 - x * sn + zz * c);
+    };
+    const yend = (s) => V(c * s * 2.55, yy, mz - sn * s * 2.55);
+    const stemHead = V(0, 1.84, 8.93 - mid), sternHead = V(0, 2.05, 0.3 - mid);
     const side = (s, u) => { const sb = hull.sheer.reduce((b, x) => (Math.abs(x[0] - u) < Math.abs(b[0] - u) ? x : b)); return V(s * sb[2], sb[1], u - mid); };
     const out = [
-      [V(0, mh, mz), V(0, (mh + stemHead.y) / 2 + 0.3, (mz + stemHead.z) / 2), stemHead],     // forestay
-      [V(0, mh, mz), side(1, 3.6)], [V(0, mh, mz), side(-1, 3.6)],                            // backstays to the sides
-      [yend(1), side(1, 1.4)], [yend(-1), side(-1, 1.4)],                                    // braces
-      [foot(1), side(1, 2.6)], [foot(-1), side(-1, 2.6)],                                    // sheets
+      [V(0, mh, mz), V(0, (mh + stemHead.y) / 2 + 0.25, (mz + stemHead.z) / 2), stemHead],   // forestay
+      [V(0, mh, mz), V(0, (mh + sternHead.y) / 2 + 0.25, (mz + sternHead.z) / 2), sternHead], // backstay
+      [yend(1), side(1, 1.3)], [yend(-1), side(-1, 1.3)],                                   // braces
+      [V(0.07, mh - 0.1, mz), V(0.07, (mh + 1.0) / 2, mz), V(0.07, 1.0, mz)],                  // halyard down the mast
     ];
-    for (const s of [-0.66, -0.22, 0.22, 0.66]) out.push([V(Math.cos(yaw) * s * 2.4, yy + 0.05, mz + 0.1), V(Math.cos(yaw) * s * 2.4, yy - y0 * 0.5, mz + 0.1 + sailState.belly * 0.7), foot(s / 0.98)]);
-    out.push([V(0.08, mh - 0.1, mz), V(0.08, (mh + 1.0) / 2, mz), V(0.08, 1.0, mz)]);       // halyard down the mast
-    void sternHead;
+    // sheets: taut when the sail is set; brailed up, they are cast off and coiled, so not drawn
+    if (sailState.folds < 0.5) for (const k of [-1, 1]) out.push([onSail(k < 0 ? 0 : 1, 1), side(k, 2.7)]);
+    for (const s of BRAILS) out.push([onSail(s, 0), onSail(s, 0.33), onSail(s, 0.66), onSail(s, 1)]);
     return out;
   };
   if (full) {
-    lines = createSoftLines(scene, `${name}-rig`, linePoints(), { color: new Color3(0.32, 0.27, 0.2), alpha: 0.95, width: 1.1 });
+    lines = createSoftLines(scene, `${name}-rig`, linePoints(), { color: new Color3(0.16, 0.13, 0.1), alpha: 0.9, width: 0.9 });
     lines.mesh.parent = body;
     lines.mesh.alwaysSelectAsActiveMesh = true;
   }
@@ -153,13 +175,16 @@ export function createBoat(scene, kit, root, { name = 'boat', full = true } = {}
     const h = (p) => sea.height(p.x, p.z, list);
     const hb = h(bow), hs = h(stern), hp = h(port), hst = h(stbd), hc = h(ctr);
     const heaveT = (hb + hs + hp + hst + 2 * hc) / 6;
-    const pitchT = Math.atan2(hb - hs, 6.6) * 0.85;
-    const rollT = Math.atan2(hst - hp, 2.1) * 0.9;
+    // in the storm she labours: running before a steep following sea a small boat rolls hard and plunges her bow
+    // into the back of the wave ahead (storm.md: pitch 5 to 10 deg, peaks 15 to 20; roll 5 to 12)
+    const rough = sea.storm;
+    const pitchT = Math.atan2(hb - hs, 6.6) * (0.85 + 0.45 * rough);
+    const rollT = Math.atan2(hst - hp, 2.1) * (0.9 + 0.6 * rough) + rough * 0.07 * Math.sin(t * 0.61) * Math.sin(t * 0.23 + 1.0);
     const spring = (k, v, target, w, z) => { const a = w * w * (target - st[k]) - 2 * z * w * st[v]; st[v] += a * dt; st[k] += st[v] * dt; };
     spring('heave', 'heaveV', heaveT, (2 * Math.PI) / 1.5, 0.55);
     spring('pitch', 'pitchV', pitchT, (2 * Math.PI) / 1.6, 0.45);
     spring('roll', 'rollV', rollT + heel, (2 * Math.PI) / 3.0, 0.18);
-    st.yaw = Math.sin(t * 0.37) * 0.02 * sea.storm + Math.sin(t * 0.11) * 0.01;
+    st.yaw = Math.sin(t * 0.37) * 0.05 * sea.storm + Math.sin(t * 0.11) * 0.01;
     // motion about the pivot: q = rotation, position = pivot - q*pivot + heave
     const q = Quaternion.RotationYawPitchRoll(st.yaw, -st.pitch, st.roll);
     motion.rotationQuaternion.copyFrom(q);
@@ -169,6 +194,7 @@ export function createBoat(scene, kit, root, { name = 'boat', full = true } = {}
     for (const k of ['h', 'belly', 'folds']) sailState[k] += (sailTarget[k] - sailState[k]) * Math.min(1, dt * 0.9);
     yardNode.rotation.y += (sailYaw - yardNode.rotation.y) * Math.min(1, dt);
     sail.rotation.y = yardNode.rotation.y;
+    sailT = t;
     drawSail(t);
     lines?.update(linePoints());
     // oars
@@ -187,7 +213,7 @@ export function createBoat(scene, kit, root, { name = 'boat', full = true } = {}
     /** Gear: sail 'set' | 'brailed', oars 'shipped' | 'row' | 'out', heel (rad, + to starboard), yard brace (rad). */
     setGear({ sail: s, oars: o, heel: hl = 0, brace = 0 }) {
       if (s === 'set') sailTarget = { h: SAIL_H, belly: 0.55, folds: 0 };
-      if (s === 'brailed') sailTarget = { h: 0.45, belly: 0.05, folds: 1 };
+      if (s === 'brailed') sailTarget = { h: 0.55, belly: 0.05, folds: 1 };
       if (o) {
         oarMode = o; rowing = o === 'row' ? 1 : 0;
         if (o === 'shipped') oars.forEach((x) => { x.pivot.position.y = 0.9; });

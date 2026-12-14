@@ -31,7 +31,7 @@ const action = (label, onClick, primary = false) => ({ label, onClick, primary }
 let where = { kind: 'ground', feet: V(0, 0, 0), centre: V(0, 0, 0), radius: 40 };
 let origin = V(0, 0, 0), groundFix = 0;
 const level = { storm: 0, breeze: 0, haze: 0, bilge: 0 };
-const debug = { free: false };
+const debug = { free: false, freeze: false };
 
 /** Lake-frame positions along the crossing, and the harbour and lookout spots, found on the land. */
 function geography() {
@@ -138,7 +138,8 @@ async function goTo(i) {
   air.set(s.sun, s.haze, s.key === 'arbel' ? 0.000035 : 0.00005);
   if (s.key !== 'calm' || level.storm < 0.5) { level.storm = s.key === 'calm' ? 1 : s.key === 'storm' ? 0.05 : s.storm; }
   level.breeze = s.breeze; level.haze = s.key === 'calm' ? 0.55 : s.haze;
-  level.bilge = s.key === 'calm' ? Math.max(level.bilge, 0.17) : s.key === 'storm' ? 0.02 : 0;
+  level.bilge = s.key === 'calm' ? Math.max(level.bilge, 0.28) : s.key === 'storm' ? 0.03 : 0;
+  air.cloud = s.key === 'calm' ? 0.68 : 0; level.sun = undefined;
   wet = s.key === 'calm' ? 1 : 0;
   placeBoats(s, i);
   await people.arrange(s.key);
@@ -156,6 +157,7 @@ async function goTo(i) {
   root.position.set(-origin.x, 0, -origin.z);
   root.rotationQuaternion = Quaternion.Identity();
   land.shade(air.sun.dir);
+  lake.setSkyline(site, boat.rest.position.x, boat.rest.position.z);
   captions.hide();
   placeViewer(true);
   if (inXr()) {
@@ -181,8 +183,9 @@ function placeViewer(look) {
 }
 
 // ---- each frame
-let lastEyeLift = 0;
+let lastEyeLift = 0, lastSheet = 0;
 function frame(dt) {
+  if (debug.freeze) return;
   const s = stop;
   stopT += dt;
   sea.time += dt;
@@ -194,10 +197,22 @@ function frame(dt) {
   sea.breeze += (level.breeze - sea.breeze) * Math.min(1, dt * 0.3);
   const hazeT = s.key === 'calm' ? (stopT > s.calmAfter ? s.haze : 0.55) : s.haze * Math.min(1, level.storm * 1.4);
   level.haze += (hazeT - level.haze) * Math.min(1, dt * 0.6);
-  air.set(s.sun, level.haze, (s.key === 'arbel' ? 0.000035 : 0.00005) + level.haze * 0.00045);
+  // the light: in the storm it falls fast (the scene's minutes are shortened); at the calm the cloud breaks and the
+  // last of the dusk shows again in the west
+  let sunDeg = s.sun;
+  if (s.key === 'storm') sunDeg = s.sun - Math.min(1, stopT / 50) * 3.2;
+  if (s.key === 'calm') sunDeg = stopT > s.calmAfter ? s.sun : s.sun - 1.6;
+  level.sun = level.sun === undefined ? sunDeg : level.sun + (sunDeg - level.sun) * Math.min(1, dt * (s.key === 'calm' ? 0.5 : 2));
+  const cloudT = s.key === 'storm' ? 0.68 * Math.min(1, level.storm * 1.3) : s.key === 'calm' ? (stopT > s.calmAfter ? 0.12 : 0.68) : 0;
+  air.cloud += (cloudT - air.cloud) * Math.min(1, dt * (s.key === 'calm' ? 0.45 : 0.4));
+  // mid-level cloud carried west off the Golan, faster than life so the eye catches it
+  air.cloudOff[0] += dt * (0.012 + 0.07 * level.storm);
+  air.set(level.sun, level.haze, (s.key === 'arbel' ? 0.000035 : 0.00005) + level.haze * 0.00045);
   const lum = 0.2126 * air.k.amb[0] + 0.7152 * air.k.amb[1] + 0.0722 * air.k.amb[2];
-  air.expo = Math.min(3.2, Math.max(1, 0.2 / lum));
-  if (s.key === 'storm') level.bilge = Math.min(0.2, level.bilge + dt * 0.004 * level.storm);
+  // the eye adapts, but not all the way: the storm is meant to feel dark
+  air.expo = Math.min(3.2 - 2.0 * level.storm, Math.max(1, 0.2 / lum));
+  // water coming aboard faster than two men can bail it out: up to about 30 cm over the floor ("already filled")
+  if (s.key === 'storm') level.bilge = Math.min(0.32, level.bilge + dt * 0.006 * level.storm);
   wet = Math.max(wet, level.storm > 0.3 ? 1 : 0);
   // boats ride the waves
   const list = sea.waves();
@@ -231,7 +246,7 @@ function frame(dt) {
   boat.wet(wet, level.storm);
   towns.light(s.lamps ?? 0);
   towns.names(s.key === 'arbel', head);
-  bilge.update(level.bilge, sea.time, head);
+  bilge.update(level.bilge, sea.time, head, boat.state, level.storm, dt);
   // you, in the boat
   if (!inXr()) { if (!debug.free) placeViewer(false); }
   else if (where.kind === 'boat') {
@@ -243,7 +258,16 @@ function frame(dt) {
     where.feet.x = local.x; where.feet.z = local.z;
   }
   // spray off the crests in the storm, blown over the boat
-  spray.emitRate = level.storm > 0.4 ? 260 * level.storm * (0.4 + Math.max(0, Math.sin(sea.time * 1.7)) + Math.max(0, -boat.state.pitchV) * 3) : 0;
+  // a steady drift of spindrift, and sheets of spray when a sea strikes the quarter or the bow plunges
+  const plunge = Math.max(0, -boat.state.pitchV - 0.12), slam = Math.abs(boat.state.rollV) > 0.22;
+  spray.drift.emitRate = level.storm > 0.35 ? 120 * level.storm : 0;
+  if (level.storm > 0.5 && (plunge > 0.05 || slam) && sea.time - lastSheet > 1.3) {
+    lastSheet = sea.time;
+    const at = plunge > 0.05 ? spray.bowAt : boat.state.rollV > 0 ? spray.portAt : spray.stbdAt;
+    spray.sheet.emitter = at;
+    spray.sheet.manualEmitCount = Math.round(300 + 300 * level.storm);
+    audio.hit(0.6 * level.storm, at === spray.portAt ? 0.6 : at === spray.stbdAt ? -0.6 : 0);
+  }
   // words at their moments
   const cap = s.captions[shown];
   if (cap && stopT >= cap[0]) {
@@ -280,27 +304,40 @@ const kitInner = (u, h) => {
 };
 const ceilAt = (u) => { const c = hull.ceiling; let y = c[0][1]; for (const [uu, h] of c) if (uu <= u) y = h; return y; };
 
+/**
+ * Spray: soft, round, at least several pixels wide (flicker rule: nothing finer than a pixel). A steady drift of
+ * spindrift blown along the wind, and sheets thrown up where a sea strikes, carried forward over the boat by the
+ * easterly (the boat runs before it).
+ */
 function makeSpray() {
-  const t = new DynamicTexture('spray', { width: 64, height: 64 }, scene, true);
-  const g = t.getContext(), grd = g.createRadialGradient(32, 32, 2, 32, 32, 30);
-  grd.addColorStop(0, 'rgba(255,255,255,0.9)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd; g.fillRect(0, 0, 64, 64); t.update(); t.hasAlpha = true;
-  const ps = new ParticleSystem('spray', 1500, scene);
-  ps.particleTexture = t;
-  const em = new TransformNode('spray-at', scene); em.parent = boat.body; em.position.set(0, 1.3, -4.0);
-  ps.emitter = em;
-  ps.minEmitBox = V(-1.4, -0.5, -0.6); ps.maxEmitBox = V(1.4, 0.2, 0.4);
-  // the wind is over the stern in the storm: spray blows forward over the boat
-  ps.direction1 = V(-1.2, 1.6, 4.5); ps.direction2 = V(1.2, 3.2, 8.5);
-  ps.gravity = V(0, -9.81, 0);
-  ps.minSize = 0.015; ps.maxSize = 0.06; ps.minLifeTime = 0.4; ps.maxLifeTime = 1.1;
-  ps.minScaleX = 1; ps.maxScaleX = 1; ps.minScaleY = 1.5; ps.maxScaleY = 3;
-  ps.color1 = new Color4(0.82, 0.84, 0.82, 0.55); ps.color2 = new Color4(0.7, 0.74, 0.72, 0.35); ps.colorDead = new Color4(0.7, 0.72, 0.7, 0);
-  ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
-  ps.isLocal = false;
-  ps.emitRate = 0;
-  ps.start();
-  return ps;
+  const t = new DynamicTexture('spray', { width: 128, height: 128 }, scene, true);
+  const g = t.getContext(), grd = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+  grd.addColorStop(0, 'rgba(255,255,255,0.75)'); grd.addColorStop(0.45, 'rgba(255,255,255,0.35)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128); t.update(); t.hasAlpha = true;
+  const node = (x, y, z) => { const n = new TransformNode('spray-at', scene); n.parent = boat.body; n.position.set(x, y, z); return n; };
+  const common = (ps) => {
+    ps.particleTexture = t;
+    ps.gravity = V(0, -7.5, 0);
+    ps.color1 = new Color4(0.85, 0.87, 0.85, 0.42); ps.color2 = new Color4(0.72, 0.76, 0.74, 0.28); ps.colorDead = new Color4(0.7, 0.72, 0.7, 0);
+    ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    ps.isLocal = false;
+    ps.start();
+  };
+  const drift = new ParticleSystem('spindrift', 700, scene);
+  drift.emitter = node(0, 1.2, -4.6);
+  drift.minEmitBox = V(-2.2, -0.6, -0.6); drift.maxEmitBox = V(2.2, 0.3, 0.6);
+  drift.direction1 = V(-0.8, 1.0, 5.5); drift.direction2 = V(0.8, 2.2, 9.5);
+  drift.minSize = 0.05; drift.maxSize = 0.14; drift.minLifeTime = 0.6; drift.maxLifeTime = 1.4;
+  drift.emitRate = 0;
+  common(drift);
+  const sheet = new ParticleSystem('spray-sheet', 1400, scene);
+  sheet.minEmitBox = V(-0.5, -0.2, -0.4); sheet.maxEmitBox = V(0.5, 0.3, 0.4);
+  sheet.direction1 = V(-1.6, 2.8, 2.5); sheet.direction2 = V(1.6, 5.5, 7.5);
+  sheet.minSize = 0.05; sheet.maxSize = 0.16; sheet.minLifeTime = 0.5; sheet.maxLifeTime = 1.1;
+  sheet.minEmitPower = 1.1; sheet.maxEmitPower = 1.8;
+  sheet.emitRate = 0;
+  common(sheet);
+  return { drift, sheet, bowAt: node(0, 1.0, 4.2), portAt: node(-1.1, 1.1, -2.8), stbdAt: node(1.1, 1.1, -2.8) };
 }
 
 async function start() {

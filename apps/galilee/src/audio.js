@@ -4,7 +4,7 @@
 // no rain: the Gospels name only wind and waves. Nothing plays until you press something, as browsers ask.
 const KEY = 'vrtor.galilee.sound';
 const BASE = import.meta.env.BASE_URL;
-const BEDS = { calm: 0.8, shore: 0.75, oars: 0.6, creak: 0.55, sail: 0.5, wind: 1.0, rough: 0.9, slosh: 0.6 };
+const BEDS = { calm: 0.8, shore: 0.75, oars: 0.6, creak: 0.6, sail: 0.5, wind: 1.15, rough: 1.0, slosh: 0.75 };
 const N = { hit: 5, bail: 4 };
 
 export function createAudio() {
@@ -51,6 +51,8 @@ export function createAudio() {
       try { localStorage.setItem(KEY, v ? 'on' : 'off'); } catch {}
       if (master) master.gain.setTargetAtTime(v ? 0.9 : 0, ctx.currentTime, 0.1);
     },
+    /** A sea striking the boat now (with the spray it throws). */
+    hit(gain, pan = 0) { play('hit', gain, pan); },
     /** Each frame: `shore` (on land), `storm` and `breeze` (0..1), `sail` set (0..1), `rowing`, `bilge` depth (m), `afloat`. */
     update(dt, { shore = false, storm = 0, breeze = 0, sail = 0, rowing = false, bilge = 0, near = 1 }) {
       if (!ctx) return;
@@ -61,9 +63,10 @@ export function createAudio() {
         creak: (shore ? 0.1 : 0.35 + 0.65 * storm) * near,
         sail: sail * (0.3 + breeze) * (1 - storm) * near,
         oars: rowing ? (0.5 + 0.5 * storm) * near : 0,
-        wind: Math.pow(storm, 1.3) + breeze * 0.12,
+        // the wind comes in gusts: louder and softer every few seconds
+        wind: (Math.pow(storm, 1.3) + breeze * 0.12) * (0.75 + 0.25 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1.3) + 0.15 * storm),
         rough: storm * near,
-        slosh: Math.min(1, bilge / 0.15) * (0.3 + 0.7 * storm) * near,
+        slosh: Math.min(1, bilge / 0.12) * (0.45 + 0.55 * storm) * near,
       };
       for (const [k, v] of Object.entries(mix)) beds[k]?.out.gain.setTargetAtTime(v * beds[k].level, t, storm > 0.05 ? 0.4 : 1.2);
       timer.hit -= dt;
