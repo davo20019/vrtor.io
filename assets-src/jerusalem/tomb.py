@@ -29,7 +29,7 @@ random.seed(7)
 # golgotha.js TOMB
 W, D, H = 2.8, 2.8, 2.0
 DW, DH = 0.7, 0.88
-BL, BD, BH = 2.2, 0.6, 0.75
+BL, BD, BH = 2.2, 0.75, 0.6     # length, depth, height (golgotha.js TOMB.bench)
 AH = 0.8
 CW = W / 2
 AX0, AX1 = -0.6 - 0.15 - BL, -0.6 - 0.15
@@ -88,7 +88,8 @@ m = cav.modifiers.new('d', 'DECIMATE'); m.ratio = 0.16
 apply_all(cav)
 # Open the doorway: drop what lies in it beyond the chamber's front wall.
 bm = bmesh.new(); bm.from_mesh(cav.data)
-bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().x > -0.004], context='FACES')
+# (A clean cut on the rock's outer face, so the doorway's jambs and threshold end in a straight edge, not in teeth.)
+bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(-0.004, 0, 0), plane_no=(1, 0, 0), clear_outer=True)
 bmesh.ops.reverse_faces(bm, faces=bm.faces[:])          # seen from inside
 # UVs: box projection, a metre a metre (the texture's tile is set in mats.js); colours: the rock's own variation.
 uv = bm.loops.layers.uv.new('UVMap'); col = bm.loops.layers.color.new('Col')
@@ -123,10 +124,13 @@ body.keyframe_insert('location', frame=40); body.location.z = BTOP + 0.012; body
 body.scale = (1, 1, 1); body.keyframe_insert('scale', frame=40); body.scale = (0.98, 0.95, 0.04); body.keyframe_insert('scale', frame=100)
 
 
-def cloth(o, mass=0.15, bend=0.6, self_c=True):
+def cloth(o, mass=0.015, bend=0.5, self_c=True, air=1):
     c = o.modifiers.new('cloth', 'CLOTH').settings
-    c.quality = 10; c.mass = mass; c.tension_stiffness = 15; c.compression_stiffness = 15; c.shear_stiffness = 5
-    c.bending_stiffness = bend; c.air_damping = 3
+    # Blender's cotton preset (stiffness 15, bending 0.5, air 1; its 0.3 kg a vertex is for a coarse grid, here the
+    # vertices are 2.4 cm apart and the sim blows up at that, so lighter), at higher quality: heavy enough to fall in
+    # long soft folds rather than crumple.
+    c.quality = 10; c.mass = mass; c.tension_stiffness = 15; c.compression_stiffness = 15; c.shear_stiffness = 15
+    c.bending_stiffness = bend; c.air_damping = air
     cs = o.modifiers['cloth'].collision_settings
     cs.distance_min = 0.003; cs.use_self_collision = self_c; cs.self_distance_min = 0.002; cs.collision_quality = 4
     o.modifiers['cloth'].point_cache.frame_end = 220
@@ -141,13 +145,13 @@ def grid(name, sx, sy, nx, ny, loc):
 sheet = grid('sheet', 2.0, 0.9, 84, 40, (AM + 0.08, benchY - 0.03, BTOP + 0.27))
 # A little rumpled to start, as hands smoothed it over the body.
 for v in sheet.data.vertices: v.co.z += noise.noise(v.co * 6) * 0.012
-cloth(sheet, mass=0.012, bend=0.5, self_c=True)
-sheet.modifiers.new('col', 'COLLISION'); sheet.collision.thickness_outer = 0.003
+cloth(sheet)
+sheet.modifiers.new('col', 'COLLISION'); sheet.collision.thickness_outer = 0.006
 strips = []
 for k, (x, a) in enumerate([(-0.72, 0.08), (-0.36, -0.06), (0.02, 0.11), (0.38, -0.04), (0.7, 0.07)]):
     s = grid(f'strip{k}', 0.065, 0.72, 3, 48, (AM + 0.08 + x, benchY - 0.03, BTOP + 0.29 + k * 0.004))
     s.rotation_euler.z = a; bpy.ops.object.transform_apply(rotation=True)
-    cloth(s, mass=0.01, bend=0.15, self_c=False)
+    cloth(s, mass=0.01, bend=0.2, self_c=False, air=3)     # narrow bands: slower, or they pass through the sheet
     strips.append(s)
 # Order of evaluation: the sheet (a collider for the strips) first.
 scene.frame_start, scene.frame_end = 1, 220
@@ -165,6 +169,14 @@ for o in [sheet, *strips]:
     m = o.modifiers.new('t', 'SOLIDIFY'); m.thickness = 0.0025; m.offset = 0
     apply_all(o)
     for p in o.data.polygons: p.use_smooth = True
+# The chamber's bench is the arch's floor (BTOP + 0.03) pushed down 0.4 to 2.8 cm by the pick noise, the simulation's a flat
+# box at BTOP: lay every point of the cloth on the real surface below it, so none of it is ever under the rock.
+from mathutils.bvhtree import BVHTree
+tree = BVHTree.FromObject(cav, bpy.context.evaluated_depsgraph_get())
+for o in [sheet, *strips]:
+    for v in o.data.vertices:
+        hit = tree.ray_cast(Vector((v.co.x, v.co.y, BTOP + 0.2)), Vector((0, 0, -1)), 0.5)[0]
+        if hit is not None: v.co.z += max(0.0, hit.z + 0.004 - BTOP)
 bpy.ops.object.select_all(action='DESELECT')
 for s in strips: s.select_set(True)
 bpy.context.view_layer.objects.active = strips[0]; bpy.ops.object.join(); strips[0].name = 'strips'

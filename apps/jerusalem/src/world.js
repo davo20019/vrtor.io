@@ -180,9 +180,10 @@ export async function buildWorld(engine, onProgress) {
     }
     // Gold reflects the sky: a soft gold where the sun doesn't reach, all but nothing at night.
     mats.gold.emissiveColor = night ? new Color3(0.006, 0.005, 0.004) : new Color3(0.15, 0.115, 0.06).scale(sunAlt > 0 ? 1 : 0.4);
-    key.specular = key.diffuse.scale(night ? 0.3 : 1);
-    ip.colorCurvesEnabled = true; ip.colorCurves.globalSaturation = night && k !== 'upper' ? -62 : 0;   // indoors the lamps keep their colour   // the glint on gold, marble and water
-    key.shadowEnabled = key.intensity > 0;
+    key.specular = key.diffuse.scale(night ? 0.3 : 1);   // the glint on gold, marble and water
+    ip.colorCurvesEnabled = true; ip.colorCurves.globalSaturation = night && k !== 'upper' ? -62 : 0;   // indoors the lamps keep their colour
+    // The key light keeps its shadows on even when dark: switching them off recompiles every material, and while the
+    // new shaders compile the old ones are drawn without their shadow map bound (GL_INVALID_OPERATION in the console).
     // A dusty spring afternoon: the haze thickens toward the horizon and takes the colour of the dust (est. from
     // photographs over the Kidron in spring: the Herodium, 12 km off, is a pale outline).
     scene.fogDensity = night ? 0.00005 : 0.00019;
@@ -222,6 +223,7 @@ function altarFire() {
   // The Levites kept watch through the night at twenty-one places round the Mount (Middot 1:1): a fire at each post on
   // the east wall, at its corners and the Shushan Gate (est. places; the five posts of the east side).
   const [sx, sz] = PLATFORM.se, [nx, nz] = PLATFORM.ne, L = Math.hypot(nx - sx, nz - sz), top = LEVEL.court + 25 * C + 1.6;
-  for (const m of [4, 120, 321.7, 400, L - 4]) { const t = m / L; fire.push([sx + (nx - sx) * t - 1.5, top + (m === 321.7 ? 3 : 1.2) + 1.1, sz + (nz - sz) * t, 2.4]); }
+  // (The gate's post on the wall just south of its tower, which would hide a fire behind it from the Mount of Olives.)
+  for (const m of [4, 120, 308, 400, L - 4]) { const t = m / L; fire.push([sx + (nx - sx) * t - 1.5, top + 1.2 + 1.1, sz + (nz - sz) * t, 2.4]); }
   return fire;
 }
