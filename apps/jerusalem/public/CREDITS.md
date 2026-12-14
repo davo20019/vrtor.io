@@ -1,7 +1,7 @@
 # Jerusalem, the last week (/jerusalem): sources
 
 Built by `assets-src/jerusalem/prepare_terrain.py`, `prepare_textures.py`, `sky_ephemeris.py`, `prepare_sound.py`,
-`rocks.py`, `olive_leaves.py`, `tomb.py` and `copy_people.py`, and in `src/`. Accessed December 2026.
+`rocks.py`, `olive_leaves.py`, `tomb.py`, `scarp.py`, `bier.py` and `copy_people.py`, and in `src/`. Accessed December 2026.
 
 | What | Source | Licence |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ Built by `assets-src/jerusalem/prepare_terrain.py`, `prepare_textures.py`, `sky_
 | `models/rocks.glb`, `tex/rockA_*`, `tex/rockB_*` limestone rocks (decimated, their colour turned to the hills' limestone by `rocks.py`) | Poly Haven: boulder_01 (Rico Cilliers), rock_09 (Jenelle van Heerden) | CC0 |
 | The Bible passages on the cards | World English Bible | Public domain |
 | The warning on the Temple balustrade (Greek text) | The stone found by Clermont-Ganneau in 1871 (Istanbul Archaeology Museums) | Public domain text; lettering drawn here |
-| `people/*` the people, the colt, the sheep, the dove cages, the bier | Built in the VRtor people pipeline from Microsoft Rocketbox avatars (copied by `copy_people.py`) | MIT |
+| `people/*` the people, the donkey and its colt, the sheep, the dove cages | Built in the VRtor people pipeline from Microsoft Rocketbox avatars (copied by `copy_people.py`) | MIT |
 | `draco/*` Draco mesh decoder | Google Draco | Apache 2.0 |
 | `ktx2/*` texture decoder | Babylon.js KTX2 decoder, Basis Universal transcoder (Binomial), Zstandard decoder (Meta); see `ktx2/README.md` | Apache 2.0; zstd BSD |
 
@@ -27,7 +27,9 @@ wall paintings; Yizhar Hirschfeld on the courtyard house; Joan Taylor on the Get
 
 Made here, from nothing: the houses of the Upper and Lower City, the palace's halls, the upper room and its painted
 walls, couches and lamps, the cedar coffers and the opus sectile pattern, the hewn-rock texture and the tomb's chamber
-(`models/tomb.glb`), the olive trees and their leaf sprays and far pictures (`tex/olive_leaf.png`, `tex/olive_far.png`),
+(`models/tomb.glb`), the quarry face, forecourt and rolling stone round it (`models/scarp.glb`, its weathered rock
+from the Poly Haven scans above), the bier and the body wrapped in its sheet (`models/bier.glb`, a cloth simulation
+in Blender), the spice jars, the golden vine, the pools' water, the olive trees and their leaf sprays and far pictures (`tex/olive_leaf.png`, `tex/olive_far.png`),
 date palms, grass and flowers, the gilt plates' hammered texture, the gardens and terraces, the tables, scales, pens, lamps and mantles, the
 burial linen (a cloth simulation in Blender), and the plain stand-ins for poses the people pipeline has not built yet.
 

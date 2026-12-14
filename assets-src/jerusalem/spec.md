@@ -32,9 +32,13 @@ Labels below: **measured** (a survey or excavation gives the number), **text** (
   - East of Golgotha (**est.**): Redeemer quarry 746 (r 30; bedrock 14 m under the church floor, Vriezen 1970-74),
     Muristan 749 (r 35; today's ground is fill), east of the Second Wall 747 (r 40).
   - Kidron thalweg cut back along five points (depths **est.** from Warren's shafts).
-- The terrain is cut out under the Siloam and Bethesda pools (they are drawn), and capped under the tomb chamber
-  (`golgotha.js` `tomb.cap`: floor - 1.4 m inside the chamber's footprint) so no ground shows inside the rock.
-- LOD: 6 m cells near, 15 m from 450 m, 45 m from 1100 m (`ground.js`).
+- The terrain is cut out under the Siloam and Bethesda pools (they are drawn) and where the tomb's rock stands
+  (`golgotha.js` `tomb.cut`): the cells it crosses are redrawn half a metre fine on their own two triangles, with the
+  part inside the cut left out, so the land meets the rock face exactly and no ground shows inside the chamber.
+- LOD: 450 m chunks, 8 m cells near, 24 m from 300 m, 64 m from 800 m (`ground.js`). Each chunk has a skirt (its
+  edge carried 3 to 41 m down) so no sky shows through the cracks where two LODs meet.
+- The photo scans give way to their own mean colour from 220 to 520 m off (the patchwork and the colour map carry the
+  ground there), where they left a faint grid beating against the pixels in views over the hills.
 
 ## Temple Mount (`temple.js`)
 
@@ -65,6 +69,16 @@ Labels below: **measured** (a survey or excavation gives the number), **text** (
   opening 20 x 40 cubits without doors (Middot 3:7), the porch behind it in shade, so it reads deep from far off;
   five stepped lintels, the golden vine and the curtain inside, and gold spikes along the roof (**text**, War 5.224;
   spacing **est.** 0.6 m) on a gilt coping that still reads where a spike is thinner than a pixel.
+- Gold is metal: it shows a picture of the sky and the courts taken once per moment from before the porch (a 128 px
+  cube), tinted as beaten gold reflects (about 0.9 of red, 0.75 of green, 0.35 of blue), broken up by the sheets'
+  hammering; little colour of its own.
+- The golden vine over the Hekhal's door (Middot 3:8; War 5.210, "clusters as tall as a man"): a stem winding along a
+  gilt beam, shoots and leaves, and nine clusters 1.6 m long (sizes **est.**).
+- The Sanctuary's stone in relief: every block's face a boss 5 cm proud within a 20 cm drafted margin, as on the
+  Temple Mount's Herodian stones (on the Sanctuary **est.**), courses of 5 cubits, blocks 12 to 30 cubits in a bond
+  (War 5.224 gives 45 x 5 x 6 cubits; lengths **est.**), on the shoulders, ends, sides and back; gone past 260 m.
+- The close view of the front is from the Court of Israel, south of the altar (the place a layman could stand): the
+  temple stop itself is in the Royal Stoa.
 - At night: the altar's fire on its top (Lev. 6:13), lighting the Sanctuary's front faintly from below; the
   Levites' watch fires on the east wall (Middot 1:1: twenty-one posts round the Mount; the five on the east side,
   places **est.**); lamplight only in house windows and doorways, never in the air.
@@ -83,7 +97,13 @@ Labels below: **measured** (a survey or excavation gives the number), **text** (
   get doors, small high windows, roof parapets (Deut. 22:8), some a roof room, and in the Lower City courtyard
   houses: rooms across the back, a walled yard, stairs to the roof (Hirschfeld 1995). Skipped on slopes over 6 m.
 - Pool of Siloam: a trapezoid about 60 m across (outline **est.** +-15 m), three flights of five steps with landings
-  (Reich and Shukron), in limestone ashlar, each course its own shade. Water green-brown, level **est.**
+  (Reich and Shukron), in limestone ashlar, each course its own shade. The water is the Gihon's, clear and shallow
+  (level **est.** 631.78, so the lowest flight goes down under it): looking down you see the steps through it,
+  looking across it mirrors the sky and the steps (Fresnel opacity and reflection; a 512 px cube picture taken over
+  the pool once per moment, corrected to a box the valley's size so the houses are mirrored where they stand), a
+  small moving ripple. People sit on the steps, kneel at the water and stand in it.
+- Houses within 150 m of the pool: dressed jambs and lintels, a wooden door in six of ten, window sills and lintels,
+  and the roof beams' ends along the walls under the parapet.
 - Pilgrimage Road: OSM's trace of the drain it runs over, from Siloam to Robinson's Arch, smoothed to the ground.
   Kerbs both sides and the drain's cover slabs with slots down its middle (Szanton et al. 2019; spacing **est.**).
   Shops along it **est.**
@@ -102,6 +122,19 @@ Labels below: **measured** (a survey or excavation gives the number), **text** (
   is hewn, with pick and claw-chisel marks (drawn here after photographs of the quarry); stepped benches in the
   quarry face either side (Corbo; heights **est.**). Forecourt steps and garden plots **est.** (olive and vine
   cultivation was found there, Stasolla 2025).
+- Outside (`scarp.py`, `models/scarp.glb`): the old quarry face the tomb is cut into, about 4.2 m high and 25 m
+  long, its top rounded and grassed, two shallow bays, receding at the ends; weathered limestone (bedding grooves
+  every 0.62 m, vertical joints, pits, rain streaks, lichen, earth at the foot) with stepped benches either side,
+  and where it was worked for the tomb, dressed by the claw chisel: the forecourt cut 3.4 m back into the rock and 3.5 m
+  wide, two steps down to it, the channel with its kerb and the slot the stone rolls in, the low door. The stone
+  (1.4 m across, 0.28 m thick) stands in its slot beside the door, ready to be rolled. Rock from the Poly Haven scans
+  (CC0). The ground round it (`tomb_ground.json`) is sampled from the built terrain, so the rock sits in the land.
+- The garden: the plots, olives, some 130 fallen and loose stones at the foot of the benches and in the grass, tufts,
+  keeping the bearers' path and the forecourt clear. Three storage jars for the spices (John 19:39) in the forecourt
+  (form after Herodian Jerusalem's, size **est.**). At sunset the inside shows dimly through the door.
+- The bier (`bier.py`, `models/bier.glb`): two poles 2.7 m and nine slats; on it the body wrapped in a linen sheet
+  (est. 1.0 x 2.15 m) draped by a cloth simulation (Blender, cotton) over a body-sized form 1.71 m long, the head,
+  shoulders and feet reading through it, bound by four bands (John 19:40).
 - The chamber is one hollow cut from the rock (`tomb.py`, `models/tomb.glb`): no block joints, its faces uneven by
   pick work at two scales (45 and 11 cm), every arris rounded, the rock's colour varying with the mizzi's veins; the
   arcosolium a half-ellipse cut back into the wall with a rounded back. Inside there is no sky light: at dawn the
@@ -156,10 +189,14 @@ Labels below: **measured** (a survey or excavation gives the number), **text** (
 
 ## People (`people.js`, `copy_people.py`)
 
-- From the VRtor people pipeline: static posed figures (Draco, KTX2), one mesh each, drawn as thin instances.
+- From the VRtor people pipeline (vrtor-people at 19755a7): static posed figures (Draco, KTX2), one mesh each, drawn as
+  thin instances. Jesus riding is built as a pair with the donkey (`extras.mount`): both stand at one point with one
+  heading; the colt walks beside (Matt 21:2-7). He wears his mantle over his head; the people code hides him when
+  the viewer is within 75 degrees of his face and 80 m, checked from every reachable place at the palm, upper room
+  and Gethsemane stops (13 Dec 2026, fourth pass).
   `copy_people.py` maps the scene's poses to the built ones. A pose not built yet falls back to another built
   figure of the same sex in that pose, then to a plain stand-in.
-- Placements are **invented** within the text: Jesus on the colt among the crowd, branches and mantles spread on
+- Placements are **invented** within the text: Jesus on the donkey among the crowd, the colt beside, branches and mantles spread on
   the road ahead (Mark 11:8-9), money changers on 0.41 m stools at 0.78 m tables with beam balances and coin stacks
   (**est.** from the stone tables found in the Upper City), one table overturned with its coins on the floor
   (Mark 11:15), dove sellers with their cages, three sheep pens of hurdles (John 2:14), about a hundred pilgrims,
@@ -170,9 +207,9 @@ Labels below: **measured** (a survey or excavation gives the number), **text** (
 
 - Under about 500k triangles in view and 150 draws; nothing pickable; no 1-px lines; `rig.camera.maxZ` set (70 km,
   40 m inside the upper room so the city is not drawn there).
-- Measured headless (Chrome, Metal) at each stop's start view with its people loaded, 13 Dec 2026 (third pass):
-  palm 479k / 150 draws, temple 427k / 91, Siloam 245k / 128, upper room 233k / 39, Gethsemane 322k / 132,
-  burial 163k / 31, dawn 140k / 31. How: column shafts and capitals drop to plain shafts past 80 m; olives drawn
+- Measured headless (Chrome, Metal) at each stop's start view with its people loaded, 13 Dec 2026 (fourth pass):
+  palm 482k / 143 draws, temple 439k / 89, Siloam 291k / 125, upper room 229k / 39, Gethsemane 331k / 125,
+  burial 259k / 38, dawn 225k / 36. How: column shafts and capitals drop to plain shafts past 80 m, in runs of 200; olives drawn
   whole in 160 m cells (twigs and every spray to 170 m, fewer sprays to 450 m, then crossed cards); the far groves
   on crossed cards, one mesh per 1 km block; scanned rocks of 120 and 80 triangles, gone past 260 m; palms and grass
   gone past 400 to 450 m; terraces only round the Palm Sunday road; the tomb's chamber only within 60 m; house
@@ -180,4 +217,6 @@ Labels below: **measured** (a survey or excavation gives the number), **text** (
 - Flicker (notes/flicker.md survey, every stop in four directions, Quest user agent): worst views palm west 2.24% to
   1.14% (palm fronds as painted cards, leaf cut-outs read 1.5 mip levels softer) and the Royal Stoa 1.56% to 1.06%
   (every material's textures read with the footprint widened, `widen.js`); all others under 1%. What is left is
-  triangle edges (the Sanctuary's front, the people) and the olive crowns' outlines.
+  triangle edges (the Sanctuary's front, the people) and the olive crowns' outlines. Fourth pass, the stops it
+  touched: burial worst 0.93% (the garden's grass blades; the tufts cut to 420), palm 1.06%, temple 1.06%, Siloam
+  0.49%, dawn 0.07%.
