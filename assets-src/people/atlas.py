@@ -17,7 +17,7 @@ from colour import to_lab
 
 HERE = Path(__file__).resolve().parent
 WORK = HERE / 'work'
-SWATCH = ['leather', 'cord', 'linen', 'shadow', 'palm', 'wood', 'tassel', 'clay']
+SWATCH = ['leather', 'cord', 'linen', 'hair', 'palm', 'wood', 'tassel', 'clay']
 Image.MAX_IMAGE_PIXELS = None
 
 
@@ -39,14 +39,14 @@ def build(fid):
         beard = spec.get('beard')
         lab, skin = paint.recolour_head(img, mk, skin=spec.get('skin'), hair=spec.get('hair') or ((30, 24, 20) if spec.get('cap') == 'hair' else None) or (spec.get('beard') if isinstance(beard, tuple) and spec['age'] < 45 else None),
                                         beard=beard if isinstance(beard, tuple) else None, rng=rng, veil=spec.get('veil'),
-                                        flatten=spec.get('cap') == 'hair')
+                                        flatten=spec.get('cap') == 'hair', fair=spec.get('fair', False))
         A[:512, :512] = np.asarray(Image.fromarray(paint.rgb(lab)).resize((512, 512), Image.LANCZOS))
     else:
         skin = to_lab(np.array(spec['skin'], float))
         A[:512, :512] = paint.rgb(paint.flat(512, 512, (20, 16, 13), rng, 1.0))
     # Body skin.
     b = tex(donor, 'body')
-    lab = paint.recolour_body(b, skin)
+    lab = paint.recolour_body(b, skin, garment_to_skin=spec['sex'] == 'c')
     A[:512, 512:] = np.asarray(Image.fromarray(paint.rgb(lab)).resize((512, 512), Image.LANCZOS))
     # Tunic: two panels, true to size.
     c = cut(spec)
@@ -67,7 +67,7 @@ def build(fid):
         'leather': paint.leather(64, 64, rng),
         'cord': paint.flat(64, 64, (120, 98, 70), rng),
         'linen': paint.wool(64, 64, (222, 214, 194), rng, linen=True),
-        'shadow': paint.flat(64, 64, (14, 11, 9), rng, 0.6),
+        'hair': paint.hair(64, 64, spec.get('hair') or (34, 26, 20), rng),
         'palm': paint.flat(64, 64, (96, 112, 58), rng, 3.0),
         'wood': paint.flat(64, 64, (122, 92, 60), rng, 3.0),
         'tassel': paint.flat(64, 64, (226, 220, 204), rng, 1.5),

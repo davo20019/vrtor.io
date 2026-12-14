@@ -48,7 +48,7 @@ def main():
             what = CLIP.get(pose) or POSES.get(pose, {}).get('note', pose)
             e['description'] = f"{s.get('text', fid)}; {what}"
             if fid == 'jesus':
-                e['description'] += '; face never shown (no head geometry, a dark featureless shadow in the hood)'
+                e['description'] += '; to be seen from the side and behind (hood, hair at the temple, beard line), the face left in the hood\'s shadow'
         else:
             kind, sex, age, text = ANIMAL.get(fid, ('object', None, None, fid))
             e['sex'], e['age'] = sex, age

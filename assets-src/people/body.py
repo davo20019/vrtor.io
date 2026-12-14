@@ -88,13 +88,33 @@ def build(fid):
     bpy.context.view_layer.objects.active = hmesh
     bpy.ops.object.join()
     hmesh.name = fid
-    if spec['sex'] == 'f':
-        kerchief(arm, hmesh)
+    if spec.get('haircap'):
+        haircap(arm, hmesh, spec['sex'])
     return arm, hmesh
 
 
-def kerchief(arm, mesh):
-    """A linen kerchief over the hair, under the mantle: closes the back of heads whose hair was cards."""
+def haircap(arm, mesh, sex):
+    """Close-cut hair over the skull, for heads whose hair was a separate covering (a keffiyeh, cards): seen at the
+    temples and the brow under a mantle. Hair modelled standing off the skull (a bun, a ponytail) is pressed in
+    under it, so nothing pokes through the mantle over the head."""
+    from mathutils import Vector
+    pre = 'Bip02 ' if 'Bip02 Head' in arm.data.bones else 'Bip01 '
+    big = 1.04 if sex == 'm' else 1.0
+    c = arm.matrix_world @ arm.data.bones[pre + 'Head'].head_local + Vector((0, 0.022, 0.10))
+    rad = Vector((0.081, 0.097, 0.112)) * big
+    mw, inv = mesh.matrix_world, mesh.matrix_world.inverted()
+    for v in mesh.data.vertices:
+        p = mw @ v.co
+        q = p - c
+        d = Vector((q.x / rad.x, q.y / rad.y, q.z / rad.z)).length
+        if d > 0.985 and ((q.z > -0.02 and q.y > -0.04) or (q.y > 0.02 and q.z > -0.11)):
+            v.co = inv @ (c + q * (0.975 / d))
+    mesh.data.update()
+    kerchief(arm, mesh, part='hair', big=big)
+
+
+def kerchief(arm, mesh, part='hair', big=1.0):
+    """An ellipsoid over the skull with its own material part, skinned to the head."""
     import math
     from mathutils import Vector
     pre = 'Bip02 ' if 'Bip02 Head' in arm.data.bones else 'Bip01 '
@@ -106,21 +126,25 @@ def kerchief(arm, mesh):
         th = math.pi * i / R
         for j in range(S):
             ph = 2 * math.pi * j / S
-            V.append(c + Vector((0.081 * math.sin(th) * math.cos(ph), 0.097 * math.sin(th) * math.sin(ph), 0.112 * math.cos(th))))
+            V.append(c + Vector((0.081 * big * math.sin(th) * math.cos(ph), 0.097 * big * math.sin(th) * math.sin(ph), 0.112 * big * math.cos(th))))
     for i in range(R):
         for j in range(S):
             F.append((i * S + j, (i + 1) * S + j, (i + 1) * S + (j + 1) % S, i * S + (j + 1) % S))
     inv = mesh.matrix_world.inverted()
     me = bpy.data.meshes.new('kerchief')
     me.from_pydata([tuple(inv @ v) for v in V], [], F)
-    me.uv_layers.new(name=mesh.data.uv_layers.active.name)
+    uvl = me.uv_layers.new(name=mesh.data.uv_layers.active.name)
+    for p in me.polygons:
+        for li in p.loop_indices:
+            vi = me.loops[li].vertex_index
+            uvl.data[li].uv = ((vi % S) / S * 3 % 1, (vi // S) / R)
     ob = bpy.data.objects.new('kerchief', me)
     bpy.context.collection.objects.link(ob)
     ob.matrix_world = mesh.matrix_world
     g = ob.vertex_groups.new(name=pre + 'Head')
     g.add(list(range(len(V))), 1.0, 'REPLACE')
-    m = bpy.data.materials.new('veil')
-    m['part'] = 'veil'
+    m = bpy.data.materials.new(part)
+    m['part'] = part
     me.materials.append(m)
     for p in me.polygons:
         p.use_smooth = True

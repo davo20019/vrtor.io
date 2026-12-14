@@ -35,15 +35,15 @@ def grid(name, w, h, origin, axis_u, axis_v, step=GRID):
 
 def cloth_settings(c, mass=0.3, tension=15, bending=0.5, shrink=0.0):
     s = c.settings
-    s.quality = 8
+    s.quality = 12
     s.mass = mass
     s.tension_stiffness = s.compression_stiffness = tension
-    s.shear_stiffness = 5
+    s.shear_stiffness = max(15, tension * 0.6)
     s.bending_stiffness = bending
     s.tension_damping = s.compression_damping = 5
     s.shear_damping = 5
     s.bending_damping = 0.5
-    s.air_damping = 1.0
+    s.air_damping = 2.0
     s.shrink_min = shrink
     cs = c.collision_settings
     cs.use_collision = True
@@ -205,7 +205,7 @@ def tunic(arm, body, k, spec):
     key.value = 1
     key.keyframe_insert('value', frame=24)
     c = t.modifiers.new('cloth', 'CLOTH')
-    s = cloth_settings(c, bending=3.0)
+    s = cloth_settings(c, mass=0.4, bending=5.0)
     s.vertex_group_mass = 'pin'
     s.pin_stiffness = 1
     s.use_sewing_springs = True
@@ -311,7 +311,7 @@ def weld(ob, dist=0.006):
         p.use_smooth = True
 
 
-def dress_pose(arm, body, cloths, start, target, frames=(1, 26, 46)):
+def dress_pose(arm, body, cloths, start, target, frames=(1, 50, 90)):
     """Moves the figure from pose spec `start` (frame 1) to `target` by frames[1]; the cloth follows and settles
     until frames[2]. cloths: list of (object, pin vertex list), inner first: each is simulated in its own pass, with
     the ones before it replayed as colliders. Returns the settled meshes (world metres, Rocketbox scale)."""
@@ -456,73 +456,6 @@ def heights(co):
     return zt, yf, yb
 
 
-def loft(rows, nu, nv):
-    """rows: [(s, [(t, point)...])...] sorted by s. Returns (nv, nu, 3) points: s along u, t along v, Catmull-Rom in s."""
-    S = np.array([r[0] for r in rows])
-    K = []
-    ts = np.linspace(0, 1, nv)
-    for _, pts in rows:
-        T = np.array([p[0] for p in pts])
-        Q = np.array([p[1] for p in pts], float)
-        K.append(np.stack([np.interp(ts, T, Q[:, d]) for d in range(3)], 1))
-    K = np.array(K)  # (nk, nv, 3)
-    out = np.zeros((nv, nu, 3))
-    for i, s in enumerate(np.linspace(0, 1, nu)):
-        j = min(max(np.searchsorted(S, s) - 1, 0), len(S) - 2)
-        f = (s - S[j]) / (S[j + 1] - S[j])
-        p0, p1, p2, p3 = K[max(j - 1, 0)], K[j], K[j + 1], K[min(j + 2, len(S) - 1)]
-        f2, f3 = f * f, f * f * f
-        out[:, i] = 0.5 * ((2 * p1) + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f2 + (-p0 + 3 * p1 - 3 * p2 + p3) * f3)
-    return out
-
-
-def cloth_from(name, P, L, W, pins, frames=100, gravity_from=10, tension=15, bending=2.0, mass=0.35, colliders=(), selfcol=False):
-    """A cloth L x W (rest, flat) starting at positions P (nv, nu, 3), pinned rows held where they start.
-    pins: dict group -> list of (j, i) grid indices. Settles under gravity; returns the frozen object."""
-    nv, nu = P.shape[:2]
-    ob, _, _ = grid(name, L, W, (0, 0, 0), (1, 0, 0), (0, 1, 0), step=None) if False else (None, 0, 0)
-    verts = [(L * i / (nu - 1), W * j / (nv - 1), 0) for j in range(nv) for i in range(nu)]
-    faces = [(j * nu + i, j * nu + i + 1, (j + 1) * nu + i + 1, (j + 1) * nu + i) for j in range(nv - 1) for i in range(nu - 1)]
-    me = bpy.data.meshes.new(name)
-    me.from_pydata(verts, [], faces)
-    ob = bpy.data.objects.new(name, me)
-    bpy.context.collection.objects.link(ob)
-    uv = me.uv_layers.new(name='UVMap')
-    for p in me.polygons:
-        for li in p.loop_indices:
-            vi = me.loops[li].vertex_index
-            uv.data[li].uv = ((vi % nu) / (nu - 1), (vi // nu) / (nv - 1))
-    basis = ob.shape_key_add(name='Basis')
-    worn = ob.shape_key_add(name='worn')
-    worn.data.foreach_set('co', P.reshape(-1).astype(np.float32))
-    worn.value = 1.0
-    for g, ji in pins.items():
-        pin_group(ob, g, [j * nu + i for j, i in ji])
-    allpins = sorted({j * nu + i for ji in pins.values() for j, i in ji})
-    pin_group(ob, 'pin', allpins)
-    c = ob.modifiers.new('cloth', 'CLOTH')
-    s = cloth_settings(c, mass=mass, tension=tension, bending=bending)
-    s.rest_shape_key = basis
-    c.collision_settings.use_self_collision = selfcol
-    s.vertex_group_mass = 'pin'
-    s.pin_stiffness = 1
-    s.effector_weights.gravity = 0.0
-    ob.keyframe_insert('modifiers["cloth"].settings.effector_weights.gravity', frame=gravity_from)
-    s.effector_weights.gravity = 1.0
-    ob.keyframe_insert('modifiers["cloth"].settings.effector_weights.gravity', frame=gravity_from + 15)
-    c.point_cache.frame_start, c.point_cache.frame_end = 1, frames
-    run(frames)
-    out = freeze(ob, name + '_T')
-    bpy.data.objects.remove(ob)
-    for p in out.data.polygons:
-        p.use_smooth = True
-    for g in list(out.vertex_groups):
-        if g.name == 'pin':
-            out.vertex_groups.remove(g)
-    out['nu'], out['nv'] = nu, nv
-    return out
-
-
 def push_out(P, tree, gap=0.022):
     """Moves points that are inside or too near a surface out along its normal."""
     Q = P.reshape(-1, 3).copy()
@@ -534,121 +467,6 @@ def push_out(P, tree, gap=0.022):
         if v.dot(nrm) < 0 or d < gap:
             Q[k] = loc + nrm * gap
     return Q.reshape(P.shape)
-
-
-def mantle_wrap(arm, body, under, k, spec):
-    """The mantle (himation, tallit) worn the usual way: one end hangs in front from the left shoulder, the cloth goes
-    over that shoulder and upper arm, round the back, under the right arm, across the front and back over the left
-    shoulder, the other end hanging behind. Built with the arms a little out from the body; returns the mantle."""
-    tree, co = surface([body] + list(under))
-    zt, yf, yb = heights(co)
-    L, W = spec['length'] * k, spec['depth'] * k
-    hem = spec.get('hem', 0.40)
-    H = lambda n: arm.matrix_world @ arm.pose.bones[P_.P(arm) + n].head
-    neck, sj, ej, rsj, rej = H('Neck'), H('L UpperArm'), H('L Forearm'), H('R UpperArm'), H('R Forearm')
-    d = (ej - sj).normalized()
-    up = Vector((-d.z, 0, d.x))
-    atop = lambda f: sj + d * f + up * 0.065
-    zn = neck.z + 0.01
-    zs = lambda x: zt(x, zmax=zn) + 0.03
-    rd = (rej - rsj).normalized()
-    under_r = rsj + rd * 0.05 + Vector((rd.z, 0, -rd.x)).normalized() * -0.0
-    ax_ = atop(0.27)
-    # The part that goes round the body, from the first shoulder crossing to the second.
-    inner = [
-        ('p1', [(0, (0.08, 0.0, zs(0.08))), (0.4, tuple(atop(0.0))), (1, tuple(ax_))]),
-        ('r3', [(0, (0.05, yb(1.36) + 0.05, 1.36)), (1, (ax_.x, yb(1.30) + 0.03, ax_.z - 0.08))]),
-        ('r4', [(0, (0.00, yb(1.30) + 0.05, 1.30)), (1, (0.10, yb(0.7) + 0.07, 0.62))]),
-        ('r5', [(0, (-0.19, 0.01, rsj.z - 0.17)), (0.3, (-0.21, 0.02, 1.02)), (1, (-0.21, 0.03, 0.62))]),
-        ('r6', [(0, (0.00, yf(1.22) - 0.08, 1.22)), (1, (-0.02, yf(0.7) - 0.09, 0.62))]),
-        ('p4', [(0, (0.07, -0.07, zs(0.07) + 0.045)), (0.5, tuple(atop(0.0) + Vector((0, -0.02, 0.04)))), (1, tuple(atop(0.16) + up * 0.04))]),
-    ]
-    mid = lambda r: np.array(r[1][0][1]) * 0.6 + np.array(r[1][-1][1]) * 0.4
-    seg = [1.15 * np.linalg.norm(mid(inner[i + 1]) - mid(inner[i])) for i in range(len(inner) - 1)]
-    spare = max(L - sum(seg), 0.5)
-    ea, eb = 0.72 * spare, 0.28 * spare
-    zp = zs(0.08)
-    # The front end hangs from the shoulder; the back end falls behind it.
-    hemA = max(zp - 0.08 - ea, 0.30)
-    rowsA = [
-        (0.0, [(0, (0.02, yf(0.6) - 0.07, hemA)), (1, (0.26, yf(0.6) - 0.07, hemA))]),
-        (ea * 0.55, [(0, (0.02, yf(1.0) - 0.07, hemA + ea * 0.5)), (1, (0.27, yf(1.0) - 0.07, hemA + ea * 0.5))]),
-        (ea * 0.88, [(0, (0.05, yf(1.36) - 0.05, 1.36)), (1, (ax_.x, yf(1.30) - 0.03, ax_.z - 0.08))]),
-    ]
-    rows = [(r[0] / L, r[1]) for r in rowsA]
-    acc = ea
-    for i, r in enumerate(inner):
-        rows.append((acc / L, r[1]))
-        if i < len(seg):
-            acc += seg[i]
-    zb = zs(0.07) - eb + 0.05
-    rows.append((min((acc + eb * 0.5) / L, 0.985), [(0, (0.04, yb(1.25) + 0.08, zb + eb * 0.5)), (1, (0.28, yb(1.25) + 0.08, zb + eb * 0.5))]))
-    rows.append((1.0, [(0, (0.03, yb(1.0) + 0.09, max(zb, 0.5))), (1, (0.30, yb(1.0) + 0.09, max(zb, 0.5)))]))
-    sP1, sP4, sR5 = rows[3][0], rows[8][0], rows[6][0]
-    nu, nv = round(L / 0.03) + 1, round(W / 0.03) + 1
-    Pw = loft(rows, nu, nv)
-    Pw = relax(Pw, tree, gap=0.03)
-    col = lambda s: int(round(s * (nu - 1)))
-    pins = {'shoulder': [(j, col(s)) for s in (sP1, sP4) for j in range(nv)],
-            'side': [(j, col(sR5)) for j in range(int(nv * 0.2))]}
-    print('WRAP', 'L %.2f inner %.2f ends %.2f %.2f' % (L, sum(seg), ea, eb), flush=True)
-    m = cloth_from('mantle', Pw, L, W, pins, bending=spec.get('bending', 12.0), tension=30, mass=0.5, selfcol=True)
-    m['kind'] = 'wrap'
-    m['bending'], m['mass'], m['tension'] = spec.get('bending', 12.0), 0.5, 30
-    return m
-
-
-def relax(P, tree, gap=0.025, iters=6):
-    """Pushes a lofted grid out of the body, smoothing between pushes so it stays a clean sheet."""
-    for it in range(iters):
-        P = push_out(P, tree, gap)
-        Q = P.copy()
-        Q[1:-1, 1:-1] = 0.5 * P[1:-1, 1:-1] + 0.125 * (P[:-2, 1:-1] + P[2:, 1:-1] + P[1:-1, :-2] + P[1:-1, 2:])
-        Q[0, 1:-1] = 0.5 * P[0, 1:-1] + 0.25 * (P[0, :-2] + P[0, 2:])
-        Q[-1, 1:-1] = 0.5 * P[-1, 1:-1] + 0.25 * (P[-1, :-2] + P[-1, 2:])
-        P = Q
-    return push_out(P, tree, gap)
-
-
-def mantle_hood(arm, body, under, k, spec):
-    """A mantle drawn over the head (women; and Jesus, drawn forward so the face stays in shadow): the middle of one
-    long edge frames the face, the cloth falls over the head, shoulders and arms, the ends hang in front."""
-    tree, co = surface([body] + list(under))
-    zt, yf, yb = heights(co)
-    L, W = spec['length'] * k, spec['depth'] * k
-    fwd = spec.get('forward', 0.0)
-    H = lambda n: arm.matrix_world @ arm.pose.bones[P_.P(arm) + n].head
-    E = (H('REye') + H('LEye')) / 2
-    sj = H('L UpperArm')
-    neck = H('Neck')
-    zs = lambda x: zt(x, zmax=neck.z + 0.01) + 0.03
-    zend = spec.get('end', 0.62)
-    fx = 0.068 if fwd else 0.078
-
-    def side(sg, s):
-        return [
-            (s(0.00), [(0, (sg * 0.07, yf(0.9) - 0.06, zend)), (0.5, (sg * 0.30, 0.0, zend + 0.10)), (1, (sg * 0.20, yb(0.9) + 0.08, zend + 0.2))]),
-            (s(0.20), [(0, (sg * 0.09, yf(1.2) - 0.05, 1.18)), (0.5, (sg * 0.33, 0.0, 1.12)), (1, (sg * 0.18, yb(1.1) + 0.07, 1.0))]),
-            (s(0.32), [(0, (sg * 0.11, yf(1.38) - 0.04, 1.38)), (0.35, (sg * (sj.x + 0.06), 0.0, zs(sg * sj.x) + 0.02)),
-                       (1, (sg * 0.17, yb(1.1) + 0.07, 0.98))]),
-            (s(0.42), [(0, (sg * fx, E.y - 0.03 - fwd, E.z - 0.02)), (0.3, (sg * 0.10, E.y + 0.06, E.z + 0.02)),
-                       (0.6, (sg * 0.09, E.y + 0.14, E.z - 0.09)), (1, (sg * 0.10, yb(1.15) + 0.06, 0.96))]),
-        ]
-    right = side(-1, lambda s: s)
-    left = side(1, lambda s: 1 - s)
-    mid = [(0.5, [(0, (0, E.y - 0.085 - fwd, E.z + 0.075)), (0.25, (0, E.y + 0.03, E.z + 0.145)),
-                  (0.5, (0, E.y + 0.14, E.z + 0.02)), (1, (0, yb(1.15) + 0.07, 0.94))])]
-    rows = right + mid + left[::-1]
-    nu, nv = round(L / 0.03) + 1, round(W / 0.03) + 1
-    Pw = loft(rows, nu, nv)
-    Pw = relax(Pw, tree, gap=0.03)
-    col = lambda s: int(round(s * (nu - 1)))
-    head = [(j, i) for i in range(col(0.40), col(0.60) + 1) for j in range(int(nv * 0.35))]
-    sh = [(int(nv * 0.35), col(s)) for s in (0.32, 0.68)]
-    m = cloth_from('mantle', Pw, L, W, {'head': head, 'shoulder': sh}, bending=spec.get('bending', 10.0), tension=30, mass=0.45, selfcol=True)
-    m['kind'] = 'hood'
-    m['bending'], m['mass'], m['tension'] = spec.get('bending', 10.0), 0.45, 30
-    return m
 
 
 def ground(z=0.0, size=6.0):
@@ -666,7 +484,7 @@ def ground(z=0.0, size=6.0):
     return ob
 
 
-def drape(name, L, W, start, pins, moves=(), frames=90, bending=10.0, tension=30, mass=0.45, selfcol=True, step=0.03):
+def drape(name, L, W, start, pins, moves=(), frames=90, bending=10.0, tension=30, mass=0.45, selfcol=True, step=0.025):
     """A flat L x W cloth laid out at start(s, t) -> point (s, t in 0..1 along length and depth), pinned grid points
     held, and some pinned points carried along waypoints: moves = [(group, [(frame, {(j, i): point})...])].
     Gravity does the rest. Returns the settled object with groups for the pins."""
@@ -726,33 +544,54 @@ def drape(name, L, W, start, pins, moves=(), frames=90, bending=10.0, tension=30
     for p in out.data.polygons:
         p.use_smooth = True
     out['nu'], out['nv'] = nu, nv
+    out['L'], out['W'] = L, W
     out['bending'], out['mass'], out['tension'] = bending, mass, tension
     return out
 
 
 def hood_drop(arm, body, under, k, spec):
     """A mantle over the head: laid flat above the head with its front edge at the brow, let fall over head,
-    shoulders and arms. For Jesus the front edge is drawn forward (spec forward) so the face stays in shadow."""
+    shoulders and arms, then its two front edges are drawn together at the breastbone, as a mantle is held closed,
+    so it falls close round the head and shoulders. spec forward: the edge drawn further forward over the brow."""
     L, W = spec['length'] * k, spec['depth'] * k
     fwd = spec.get('forward', 0.0)
     H = lambda n: arm.matrix_world @ arm.pose.bones[P_.P(arm) + n].head
     E = (H('REye') + H('LEye')) / 2
     top = E.z + 0.16
-    y0 = E.y - (0.085 + fwd if fwd else 0.065)
-    # Flat, level, 2 cm over the crown; long axis across the shoulders.
-    start = lambda s, t: (L * (s - 0.5), y0 + W * t, top + 0.02 + 0.10 * (abs(s - 0.5) * 2) ** 2 * 0)
-    nu, nv = round(L / 0.03) + 1, round(W / 0.03) + 1
+    y0 = E.y - (0.075 + fwd)
+    start = lambda s, t: (L * (s - 0.5), y0 + W * t, top + 0.02)
+    step = 0.025
+    nu, nv = round(L / step) + 1, round(W / step) + 1
     col = lambda s: int(round(s * (nu - 1)))
-    row = lambda t: int(round(t * (nv - 1)))
-    # The front edge over the brow is held there, bent round the forehead; the crown is held just above the head.
     brow = {}
-    for i in range(col(0.44), col(0.56) + 1):
+    for i in range(col(0.45), col(0.55) + 1):
         x = L * (i / (nu - 1) - 0.5)
-        ang = x / 0.10
-        brow[(0, i)] = (0.10 * math.sin(ang), y0 + 0.10 * (1 - math.cos(ang)), E.z + (0.07 if fwd else 0.095))
-    pins = {'head': list(brow)}
-    moves = [('head', [(18, brow)])]
-    m = drape('mantle', L, W, start, pins, moves, frames=110, bending=spec.get('bending', 9.0), mass=0.4)
+        ang = x / 0.095
+        brow[(0, i)] = (0.095 * math.sin(ang), y0 + 0.095 * (1 - math.cos(ang)), E.z + 0.085 - 0.02 * fwd / 0.08)
+    # The front edge either side, gathered under the chin to the breastbone.
+    neck = H('Neck')
+    sj = H('L UpperArm')
+    yc = neck.y - 0.13
+    gather = {}
+    for sgn, s0 in ((-1, 0.37), (1, 0.63)):
+        for n, i in enumerate(range(col(s0) - 1, col(s0) + 2)):
+            gather[(0, i)] = (sgn * (0.045 + 0.01 * n), yc, neck.z - 0.10 - 0.01 * n)
+    pins = {'head': list(brow), 'chest': list(gather)}
+    moves = [('head', [(18, brow)]), ('chest', [(30, {ji: start(ji[1] / (nu - 1), 0) for ji in gather}), (60, gather)])]
+    if spec.get('hold', True):
+        # Lower down, the two front edges are held together in front of the waist, as a mantle is held closed
+        # by the hands under it: the mantle wraps the arms and falls in folds instead of standing out.
+        pel = H('Pelvis')
+        sp = H('Spine1')
+        held = {}
+        hs = spec.get('hold_at', 0.2)
+        for sgn, s0 in ((-1, hs), (1, 1 - hs)):
+            for n, i in enumerate(range(col(s0) - 1, col(s0) + 2)):
+                held[(0, i)] = (sgn * (0.05 + 0.012 * n), sp.y - 0.17, (pel.z + sp.z) / 2 - 0.012 * n)
+        pins['hold'] = list(held)
+        moves.append(('hold', [(40, {ji: start(ji[1] / (nu - 1), 0) for ji in held}), (85, held)]))
+    m = drape('mantle', L, W, start, pins, moves, frames=spec.get('frames', 150), bending=spec.get('bending', 1.0),
+              mass=spec.get('mass', 0.8), tension=spec.get('tension', 30), step=step)
     m['kind'] = 'hood'
     return m
 
@@ -796,6 +635,380 @@ def wrap_drop(arm, body, under, k, spec):
     ]
     pins = {'shoulder': sh, 'end': end}
     moves = [('shoulder', [(12, hold)]), ('end', wps)]
-    m = drape('mantle', L, W, start, pins, moves, frames=140, bending=spec.get('bending', 10.0), mass=0.45)
+    m = drape('mantle', L, W, start, pins, moves, frames=150, bending=spec.get('bending', 14.0), mass=0.6)
     m['kind'] = 'wrap'
     return m
+
+
+
+def wrap_shape(arm, body, under, k, spec):
+    """The mantle (himation) put on as it was worn, built in place rather than dropped: one end hangs in front of the
+    left shoulder, the cloth goes over the left shoulder, across the back, under the right arm, across the front and
+    over the left shoulder again, its end hanging down the back. Where it lies on a shoulder its width is gathered in
+    folds; elsewhere the width hangs down from the top edge. Built on the 'dress' pose, then left to settle."""
+    L, W = spec['length'] * k, spec['depth'] * k
+    H = lambda n: arm.matrix_world @ arm.pose.bones[P_.P(arm) + n].head
+    tree, co = surface([body] + list(under))
+    lsh, rsh, neck = H('L UpperArm'), H('R UpperArm'), H('Neck')
+    zs = (lsh.z + rsh.z) / 2
+    zr = rsh.z - 0.13                      # under the right arm
+    cy = co[(np.abs(co[:, 0]) < 0.15) & (np.abs(co[:, 2] - (zs - 0.25)) < 0.05), 1].mean()
+    near = lambda z, dz=0.035: co[np.abs(co[:, 2] - z) < dz]
+
+    def radius(th, z, xlim):
+        """Outermost body (or tunic) point at angle th (0 front, 90 the figure's left, 180 back) and height z."""
+        c = near(z)
+        c = c[np.abs(c[:, 0]) < xlim]
+        if not len(c):
+            return 0.15
+        a = np.degrees(np.arctan2(c[:, 0], -(c[:, 1] - cy)))
+        d = np.abs((a - th + 180) % 360 - 180)
+        s = c[d < 14]
+        if not len(s):
+            s = c[d < 30]
+        return float(np.hypot(s[:, 0], s[:, 1] - cy).max()) if len(s) else 0.15
+
+    def around(th, z, gap, xlim=0.215):
+        r = radius(th, z, xlim if z < zs - 0.06 else 0.26) + gap
+        a = math.radians(th)
+        return np.array([r * math.sin(a), cy - r * math.cos(a), z])
+
+    def top(x):
+        c = co[(np.abs(co[:, 0] - x) < 0.025) & (np.abs(co[:, 1] - cy) < 0.14) & (co[:, 2] < neck.z + 0.02)]
+        return float(c[:, 2].max()) if len(c) else zs
+
+    def fb(x, z, side):
+        c = co[(np.abs(co[:, 0] - x) < 0.03) & (np.abs(co[:, 2] - z) < 0.03)]
+        if not len(c):
+            return cy + side * 0.13
+        return float(c[:, 1].max() if side > 0 else c[:, 1].min())
+
+    # Where the width is gathered on the shoulder and down the upper arm (the himation covers the left arm): N
+    # rounded folds across x0..x1, deep enough to hold the width.
+    x0, x1, nf = 0.045, 0.36, 10
+    span = x1 - x0
+    xx = np.linspace(0, 1, 400)
+
+    def arc(A):
+        y = A * 0.5 * (1 - np.cos(2 * math.pi * nf * xx))
+        return np.sum(np.hypot(np.diff(xx) * span, np.diff(y)))
+    lo_, hi_ = 0.0, W
+    for _ in range(40):
+        mid = (lo_ + hi_) / 2
+        lo_, hi_ = (mid, hi_) if arc(mid) < W else (lo_, mid)
+    depth = (lo_ + hi_) / 2
+    yy = depth * 0.5 * (1 - np.cos(2 * math.pi * nf * xx))
+    sl = np.concatenate([[0], np.cumsum(np.hypot(np.diff(xx) * span, np.diff(yy)))])
+    sl /= sl[-1]
+
+    def pleat(t):
+        """(x, depth out) across the gathered width: t is the distance along the cloth, so folds keep its length."""
+        f = float(np.interp(t, sl, xx))
+        return x0 + span * f, depth * 0.5 * (1 - math.cos(2 * math.pi * nf * f))
+
+    g1, g2 = 0.022, 0.022 + depth + 0.025
+    la = spec.get('front', 0.78) * k        # hanging in front
+    lb = 0.34 * k                           # over the shoulder
+    lc = 0.56 * k                           # across the back to under the right arm
+    ld = 0.62 * k                           # across the front, up to the left shoulder
+    le_sh = 0.36 * k                        # over the shoulder again, the rest hangs behind
+    ua, ub, uc, ud = la, la + lb, la + lb + lc, la + lb + lc + ld
+    zA = zs - 0.03
+
+    def over(q, t, gap):
+        """Over the left shoulder from front (q 0) to back (q 1), gathered."""
+        x, dp = pleat(t)
+        zt = top(x)
+        yf, yb = fb(x, zA - 0.03, -1), fb(x, zA - 0.03, 1)
+        yc, zc = (yf + yb) / 2, zA - 0.06
+        ry = (yb - yf) / 2 + gap + dp
+        rz = zt - zc + gap + dp
+        ph = math.pi * q
+        return np.array([x, yc - ry * math.cos(ph), zc + rz * math.sin(ph)])
+
+    def hang(th, ztop, t, gap):
+        z = ztop - t * W
+        return around(th, max(z, 0.02), gap)
+
+    def lerp_th(u, u0, u1, th0, th1):
+        return th0 + (th1 - th0) * (u - u0) / (u1 - u0)
+
+    def point(s, t):
+        u = s * L
+        if u <= ua:                                     # A: the end in front, gathered, hanging
+            x, dp = pleat(t)
+            z = zA - 0.06 - (ua - u)
+            y = fb(x, max(z, 0.05), -1) - g1 - dp
+            return np.array([x, y, z])
+        if u <= ub:                                     # B: over the shoulder
+            return over((u - ua) / lb, t, g1)
+        if u <= uc:                                     # C: across the back, the width hanging
+            q = (u - ub) / lc
+            th = lerp_th(u, ub, uc, 155.0, 268.0)
+            zt_ = zA - 0.10 + (zr - (zA - 0.10)) * q
+            p = hang(th, zt_, t, g1 + (g2 - g1) * max(0.0, (q - 0.7) / 0.3))
+            w = min(1.0, q / 0.35)
+            w = w * w * (3 - 2 * w)
+            return (1 - w) * over(1.0, t, g1) + w * p if w < 1 else p
+        if u <= ud:                                     # D: across the front, rising to the left shoulder
+            q = (u - uc) / ld
+            th = lerp_th(u, uc, ud, 268.0, 378.0)
+            zt_ = zr + (zA - 0.09 - zr) * q
+            p = hang(th, zt_, t, g2)
+            w = max(0.0, (q - 0.72) / 0.28)
+            w = w * w * (3 - 2 * w)
+            return (1 - w) * p + w * over(0.0, t, g2 - depth) if w > 0 else p
+        # E: over the shoulder again, outside the first pass, and down the back.
+        ue = u - ud
+        if ue <= le_sh:
+            return over(ue / le_sh, t, g2 - depth + 0.012)
+        x, dp = pleat(t)
+        z = zA - 0.06 - (ue - le_sh)
+        y = fb(x, max(z, 0.05), 1) + g2 - depth + 0.012 + dp
+        return np.array([x, y, z])
+
+    start = lambda s, t: tuple(point(s, t))
+    step = 0.02
+    nu, nv = round(L / step) + 1, round(W / step) + 1
+    col = lambda s: int(round(s * (nu - 1)))
+    # Held on top of the shoulder only, the neck side of the width; the folds over the arm settle as they will.
+    jn = int(0.55 * (nv - 1))
+    sh = [(j, i) for i in range(col((ua + 0.4 * lb) / L), col((ua + 0.6 * lb) / L) + 1) for j in range(jn)]
+    sh += [(j, i) for i in range(col((ud + 0.4 * le_sh) / L), col((ud + 0.6 * le_sh) / L) + 1) for j in range(jn)]
+    m = drape('mantle', L, W, start, {'shoulder': sh}, (), frames=spec.get('frames', 90),
+              bending=spec.get('bending', 5.0), mass=spec.get('mass', 0.6), tension=spec.get('tension', 30), step=step)
+    m['kind'] = 'wrap'
+    return m
+
+
+# ---- After the solver: clean, even cloth for the headset ------------------------------------------------------
+
+def smooth_cloth(co, F, iters=4, lam=0.5):
+    """Laplacian smoothing that takes out the solver's small crumples; edges of the cloth only move along the edge."""
+    n = len(co)
+    E = set()
+    bcount = {}
+    for f in F:
+        for a, b in zip(f, f[1:] + f[:1]):
+            e = (min(a, b), max(a, b))
+            bcount[e] = bcount.get(e, 0) + 1
+            E.add(e)
+    E = np.array(sorted(E))
+    bnd = np.array([bcount[tuple(e)] == 1 for e in E])
+    onb = np.zeros(n, bool)
+    onb[E[bnd].ravel()] = True
+    use = np.where(onb[E[:, 0]] | onb[E[:, 1]], bnd, True)
+    Ee = E[use]
+    co = co.copy()
+    for _ in range(iters):
+        acc = np.zeros_like(co)
+        cnt = np.zeros(n)
+        np.add.at(acc, Ee[:, 0], co[Ee[:, 1]])
+        np.add.at(acc, Ee[:, 1], co[Ee[:, 0]])
+        np.add.at(cnt, Ee[:, 0], 1)
+        np.add.at(cnt, Ee[:, 1], 1)
+        ok = cnt > 0
+        co[ok] += lam * (acc[ok] / cnt[ok, None] - co[ok])
+    return co
+
+
+def resample(ob, spacing, calm=None):
+    """Rebuilds a simulated cloth as an even quad grid in its own cloth coordinates (its UVs), one grid per panel
+    (material), every `spacing` metres of cloth: clean straight-cut edges, soft folds. Returns a new object (world coordinates) with the same materials and UV meaning."""
+    me = ob.data
+    mw = ob.matrix_world
+    co = np.array([(mw @ v.co)[:] for v in me.vertices])
+    F = [list(p.vertices) for p in me.polygons]
+    co = smooth_cloth(co, F)
+    if calm is not None:
+        # Over the head the solver leaves the cloth crumpled where it gathered: smoothed much harder there.
+        c, r = np.array(calm[0]), calm[1]
+        w = np.clip(1.5 - np.linalg.norm(co - c, axis=1) / r, 0, 1)
+        w *= np.clip((co[:, 1] - c[1]) / 0.04 + 0.3, 0, 1)       # the back of the head only; the brow edge stays
+        sm = smooth_cloth(co, F, iters=12, lam=0.5)
+        co = co * (1 - w[:, None]) + sm * w[:, None]
+    uvl = me.uv_layers.active.data
+    mats = list(me.materials)
+    V, Fo, UV, MI = [], [], [], []
+    for mi in range(max(1, len(mats))):
+        tris = []
+        for p in me.polygons:
+            if mats and p.material_index != mi:
+                continue
+            li = list(p.loop_indices)
+            for a, b, c in [(li[0], li[i], li[i + 1]) for i in range(1, len(li) - 1)]:
+                tris.append(([uvl[a].uv[:], uvl[b].uv[:], uvl[c].uv[:]],
+                             [me.loops[a].vertex_index, me.loops[b].vertex_index, me.loops[c].vertex_index]))
+        if not tris:
+            continue
+        # The panel's size in cloth metres, from how far apart its points are for their UV distance.
+        su, sv = [], []
+        for uvs, vi in tris:
+            for a, b in ((0, 1), (1, 2), (2, 0)):
+                du, dv = abs(uvs[a][0] - uvs[b][0]), abs(uvs[a][1] - uvs[b][1])
+                dl = np.linalg.norm(co[vi[a]] - co[vi[b]])
+                if du > 4 * dv and du > 0:
+                    su.append(dl / du)
+                elif dv > 4 * du and dv > 0:
+                    sv.append(dl / dv)
+        panel_size = (np.median(su) if su else 1.0, np.median(sv) if sv else 1.0)
+        cu = max(2, int(round(panel_size[0] / spacing)) + 1)
+        cv = max(2, int(round(panel_size[1] / spacing)) + 1)
+        P = np.full((cv, cu, 3), np.nan)
+        us, vs = np.linspace(0, 1, cu), np.linspace(0, 1, cv)
+        for uvs, vi in tris:
+            uv = np.array(uvs)
+            # Triangles the solver stretched (cloth caught on a limb): left out, filled from around them below.
+            st = max(np.linalg.norm(co[vi[a]] - co[vi[b]]) / max(math.hypot((uv[a, 0] - uv[b, 0]) * panel_size[0],
+                                                                         (uv[a, 1] - uv[b, 1]) * panel_size[1]), 1e-6)
+                     for a, b in ((0, 1), (1, 2), (2, 0)))
+            if st > 1.7:
+                continue
+            (ax, ay), (bx, by), (cx, cy) = uv
+            d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+            if abs(d) < 1e-14:
+                continue
+            i0 = np.searchsorted(us, uv[:, 0].min() - 1e-6)
+            i1 = np.searchsorted(us, uv[:, 0].max() + 1e-6)
+            j0 = np.searchsorted(vs, uv[:, 1].min() - 1e-6)
+            j1 = np.searchsorted(vs, uv[:, 1].max() + 1e-6)
+            if i1 <= i0 or j1 <= j0:
+                continue
+            X, Y = np.meshgrid(us[i0:i1], vs[j0:j1])
+            l1 = ((by - cy) * (X - cx) + (cx - bx) * (Y - cy)) / d
+            l2 = ((cy - ay) * (X - cx) + (ax - cx) * (Y - cy)) / d
+            l3 = 1 - l1 - l2
+            ins = (l1 >= -1e-6) & (l2 >= -1e-6) & (l3 >= -1e-6)
+            if not ins.any():
+                continue
+            pts = l1[..., None] * co[vi[0]] + l2[..., None] * co[vi[1]] + l3[..., None] * co[vi[2]]
+            sub = P[j0:j1, i0:i1]
+            sub[ins] = pts[ins]
+        # Points the solver's welds left uncovered (cloth gathered tight, e.g. at the girdle): from their neighbours.
+        for _ in range(60):
+            bad = np.isnan(P[..., 0])
+            if not bad.any():
+                break
+            acc = np.zeros_like(P)
+            cnt = np.zeros(P.shape[:2])
+            for dj, di in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                Q = np.roll(P, (dj, di), (0, 1))
+                valid = ~np.isnan(Q[..., 0])
+                if dj == 1:
+                    valid[0] = False
+                if dj == -1:
+                    valid[-1] = False
+                if di == 1:
+                    valid[:, 0] = False
+                if di == -1:
+                    valid[:, -1] = False
+                acc[valid] += Q[valid]
+                cnt[valid] += 1
+            fill = bad & (cnt >= 2)
+            if not fill.any():
+                break
+            P[fill] = acc[fill] / cnt[fill, None]
+        ok = ~np.isnan(P[..., 0])
+        idx = -np.ones((cv, cu), int)
+        for j in range(cv):
+            for i in range(cu):
+                if ok[j, i]:
+                    idx[j, i] = len(V)
+                    V.append(P[j, i])
+                    UV.append((us[i], vs[j]))
+        for j in range(cv - 1):
+            for i in range(cu - 1):
+                q = (idx[j, i], idx[j, i + 1], idx[j + 1, i + 1], idx[j + 1, i])
+                if min(q) >= 0:
+                    Fo.append(q)
+                    MI.append(mi)
+    nm = bpy.data.meshes.new(ob.name + '_rs')
+    nm.from_pydata([tuple(v) for v in V], [], Fo)
+    for m in mats:
+        nm.materials.append(m)
+    nm.polygons.foreach_set('material_index', MI)
+    uv = nm.uv_layers.new(name='UVMap')
+    for p in nm.polygons:
+        p.use_smooth = True
+        for li in p.loop_indices:
+            uv.data[li].uv = UV[nm.loops[li].vertex_index]
+    out = bpy.data.objects.new(ob.name + '_rs', nm)
+    bpy.context.collection.objects.link(out)
+    for k_ in ob.keys():
+        if not k_.startswith('_') and k_ != 'cycles':
+            out[k_] = ob[k_]
+    # Panels share their sewn seams: one vertex there.
+    bm = bmesh.new()
+    bm.from_mesh(nm)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=spacing * 0.2)
+    bm.to_mesh(nm)
+    bm.free()
+    return out
+
+
+def push_clear(ob, tree, gap, near):
+    """Moves cloth points that the smoothing sank into the body (or brought within gap of it) back out; only points
+    within `near` of the body are looked at, so cloth hanging free is never pulled onto it."""
+    co = np.array([v.co[:] for v in ob.data.vertices])
+    for k_, p in enumerate(co):
+        loc, nrm, _, d = tree.find_nearest(Vector(p), near)
+        if loc is None:
+            continue
+        if (Vector(p) - loc).dot(nrm) < 0 or d < gap:
+            co[k_] = loc + nrm * gap
+    ob.data.vertices.foreach_set('co', co.astype(np.float32).ravel())
+    ob.data.update()
+
+
+def layer(outer, inner, tree, gap, near):
+    """The tunic kept under the mantle: where the two solved through each other (seated, lying, crouched), tunic
+    points standing out through the mantle go back in under it. The mantle's inner face is the one turned to the body
+    over most of it; a tunic point counts only where the mantle lies straight over it, not beyond the mantle's edge.
+    The pull is eased into the tunic around, which the mantle hides."""
+    from mathutils.bvhtree import BVHTree
+    mo = outer.data
+    mt = BVHTree.FromPolygons([v.co for v in mo.vertices], [list(p.vertices) for p in mo.polygons])
+    vote = 0.0
+    for p in mo.polygons:
+        bl, _, _, d = tree.find_nearest(p.center, 0.08)
+        if bl is not None:
+            vote += (p.center - bl).dot(p.normal)
+    sgn = 1.0 if vote >= 0 else -1.0
+    me = inner.data
+    co = np.array([v.co[:] for v in me.vertices])
+    nb = [[] for _ in co]
+    for ed in me.edges:
+        a, b = ed.vertices
+        nb[a].append(b)
+        nb[b].append(a)
+
+    def pull(co):
+        D = np.zeros_like(co)
+        for i, q in enumerate(co):
+            m, mn, _, _ = mt.find_nearest(Vector(q), near)
+            if m is None:
+                continue
+            mn = mn * sgn
+            h = (Vector(q) - m).dot(mn)
+            if h > -gap and (Vector(q) - m - mn * h).length < 0.015:
+                D[i] = -np.array(mn) * (h + gap)
+        return D
+    D = pull(co)
+    for _ in range(4):
+        D = 0.5 * D + 0.5 * np.array([D[n].mean(0) if n else D[i] for i, n in enumerate(nb)])
+    co = co + D
+    for _ in range(2):
+        co = co + pull(co)
+    me.vertices.foreach_set('co', co.astype(np.float32).ravel())
+    me.update()
+
+
+def rim(ob, thickness):
+    """A thin rim along the cloth's cut edges: wool has thickness at the hem and the edges, not a paper edge."""
+    m = ob.modifiers.new('rim', 'SOLIDIFY')
+    m.thickness = thickness
+    m.offset = 0.0
+    m.use_rim = True
+    m.use_rim_only = True
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.modifier_apply(modifier='rim')

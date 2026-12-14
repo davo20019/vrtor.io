@@ -24,9 +24,10 @@ from poses import POSES
 
 WORK = HERE / 'work'
 OUT = HERE / 'out'
-PREVIEW = Path(os.environ.get('PEOPLE_PREVIEW', Path.home() / 'projects/vrtor-notes/people/previews'))
-SWATCH = ['leather', 'cord', 'linen', 'shadow', 'palm', 'wood', 'tassel', 'clay']
+PREVIEW = Path(os.environ.get('PEOPLE_PREVIEW', Path.home() / 'projects/vrtor-notes/people/previews2'))
+SWATCH = ['leather', 'cord', 'linen', 'hair', 'palm', 'wood', 'tassel', 'clay']
 NEAR, FAR = 7900, 1450
+BODY_MAX, RIM = 3900, 500
 
 
 def obj(name):
@@ -178,6 +179,69 @@ def sandals_for(arm, body):
     return o
 
 
+COLLIDING = ('cushion',)
+
+
+def mount(name, k):
+    """The animal the figure sits on, as saved by animals.py (with its saddle), scaled into the figure's units, as a
+    collider. Its origin is the animal file's origin, so the two files line up when placed at the same spot."""
+    path = WORK / f'{name}-rig.blend'
+    with bpy.data.libraries.load(str(path)) as (src, dst):
+        dst.objects = [n for n in src.objects if n == f'{name}_rig']
+    o = dst.objects[0]
+    bpy.context.collection.objects.link(o)
+    o.matrix_world = Matrix.Scale(k, 4) @ o.matrix_world
+    o.modifiers.new('Collision', 'COLLISION')
+    o.collision.thickness_outer = 0.008
+    o.collision.cloth_friction = 12
+    o.hide_render = True
+    return o
+
+
+def cover(arm, body, under, mantle, how, k):
+    """The mantle laid over a lying figure as a blanket: a sheet how['along'] metres along the body (the mantle
+    folded) and the mantle's depth across it, laid along the top of the body (its middle line held there, as one
+    pulls a blanket up and tucks it) and let fall over both sides."""
+    for o in under:
+        if not o.modifiers.get('Collision'):
+            o.modifiers.new('Collision', 'COLLISION')
+            o.collision.thickness_outer = 0.01
+            o.collision.use_culling = False
+            o.collision.cloth_friction = 12
+    G.collider(body)
+    body.collision.cloth_friction = 12
+    co = np.vstack([evaluated_points(body)] + [np.array([(o.matrix_world @ v.co)[:] for v in o.data.vertices]) for o in under])
+    pel = arm.matrix_world @ arm.pose.bones[P.P(arm) + 'Pelvis'].head
+    along = np.array(how.get('axis', (1, 0, 0)), float)
+    along /= np.linalg.norm(along)
+    across = np.array([-along[1], along[0], 0.0])
+    La, Wa = how['along'] * k, mantle['W']
+    a0 = float(np.array(pel[:]) @ along) + how.get('shift', 0.0) * k
+    pa, pc = co @ along, co @ across
+
+    def ridge(x):
+        sl = co[np.abs(pa - x) < 0.05]
+        if not len(sl):
+            sl = co
+        i = np.argmax(sl[:, 2])
+        return float(sl[i] @ across), float(sl[i, 2])
+    xs = np.linspace(a0 - La / 2, a0 + La / 2, 41)
+    R = np.array([ridge(x) for x in xs])
+    R[:, 0] = np.convolve(np.pad(R[:, 0], 3, mode='edge'), np.ones(7) / 7, 'valid')
+    R[:, 1] = np.convolve(np.pad(R[:, 1], 3, mode='edge'), np.ones(7) / 7, 'valid')
+
+    def start(s_, t_):
+        x = a0 + (s_ - 0.5) * La
+        yc, zc = np.interp(x, xs, R[:, 0]), np.interp(x, xs, R[:, 1])
+        p = along * x + across * (yc + (t_ - 0.5) * Wa)
+        return (p[0], p[1], zc + 0.03)
+    nu, nv = round(La / 0.025) + 1, round(Wa / 0.025) + 1
+    mid = (nv - 1) // 2
+    held = [(j, i) for j in (mid, mid + 1) for i in range(round(0.15 * (nu - 1)), round(0.85 * (nu - 1)) + 1)]
+    m = G.drape('mantle', La, Wa, start, {'ridge': held}, (), frames=70, bending=4.0, mass=0.6, selfcol=False)
+    return m
+
+
 def build(fid, pname):
     spec = POSES[pname]
     fig = FIGURES[fid]
@@ -203,17 +267,38 @@ def build(fid, pname):
             for g in v.groups:
                 if g.group == gi and g.weight > 0:
                     v.co += v.normal * (0.0045 * g.weight / s_)
-    # Where the pose rests: on the ground at its lowest point.
+    # Where the pose rests: on the ground at its lowest point, or on the donkey's saddle.
     tgt = dict(spec)
-    tgt['root'] = plant(arm, body, spec)
+    if spec.get('mount'):
+        rig = mount(spec['mount'], k)
+        P.apply(arm, spec)
+        co = evaluated_points(body)
+        pel = arm.matrix_world @ arm.pose.bones[P.P(arm) + 'Pelvis'].head
+        near = co[np.hypot(co[:, 0] - pel.x, co[:, 1] - pel.y) < 0.10]
+        contact = Vector((pel.x, pel.y, near[:, 2].min()))
+        seat = Vector(rig['seat_blender']) * k
+        # Seat to pelvis: just behind the withers, as a rider without a saddle sits.
+        tgt['root'] = tuple(seat - contact + Vector((0, 0, 0.012)))
+    else:
+        tgt['root'] = plant(arm, body, spec)
     P.apply(arm, tgt)
     cols, extras = supports(arm, body, tgt)
+    if spec.get('mount'):
+        extras['mount'] = spec['mount']
+    for pr in spec.get('props', []):
+        if pr in COLLIDING:
+            o = prop(pr, arm, k)[0]
+            o.modifiers.new('Collision', 'COLLISION')
+            o.collision.thickness_outer = 0.006
+            o.collision.cloth_friction = 10
     sand = sandals_for(arm, body) if spec.get('sandals', True) else None
+    blanket = spec.get('blanket') and mantle is not None
+    redrape = spec.get('redrape') and mantle is not None
     cl = []
     if tunic:
         cl.append((tunic, G.group_verts(tunic, 'belt', 'shoulder')))
-    if mantle:
-        cl.append((mantle, G.group_verts(mantle, 'shoulder', 'head', 'end')))
+    if mantle and not blanket and not redrape:
+        cl.append((mantle, G.group_verts(mantle, 'shoulder', 'head', 'end', 'chest')))
     if spec is base or pname == arm['dressed_pose']:
         settled = []
         for o, _ in cl:
@@ -221,6 +306,30 @@ def build(fid, pname):
         P.apply(arm, base)
     else:
         settled = G.dress_pose(arm, body, cl, base, tgt)
+    if redrape:
+        # Lifted onto the donkey, a mantle carried up with him slides off the head: it is put on afresh as he sits.
+        if arm.animation_data:
+            arm.animation_data_clear()
+        P.apply(arm, tgt)
+        for o in settled:
+            if not o.modifiers.get('Collision'):
+                o.modifiers.new('Collision', 'COLLISION')
+                o.collision.thickness_outer = 0.012
+                o.collision.use_culling = False
+        for o in (tunic,):
+            if o and o.modifiers.get('cloth'):
+                o.modifiers.remove(o.modifiers['cloth'])
+        from cast import cut
+        m = G.hood_drop(arm, body, settled, k, dict(cut(fig)['mantle'], forward=0.05 if fig.get('hood') else 0.0))
+        settled.append(m)
+        bpy.data.objects.remove(mantle)
+    if blanket:
+        # The figure holds its pose while the blanket falls (the solver replays the frames from 1).
+        if arm.animation_data:
+            arm.animation_data_clear()
+        P.apply(arm, tgt)
+        settled.append(cover(arm, body, settled, mantle, spec['blanket'], k))
+        bpy.data.objects.remove(mantle)
     bpy.context.view_layer.update()
     return arm, body, settled, sand, extras, k
 
@@ -230,71 +339,187 @@ def corners(m):
     return [0, nu - 1, (nv - 1) * nu, nv * nu - 1]
 
 
+def tuck(b, body, cloth, k, gap=0.008, reach=0.035):
+    """Body points standing out through the clothes, or too close under them (a donor's shirt or shorts, a shoulder
+    blade), are moved in under the cloth along their normal. Hands, forearms and the head are left as they are."""
+    if not cloth:
+        return
+    V, F = [], []
+    for o in cloth:
+        n = len(V)
+        V += [o.matrix_world @ v.co for v in o.data.vertices]
+        F += [[n + i for i in p.vertices] for p in o.data.polygons]
+    tree = BVHTree.FromPolygons(V, F)
+    skip = np.zeros(len(b.data.vertices), bool)
+    src = b if len(b.vertex_groups) else body
+    gi = {g.index for g in src.vertex_groups if any(s_ in g.name for s_ in ('Hand', 'Finger', 'Forearm', 'Head', 'Eye', 'Jaw'))}
+    for v in src.data.vertices:
+        if v.index < len(skip) and sum(g.weight for g in v.groups if g.group in gi) > 0.3:
+            skip[v.index] = True
+    parts = [s_.material['part'] for s_ in b.material_slots]
+    mw = b.matrix_world
+    hair = np.zeros(len(skip), bool)
+    for p in b.data.polygons:
+        if parts[p.material_index] == 'hair':
+            hair[list(p.vertices)] = True
+    # The close-cut hair under a mantle over the head goes in under it too; the face never moves.
+    skip &= ~hair
+    # The face never moves; the back of the head and the neck may go in under a mantle over the head.
+    hc = None
+    for o in (body,):
+        a_ = next((m.object for m in o.modifiers if m.type == 'ARMATURE'), None)
+        if a_ is not None:
+            hc = a_.matrix_world @ a_.pose.bones[P.P(a_) + 'Head'].head
+    for p in b.data.polygons:
+        if parts[p.material_index] == 'head':
+            for i in p.vertices:
+                if hc is None or (mw @ b.data.vertices[i].co).y < hc.y + 0.01 * k:
+                    skip[i] = True
+    mw = b.matrix_world
+    inv = mw.inverted()
+    nm = mw.to_3x3().inverted().transposed()
+    moved = 0
+    for v in b.data.vertices:
+        if skip[v.index]:
+            continue
+        p = mw @ v.co
+        n = (nm @ v.normal).normalized()
+        loc, _, _, d = tree.find_nearest(p, reach * k)
+        if loc is None:
+            continue
+        out = (loc - p).dot(n)
+        side = ((loc - p) - n * out).length
+        if out < gap * k and side < 0.02 * k:
+            v.co = inv @ (p + n * (out - gap * k))
+            moved += 1
+    b.data.update()
+    print('TUCK', moved, flush=True)
+
+
+def sink_scalp(b, hood, hc, k, gap=0.006):
+    """Under a mantle over the head, the crown and the back of the head go in just under it: the mantle lies close
+    there and the solver leaves the skull poking through at the top. The face is never moved."""
+    from mathutils.bvhtree import BVHTree
+    V, F = [], []
+    for r in hood:
+        o = len(V)
+        V += [r.matrix_world @ v.co for v in r.data.vertices]
+        F += [[o + i for i in p.vertices] for p in r.data.polygons]
+    mt = BVHTree.FromPolygons(V, F)
+    c = hc + Vector((0, 0.02 * k, 0.1 * k))
+    mw, inv = b.matrix_world, b.matrix_world.inverted()
+    n = 0
+    for v in b.data.vertices:
+        p = mw @ v.co
+        if not (p.z > hc.z + 0.13 * k or (p.y > hc.y + 0.01 * k and p.z > hc.z - 0.02 * k)):
+            continue
+        if (p - c).length > 0.16 * k:
+            continue
+        m, mn, _, _ = mt.find_nearest(p, 0.05 * k)
+        if m is None:
+            continue
+        if (m - c).dot(mn) < 0:
+            mn = -mn
+        h = (p - m).dot(mn)
+        if h > -gap * k and (p - m - mn * h).length < 0.015 * k:
+            v.co = inv @ (p - mn * (h + gap * k))
+            n += 1
+    b.data.update()
+    print('SCALP', n, flush=True)
+
+
 def finish(fid, pname, arm, body, settled, sand, extras, k):
-    """Joins everything into one mesh with the atlas, culls, decimates, bakes AO, writes the GLBs."""
+    """Joins everything into one mesh with the atlas: the cloth rebuilt as an even grid with soft folds and a rim,
+    the body culled where the clothes hide it, within the triangle budget."""
     spec = POSES[pname]
-    fig = FIGURES[fid]
-    sc = bpy.context.scene
     keep = []
-    # Body as posed.
+    if spec.get('eyes_closed'):
+        for s_ in ('L', 'R'):
+            pb = arm.pose.bones.get(P.P(arm) + f'{s_}EyeBlinkTop')
+            if pb:
+                pb.location = (0, 0.75, 0)
+        bpy.context.view_layer.update()
     b = G.freeze(body, 'f_body')
     for s_ in body.material_slots:
         b.data.materials.append(s_.material)
-    if fig['head'] is None:
-        # Jesus: no head at all; the hood is filled with shadow (below).
-        bm = bmesh.new()
-        bm.from_mesh(b.data)
-        parts = [s_.material['part'] for s_ in body.material_slots]
-        bmesh.ops.delete(bm, geom=[f for f in bm.faces if parts[f.material_index] == 'head'], context='FACES')
-        bm.to_mesh(b.data)
-        bm.free()
     cloth = [o for o in settled]
-    cull_hidden(b, cloth)
-    lin = (0.5 + (SWATCH.index('linen') + 0.5) / 16, 0.03125)
-    set_uv(b, lambda part, u, v: (u * 0.5, 0.5 + v * 0.5) if part == 'head' else lin if part == 'veil' else (0.5 + u * 0.5, 0.5 + v * 0.5))
-    keep.append(b)
-    # Clothes.
-    for o in cloth:
-        if o.name.startswith('tunic'):
-            set_uv(o, lambda part, u, v: (u * 0.5, (0.25 if part == 'tunic_back' else 0.0) + v * 0.25))
-        else:
-            set_uv(o, lambda part, u, v: (0.5 + u * 0.5, 0.0625 + (1 - v) * 0.4375))
-        keep.append(o)
     pr_objs = []
     for pr in spec.get('props', []):
         for o in prop(pr, arm, k):
             if o.name.startswith('mantle_g'):
-                set_uv(o, lambda part, u, v: (0.5 + u * 0.5, 0.0625 + (1 - v) * 0.4375))
                 cloth.append(o)
-            pr_objs.append(o)
-    # Things worn.
+            else:
+                pr_objs.append(o)
+    # Things worn, found on the simulated cloth.
+    small = []
     tun = next((o for o in cloth if o.name.startswith('tunic')), None)
-    if tun is not None and not spec.get('nobelt'):
-        gi = tun.vertex_groups['belt'].index if 'belt' in tun.vertex_groups else None
-        if gi is not None:
-            pts = np.array([(tun.matrix_world @ v.co)[:] for v in tun.data.vertices if any(g.group == gi and g.weight > 0.5 for g in v.groups)])
-            if len(pts) > 8:
-                keep.append(mesh_from_part('girdle', kit.girdle(pts, pts.mean(0), 0.0065 * k), None, SWATCH.index('cord')))
+    if tun is not None and not spec.get('nobelt') and 'belt' in tun.vertex_groups:
+        gi = tun.vertex_groups['belt'].index
+        pts = np.array([(tun.matrix_world @ v.co)[:] for v in tun.data.vertices if any(g.group == gi and g.weight > 0.5 for g in v.groups)])
+        if len(pts) > 8:
+            small.append(mesh_from_part('girdle', kit.girdle(pts, pts.mean(0), 0.0065 * k), None, SWATCH.index('cord')))
     man = next((o for o in cloth if o.name.startswith('mantle')), None)
-    if man is not None:
+    if man is not None and man.get('nu'):
         co = np.array([(man.matrix_world @ v.co)[:] for v in man.data.vertices])
         cs = corners(man)
-        down = [np.array([0, 0, -1.0]) for _ in cs]
-        keep.append(mesh_from_part('tassels', kit.tassels(co[cs], down, 0.075 * k, 0.0055 * k, 0.0035 * k), None, SWATCH.index('tassel')))
+        small.append(mesh_from_part('tassels', kit.tassels(co[cs], [np.array([0, 0, -1.0])] * 4, 0.075 * k, 0.0055 * k, 0.0035 * k), None, SWATCH.index('tassel')))
     if sand is not None:
-        keep.append(G.freeze(sand, 'f_sandals'))
-    keep += pr_objs
-    if fig['head'] is None:
-        keep.append(shadow_face(arm, k))
-    # The budget: head and hands as they are, the clothes take what is left.
-    small = sum(tris(o) for o in keep if o is not b and o not in cloth)
-    left = NEAR - small - tris(b)
-    if left < 2600:
-        decimate_to(b, max(tris(b) - (2600 - left), 4200))
-        left = NEAR - small - tris(b)
-    tot = sum(tris(o) for o in cloth) or 1
+        small.append(G.freeze(sand, 'f_sandals'))
+    small += pr_objs
+    tuck(b, body, cloth, k)
+    # The body: hidden parts go, then the head and body share what the clothes leave.
+    tree = BVHTree.FromPolygons([b.matrix_world @ v.co for v in b.data.vertices], [list(p.vertices) for p in b.data.polygons])
+    cull_hidden(b, cloth)
+    hair = lambda u, v: (0.5 + (SWATCH.index('hair') + 0.1 + 0.8 * (u % 1)) / 16, 0.004 + 0.054 * (v % 1))
+    set_uv(b, lambda part, u, v: (u * 0.5, 0.5 + v * 0.5) if part == 'head' else hair(u, v) if part == 'hair' else (0.5 + u * 0.5, 0.5 + v * 0.5))
+    if tris(b) > BODY_MAX:
+        # Only the body below the head gives way: faces stay as Rocketbox made them.
+        parts = [s_.material['part'] for s_ in b.material_slots]
+        g = b.vertex_groups.new(name='dec')
+        g.add([i for p in b.data.polygons if parts[p.material_index] == 'body' for i in p.vertices], 1.0, 'REPLACE')
+        d = b.modifiers.new('dec', 'DECIMATE')
+        nb = sum(len(p.vertices) - 2 for p in b.data.polygons if parts[p.material_index] == 'body')
+        # The ratio counts the whole mesh; only the body's faces can go, and never more than half of them.
+        d.ratio = max(BODY_MAX, tris(b) - nb // 2) / tris(b)
+        d.vertex_group = 'dec'
+        d.use_collapse_triangulate = True
+        bpy.context.view_layer.objects.active = b
+        bpy.ops.object.modifier_apply(modifier='dec')
+    n_small = sum(tris(o) for o in small)
+    budget = NEAR - tris(b) - n_small - RIM
+    area = sum(sum(p.area for p in o.data.polygons) * o.matrix_world.to_scale()[0] ** 2 for o in cloth)
+    spacing = max(math.sqrt(2 * area / max(budget, 800)), 0.032 * k) if cloth else 0.05
+    # The cloth, rebuilt clean.
+    clean = []
     for o in cloth:
-        decimate_to(o, int(left * tris(o) / tot) - 10)
+        for _ in range(4):
+            hc = arm.matrix_world @ arm.pose.bones[P.P(arm) + 'Head'].head
+            calm = ((hc.x, hc.y, hc.z + 0.09 * k), 0.15 * k) if o.name.startswith('mantle') else None
+            r = G.resample(o, spacing, calm)
+            if tris(r) <= budget * (tris(r) and 1) or len(cloth) > 1:
+                break
+        G.push_clear(r, tree, 0.004 * k, 0.05 * k)
+        if r.name.startswith('tunic'):
+            set_uv(r, lambda part, u, v: (u * 0.5, (0.25 if part == 'tunic_back' else 0.0) + v * 0.25))
+        else:
+            set_uv(r, lambda part, u, v: (0.5 + u * 0.5, 0.0625 + (1 - v) * 0.4375))
+        clean.append(r)
+    ctun = next((r for r in clean if r.name.startswith('tunic')), None)
+    if ctun is not None:
+        for r in clean:
+            if r.name.startswith('mantle'):
+                G.layer(r, ctun, tree, 0.012 * k, 0.1 * k)
+    # The body once more under the finished cloth, and what that now hides goes.
+    tuck(b, body, clean, k, gap=0.006)
+    hood = [r for r in clean if r.name.startswith('mantle')]
+    if hood:
+        sink_scalp(b, hood, arm.matrix_world @ arm.pose.bones[P.P(arm) + 'Head'].head, k)
+    cull_hidden(b, clean)
+    for r in clean:
+        G.rim(r, 0.0035 * k)
+    keep = [b] + clean + small
+    if os.environ.get('PEOPLE_DEBUG_BLEND'):
+        bpy.ops.wm.save_as_mainfile(filepath=os.environ['PEOPLE_DEBUG_BLEND'], copy=True)
     # One mesh, in world space.
     for o in keep:
         o.data.transform(o.matrix_world)
@@ -313,38 +538,13 @@ def finish(fid, pname, arm, body, settled, sand, extras, k):
     bpy.ops.object.join()
     f = keep[0]
     f.name = f'{fid}__{pname}'
+    for p in f.data.polygons:
+        p.use_smooth = True
     f['hands'] = [list((arm.matrix_world @ (arm.pose.bones[P.P(arm) + f'{s_} Hand'].head + arm.pose.bones[P.P(arm) + f'{s_} Finger2'].head) / 2)[:]) for s_ in ('L', 'R')]
     for g in list(f.vertex_groups):
         f.vertex_groups.remove(g)
+    print('PARTS', fid, pname, 'body', tris(b), 'small', n_small, 'spacing', round(spacing / k, 3), 'total', tris(f), flush=True)
     return f
-
-
-def shadow_face(arm, k):
-    """Inside Jesus' hood: a smooth, featureless, near-black surface where a face would be, set back in the hood."""
-    W = arm.matrix_world
-    pb = arm.pose.bones[P.P(arm) + 'Head']
-    M = W @ pb.matrix
-    E = (W @ arm.pose.bones[P.P(arm) + 'REye'].head + W @ arm.pose.bones[P.P(arm) + 'LEye'].head) / 2
-    part = kit.Part('shadow')
-    V, F = [], []
-    R, S = 6, 10
-    fwd = (M.to_3x3() @ Vector((0, 1, 0))).normalized()
-    hc = W @ pb.head
-    up = (E - hc).normalized()
-    # An egg the size of a head, centred a little behind the eyes.
-    c = E - fwd * 0.03 + (hc - E) * 0.25      # set back inside the hood
-    x_ = up.cross(fwd).normalized()
-    for i in range(R + 1):
-        th = math.pi * i / R
-        for j in range(S):
-            ph = 2 * math.pi * j / S
-            d = up * math.cos(th) * 0.105 + (x_ * math.cos(ph) * 0.07 + fwd * math.sin(ph) * 0.085) * math.sin(th)
-            V.append(tuple(c + d))
-    for i in range(R):
-        for j in range(S):
-            F.append((i * S + j, i * S + (j + 1) % S, (i + 1) * S + (j + 1) % S, (i + 1) * S + j))
-    part.add(np.array(V), F)
-    return mesh_from_part('shadow', part, None, SWATCH.index('shadow'))
 
 
 def box(x0, x1, y0, y1, z0, z1):
@@ -400,13 +600,23 @@ def prop(name, arm, k):
             part.add(*box(x0 + c.x, x1 + c.x, y0 + cy, y1 + cy, z0, z1))
         return [mesh_from_part('table', part, None, SWATCH.index('wood'))]
     if name == 'cushion':
+        if obj('cushion'):
+            return [obj('cushion')]
         co = evaluated_points(obj(arm['figure']))
         hd = W @ pb[pre + 'Head'].head
         near = co[np.linalg.norm(co - np.array(hd[:]), axis=1) < 0.14 * k]
         top = near[:, 2].min() + 0.01
         part = kit.Part('leather')
-        part.add(*pillow(hd.x + 0.04, hd.y - 0.02, 0.62 * k, 0.40 * k, top))
-        return [mesh_from_part('cushion', part, None, SWATCH.index('leather'))]
+        part.add(*pillow(hd.x + 0.04, hd.y - 0.02, 0.56 * k, 0.36 * k, top))
+        o = mesh_from_part('cushion', part, None, SWATCH.index('leather'))
+        # Leather grain across the cushion, not one flat colour per face.
+        cu = 0.5 + (SWATCH.index('leather') + 0.5) / 16
+        for p_ in o.data.polygons:
+            for li in p_.loop_indices:
+                v_ = o.data.vertices[o.data.loops[li].vertex_index].co
+                o.data.uv_layers.active.data[li].uv = (cu + ((v_.x + v_.z) / (0.5 * k) % 1 - 0.5) * 0.05,
+                                                        0.03125 + ((v_.y + v_.z) / (0.5 * k) % 1 - 0.5) * 0.05)
+        return [o]
     if name == 'mantle_ground':
         hs = [hand('L'), hand('R')]
         c = (hs[0] + hs[1]) / 2
@@ -520,7 +730,9 @@ def decimate_to(o, target):
 def place(f, k, extras, spec):
     """To real size, origin on what the figure rests on (between the feet when standing), facing -Y (glTF +Z)."""
     co = np.array([v.co[:] for v in f.data.vertices]) @ np.array(f.matrix_world)[:3, :3].T + np.array(f.matrix_world)[:3, 3]
-    if 'seat' in extras:
+    if spec.get('mount'):
+        ox = oy = oz = 0.0
+    elif 'seat' in extras:
         ox, oy, oz = extras['seat']
     elif spec.get('origin') == 'pelvis':
         ox, oy = co[:, 0].mean(), co[:, 1].mean()
@@ -548,17 +760,29 @@ def export_glb(f, path):
                               export_materials='EXPORT', export_extras=False)
 
 
-def previews(f, name):
+def previews(f, name, mount=None):
+    """Front, side, back, and a 3/4 view from 2 m at eye height (1.6 m), the figure at real size."""
     PREVIEW.mkdir(parents=True, exist_ok=True)
-    sc = bpy.context.scene
     look.setup()
     for o in bpy.data.objects:
         if o.type == 'MESH' and o is not f:
             o.hide_render = o.name != 'floor'
+    if mount:
+        r = bpy.data.objects.get(f'{mount}_rig')
+        if r:
+            r.modifiers.clear()
+            r.matrix_world = Matrix.Identity(4)
+            r.hide_render = False
     co = np.array([v.co[:] for v in f.data.vertices])
+    floor = bpy.data.objects['floor']
+    floor.location.z = co[:, 2].min() if not mount else 0.0
     h = co[:, 2].max() - co[:, 2].min()
     c = (co.max(0) + co.min(0)) / 2
-    fs = look.shoot(str(PREVIEW / name), tuple(c), max(h, np.ptp(co[:, 0]), np.ptp(co[:, 1])) * 1.05, views=((0, 'front'), (90, 'side'), (180, 'back')))
+    look.shoot(str(PREVIEW / name), tuple(c), max(h, np.ptp(co[:, 0]), np.ptp(co[:, 1])) * 1.05, views=((0, 'front'), (90, 'side'), (180, 'back')))
+    a = math.radians(35)
+    base = floor.location.z
+    eye = (c[0] + 2.0 * math.sin(a), c[1] - 2.0 * math.cos(a), base + 1.6)
+    look.shoot_at(str(PREVIEW / f'{name}_34.png'), eye, (c[0], c[1], max(c[2], base + 0.5)))
 
 
 def run(fid, pname):
@@ -572,7 +796,7 @@ def run(fid, pname):
     near = OUT / f'{f.name}.glb'
     export_glb(f, near)
     n_near = tris(f)
-    previews(f, f.name)
+    previews(f, f.name, POSES[pname].get('mount'))
     # Far copy for crowds.
     lo = f.copy()
     lo.data = f.data.copy()
@@ -588,6 +812,10 @@ def run(fid, pname):
                  **{k_: v for k_, v in info.items()}, extras=dict(POSES[pname].get('extras', {})))
     if 'seat' in extras:
         entry['extras']['surfaceHeight'] = round(-info['floor'], 3)
+    mt = POSES[pname].get('mount')
+    if mt:
+        entry['extras']['mount'] = mt + '__stand'
+        entry['extras']['alignment'] = 'origin and heading are those of ' + mt + '__stand: place both at the same point'
     (WORK / f'{f.name}.json').write_text(json.dumps(entry))
     print('EXPORTED', f.name, n_near, tris(lo), flush=True)
 

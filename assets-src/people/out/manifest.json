@@ -11,25 +11,25 @@
    "lo": "boy__palm_raised.lo.glb",
    "figure": "boy",
    "pose": "palm_raised",
-   "triangles": 7788,
-   "lo_triangles": 1422,
+   "triangles": 7253,
+   "lo_triangles": 1427,
    "hands": [
     [
      0.183,
      0.266,
-     -0.042
+     -0.038
     ],
     [
      -0.223,
      1.054,
-     0.02
+     0.025
     ]
    ],
    "floor": 0.0,
    "height": 2.477,
    "extras": {},
-   "bytes": 221792,
-   "lo_bytes": 79364,
+   "bytes": 191636,
+   "lo_bytes": 74004,
    "sex": "male",
    "age": 8,
    "height_m": 1.22,
@@ -40,25 +40,25 @@
    "lo": "boy__stand.lo.glb",
    "figure": "boy",
    "pose": "stand",
-   "triangles": 7807,
-   "lo_triangles": 1423,
+   "triangles": 7171,
+   "lo_triangles": 1425,
    "hands": [
     [
      0.183,
      0.266,
-     -0.042
+     -0.038
     ],
     [
      -0.183,
      0.266,
-     -0.042
+     -0.038
     ]
    ],
    "floor": 0.0,
    "height": 1.231,
    "extras": {},
-   "bytes": 221644,
-   "lo_bytes": 79124,
+   "bytes": 192996,
+   "lo_bytes": 74624,
    "sex": "male",
    "age": 8,
    "height_m": 1.22,
@@ -69,8 +69,8 @@
    "lo": "boy__wave_branch.lo.glb",
    "figure": "boy",
    "pose": "wave_branch",
-   "triangles": 7788,
-   "lo_triangles": 1422,
+   "triangles": 7253,
+   "lo_triangles": 1427,
    "animation": {
     "name": "wave_branch",
     "frames": 40,
@@ -82,8 +82,8 @@
    "extras": {
     "skeleton": "Rocketbox Bip01"
    },
-   "bytes": 333048,
-   "lo_bytes": 170332,
+   "bytes": 298916,
+   "lo_bytes": 165180,
    "sex": "male",
    "age": 8,
    "height_m": 1.22,
@@ -94,8 +94,8 @@
    "lo": "burial__bier.lo.glb",
    "figure": "burial",
    "pose": "bier",
-   "triangles": 7781,
-   "lo_triangles": 1427,
+   "triangles": 7780,
+   "lo_triangles": 1428,
    "height": 0.464,
    "extras": {
     "poleHeight": 0.392,
@@ -103,8 +103,8 @@
     "poleLength": 2.7,
     "note": "poles along glTF Z; the front carrier stands at +Z between the pole ends facing +Z, the back carrier at -Z facing +Z"
    },
-   "bytes": 212864,
-   "lo_bytes": 71056,
+   "bytes": 212788,
+   "lo_bytes": 71116,
    "sex": null,
    "age": null,
    "description": "the wound body on a wooden bier with two carrying poles at the carriers' hand height"
@@ -115,14 +115,14 @@
    "figure": "burial",
    "pose": "body",
    "triangles": 7780,
-   "lo_triangles": 1427,
+   "lo_triangles": 1428,
    "height": 0.365,
    "extras": {
     "length": 1.725,
     "note": "lying on its back, head towards +Z, origin under the middle on the surface it lies on"
    },
-   "bytes": 211020,
-   "lo_bytes": 69804,
+   "bytes": 211184,
+   "lo_bytes": 69868,
    "sex": null,
    "age": null,
    "description": "the body wound in a linen shroud bound with strips, lying on its back"
@@ -132,14 +132,14 @@
    "lo": "burial__cloths.lo.glb",
    "figure": "burial",
    "pose": "cloths",
-   "triangles": 7780,
-   "lo_triangles": 1428,
-   "height": 0.17,
+   "triangles": 7781,
+   "lo_triangles": 1427,
+   "height": 0.203,
    "extras": {
     "note": "lying on the burial bench, origin on the bench top under the middle; head end towards +Z"
    },
-   "bytes": 217224,
-   "lo_bytes": 69536,
+   "bytes": 217848,
+   "lo_bytes": 69544,
    "sex": null,
    "age": null,
    "description": "the linen shroud and strips lying collapsed on the bench, the body gone"
@@ -166,20 +166,20 @@
    "lo": "colt__stand.lo.glb",
    "figure": "colt",
    "pose": "stand",
-   "triangles": 4045,
-   "lo_triangles": 1427,
+   "triangles": 4523,
+   "lo_triangles": 1424,
    "height": 1.175,
    "extras": {
     "seat": [
      0.0,
-     1.221,
+     1.125,
      0.2
     ],
     "withers": 1.188,
     "note": "seat is the top of the folded mantle, glTF x, y, z from the origin"
    },
-   "bytes": 148320,
-   "lo_bytes": 62048,
+   "bytes": 149772,
+   "lo_bytes": 62160,
    "sex": null,
    "age": "young",
    "description": "young donkey (the colt of Mark 11:2), 0.86 m at the withers, folded mantle on its back"
@@ -189,20 +189,20 @@
    "lo": "donkey__stand.lo.glb",
    "figure": "donkey",
    "pose": "stand",
-   "triangles": 4045,
-   "lo_triangles": 1426,
+   "triangles": 4615,
+   "lo_triangles": 1425,
    "height": 1.506,
    "extras": {
     "seat": [
      0.0,
-     1.16,
+     1.157,
      0.055
     ],
     "withers": 1.167,
     "note": "seat is the top of the folded mantle, glTF x, y, z from the origin"
    },
-   "bytes": 148296,
-   "lo_bytes": 61908,
+   "bytes": 149760,
+   "lo_bytes": 62068,
    "sex": null,
    "age": "adult",
    "description": "grey-dun donkey, about 1.1 m at the withers, a folded mantle over its back as the saddle"
@@ -227,25 +227,25 @@
    "lo": "girl__palm_raised.lo.glb",
    "figure": "girl",
    "pose": "palm_raised",
-   "triangles": 7815,
-   "lo_triangles": 1421,
+   "triangles": 7145,
+   "lo_triangles": 1426,
    "hands": [
     [
      0.157,
      0.336,
-     -0.027
+     -0.021
     ],
     [
      -0.197,
      1.115,
-     0.034
+     0.041
     ]
    ],
    "floor": 0.0,
    "height": 2.572,
    "extras": {},
-   "bytes": 233064,
-   "lo_bytes": 81852,
+   "bytes": 200036,
+   "lo_bytes": 76664,
    "sex": "female",
    "age": 9,
    "height_m": 1.27,
@@ -256,25 +256,25 @@
    "lo": "girl__stand.lo.glb",
    "figure": "girl",
    "pose": "stand",
-   "triangles": 7807,
-   "lo_triangles": 1422,
+   "triangles": 7110,
+   "lo_triangles": 1427,
    "hands": [
     [
      0.157,
      0.336,
-     -0.027
+     -0.021
     ],
     [
      -0.157,
      0.336,
-     -0.027
+     -0.021
     ]
    ],
    "floor": 0.0,
    "height": 1.329,
    "extras": {},
-   "bytes": 234612,
-   "lo_bytes": 82540,
+   "bytes": 200400,
+   "lo_bytes": 77004,
    "sex": "female",
    "age": 9,
    "height_m": 1.27,
@@ -285,37 +285,37 @@
    "lo": "jesus__asleep_stern.lo.glb",
    "figure": "jesus",
    "pose": "asleep_stern",
-   "triangles": 7801,
-   "lo_triangles": 1416,
+   "triangles": 7456,
+   "lo_triangles": 1417,
    "hands": [
     [
-     0.523,
-     -0.274,
-     0.282
+     0.328,
+     -0.285,
+     0.454
     ],
     [
-     0.058,
-     0.001,
-     0.345
+     -0.028,
+     0.034,
+     0.308
     ]
    ],
    "floor": 0.0,
-   "height": 0.588,
+   "height": 0.617,
    "extras": {},
-   "bytes": 238144,
-   "lo_bytes": 82348,
+   "bytes": 228800,
+   "lo_bytes": 82300,
    "sex": "male",
    "age": 33,
    "height_m": 1.66,
-   "description": "Jesus: seamless undyed tunic, undyed mantle with tassels drawn over the head; the face is never shown; asleep on his left side in the stern, head on the leather cushion, mantle over the head; face never shown (no head geometry, a dark featureless shadow in the hood)"
+   "description": "Jesus: dark hair and beard, seamless undyed tunic, undyed mantle with tassels drawn over the head and forward; asleep on his left side in the stern, knees drawn up, head on the leather cushion, his mantle over him; to be seen from the side and behind (hood, hair at the temple, beard line), the face left in the hood's shadow"
   },
   {
    "file": "jesus__calm_storm.glb",
    "lo": "jesus__calm_storm.lo.glb",
    "figure": "jesus",
    "pose": "calm_storm",
-   "triangles": 7465,
-   "lo_triangles": 1416,
+   "triangles": 7420,
+   "lo_triangles": 1417,
    "hands": [
     [
      0.239,
@@ -323,58 +323,59 @@
      -0.041
     ],
     [
-     -0.326,
-     1.261,
-     0.34
+     -0.375,
+     1.077,
+     0.423
     ]
    ],
    "floor": 0.0,
-   "height": 1.726,
+   "height": 1.667,
    "extras": {},
-   "bytes": 232676,
-   "lo_bytes": 81484,
+   "bytes": 222316,
+   "lo_bytes": 78956,
    "sex": "male",
    "age": 33,
    "height_m": 1.66,
-   "description": "Jesus: seamless undyed tunic, undyed mantle with tassels drawn over the head; the face is never shown; standing in the boat, right arm raised towards the wind; meant to be seen from behind or the side; face never shown (no head geometry, a dark featureless shadow in the hood)"
+   "description": "Jesus: dark hair and beard, seamless undyed tunic, undyed mantle with tassels drawn over the head and forward; standing in the boat, right arm stretched out towards the wind and the sea; meant to be seen from behind or the side; to be seen from the side and behind (hood, hair at the temple, beard line), the face left in the hood's shadow"
   },
   {
    "file": "jesus__on_donkey.glb",
    "lo": "jesus__on_donkey.lo.glb",
    "figure": "jesus",
    "pose": "on_donkey",
-   "triangles": 7750,
+   "triangles": 7460,
    "lo_triangles": 1417,
    "hands": [
     [
      0.239,
-     -0.171,
-     0.326
+     0.993,
+     0.382
     ],
     [
      -0.239,
-     -0.171,
-     0.326
+     0.993,
+     0.382
     ]
    ],
-   "floor": -0.605,
-   "height": 1.559,
+   "floor": 0.041,
+   "height": 2.07,
    "extras": {
-    "surfaceHeight": 0.605
+    "mount": "donkey__stand",
+    "alignment": "origin and heading are those of donkey__stand: place both at the same point"
    },
-   "bytes": 234696,
-   "lo_bytes": 81472,
+   "bytes": 226864,
+   "lo_bytes": 79712,
    "sex": "male",
    "age": 33,
    "height_m": 1.66,
-   "description": "Jesus: seamless undyed tunic, undyed mantle with tassels drawn over the head; the face is never shown; seated astride the donkey, hands forward low; face never shown (no head geometry, a dark featureless shadow in the hood)"
+   "description": "Jesus: dark hair and beard, seamless undyed tunic, undyed mantle with tassels drawn over the head and forward; astride the donkey on the garments laid over it, hands forward on its neck; to be seen from the side and behind (hood, hair at the temple, beard line), the face left in the hood's shadow"
   },
   {
    "file": "jesus__pray.glb",
    "lo": "jesus__pray.lo.glb",
    "figure": "jesus",
    "pose": "pray",
-   "triangles": 7803,
+   "triangles": 7303,
    "lo_triangles": 1416,
    "hands": [
     [
@@ -391,49 +392,49 @@
    "floor": 0.0,
    "height": 1.584,
    "extras": {},
-   "bytes": 236704,
-   "lo_bytes": 81768,
+   "bytes": 224048,
+   "lo_bytes": 80000,
    "sex": "male",
    "age": 33,
    "height_m": 1.66,
-   "description": "Jesus: seamless undyed tunic, undyed mantle with tassels drawn over the head; the face is never shown; kneeling in prayer, both hands raised, palms up; face never shown (no head geometry, a dark featureless shadow in the hood)"
+   "description": "Jesus: dark hair and beard, seamless undyed tunic, undyed mantle with tassels drawn over the head and forward; kneeling in prayer, both hands raised, palms up; to be seen from the side and behind (hood, hair at the temple, beard line), the face left in the hood's shadow"
   },
   {
    "file": "jesus__recline.glb",
    "lo": "jesus__recline.lo.glb",
    "figure": "jesus",
    "pose": "recline",
-   "triangles": 7805,
-   "lo_triangles": 1417,
+   "triangles": 7309,
+   "lo_triangles": 1416,
    "hands": [
     [
-     0.557,
-     -0.149,
-     0.248
+     0.519,
+     -0.13,
+     0.239
     ],
     [
-     0.307,
-     0.13,
-     0.321
+     0.268,
+     0.149,
+     0.312
     ]
    ],
    "floor": 0.0,
-   "height": 0.952,
+   "height": 0.957,
    "extras": {},
-   "bytes": 239608,
-   "lo_bytes": 82600,
+   "bytes": 225948,
+   "lo_bytes": 79948,
    "sex": "male",
    "age": 33,
    "height_m": 1.66,
-   "description": "Jesus: seamless undyed tunic, undyed mantle with tassels drawn over the head; the face is never shown; reclining at the meal on his left side, propped on the left elbow, head towards +X; face never shown (no head geometry, a dark featureless shadow in the hood)"
+   "description": "Jesus: dark hair and beard, seamless undyed tunic, undyed mantle with tassels drawn over the head and forward; reclining at the meal on his left side, propped on the left elbow, head towards +X; to be seen from the side and behind (hood, hair at the temple, beard line), the face left in the hood's shadow"
   },
   {
    "file": "jesus__stand.glb",
    "lo": "jesus__stand.lo.glb",
    "figure": "jesus",
    "pose": "stand",
-   "triangles": 7586,
-   "lo_triangles": 1417,
+   "triangles": 7415,
+   "lo_triangles": 1418,
    "hands": [
     [
      0.25,
@@ -447,22 +448,22 @@
     ]
    ],
    "floor": 0.0,
-   "height": 1.682,
+   "height": 1.667,
    "extras": {},
-   "bytes": 230800,
-   "lo_bytes": 80152,
+   "bytes": 221756,
+   "lo_bytes": 78560,
    "sex": "male",
    "age": 33,
    "height_m": 1.66,
-   "description": "Jesus: seamless undyed tunic, undyed mantle with tassels drawn over the head; the face is never shown; standing, arms at the sides; face never shown (no head geometry, a dark featureless shadow in the hood)"
+   "description": "Jesus: dark hair and beard, seamless undyed tunic, undyed mantle with tassels drawn over the head and forward; standing, arms at the sides; to be seen from the side and behind (hood, hair at the temple, beard line), the face left in the hood's shadow"
   },
   {
    "file": "jesus__walk.glb",
    "lo": "jesus__walk.lo.glb",
    "figure": "jesus",
    "pose": "walk",
-   "triangles": 7586,
-   "lo_triangles": 1417,
+   "triangles": 7415,
+   "lo_triangles": 1416,
    "animation": {
     "name": "walk",
     "frames": 32,
@@ -474,48 +475,48 @@
    "extras": {
     "skeleton": "Rocketbox Bip01"
    },
-   "bytes": 350092,
-   "lo_bytes": 175872,
+   "bytes": 340572,
+   "lo_bytes": 174512,
    "sex": "male",
    "age": 33,
    "height_m": 1.66,
-   "description": "Jesus: seamless undyed tunic, undyed mantle with tassels drawn over the head; the face is never shown; walking in place, one stride cycle; face never shown (no head geometry, a dark featureless shadow in the hood)"
+   "description": "Jesus: dark hair and beard, seamless undyed tunic, undyed mantle with tassels drawn over the head and forward; walking in place, one stride cycle; to be seen from the side and behind (hood, hair at the temple, beard line), the face left in the hood's shadow"
   },
   {
    "file": "man1__cower.glb",
    "lo": "man1__cower.lo.glb",
    "figure": "man1",
    "pose": "cower",
-   "triangles": 7754,
-   "lo_triangles": 1417,
+   "triangles": 6873,
+   "lo_triangles": 1416,
    "hands": [
     [
-     -0.081,
-     0.405,
-     -0.302
+     -0.107,
+     0.502,
+     0.16
     ],
     [
-     -0.224,
-     0.405,
-     -0.302
+     -0.343,
+     0.502,
+     0.16
     ]
    ],
    "floor": 0.0,
-   "height": 0.906,
+   "height": 1.073,
    "extras": {},
-   "bytes": 254396,
-   "lo_bytes": 87372,
+   "bytes": 251476,
+   "lo_bytes": 87188,
    "sex": "male",
    "age": 35,
    "height_m": 1.67,
-   "description": "man about 35, black hair and full short beard, cream tunic, fawn mantle; kneeling and hunched down in fear, arms over the head"
+   "description": "man about 35, black hair and full short beard, cream tunic, fawn mantle; kneeling, hunched forward in fear, forearms up before the face"
   },
   {
    "file": "man1__grip_gunwale.glb",
    "lo": "man1__grip_gunwale.lo.glb",
    "figure": "man1",
    "pose": "grip_gunwale",
-   "triangles": 7753,
+   "triangles": 6971,
    "lo_triangles": 1417,
    "hands": [
     [
@@ -529,13 +530,13 @@
      0.305
     ]
    ],
-   "floor": -0.439,
-   "height": 1.35,
+   "floor": -0.44,
+   "height": 1.334,
    "extras": {
-    "surfaceHeight": 0.439
+    "surfaceHeight": 0.44
    },
-   "bytes": 254964,
-   "lo_bytes": 86704,
+   "bytes": 251920,
+   "lo_bytes": 87224,
    "sex": "male",
    "age": 35,
    "height_m": 1.67,
@@ -546,25 +547,25 @@
    "lo": "man1__haul_sail.lo.glb",
    "figure": "man1",
    "pose": "haul_sail",
-   "triangles": 7825,
-   "lo_triangles": 1424,
+   "triangles": 7153,
+   "lo_triangles": 1427,
    "hands": [
     [
-     0.218,
+     0.216,
      1.43,
-     0.097
+     0.1
     ],
     [
-     -0.274,
+     -0.276,
      1.32,
-     0.265
+     0.268
     ]
    ],
    "floor": 0.0,
    "height": 1.954,
    "extras": {},
-   "bytes": 226188,
-   "lo_bytes": 80212,
+   "bytes": 224920,
+   "lo_bytes": 80824,
    "sex": "male",
    "age": 35,
    "height_m": 1.67,
@@ -575,8 +576,8 @@
    "lo": "man1__row.lo.glb",
    "figure": "man1",
    "pose": "row",
-   "triangles": 7828,
-   "lo_triangles": 1424,
+   "triangles": 7237,
+   "lo_triangles": 1426,
    "animation": {
     "name": "row",
     "frames": 60,
@@ -589,8 +590,8 @@
     "skeleton": "Rocketbox Bip01",
     "surfaceHeight": 0.379
    },
-   "bytes": 355740,
-   "lo_bytes": 186108,
+   "bytes": 351172,
+   "lo_bytes": 186988,
    "sex": "male",
    "age": 35,
    "height_m": 1.67,
@@ -601,8 +602,8 @@
    "lo": "man1__sit_thwart.lo.glb",
    "figure": "man1",
    "pose": "sit_thwart",
-   "triangles": 7752,
-   "lo_triangles": 1417,
+   "triangles": 6936,
+   "lo_triangles": 1416,
    "hands": [
     [
      0.225,
@@ -615,13 +616,13 @@
      0.335
     ]
    ],
-   "floor": -0.388,
-   "height": 1.32,
+   "floor": -0.431,
+   "height": 1.355,
    "extras": {
-    "surfaceHeight": 0.388
+    "surfaceHeight": 0.431
    },
-   "bytes": 255476,
-   "lo_bytes": 87156,
+   "bytes": 250600,
+   "lo_bytes": 86384,
    "sex": "male",
    "age": 35,
    "height_m": 1.67,
@@ -632,25 +633,25 @@
    "lo": "man1__stand.lo.glb",
    "figure": "man1",
    "pose": "stand",
-   "triangles": 7750,
-   "lo_triangles": 1416,
+   "triangles": 6899,
+   "lo_triangles": 1417,
    "hands": [
     [
      0.252,
      0.364,
-     -0.065
+     -0.058
     ],
     [
      -0.252,
      0.364,
-     -0.065
+     -0.058
     ]
    ],
    "floor": 0.0,
-   "height": 1.695,
+   "height": 1.687,
    "extras": {},
-   "bytes": 251768,
-   "lo_bytes": 85764,
+   "bytes": 248808,
+   "lo_bytes": 85860,
    "sex": "male",
    "age": 35,
    "height_m": 1.67,
@@ -661,8 +662,8 @@
    "lo": "man1__walk.lo.glb",
    "figure": "man1",
    "pose": "walk",
-   "triangles": 7750,
-   "lo_triangles": 1416,
+   "triangles": 6899,
+   "lo_triangles": 1420,
    "animation": {
     "name": "walk",
     "frames": 32,
@@ -674,8 +675,8 @@
    "extras": {
     "skeleton": "Rocketbox Bip01"
    },
-   "bytes": 371540,
-   "lo_bytes": 182324,
+   "bytes": 362800,
+   "lo_bytes": 182072,
    "sex": "male",
    "age": 35,
    "height_m": 1.67,
@@ -686,25 +687,25 @@
    "lo": "man2__asleep_tree.lo.glb",
    "figure": "man2",
    "pose": "asleep_tree",
-   "triangles": 7821,
-   "lo_triangles": 1417,
+   "triangles": 6745,
+   "lo_triangles": 1416,
    "hands": [
     [
-     -0.111,
-     0.074,
-     -0.228
+     0.24,
+     0.028,
+     -0.076
     ],
     [
-     -0.458,
-     -0.049,
-     -0.291
+     -0.107,
+     -0.096,
+     -0.139
     ]
    ],
    "floor": 0.0,
-   "height": 1.093,
+   "height": 1.047,
    "extras": {},
-   "bytes": 259032,
-   "lo_bytes": 87456,
+   "bytes": 245280,
+   "lo_bytes": 86272,
    "sex": "male",
    "age": 55,
    "height_m": 1.63,
@@ -715,25 +716,25 @@
    "lo": "man2__helmsman.lo.glb",
    "figure": "man2",
    "pose": "helmsman",
-   "triangles": 7819,
-   "lo_triangles": 1425,
+   "triangles": 7110,
+   "lo_triangles": 1428,
    "hands": [
     [
      0.044,
      0.636,
-     0.234
+     0.237
     ],
     [
      -0.372,
      0.586,
-     0.211
+     0.214
     ]
    ],
    "floor": 0.0,
    "height": 1.639,
    "extras": {},
-   "bytes": 231236,
-   "lo_bytes": 82296,
+   "bytes": 219460,
+   "lo_bytes": 80460,
    "sex": "male",
    "age": 55,
    "height_m": 1.63,
@@ -744,8 +745,8 @@
    "lo": "man2__idle.lo.glb",
    "figure": "man2",
    "pose": "idle",
-   "triangles": 7820,
-   "lo_triangles": 1417,
+   "triangles": 6902,
+   "lo_triangles": 1420,
    "animation": {
     "name": "idle",
     "frames": 120,
@@ -757,8 +758,8 @@
    "extras": {
     "skeleton": "Rocketbox Bip01"
    },
-   "bytes": 394960,
-   "lo_bytes": 203704,
+   "bytes": 377360,
+   "lo_bytes": 201724,
    "sex": "male",
    "age": 55,
    "height_m": 1.63,
@@ -769,25 +770,25 @@
    "lo": "man2__kneel.lo.glb",
    "figure": "man2",
    "pose": "kneel",
-   "triangles": 7819,
+   "triangles": 6870,
    "lo_triangles": 1416,
    "hands": [
     [
      0.058,
      0.395,
-     0.603
+     0.604
     ],
     [
      -0.058,
      0.395,
-     0.603
+     0.604
     ]
    ],
    "floor": 0.0,
    "height": 1.416,
    "extras": {},
-   "bytes": 256368,
-   "lo_bytes": 86728,
+   "bytes": 243600,
+   "lo_bytes": 86020,
    "sex": "male",
    "age": 55,
    "height_m": 1.63,
@@ -798,8 +799,8 @@
    "lo": "man2__sit_thwart.lo.glb",
    "figure": "man2",
    "pose": "sit_thwart",
-   "triangles": 7824,
-   "lo_triangles": 1416,
+   "triangles": 6801,
+   "lo_triangles": 1417,
    "hands": [
     [
      0.22,
@@ -817,8 +818,8 @@
    "extras": {
     "surfaceHeight": 0.431
    },
-   "bytes": 257604,
-   "lo_bytes": 87356,
+   "bytes": 244980,
+   "lo_bytes": 85968,
    "sex": "male",
    "age": 55,
    "height_m": 1.63,
@@ -829,25 +830,25 @@
    "lo": "man2__stand.lo.glb",
    "figure": "man2",
    "pose": "stand",
-   "triangles": 7820,
-   "lo_triangles": 1417,
+   "triangles": 6902,
+   "lo_triangles": 1418,
    "hands": [
     [
      0.246,
      0.355,
-     -0.063
+     -0.058
     ],
     [
      -0.246,
      0.355,
-     -0.063
+     -0.058
     ]
    ],
    "floor": 0.0,
    "height": 1.634,
    "extras": {},
-   "bytes": 253896,
-   "lo_bytes": 86084,
+   "bytes": 241112,
+   "lo_bytes": 84888,
    "sex": "male",
    "age": 55,
    "height_m": 1.63,
@@ -858,25 +859,25 @@
    "lo": "man3__carry_front.lo.glb",
    "figure": "man3",
    "pose": "carry_front",
-   "triangles": 7784,
+   "triangles": 6884,
    "lo_triangles": 1417,
    "hands": [
     [
      0.306,
      0.381,
-     -0.177
+     -0.172
     ],
     [
      -0.306,
      0.381,
-     -0.177
+     -0.172
     ]
    ],
    "floor": 0.0,
    "height": 1.704,
    "extras": {},
-   "bytes": 254704,
-   "lo_bytes": 87144,
+   "bytes": 244172,
+   "lo_bytes": 85748,
    "sex": "male",
    "age": 50,
    "height_m": 1.7,
@@ -887,8 +888,8 @@
    "lo": "man3__money_changer.lo.glb",
    "figure": "man3",
    "pose": "money_changer",
-   "triangles": 7809,
-   "lo_triangles": 1417,
+   "triangles": 6993,
+   "lo_triangles": 1416,
    "hands": [
     [
      0.193,
@@ -901,13 +902,13 @@
      0.412
     ]
    ],
-   "floor": -0.412,
-   "height": 1.338,
+   "floor": -0.395,
+   "height": 1.321,
    "extras": {
-    "surfaceHeight": 0.412
+    "surfaceHeight": 0.395
    },
-   "bytes": 256620,
-   "lo_bytes": 87940,
+   "bytes": 247032,
+   "lo_bytes": 86860,
    "sex": "male",
    "age": 50,
    "height_m": 1.7,
@@ -918,25 +919,25 @@
    "lo": "man3__recline.lo.glb",
    "figure": "man3",
    "pose": "recline",
-   "triangles": 7782,
-   "lo_triangles": 1416,
+   "triangles": 7027,
+   "lo_triangles": 1419,
    "hands": [
     [
-     0.509,
-     -0.185,
-     0.28
+     0.47,
+     -0.135,
+     0.299
     ],
     [
-     0.253,
-     0.101,
-     0.355
+     0.213,
+     0.151,
+     0.374
     ]
    ],
    "floor": 0.0,
-   "height": 0.918,
+   "height": 0.968,
    "extras": {},
-   "bytes": 255236,
-   "lo_bytes": 87120,
+   "bytes": 246928,
+   "lo_bytes": 86640,
    "sex": "male",
    "age": 50,
    "height_m": 1.7,
@@ -947,25 +948,25 @@
    "lo": "man3__stand.lo.glb",
    "figure": "man3",
    "pose": "stand",
-   "triangles": 7783,
-   "lo_triangles": 1417,
+   "triangles": 6859,
+   "lo_triangles": 1419,
    "hands": [
     [
      0.256,
      0.37,
-     -0.066
+     -0.06
     ],
     [
      -0.256,
      0.37,
-     -0.066
+     -0.06
     ]
    ],
    "floor": 0.0,
    "height": 1.704,
    "extras": {},
-   "bytes": 255232,
-   "lo_bytes": 86916,
+   "bytes": 243180,
+   "lo_bytes": 85284,
    "sex": "male",
    "age": 50,
    "height_m": 1.7,
@@ -976,25 +977,25 @@
    "lo": "man3__watch.lo.glb",
    "figure": "man3",
    "pose": "watch",
-   "triangles": 7784,
-   "lo_triangles": 1416,
+   "triangles": 6805,
+   "lo_triangles": 1417,
    "hands": [
     [
      0.038,
      0.638,
-     0.172
+     0.179
     ],
     [
      -0.038,
      0.638,
-     0.172
+     0.179
     ]
    ],
    "floor": 0.0,
    "height": 1.703,
    "extras": {},
-   "bytes": 255184,
-   "lo_bytes": 87404,
+   "bytes": 244844,
+   "lo_bytes": 86560,
    "sex": "male",
    "age": 50,
    "height_m": 1.7,
@@ -1005,8 +1006,8 @@
    "lo": "man4__bail.lo.glb",
    "figure": "man4",
    "pose": "bail",
-   "triangles": 7830,
-   "lo_triangles": 1425,
+   "triangles": 7232,
+   "lo_triangles": 1424,
    "hands": [
     [
      0.194,
@@ -1024,8 +1025,8 @@
    "extras": {
     "surfaceHeight": 0.386
    },
-   "bytes": 244232,
-   "lo_bytes": 85648,
+   "bytes": 235048,
+   "lo_bytes": 84656,
    "sex": "male",
    "age": 25,
    "height_m": 1.68,
@@ -1036,8 +1037,8 @@
    "lo": "man4__bail_loop.lo.glb",
    "figure": "man4",
    "pose": "bail_loop",
-   "triangles": 7830,
-   "lo_triangles": 1424,
+   "triangles": 7232,
+   "lo_triangles": 1425,
    "animation": {
     "name": "bail_loop",
     "frames": 45,
@@ -1050,8 +1051,8 @@
     "skeleton": "Rocketbox Bip01",
     "surfaceHeight": 0.376
    },
-   "bytes": 364764,
-   "lo_bytes": 185836,
+   "bytes": 351316,
+   "lo_bytes": 184688,
    "sex": "male",
    "age": 25,
    "height_m": 1.68,
@@ -1062,37 +1063,37 @@
    "lo": "man4__cower.lo.glb",
    "figure": "man4",
    "pose": "cower",
-   "triangles": 7751,
-   "lo_triangles": 1417,
+   "triangles": 6863,
+   "lo_triangles": 1416,
    "hands": [
     [
-     -0.209,
-     0.41,
-     0.027
+     -0.067,
+     0.505,
+     0.081
     ],
     [
-     -0.353,
-     0.41,
-     0.027
+     -0.305,
+     0.505,
+     0.081
     ]
    ],
    "floor": 0.0,
-   "height": 0.914,
+   "height": 1.088,
    "extras": {},
-   "bytes": 264584,
-   "lo_bytes": 90244,
+   "bytes": 255072,
+   "lo_bytes": 89840,
    "sex": "male",
    "age": 25,
    "height_m": 1.68,
-   "description": "man about 25, dark hair, short dark beard, cream tunic with blue stripes, oatmeal mantle; kneeling and hunched down in fear, arms over the head"
+   "description": "man about 25, dark hair, short dark beard, cream tunic with blue stripes, oatmeal mantle; kneeling, hunched forward in fear, forearms up before the face"
   },
   {
    "file": "man4__idle.glb",
    "lo": "man4__idle.lo.glb",
    "figure": "man4",
    "pose": "idle",
-   "triangles": 7753,
-   "lo_triangles": 1416,
+   "triangles": 6926,
+   "lo_triangles": 1420,
    "animation": {
     "name": "idle",
     "frames": 120,
@@ -1104,8 +1105,8 @@
    "extras": {
     "skeleton": "Rocketbox Bip01"
    },
-   "bytes": 402932,
-   "lo_bytes": 206516,
+   "bytes": 383936,
+   "lo_bytes": 204448,
    "sex": "male",
    "age": 25,
    "height_m": 1.68,
@@ -1116,25 +1117,25 @@
    "lo": "man4__palm_raised.lo.glb",
    "figure": "man4",
    "pose": "palm_raised",
-   "triangles": 7829,
-   "lo_triangles": 1416,
+   "triangles": 7062,
+   "lo_triangles": 1417,
    "hands": [
     [
      0.253,
      0.366,
-     -0.065
+     -0.06
     ],
     [
      -0.309,
      1.458,
-     0.021
+     0.026
     ]
    ],
    "floor": 0.0,
    "height": 2.995,
    "extras": {},
-   "bytes": 263784,
-   "lo_bytes": 88832,
+   "bytes": 251552,
+   "lo_bytes": 87896,
    "sex": "male",
    "age": 25,
    "height_m": 1.68,
@@ -1145,25 +1146,25 @@
    "lo": "man4__recline.lo.glb",
    "figure": "man4",
    "pose": "recline",
-   "triangles": 7753,
-   "lo_triangles": 1417,
+   "triangles": 6917,
+   "lo_triangles": 1415,
    "hands": [
     [
-     0.508,
-     -0.151,
-     0.272
+     0.466,
+     -0.133,
+     0.29
     ],
     [
-     0.255,
-     0.131,
-     0.346
+     0.213,
+     0.15,
+     0.364
     ]
    ],
    "floor": 0.0,
-   "height": 0.945,
+   "height": 0.963,
    "extras": {},
-   "bytes": 266872,
-   "lo_bytes": 90068,
+   "bytes": 251856,
+   "lo_bytes": 88440,
    "sex": "male",
    "age": 25,
    "height_m": 1.68,
@@ -1174,25 +1175,25 @@
    "lo": "man4__stand.lo.glb",
    "figure": "man4",
    "pose": "stand",
-   "triangles": 7753,
-   "lo_triangles": 1416,
+   "triangles": 6926,
+   "lo_triangles": 1420,
    "hands": [
     [
      0.253,
      0.366,
-     -0.065
+     -0.059
     ],
     [
      -0.253,
      0.366,
-     -0.065
+     -0.059
     ]
    ],
    "floor": 0.0,
    "height": 1.698,
    "extras": {},
-   "bytes": 264428,
-   "lo_bytes": 89464,
+   "bytes": 251224,
+   "lo_bytes": 87584,
    "sex": "male",
    "age": 25,
    "height_m": 1.68,
@@ -1203,37 +1204,37 @@
    "lo": "man5__asleep_lying.lo.glb",
    "figure": "man5",
    "pose": "asleep_lying",
-   "triangles": 7774,
-   "lo_triangles": 1416,
+   "triangles": 7647,
+   "lo_triangles": 1417,
    "hands": [
     [
-     0.277,
-     -0.175,
-     0.201
+     0.318,
+     -0.189,
+     0.216
     ],
     [
-     -0.379,
-     -0.068,
-     0.135
+     -0.338,
+     -0.082,
+     0.151
     ]
    ],
    "floor": 0.0,
-   "height": 0.429,
+   "height": 0.419,
    "extras": {},
-   "bytes": 258748,
-   "lo_bytes": 87196,
+   "bytes": 246372,
+   "lo_bytes": 85912,
    "sex": "male",
    "age": 30,
    "height_m": 1.64,
-   "description": "man about 30, short beard, fawn work tunic, grey mantle; asleep on his back on the ground, head towards +Y"
+   "description": "man about 30, short beard, fawn work tunic, grey mantle; asleep on his back on the ground, head towards +Y, his mantle over him"
   },
   {
    "file": "man5__grip_gunwale.glb",
    "lo": "man5__grip_gunwale.lo.glb",
    "figure": "man5",
    "pose": "grip_gunwale",
-   "triangles": 7775,
-   "lo_triangles": 1416,
+   "triangles": 6925,
+   "lo_triangles": 1417,
    "hands": [
     [
      0.663,
@@ -1251,8 +1252,8 @@
    "extras": {
     "surfaceHeight": 0.433
    },
-   "bytes": 261308,
-   "lo_bytes": 88092,
+   "bytes": 251188,
+   "lo_bytes": 87620,
    "sex": "male",
    "age": 30,
    "height_m": 1.64,
@@ -1263,8 +1264,8 @@
    "lo": "man5__row.lo.glb",
    "figure": "man5",
    "pose": "row",
-   "triangles": 7832,
-   "lo_triangles": 1424,
+   "triangles": 7174,
+   "lo_triangles": 1426,
    "animation": {
     "name": "row",
     "frames": 60,
@@ -1277,8 +1278,8 @@
     "skeleton": "Rocketbox Bip01",
     "surfaceHeight": 0.372
    },
-   "bytes": 364804,
-   "lo_bytes": 187868,
+   "bytes": 351288,
+   "lo_bytes": 186624,
    "sex": "male",
    "age": 30,
    "height_m": 1.64,
@@ -1289,8 +1290,8 @@
    "lo": "man5__sit_thwart.lo.glb",
    "figure": "man5",
    "pose": "sit_thwart",
-   "triangles": 7779,
-   "lo_triangles": 1416,
+   "triangles": 6855,
+   "lo_triangles": 1417,
    "hands": [
     [
      0.221,
@@ -1303,13 +1304,13 @@
      0.329
     ]
    ],
-   "floor": -0.433,
-   "height": 1.336,
+   "floor": -0.42,
+   "height": 1.323,
    "extras": {
-    "surfaceHeight": 0.433
+    "surfaceHeight": 0.42
    },
-   "bytes": 261876,
-   "lo_bytes": 88024,
+   "bytes": 249032,
+   "lo_bytes": 86584,
    "sex": "male",
    "age": 30,
    "height_m": 1.64,
@@ -1320,25 +1321,25 @@
    "lo": "man5__spread_mantle.lo.glb",
    "figure": "man5",
    "pose": "spread_mantle",
-   "triangles": 7777,
-   "lo_triangles": 1416,
+   "triangles": 7507,
+   "lo_triangles": 1420,
    "hands": [
     [
-     0.291,
+     0.323,
      0.253,
-     -1.855
+     -1.951
     ],
     [
-     -0.298,
+     -0.266,
      0.253,
-     -1.855
+     -1.951
     ]
    ],
    "floor": 0.0,
    "height": 1.317,
    "extras": {},
-   "bytes": 249068,
-   "lo_bytes": 85036,
+   "bytes": 241556,
+   "lo_bytes": 84268,
    "sex": "male",
    "age": 30,
    "height_m": 1.64,
@@ -1349,25 +1350,25 @@
    "lo": "man5__stand.lo.glb",
    "figure": "man5",
    "pose": "stand",
-   "triangles": 7779,
-   "lo_triangles": 1416,
+   "triangles": 6914,
+   "lo_triangles": 1418,
    "hands": [
     [
      0.247,
      0.357,
-     -0.064
+     -0.057
     ],
     [
      -0.247,
      0.357,
-     -0.064
+     -0.057
     ]
    ],
    "floor": 0.0,
    "height": 1.652,
    "extras": {},
-   "bytes": 257636,
-   "lo_bytes": 86788,
+   "bytes": 247408,
+   "lo_bytes": 86088,
    "sex": "male",
    "age": 30,
    "height_m": 1.64,
@@ -1378,8 +1379,8 @@
    "lo": "man5__wave_branch.lo.glb",
    "figure": "man5",
    "pose": "wave_branch",
-   "triangles": 7832,
-   "lo_triangles": 1416,
+   "triangles": 7034,
+   "lo_triangles": 1418,
    "animation": {
     "name": "wave_branch",
     "frames": 40,
@@ -1391,8 +1392,8 @@
    "extras": {
     "skeleton": "Rocketbox Bip01"
    },
-   "bytes": 371912,
-   "lo_bytes": 177940,
+   "bytes": 357000,
+   "lo_bytes": 176788,
    "sex": "male",
    "age": 30,
    "height_m": 1.64,
@@ -1403,83 +1404,83 @@
    "lo": "man6__asleep_lying.lo.glb",
    "figure": "man6",
    "pose": "asleep_lying",
-   "triangles": 7819,
-   "lo_triangles": 1417,
+   "triangles": 7580,
+   "lo_triangles": 1415,
    "hands": [
     [
-     0.275,
-     -0.175,
-     0.195
+     0.313,
+     -0.186,
+     0.212
     ],
     [
-     -0.373,
-     -0.069,
-     0.131
+     -0.335,
+     -0.08,
+     0.147
     ]
    ],
    "floor": 0.0,
-   "height": 0.421,
+   "height": 0.418,
    "extras": {},
-   "bytes": 261612,
-   "lo_bytes": 88128,
+   "bytes": 250444,
+   "lo_bytes": 86444,
    "sex": "male",
    "age": 50,
    "height_m": 1.62,
-   "description": "man about 50, balding, grizzled beard, oatmeal tunic, dark brown mantle; asleep on his back on the ground, head towards +Y"
+   "description": "man about 50, balding, grizzled beard, oatmeal tunic, dark brown mantle; asleep on his back on the ground, head towards +Y, his mantle over him"
   },
   {
    "file": "man6__cower.glb",
    "lo": "man6__cower.lo.glb",
    "figure": "man6",
    "pose": "cower",
-   "triangles": 7819,
-   "lo_triangles": 1417,
+   "triangles": 6863,
+   "lo_triangles": 1418,
    "hands": [
     [
-     0.064,
-     0.355,
-     0.603
+     -0.19,
+     0.49,
+     0.02
     ],
     [
-     -0.075,
-     0.355,
-     0.603
+     -0.419,
+     0.49,
+     0.02
     ]
    ],
    "floor": 0.0,
-   "height": 0.84,
+   "height": 1.04,
    "extras": {},
-   "bytes": 259528,
-   "lo_bytes": 87224,
+   "bytes": 253124,
+   "lo_bytes": 87380,
    "sex": "male",
    "age": 50,
    "height_m": 1.62,
-   "description": "man about 50, balding, grizzled beard, oatmeal tunic, dark brown mantle; kneeling and hunched down in fear, arms over the head"
+   "description": "man about 50, balding, grizzled beard, oatmeal tunic, dark brown mantle; kneeling, hunched forward in fear, forearms up before the face"
   },
   {
    "file": "man6__kneel.glb",
    "lo": "man6__kneel.lo.glb",
    "figure": "man6",
    "pose": "kneel",
-   "triangles": 7820,
-   "lo_triangles": 1416,
+   "triangles": 6813,
+   "lo_triangles": 1419,
    "hands": [
     [
-     0.179,
-     0.41,
-     0.15
+     0.058,
+     0.392,
+     0.6
     ],
     [
-     0.063,
-     0.41,
-     0.15
+     -0.058,
+     0.392,
+     0.6
     ]
    ],
    "floor": 0.0,
-   "height": 1.434,
+   "height": 1.416,
    "extras": {},
-   "bytes": 262104,
-   "lo_bytes": 87832,
+   "bytes": 249884,
+   "lo_bytes": 86500,
    "sex": "male",
    "age": 50,
    "height_m": 1.62,
@@ -1490,8 +1491,8 @@
    "lo": "man6__money_changer.lo.glb",
    "figure": "man6",
    "pose": "money_changer",
-   "triangles": 7824,
-   "lo_triangles": 1413,
+   "triangles": 6864,
+   "lo_triangles": 1417,
    "hands": [
     [
      0.184,
@@ -1509,8 +1510,8 @@
    "extras": {
     "surfaceHeight": 0.376
    },
-   "bytes": 262976,
-   "lo_bytes": 87748,
+   "bytes": 252136,
+   "lo_bytes": 88408,
    "sex": "male",
    "age": 50,
    "height_m": 1.62,
@@ -1521,25 +1522,25 @@
    "lo": "man6__stand.lo.glb",
    "figure": "man6",
    "pose": "stand",
-   "triangles": 7820,
-   "lo_triangles": 1417,
+   "triangles": 6927,
+   "lo_triangles": 1420,
    "hands": [
     [
      0.244,
      0.353,
-     -0.063
+     -0.057
     ],
     [
      -0.244,
      0.353,
-     -0.063
+     -0.057
     ]
    ],
    "floor": 0.0,
    "height": 1.633,
    "extras": {},
-   "bytes": 260572,
-   "lo_bytes": 87100,
+   "bytes": 247724,
+   "lo_bytes": 85980,
    "sex": "male",
    "age": 50,
    "height_m": 1.62,
@@ -1550,25 +1551,25 @@
    "lo": "man7__asleep_tree.lo.glb",
    "figure": "man7",
    "pose": "asleep_tree",
-   "triangles": 7812,
-   "lo_triangles": 1417,
+   "triangles": 6654,
+   "lo_triangles": 1415,
    "hands": [
     [
-     0.314,
+     0.312,
      0.029,
-     -0.072
+     -0.074
     ],
     [
-     -0.05,
+     -0.052,
      -0.1,
-     -0.139
+     -0.141
     ]
    ],
    "floor": 0.0,
    "height": 1.102,
    "extras": {},
-   "bytes": 267668,
-   "lo_bytes": 90020,
+   "bytes": 252976,
+   "lo_bytes": 88600,
    "sex": "male",
    "age": 28,
    "height_m": 1.71,
@@ -1579,25 +1580,25 @@
    "lo": "man7__haul_sail.lo.glb",
    "figure": "man7",
    "pose": "haul_sail",
-   "triangles": 7824,
-   "lo_triangles": 1425,
+   "triangles": 7223,
+   "lo_triangles": 1427,
    "hands": [
     [
-     0.223,
+     0.222,
      1.464,
-     0.099
+     0.102
     ],
     [
      -0.281,
      1.352,
-     0.271
+     0.275
     ]
    ],
    "floor": 0.0,
    "height": 2.0,
    "extras": {},
-   "bytes": 236896,
-   "lo_bytes": 83512,
+   "bytes": 227444,
+   "lo_bytes": 82532,
    "sex": "male",
    "age": 28,
    "height_m": 1.71,
@@ -1608,25 +1609,25 @@
    "lo": "man7__palm_raised.lo.glb",
    "figure": "man7",
    "pose": "palm_raised",
-   "triangles": 7828,
-   "lo_triangles": 1415,
+   "triangles": 7035,
+   "lo_triangles": 1418,
    "hands": [
     [
      0.258,
      0.372,
-     -0.066
+     -0.061
     ],
     [
      -0.314,
      1.484,
-     0.022
+     0.026
     ]
    ],
    "floor": 0.0,
    "height": 3.029,
    "extras": {},
-   "bytes": 262084,
-   "lo_bytes": 88044,
+   "bytes": 251984,
+   "lo_bytes": 87524,
    "sex": "male",
    "age": 28,
    "height_m": 1.71,
@@ -1637,25 +1638,25 @@
    "lo": "man7__recline.lo.glb",
    "figure": "man7",
    "pose": "recline",
-   "triangles": 7810,
+   "triangles": 6938,
    "lo_triangles": 1417,
    "hands": [
     [
-     0.516,
-     -0.185,
-     0.278
+     0.474,
+     -0.136,
+     0.296
     ],
     [
-     0.258,
-     0.102,
-     0.353
+     0.216,
+     0.151,
+     0.371
     ]
    ],
    "floor": 0.0,
-   "height": 0.924,
+   "height": 0.973,
    "extras": {},
-   "bytes": 263276,
-   "lo_bytes": 89048,
+   "bytes": 252740,
+   "lo_bytes": 88112,
    "sex": "male",
    "age": 28,
    "height_m": 1.71,
@@ -1666,25 +1667,25 @@
    "lo": "man7__stand.lo.glb",
    "figure": "man7",
    "pose": "stand",
-   "triangles": 7809,
-   "lo_triangles": 1417,
+   "triangles": 6839,
+   "lo_triangles": 1420,
    "hands": [
     [
      0.258,
      0.372,
-     -0.066
+     -0.06
     ],
     [
      -0.258,
      0.372,
-     -0.066
+     -0.06
     ]
    ],
    "floor": 0.0,
    "height": 1.722,
    "extras": {},
-   "bytes": 263280,
-   "lo_bytes": 88740,
+   "bytes": 249296,
+   "lo_bytes": 86920,
    "sex": "male",
    "age": 28,
    "height_m": 1.71,
@@ -1695,8 +1696,8 @@
    "lo": "man7__walk.lo.glb",
    "figure": "man7",
    "pose": "walk",
-   "triangles": 7809,
-   "lo_triangles": 1417,
+   "triangles": 6839,
+   "lo_triangles": 1420,
    "animation": {
     "name": "walk",
     "frames": 32,
@@ -1708,8 +1709,8 @@
    "extras": {
     "skeleton": "Rocketbox Bip01"
    },
-   "bytes": 382740,
-   "lo_bytes": 185436,
+   "bytes": 364060,
+   "lo_bytes": 182988,
    "sex": "male",
    "age": 28,
    "height_m": 1.71,
@@ -1720,8 +1721,8 @@
    "lo": "man7__wave_branch.lo.glb",
    "figure": "man7",
    "pose": "wave_branch",
-   "triangles": 7828,
-   "lo_triangles": 1416,
+   "triangles": 7035,
+   "lo_triangles": 1418,
    "animation": {
     "name": "wave_branch",
     "frames": 40,
@@ -1733,8 +1734,8 @@
    "extras": {
     "skeleton": "Rocketbox Bip01"
    },
-   "bytes": 377152,
-   "lo_bytes": 179812,
+   "bytes": 362656,
+   "lo_bytes": 178968,
    "sex": "male",
    "age": 28,
    "height_m": 1.71,
@@ -1745,25 +1746,25 @@
    "lo": "man8__carry_back.lo.glb",
    "figure": "man8",
    "pose": "carry_back",
-   "triangles": 7824,
-   "lo_triangles": 1416,
+   "triangles": 6927,
+   "lo_triangles": 1419,
    "hands": [
     [
      0.282,
      0.404,
-     0.116
+     0.121
     ],
     [
      -0.282,
      0.404,
-     0.116
+     0.121
     ]
    ],
    "floor": 0.0,
    "height": 1.609,
    "extras": {},
-   "bytes": 265396,
-   "lo_bytes": 88884,
+   "bytes": 253124,
+   "lo_bytes": 87624,
    "sex": "male",
    "age": 65,
    "height_m": 1.6,
@@ -1774,25 +1775,25 @@
    "lo": "man8__kneel.lo.glb",
    "figure": "man8",
    "pose": "kneel",
-   "triangles": 7823,
-   "lo_triangles": 1416,
+   "triangles": 6948,
+   "lo_triangles": 1415,
    "hands": [
     [
      0.057,
      0.387,
-     0.592
+     0.593
     ],
     [
      -0.057,
      0.387,
-     0.592
+     0.593
     ]
    ],
    "floor": 0.0,
    "height": 1.4,
    "extras": {},
-   "bytes": 265824,
-   "lo_bytes": 89216,
+   "bytes": 256000,
+   "lo_bytes": 88608,
    "sex": "male",
    "age": 65,
    "height_m": 1.6,
@@ -1803,25 +1804,25 @@
    "lo": "man8__recline.lo.glb",
    "figure": "man8",
    "pose": "recline",
-   "triangles": 7824,
-   "lo_triangles": 1416,
+   "triangles": 6990,
+   "lo_triangles": 1419,
    "hands": [
     [
-     0.479,
-     -0.126,
-     0.258
+     0.449,
+     -0.122,
+     0.28
     ],
     [
-     0.238,
-     0.143,
-     0.328
+     0.207,
+     0.147,
+     0.35
     ]
    ],
    "floor": 0.0,
-   "height": 0.918,
+   "height": 0.921,
    "extras": {},
-   "bytes": 265568,
-   "lo_bytes": 89360,
+   "bytes": 256036,
+   "lo_bytes": 88716,
    "sex": "male",
    "age": 65,
    "height_m": 1.6,
@@ -1832,25 +1833,25 @@
    "lo": "man8__stand.lo.glb",
    "figure": "man8",
    "pose": "stand",
-   "triangles": 7824,
-   "lo_triangles": 1417,
+   "triangles": 6894,
+   "lo_triangles": 1418,
    "hands": [
     [
-     0.239,
+     0.241,
      0.349,
-     -0.064
+     -0.056
     ],
     [
-     -0.243,
+     -0.241,
      0.349,
-     -0.064
+     -0.056
     ]
    ],
    "floor": 0.0,
    "height": 1.614,
    "extras": {},
-   "bytes": 265608,
-   "lo_bytes": 88344,
+   "bytes": 255088,
+   "lo_bytes": 88404,
    "sex": "male",
    "age": 65,
    "height_m": 1.6,
@@ -1861,25 +1862,25 @@
    "lo": "man8__watch.lo.glb",
    "figure": "man8",
    "pose": "watch",
-   "triangles": 7823,
-   "lo_triangles": 1417,
+   "triangles": 6833,
+   "lo_triangles": 1419,
    "hands": [
     [
      0.036,
      0.6,
-     0.161
+     0.167
     ],
     [
      -0.036,
      0.6,
-     0.161
+     0.167
     ]
    ],
    "floor": 0.0,
    "height": 1.61,
    "extras": {},
-   "bytes": 265784,
-   "lo_bytes": 89064,
+   "bytes": 254792,
+   "lo_bytes": 88820,
    "sex": "male",
    "age": 65,
    "height_m": 1.6,
@@ -1920,95 +1921,95 @@
    "lo": "woman1__kneel.lo.glb",
    "figure": "woman1",
    "pose": "kneel",
-   "triangles": 7824,
-   "lo_triangles": 1415,
+   "triangles": 7341,
+   "lo_triangles": 1414,
    "hands": [
     [
-     -0.125,
-     0.626,
-     0.501
+     -0.111,
+     0.566,
+     0.134
     ],
     [
-     -0.195,
-     0.626,
-     0.501
+     -0.181,
+     0.566,
+     0.134
     ]
    ],
    "floor": 0.0,
-   "height": 1.599,
+   "height": 1.534,
    "extras": {},
-   "bytes": 249448,
-   "lo_bytes": 83540,
+   "bytes": 237812,
+   "lo_bytes": 83332,
    "sex": "female",
    "age": 45,
    "height_m": 1.52,
-   "description": "woman about 45, linen head veil, brown tunic to the ankle, dark mantle over the head; kneeling upright, hands together"
+   "description": "woman about 45, brown tunic to the ankle, dark mantle over the head; kneeling upright, hands together"
   },
   {
    "file": "woman1__stand.glb",
    "lo": "woman1__stand.lo.glb",
    "figure": "woman1",
    "pose": "stand",
-   "triangles": 7826,
-   "lo_triangles": 1414,
+   "triangles": 7332,
+   "lo_triangles": 1416,
    "hands": [
     [
-     0.221,
+     0.356,
      0.4,
-     0.352
+     0.186
     ],
     [
-     -0.177,
+     -0.041,
      0.4,
-     0.352
+     0.186
     ]
    ],
    "floor": 0.0,
-   "height": 1.598,
+   "height": 1.588,
    "extras": {},
-   "bytes": 244340,
-   "lo_bytes": 81828,
+   "bytes": 232076,
+   "lo_bytes": 80792,
    "sex": "female",
    "age": 45,
    "height_m": 1.52,
-   "description": "woman about 45, linen head veil, brown tunic to the ankle, dark mantle over the head; standing, arms at the sides"
+   "description": "woman about 45, brown tunic to the ankle, dark mantle over the head; standing, arms at the sides"
   },
   {
    "file": "woman1__watch.glb",
    "lo": "woman1__watch.lo.glb",
    "figure": "woman1",
    "pose": "watch",
-   "triangles": 7827,
+   "triangles": 7317,
    "lo_triangles": 1415,
    "hands": [
     [
-     0.029,
-     0.626,
-     0.515
+     0.016,
+     0.57,
+     0.147
     ],
     [
-     -0.003,
-     0.626,
-     0.515
+     -0.017,
+     0.57,
+     0.147
     ]
    ],
    "floor": 0.0,
-   "height": 1.597,
+   "height": 1.535,
    "extras": {},
-   "bytes": 247840,
-   "lo_bytes": 83428,
+   "bytes": 236304,
+   "lo_bytes": 83076,
    "sex": "female",
    "age": 45,
    "height_m": 1.52,
-   "description": "woman about 45, linen head veil, brown tunic to the ankle, dark mantle over the head; standing still, hands clasped in front, watching"
+   "description": "woman about 45, brown tunic to the ankle, dark mantle over the head; standing still, hands clasped in front, watching"
   },
   {
    "file": "woman2__idle.glb",
    "lo": "woman2__idle.lo.glb",
    "figure": "woman2",
    "pose": "idle",
-   "triangles": 7791,
-   "lo_triangles": 1430,
+   "triangles": 7208,
+   "lo_triangles": 1416,
    "animation": {
     "name": "idle",
     "frames": 120,
@@ -2020,78 +2021,78 @@
    "extras": {
     "skeleton": "Rocketbox Bip01"
    },
-   "bytes": 372068,
-   "lo_bytes": 196228,
+   "bytes": 350412,
+   "lo_bytes": 193028,
    "sex": "female",
    "age": 30,
    "height_m": 1.5,
-   "description": "woman about 30, better-off: woad-blue tunic and veil, cream mantle over the head; standing, shifting weight and looking about"
+   "description": "woman about 30, better-off: woad-blue tunic, cream mantle over the head; standing, shifting weight and looking about"
   },
   {
    "file": "woman2__palm_raised.glb",
    "lo": "woman2__palm_raised.lo.glb",
    "figure": "woman2",
    "pose": "palm_raised",
-   "triangles": 7821,
-   "lo_triangles": 1414,
+   "triangles": 7266,
+   "lo_triangles": 1417,
    "hands": [
     [
-     0.208,
+     -0.011,
      0.398,
-     0.386
+     0.245
     ],
     [
-     -0.23,
+     -0.449,
      1.303,
-     0.457
+     0.316
     ]
    ],
    "floor": 0.0,
    "height": 2.824,
    "extras": {},
-   "bytes": 235712,
-   "lo_bytes": 80520,
+   "bytes": 220568,
+   "lo_bytes": 80596,
    "sex": "female",
    "age": 30,
    "height_m": 1.5,
-   "description": "woman about 30, better-off: woad-blue tunic and veil, cream mantle over the head; standing, a palm branch raised in the right hand"
+   "description": "woman about 30, better-off: woad-blue tunic, cream mantle over the head; standing, a palm branch raised in the right hand"
   },
   {
    "file": "woman2__stand.glb",
    "lo": "woman2__stand.lo.glb",
    "figure": "woman2",
    "pose": "stand",
-   "triangles": 7791,
-   "lo_triangles": 1419,
+   "triangles": 7208,
+   "lo_triangles": 1417,
    "hands": [
     [
-     0.336,
+     0.225,
      0.396,
-     0.244
+     0.25
     ],
     [
-     -0.056,
+     -0.168,
      0.396,
-     0.244
+     0.25
     ]
    ],
    "floor": 0.0,
-   "height": 1.58,
+   "height": 1.547,
    "extras": {},
-   "bytes": 230664,
-   "lo_bytes": 80148,
+   "bytes": 215692,
+   "lo_bytes": 77608,
    "sex": "female",
    "age": 30,
    "height_m": 1.5,
-   "description": "woman about 30, better-off: woad-blue tunic and veil, cream mantle over the head; standing, arms at the sides"
+   "description": "woman about 30, better-off: woad-blue tunic, cream mantle over the head; standing, arms at the sides"
   },
   {
    "file": "woman2__walk.glb",
    "lo": "woman2__walk.lo.glb",
    "figure": "woman2",
    "pose": "walk",
-   "triangles": 7791,
-   "lo_triangles": 1430,
+   "triangles": 7208,
+   "lo_triangles": 1416,
    "animation": {
     "name": "walk",
     "frames": 32,
@@ -2103,66 +2104,66 @@
    "extras": {
     "skeleton": "Rocketbox Bip01"
    },
-   "bytes": 352652,
-   "lo_bytes": 176228,
+   "bytes": 329740,
+   "lo_bytes": 172200,
    "sex": "female",
    "age": 30,
    "height_m": 1.5,
-   "description": "woman about 30, better-off: woad-blue tunic and veil, cream mantle over the head; walking in place, one stride cycle"
+   "description": "woman about 30, better-off: woad-blue tunic, cream mantle over the head; walking in place, one stride cycle"
   },
   {
    "file": "woman2__watch.glb",
    "lo": "woman2__watch.lo.glb",
    "figure": "woman2",
    "pose": "watch",
-   "triangles": 7817,
-   "lo_triangles": 1435,
+   "triangles": 7276,
+   "lo_triangles": 1416,
    "hands": [
     [
-     -0.02,
+     0.152,
      0.619,
-     0.621
+     0.257
     ],
     [
-     -0.052,
+     0.12,
      0.619,
-     0.621
+     0.257
     ]
    ],
    "floor": 0.0,
-   "height": 1.579,
+   "height": 1.534,
    "extras": {},
-   "bytes": 235272,
-   "lo_bytes": 80916,
+   "bytes": 220492,
+   "lo_bytes": 79552,
    "sex": "female",
    "age": 30,
    "height_m": 1.5,
-   "description": "woman about 30, better-off: woad-blue tunic and veil, cream mantle over the head; standing still, hands clasped in front, watching"
+   "description": "woman about 30, better-off: woad-blue tunic, cream mantle over the head; standing still, hands clasped in front, watching"
   },
   {
    "file": "woman3__kneel.glb",
    "lo": "woman3__kneel.lo.glb",
    "figure": "woman3",
    "pose": "kneel",
-   "triangles": 7825,
-   "lo_triangles": 1414,
+   "triangles": 7298,
+   "lo_triangles": 1416,
    "hands": [
     [
-     0.274,
+     0.043,
      0.616,
-     0.467
+     0.137
     ],
     [
-     0.205,
+     -0.026,
      0.616,
-     0.467
+     0.137
     ]
    ],
    "floor": 0.0,
-   "height": 1.558,
+   "height": 1.556,
    "extras": {},
-   "bytes": 254348,
-   "lo_bytes": 85556,
+   "bytes": 241712,
+   "lo_bytes": 84452,
    "sex": "female",
    "age": 32,
    "height_m": 1.49,
@@ -2173,25 +2174,25 @@
    "lo": "woman3__stand.lo.glb",
    "figure": "woman3",
    "pose": "stand",
-   "triangles": 7818,
+   "triangles": 7250,
    "lo_triangles": 1415,
    "hands": [
     [
-     0.219,
+     0.185,
      0.394,
-     0.354
+     0.275
     ],
     [
-     -0.171,
+     -0.205,
      0.394,
-     0.354
+     0.275
     ]
    ],
    "floor": 0.0,
-   "height": 1.57,
+   "height": 1.556,
    "extras": {},
-   "bytes": 248488,
-   "lo_bytes": 84032,
+   "bytes": 237892,
+   "lo_bytes": 83208,
    "sex": "female",
    "age": 32,
    "height_m": 1.49,
@@ -2202,25 +2203,25 @@
    "lo": "woman3__watch.lo.glb",
    "figure": "woman3",
    "pose": "watch",
-   "triangles": 7825,
-   "lo_triangles": 1414,
+   "triangles": 7306,
+   "lo_triangles": 1415,
    "hands": [
     [
-     0.045,
+     0.008,
      0.615,
-     0.314
+     0.153
     ],
     [
-     0.013,
+     -0.024,
      0.615,
-     0.314
+     0.153
     ]
    ],
    "floor": 0.0,
-   "height": 1.566,
+   "height": 1.55,
    "extras": {},
-   "bytes": 253072,
-   "lo_bytes": 85376,
+   "bytes": 242620,
+   "lo_bytes": 85332,
    "sex": "female",
    "age": 32,
    "height_m": 1.49,
@@ -2231,25 +2232,25 @@
    "lo": "woman4__palm_raised.lo.glb",
    "figure": "woman4",
    "pose": "palm_raised",
-   "triangles": 7825,
-   "lo_triangles": 1414,
+   "triangles": 7314,
+   "lo_triangles": 1415,
    "hands": [
     [
-     -0.027,
-     0.399,
-     0.314
+     0.2,
+     0.351,
+     -0.05
     ],
     [
-     -0.477,
-     1.329,
-     0.386
+     -0.25,
+     1.28,
+     0.023
     ]
    ],
    "floor": 0.0,
-   "height": 2.86,
+   "height": 2.812,
    "extras": {},
-   "bytes": 259000,
-   "lo_bytes": 86268,
+   "bytes": 251324,
+   "lo_bytes": 88724,
    "sex": "female",
    "age": 20,
    "height_m": 1.54,
@@ -2260,25 +2261,25 @@
    "lo": "woman4__stand.lo.glb",
    "figure": "woman4",
    "pose": "stand",
-   "triangles": 7818,
-   "lo_triangles": 1416,
+   "triangles": 7440,
+   "lo_triangles": 1415,
    "hands": [
     [
-     0.127,
-     0.405,
-     0.354
+     0.2,
+     0.351,
+     -0.047
     ],
     [
-     -0.276,
-     0.405,
-     0.354
+     -0.203,
+     0.351,
+     -0.047
     ]
    ],
    "floor": 0.0,
-   "height": 1.612,
+   "height": 1.556,
    "extras": {},
-   "bytes": 256584,
-   "lo_bytes": 85456,
+   "bytes": 247368,
+   "lo_bytes": 85632,
    "sex": "female",
    "age": 20,
    "height_m": 1.54,
@@ -2289,25 +2290,25 @@
    "lo": "woman4__watch.lo.glb",
    "figure": "woman4",
    "pose": "watch",
-   "triangles": 7822,
-   "lo_triangles": 1414,
+   "triangles": 7381,
+   "lo_triangles": 1416,
    "hands": [
     [
-     0.096,
-     0.633,
-     0.53
+     0.015,
+     0.578,
+     0.149
     ],
     [
-     0.063,
-     0.633,
-     0.53
+     -0.018,
+     0.578,
+     0.149
     ]
    ],
    "floor": 0.0,
-   "height": 1.614,
+   "height": 1.557,
    "extras": {},
-   "bytes": 261180,
-   "lo_bytes": 86688,
+   "bytes": 252060,
+   "lo_bytes": 87832,
    "sex": "female",
    "age": 20,
    "height_m": 1.54,
@@ -2318,8 +2319,8 @@
    "lo": "woman4__wave_branch.lo.glb",
    "figure": "woman4",
    "pose": "wave_branch",
-   "triangles": 7825,
-   "lo_triangles": 1414,
+   "triangles": 7314,
+   "lo_triangles": 1415,
    "animation": {
     "name": "wave_branch",
     "frames": 40,
@@ -2331,8 +2332,8 @@
    "extras": {
     "skeleton": "Rocketbox Bip01"
    },
-   "bytes": 372172,
-   "lo_bytes": 176292,
+   "bytes": 359584,
+   "lo_bytes": 179136,
    "sex": "female",
    "age": 20,
    "height_m": 1.54,

@@ -34,7 +34,7 @@ def dress(fid):
     c = cut(spec)
     P.tpose(arm)
     t = G.tunic(arm, body, k, c['tunic'])
-    t['bending'], t['mass'] = 3.0, 0.3
+    t['bending'], t['mass'] = 5.0, 0.4
     hood = bool(spec.get('hood') or spec['sex'] == 'f')
     wrap = bool(spec.get('mantle') and c['mantle'] and not hood)
     base = 'dress' if wrap else 'stand'
@@ -51,9 +51,9 @@ def dress(fid):
         tun.collision.thickness_outer = 0.012
         tun.collision.use_culling = False
         if hood:
-            m = G.hood_drop(arm, body, [tun], k, dict(c['mantle'], forward=0.08 if spec.get('hood') else 0.0))
+            m = G.hood_drop(arm, body, [tun], k, dict(c['mantle'], forward=0.05 if spec.get('hood') else 0.0, female=spec['sex'] == 'f'))
         else:
-            m = G.wrap_drop(arm, body, [tun], k, c['mantle'])
+            m = G.wrap_shape(arm, body, [tun], k, c['mantle'])
         tun.modifiers.remove(tun.modifiers['Collision'])
         m.name = 'mantle'
         out.append(m)

@@ -59,9 +59,9 @@ POSES = {
                       turns=[('Head', (1, 0, 0), 14)], mantle=False, note='standing, hauling on a halyard with both hands overhead; mantle off'),
     'helmsman': dict(aims=STAND_LEGS + arms((0.05, -0.4, -0.9), (-0.55, -0.82, -0.1), (-0.3, -0.25, -0.95), (-0.35, -0.85, -0.25)),
                      turns=[('Head', (0, 0, 1), 15)], mantle=False, note='standing at the stern, both hands on the steering oar loom at his right; mantle off'),
-    'cower': dict(aims=spine((0, -0.5, 0.85), (0, -0.85, 0.5), (0, -0.95, 0.2), (0, -0.9, 0.1)) + HEELS_LEGS +
-                  arms((0.42, -0.8, 0.2), (-0.75, 0.25, 0.45), (-0.42, -0.8, 0.2), (0.75, 0.25, 0.45)),
-                  turns=[('Head', (1, 0, 0), 30)], note='kneeling and hunched down in fear, arms over the head'),
+    'cower': dict(aims=spine((0, -0.3, 0.95), (0, -0.5, 0.86), (0, -0.6, 0.8), (0, -0.55, 0.83)) + HEELS_LEGS +
+                  arms((0.3, -0.85, -0.2), (-0.55, -0.45, 0.7), (-0.3, -0.85, -0.2), (0.55, -0.45, 0.7)),
+                  turns=[('Head', (1, 0, 0), 25)], note='kneeling, hunched forward in fear, forearms up before the face'),
     'kneel': dict(aims=KNEEL_LEGS + arms((0.12, -0.15, -1), (-0.55, -0.8, -0.1), (-0.12, -0.15, -1), (0.55, -0.8, -0.1)),
                   note='kneeling upright, hands together'),
 
@@ -93,26 +93,27 @@ POSES = {
                          aims=spine((0, 1, 0.02), (0, 1, 0.03), (0, 1, 0.06), (0, 1, 0.12)) +
                          legs((0.12, -1, 0.02), (0.06, -1, 0.0), (0.2, -0.45, 0.9)) +
                          arms((0.25, -1, -0.15), (0.2, -0.95, 0.25), (-0.25, -1, -0.15), (-0.3, -0.7, 0.6)),
-                         turns=[('Head', (0, 1, 0), 20)], origin='pelvis', note='asleep on his back on the ground, head towards +Y'),
+                         turns=[('Head', (0, 1, 0), 20)], origin='pelvis', eyes_closed=True, blanket=dict(axis=(0, 1, 0), along=1.3, shift=-0.2),
+                         note='asleep on his back on the ground, head towards +Y, his mantle over him'),
     'asleep_tree': dict(aims=spine((0, 0.4, 1), (0, 0.28, 1), (0, 0.1, 1), (0.1, -0.2, 1)) +
                         legs((0.14, -1, 0.04), (0.12, -1, -0.03), (0.18, -0.35, 0.9), (-0.1, -0.8, 0.58), (-0.05, 0.55, -1), (-0.1, -0.6, -0.8)) +
                         arms((0.15, -0.2, -1), (-0.3, -0.95, -0.05), (-0.18, -0.1, -1), (0.1, -0.8, -0.6)),
-                        turns=[('Head', (0, 1, 0), -22), ('Head', (1, 0, 0), 22)], back=True,
+                        turns=[('Head', (0, 1, 0), -22), ('Head', (1, 0, 0), 22)], back=True, eyes_closed=True,
                         note='asleep sitting on the ground, his back against a tree, head fallen to one side'),
 
     # Jesus.
     'asleep_stern': dict(turns_first=[('Pelvis', (0, 1, 0), 90)],
-                         aims=spine((1, 0, 0.02), (1, 0, 0.03), (1, 0, 0.05), (1, -0.05, 0.12)) +
-                         legs((-0.65, -0.75, -0.05), (-0.92, 0.38, -0.05), (-0.6, -0.55, -0.3), (-0.7, -0.7, 0.1), (-0.92, 0.33, 0.06), (-0.6, -0.55, -0.2)) +
-                         arms((0.05, -1, -0.25), (0.65, -0.55, 0.15), (-0.3, -0.75, -0.25), (-0.3, -0.9, -0.15)),
-                         origin='pelvis', props=['cushion'],
-                         note='asleep on his left side in the stern, head on the leather cushion, mantle over the head'),
+                         aims=spine((1, -0.45, 0.02), (1, -0.62, 0.03), (1, -0.72, 0.05), (1, -0.85, 0.1)) +
+                         legs((0.45, -0.89, -0.04), (-0.75, 0.66, -0.04), (-0.9, -0.3, -0.3), (0.4, -0.92, 0.1), (-0.72, 0.69, 0.08), (-0.9, -0.3, -0.2)) +
+                         arms((0.1, -1, -0.15), (0.45, -0.88, 0.1), (-0.85, -0.45, 0.1), (0.2, -0.9, -0.35)),
+                         origin='pelvis', props=['cushion'], eyes_closed=True, blanket=dict(axis=(1, 0, 0), along=1.0, shift=0.0),
+                         note='asleep on his left side in the stern, knees drawn up, head on the leather cushion, his mantle over him'),
     'calm_storm': dict(aims=legs((0.12, -0.1, -1), (0.0, 0.05, -1), (0.12, -0.75, -0.55), (-0.1, 0.12, -1), (0.0, 0.15, -1), (-0.12, -0.75, -0.55)) +
-                       arms((0.16, 0.02, -1), (0.05, -0.14, -1), (-0.28, -0.7, 0.6), (-0.15, -0.72, 0.62), rh=(-0.1, -0.85, 0.5)),
-                       note='standing in the boat, right arm raised towards the wind; meant to be seen from behind or the side'),
+                       arms((0.16, 0.02, -1), (0.05, -0.14, -1), (-0.4, -0.85, 0.22), (-0.22, -0.9, 0.32), rh=(-0.1, -0.88, 0.48)),
+                       note='standing in the boat, right arm stretched out towards the wind and the sea; meant to be seen from behind or the side'),
     'on_donkey': dict(aims=legs((0.55, -0.62, -0.45), (0.12, 0.1, -1), (0.12, -0.7, -0.65)) +
                       arms((0.12, -0.3, -1), (0.05, -0.92, -0.35), (-0.12, -0.3, -1), (-0.05, -0.92, -0.35)),
-                      seat=(0.40, 0.95, 0.42), origin='seat', note='seated astride the donkey, hands forward low'),
+                      mount='donkey', redrape=True, note='astride the donkey on the garments laid over it, hands forward on its neck'),
     'pray': dict(aims=KNEEL_LEGS + arms((0.45, -0.38, 0.28), (0.25, -0.35, 1), (-0.45, -0.38, 0.28), (-0.25, -0.35, 1)),
                  turns=[('Head', (1, 0, 0), -14)], note='kneeling in prayer, both hands raised, palms up'),
 }

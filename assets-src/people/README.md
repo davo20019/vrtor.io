@@ -15,13 +15,15 @@ figure with one looping clip. `out/manifest.json` lists them all with their pose
 - Origin: standing figures on the ground between the feet; seated figures on the top of what they sit on, with
   `extras.surfaceHeight` in the manifest the seat's height above their feet; lying figures on the surface under the
   body. `extras.hands` gives each hand's grip point (glTF x, y, z from the origin), for placing an oar, a pole or a rope.
-- The donkey and the colt carry a folded mantle as the saddle; `extras.seat` is where `jesus__on_donkey`'s origin
-  goes. `burial__bier` has its poles at the height and spacing of `man3__carry_front`'s and `man8__carry_back`'s
+- The donkey and the colt carry a folded mantle as the saddle (`extras.seat` is its top). `jesus__on_donkey` is a
+  matched pair with `donkey__stand`: both have the donkey's origin and heading, so place the two files at the same
+  point with the same rotation and he sits astride it. `burial__bier` has its poles at the height and spacing of `man3__carry_front`'s and `man8__carry_back`'s
   hands (`extras.poleHeight`, `extras.poleSpacing`).
 
-The figures: `man1` to `man8` (25 to 65), `woman1` to `woman4` (20 to 45), `boy` (8), `girl` (9), and `jesus`, whose
-face is never shown: there is no head under his mantle, only a smooth dark shadow, and every pose of his reads from
-behind and from the side.
+The figures: `man1` to `man8` (25 to 65), `woman1` to `woman4` (20 to 45), `boy` (8), `girl` (9), and `jesus`. Jesus
+has a head like the other men (dark hair, beard) with his mantle drawn over it and forward, so from the side and behind
+you see the hood, hair at the temple and the line of the beard; the places show him only from the side and behind, and
+his face is a calm, unremarkable one left in the shadow of the hood. Sleeping figures have their eyes closed.
 
 ## Loading in Babylon
 

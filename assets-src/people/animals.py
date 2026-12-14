@@ -168,15 +168,20 @@ def donkey(name, scale, rng):
     zb = sl[:, 2].max()
     Lm, Wm = 1.30, 0.75
     st = lambda s_, t_: ((s_ - 0.5) * Lm, c.y + (t_ - 0.5) * Wm, zb + 0.06)
-    cloth = G.drape('saddle', Lm, Wm, st, {}, (), frames=70, bending=14.0, mass=0.6, selfcol=False, step=0.04)
+    cloth = G.drape('saddle', Lm, Wm, st, {}, (), frames=90, bending=14.0, mass=0.6, selfcol=False, step=0.03)
+    nu, nv = cloth['nu'], cloth['nv']
+    cc = np.array([(cloth.matrix_world @ v.co)[:] for v in cloth.data.vertices])
+    corner_pts = cc[[0, nu - 1, (nv - 1) * nu, nv * nu - 1]]
+    rs = G.resample(cloth, 0.035)
+    bpy.data.objects.remove(cloth)
+    cloth = rs
+    G.rim(cloth, 0.0035)
     # Seat: the top of the folded mantle at the middle of the back.
     cc = np.array([v.co[:] for v in cloth.data.vertices])
     mid = cc[np.hypot(cc[:, 0], cc[:, 1] - c.y) < 0.06]
     seat = [0.0, float(mid[:, 2].max()), float(-c.y)]
     # Tassels at the folded mantle's corners.
-    nu, nv = cloth['nu'], cloth['nv']
-    cs = [0, nu - 1, (nv - 1) * nu, nv * nu - 1]
-    tas = X.mesh_from_part('tassels', kit.tassels(cc[cs], [np.array([0, 0, -1.0])] * 4, 0.075, 0.0055, 0.0035), None, 0)
+    tas = X.mesh_from_part('tassels', kit.tassels(corner_pts, [np.array([0, 0, -1.0])] * 4, 0.075, 0.0055, 0.0035), None, 0)
     body = baked(arm, me)
     mesh_uv_remap(body, lambda u, v: (u, 0.25 + 0.75 * v))
     mesh_uv_remap(cloth, lambda u, v: (u * 0.96 + 0.02, 0.02 + v * 0.2))
@@ -204,6 +209,13 @@ def donkey(name, scale, rng):
     body.name = f'{name}__stand'
     finish(body, name, tex, extras=dict(seat=[round(x, 3) for x in seat], withers=round(withers, 3),
                                         note='seat is the top of the folded mantle, glTF x, y, z from the origin'))
+    # The animal as it was written, for the figures that ride it (export.mount): same origin and heading.
+    rig = body.copy()
+    rig.data = body.data.copy()
+    rig.name = f'{name}_rig'
+    rig.data.materials.clear()
+    rig['seat_blender'] = [seat[0], -seat[2], seat[1]]
+    bpy.data.libraries.write(str(WORK / f'{name}-rig.blend'), {rig})
 
 
 def sheep(rng, graze=False):

@@ -114,7 +114,7 @@ def flat(h, w, colour, rng, var=2.0):
     return lab
 
 
-def recolour_head(img, mk, skin=None, hair=None, beard=None, eyes=(70, 46, 30), rng=None, veil=None, flatten=False):
+def recolour_head(img, mk, skin=None, hair=None, beard=None, eyes=(70, 46, 30), rng=None, veil=None, flatten=False, fair=False):
     """img: (H, W, 3) uint8 head texture; mk: masks from masks.raster (same size). Returns (lab image, skin Lab).
     skin: target cheek colour (sRGB) or None to keep; hair: target hair colour; beard: paint a short beard of this
     colour; eyes: iris colour (brown); veil: recolour a head covering that is part of the head (hijab) to this."""
@@ -140,7 +140,15 @@ def recolour_head(img, mk, skin=None, hair=None, beard=None, eyes=(70, 46, 30), 
         lab += (t - s0) * skinlike[..., None]
         s0 = t
     if hair is not None:
-        hm = mk['scalp'] * cover * (d > 20) * (1 - skinlike)
+        if fair:
+            # Fair hair is close to skin in colour: tell it by its yellower, less red tone and the scalp mask.
+            hue = (lab[..., 2] - s0[2]) - (lab[..., 1] - s0[1])
+            hm = cover * np.clip((hue - 1) / 6, 0, 1) * (1 - mk['eye']) * (1 - 0.9 * mk['beard']) * (1 - 0.8 * mk['cheek'])
+            hm = np.maximum(hm, mk['scalp'] * cover * np.clip((hue + 2) / 6, 0, 1))
+            core = ndimage.binary_dilation(ndimage.binary_opening(hm > 0.4, iterations=2), iterations=6)
+            hm = np.maximum(hm, 0.85 * mk['scalp'] * cover) * ndimage.gaussian_filter(core.astype(float), 2.0)
+        else:
+            hm = mk['scalp'] * cover * (d > 20) * (1 - skinlike)
         hm = ndimage.gaussian_filter(hm, 1.0)
         tgt = to_lab(np.array(hair, float))
         sel = hm > 0.5
@@ -175,10 +183,18 @@ def recolour_head(img, mk, skin=None, hair=None, beard=None, eyes=(70, 46, 30), 
     return lab, s0
 
 
-def recolour_body(img, skin_lab, keep=None):
+def recolour_body(img, skin_lab, keep=None, garment_to_skin=False):
     """Body (skin donor) texture to the head's skin colour. Skin pixels are those near the texture's own skin median."""
     lab = to_lab(img.astype(float))
     used = img.max(-1) > 12
+    if garment_to_skin:
+        # The child donor is mostly shirt and shorts, all under the tunic: the whole body becomes skin, keeping a
+        # little of the light and shade.
+        L_ = ndimage.gaussian_filter(lab[..., 0], 3.0)
+        out = np.empty_like(lab)
+        out[..., 0] = skin_lab[0] + (L_ - np.median(L_[used])) * 0.25
+        out[..., 1:] = np.asarray(skin_lab, float)[1:]
+        return out
     s0 = np.median(lab[used], 0)
     d = np.sqrt(((lab[..., 1:] - s0[1:]) ** 2).sum(-1) + 0.25 * (lab[..., 0] - s0[0]) ** 2)
     w = np.exp(-(d / 22.0) ** 2) * used
@@ -189,7 +205,14 @@ def recolour_body(img, skin_lab, keep=None):
     # The donor's swimwear: a plain linen loincloth or breast band instead.
     far = ndimage.binary_opening((d > 34) & used, iterations=2)
     far = ndimage.gaussian_filter(far.astype(float), 1.2)
-    lin = to_lab(np.array((206, 196, 172), float))
+    lin = np.asarray(skin_lab, float) if garment_to_skin else to_lab(np.array((206, 196, 172), float))
     new = np.concatenate([lin[0] + (lab[..., 0:1] - lab[..., 0:1].mean()) * 0.15 + 0 * lab[..., 0:1], np.broadcast_to(lin[1:], lab.shape[:2] + (2,))], -1)
     lab = lab * (1 - far[..., None]) + new * far[..., None]
     return lab
+
+
+def hair(h, w, rgb, rng):
+    """Short dark hair seen close: fine strands, darker roots."""
+    base = to_lab(np.array(rgb, float))
+    n = noise((h, w), 0.6, rng, (4.0, 0.5)) * 7 + noise((h, w), 2.0, rng) * 3
+    return np.stack([base[0] + n, np.full((h, w), base[1]), np.full((h, w), base[2])], -1)

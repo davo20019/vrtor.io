@@ -81,7 +81,7 @@ CLIPS = {'walk': ('stand', walk_keys), 'idle': ('stand', idle_keys), 'wave_branc
 
 def restrict(f, src_names):
     """Weights by part (read from where the UVs sit in the atlas): clothes do not follow forearms, hands or lower legs;
-    a mantle does not follow the arms at all; held things follow the right hand; the hood's shadow, the head."""
+    a mantle does not follow the arms at all; held things follow the right hand."""
     names, W = G.weights(f)
     uv = np.zeros((len(f.data.vertices), 2))
     for l in f.data.loops:
@@ -91,7 +91,6 @@ def restrict(f, src_names):
     sw = (uv[:, 0] >= 0.5) & (uv[:, 1] < 0.0625)
     swi = ((uv[:, 0] - 0.5) * 16).astype(int)
     held = sw & np.isin(swi, [X.SWATCH.index('palm'), X.SWATCH.index('wood')])
-    shadow = sw & (swi == X.SWATCH.index('shadow'))
     tassel = sw & (swi == X.SWATCH.index('tassel'))
     col = {n: i for i, n in enumerate(names)}
     def zero(mask, parts):
@@ -101,7 +100,7 @@ def restrict(f, src_names):
     zero(tunic, ('Forearm', 'Hand', 'Finger', 'Calf', 'Foot', 'Toe'))
     zero(mantle | tassel, L_ARM + ('Calf', 'Foot', 'Toe'))
     pre = names[0].split(' ')[0] + ' '
-    for mask, bone in ((held, 'R Hand'), (shadow, 'Head')):
+    for mask, bone in ((held, 'R Hand'),):
         if mask.any() and pre + bone in col:
             W[mask] = 0
             W[mask, col[pre + bone]] = 1
@@ -112,6 +111,44 @@ def restrict(f, src_names):
         W[bad, col[pre + 'Spine1']] = 1
     G.set_weights(f, names, W)
     return mantle | tunic | tassel
+
+
+def skirt(f, arm, cloth, k):
+    """Cloth-friendly skinning for walking: below the girdle, tunic and mantle follow the pelvis, then more and more
+    both thighs (blended across the middle, so the hem between the legs takes the average), and near the hem a little
+    of each calf, so a stride swings the hem instead of passing through it."""
+    names, W = G.weights(f)
+    col = {n: i for i, n in enumerate(names)}
+    pre = names[0].split(' ')[0] + ' '
+    for n in ('Pelvis', 'L Thigh', 'R Thigh', 'L Calf', 'R Calf'):
+        if pre + n not in col:
+            f.vertex_groups.new(name=pre + n)
+            names.append(pre + n)
+            W = np.hstack([W, np.zeros((len(W), 1))])
+            col[pre + n] = len(names) - 1
+    hd = lambda n: arm.matrix_world @ arm.pose.bones[pre + n].head
+    pel = hd('Pelvis')
+    co = np.array([v.co[:] for v in f.data.vertices])
+    belt = pel.z + 0.02 * k
+    hem = co[cloth, 2].min()
+    t = np.clip((belt - co[:, 2]) / max(belt - hem, 1e-6), 0, 1)
+    t = t * t * (3 - 2 * t)
+    x = (co[:, 0] - pel.x) / (0.07 * k)
+    s = np.clip(0.5 + 0.5 * x, 0, 1)
+    s = s * s * (3 - 2 * s)
+    c = 0.35 * np.clip((t - 0.55) / 0.45, 0, 1)
+    sel = cloth & (co[:, 2] < belt)
+    N = np.zeros((sel.sum(), len(names)))
+    ts, ss, cs = t[sel], s[sel], c[sel]
+    N[:, col[pre + 'Pelvis']] = 1 - ts
+    N[:, col[pre + 'L Thigh']] = ts * ss * (1 - cs)
+    N[:, col[pre + 'L Calf']] = ts * ss * cs
+    N[:, col[pre + 'R Thigh']] = ts * (1 - ss) * (1 - cs)
+    N[:, col[pre + 'R Calf']] = ts * (1 - ss) * cs
+    # Just under the girdle, ease in from what the body gave.
+    e = np.clip((belt - co[sel, 2]) / (0.08 * k), 0, 1)[:, None]
+    W[sel] = (1 - e) * W[sel] + e * N
+    G.set_weights(f, names, W)
 
 
 def run(fid, clip):
@@ -138,6 +175,8 @@ def run(fid, clip):
     bpy.context.view_layer.objects.active = f
     bpy.ops.object.modifier_apply(modifier='dt')
     cloth = restrict(f, None)
+    if spec.get('stands', base == 'stand' or base == 'palm_raised'):
+        skirt(f, arm, cloth, k)
     # Smooth the clothes' weights along their own edges, so they bend rather than tear.
     names, W = G.weights(f)
     E = np.array([e.vertices[:] for e in f.data.edges])

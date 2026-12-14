@@ -1,4 +1,5 @@
-"""Review renders: front, side and back of what is in the scene, in soft daylight (EEVEE)."""
+"""Review renders: front, side and back of what is in the scene, and a 3/4 view from 2 m at eye height, in warm
+low sunlight (EEVEE)."""
 import math
 import bpy
 from mathutils import Vector
@@ -17,9 +18,10 @@ def setup(res=(520, 760)):
     bg.inputs[1].default_value = 0.9
     if 'sun' not in bpy.data.objects:
         L = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
-        L.data.energy = 3.2
-        L.data.angle = 0.2
-        L.rotation_euler = (math.radians(50), 0, math.radians(35))
+        L.data.energy = 4.0
+        L.data.color = (1.0, 0.88, 0.72)
+        L.data.angle = 0.02
+        L.rotation_euler = (math.radians(55), 0, math.radians(40))
         sc.collection.objects.link(L)
     if 'cam' not in bpy.data.objects:
         cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
@@ -63,3 +65,15 @@ def tint(ob, rgb, rough=0.9):
     b.inputs['Roughness'].default_value = rough
     ob.data.materials.clear()
     ob.data.materials.append(m)
+
+
+def shoot_at(path, eye, target, lens=32):
+    """One view from a point: eye and target in Blender world metres."""
+    sc = bpy.context.scene
+    cam = sc.camera
+    cam.data.lens = lens
+    cam.location = Vector(eye)
+    cam.rotation_euler = (Vector(target) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    sc.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    return path
