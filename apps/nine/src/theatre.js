@@ -2,7 +2,7 @@
 // corner gets from the chandelier, the footlights, the lamps in the wings and the desks' candles is worked out once
 // here and kept in the vertices, so the headset draws the theatre without lights of its own.
 import { Color3, Mesh, MeshBuilder, StandardMaterial, Vector3, VertexData, SpriteManager, Sprite } from '@babylonjs/core';
-import { STAGE, stageY, PROSC, PIT, HOUSE, FRONT, TIERS, BOX, parterreY, SEATS, STANDING, COURT, CHANDELIER } from './plan.js';
+import { STAGE, stageY, PROSC, PIT, HOUSE, FRONT, TIERS, BOX, parterreY, SEATS, STANDING, COURT, CHANDELIER, RISERS } from './plan.js';
 import * as paint from './paint.js';
 
 const V = (x, y, z) => new Vector3(x, y, z);
@@ -41,12 +41,12 @@ function frontDistance(x, z) {
 
 // ---------- the lamps (all inferred for 1824: candles in the chandelier, oil lamps at the stage edge and in the wings,
 // two candles on each of the orchestra's desks). Intensities are relative, set by eye against the engraving's even light.
-function lamps() {
+function lamps(desks = []) {
   const L = [];
   const C = CHANDELIER;
   for (let k = 0; k < 10; k++) {
     const a = (k / 10) * TAU;
-    L.push({ p: V(C.x + Math.cos(a) * C.radius, C.y + 0.3, C.z + Math.sin(a) * C.radius), i: 26, house: true });
+    L.push({ p: V(C.x + Math.cos(a) * C.radius, C.y + 0.3, C.z + Math.sin(a) * C.radius), i: 26, house: true, down: true });
   }
   for (let k = 0; k < 15; k++) {   // footlights along the apron, shaded toward the stage
     const x = -6.3 + k * 0.9, z = -apronZ(x) + 0.15;
@@ -55,7 +55,16 @@ function lamps() {
   for (const side of [-1, 1]) for (const z of [1.5, 4.5, 8]) for (const y of [3, 7]) {
     L.push({ p: V(side * 7.4, stageY(z) + y, z), i: 1.8, dir: V(-side, -0.25, 0.2).normalize() });
   }
-  for (const [x, z] of [[-4, 2.5], [0, 2.5], [4, 2.5], [-4.5, 5], [0, 5], [4.5, 5], [-3, 7.2], [3, 7.2]]) L.push({ p: V(x, stageY(z) + 1.45, z), i: 0.9 });
+  // the players' desks, two candles each, as one lamp a little in front of the board: their pools on the floor
+  for (const d of desks) if (!d.conductor) {
+    const h = d.tall ? 1.2 : 0.88;
+    L.push({ p: V(d.x + Math.sin(d.yaw) * 0.1, d.y + h + 0.05, d.z + Math.cos(d.yaw) * 0.1), i: 0.3, desk: true });
+  }
+  if (!desks.length) for (const [x, z] of [[-4, 2.5], [0, 2.5], [4, 2.5], [-4.5, 5], [0, 5], [4.5, 5], [-3, 7.2], [3, 7.2]]) L.push({ p: V(x, stageY(z) + 1.45, z), i: 0.9 });
+  // oil lamps on the back wall under tier 1, over the standing parterre [inf: the engraving does not reach so far
+  // back; a house had to light its exits and the standing room under the boxes]
+  for (const x of [-8.2, -5, -1.6, 1.6, 5, 8.2]) L.push({ p: V(x, 2.75, HOUSE.back + 0.16), i: 0.55, sconce: true });
+  for (const side of [-1, 1]) for (const z of [-14, -17.5]) L.push({ p: V(side * (HOUSE.innerHalf - 0.16), 2.75, z), i: 0.55, sconce: true });
   return L;
 }
 /** z of the curved stage edge (the apron) at x, as a positive depth in front of the curtain line. */
@@ -190,7 +199,8 @@ let LAMPS = null;
 export function lightAt(p, n, { full = false } = {}) {
   let r = 0, g = 0, b = 0;
   const fp = p.z < 0 ? frontDistance(p.x, p.z) : { out: -1 };
-  const amb = ambientAt(p, fp) * 0.22;
+  // the light bounced round the house: weaker the higher you go, away from the chandelier's ring and the stage
+  const amb = ambientAt(p, fp) * 0.17 * (p.z < 0 ? 1 - 0.55 * smooth(4.5, 15, p.y) : 1);
   r += amb * 1.0; g += amb * 0.78; b += amb * 0.55;
   for (const l of LAMPS) {
     const dx = l.p.x - p.x, dy = l.p.y - p.y, dz = l.p.z - p.z, d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2);
@@ -199,6 +209,8 @@ export function lightAt(p, n, { full = false } = {}) {
     if (!n) ndl = 0.6;
     let w = l.i / (d2 + 0.5);
     if (l.dir) w *= 0.12 + 0.88 * Math.max(0, -(dx * l.dir.x + dy * l.dir.y + dz * l.dir.z) / d);
+    // the chandelier's crown and drip pans shade what is level with the ring and above it: its light falls downward
+    if (l.down) w *= 0.4 + 0.6 * Math.max(0, dy / d);
     if (w * ndl < 0.002) continue;
     const vis = visibility(p, fp, l);
     if (!vis) continue;
@@ -207,7 +219,8 @@ export function lightAt(p, n, { full = false } = {}) {
   }
   return full ? [r, g, b] : tone(r, g, b);
 }
-const tone = (r, g, b) => [1 - Math.exp(-r * 2.1), 1 - Math.exp(-g * 2.1), 1 - Math.exp(-b * 2.1)];
+const EXPOSE = 1.8;
+const tone = (r, g, b) => [1 - Math.exp(-r * EXPOSE), 1 - Math.exp(-g * EXPOSE), 1 - Math.exp(-b * EXPOSE)];
 
 function finish(scene, geo, material) {
   const m = new Mesh(geo.name, scene);
@@ -244,8 +257,8 @@ function mat(scene, name, texture, { color = '#ffffff', alpha = false } = {}) {
 }
 
 /** Builds the theatre. Returns its meshes, the floors one may stand on, and the places people sit and stand. */
-export function buildTheatre(scene) {
-  LAMPS = lamps();
+export function buildTheatre(scene, { desks = [] } = {}) {
+  LAMPS = lamps(desks);
   for (const l of LAMPS) l.front = frontDistance(l.p.x, l.p.z);
   const T = {
     plaster: paint.plasterTexture(scene), damask: paint.damaskTexture(scene), back: paint.boxBackTexture(scene),
@@ -256,7 +269,7 @@ export function buildTheatre(scene) {
   const G = {
     plaster: new Geo('plaster'), damask: new Geo('damask'), back: new Geo('box-backs'), parquet: new Geo('parterre-floor'),
     stage: new Geo('stage-floor'), ceiling: new Geo('ceiling'), pilaster: new Geo('pilasters'), set: new Geo('set'),
-    drape: new Geo('drapes'), rail: new Geo('rail'), wood: new Geo('wood'),
+    drape: new Geo('drapes'), rail: new Geo('rail'), wood: new Geo('wood'), fly: new Geo('flies'),
   };
   const parapets = {}; for (const t of TIERS) parapets[t.pattern] ??= new Geo(`parapet-${t.pattern}`);
   const up = V(0, 1, 0), down = V(0, -1, 0);
@@ -373,6 +386,12 @@ export function buildTheatre(scene) {
     const arc = sample(sGround1, TOTAL).map((f) => xz(f, BOX.depth));
     G.plaster.ribbon(arc, arc.map(([x]) => [x, HOUSE.back]), TIERS[1].floor - 0.35, -1);
   }
+  // the oil lamps over the standing parterre: a bracket and a brass font under each flame
+  for (const l of LAMPS) if (l.sconce && l.p.x >= 0) {
+    const n = Math.abs(l.p.z - HOUSE.back) < 0.3 ? V(0, 0, 1) : V(-1, 0, 0), b = l.p.subtract(n.scale(0.09));
+    G.wood.box(b.add(V(0, -0.12, 0)), n.x ? 0.18 : 0.04, 0.04, n.x ? 0.04 : 0.18, 0, { cell: 1 });
+    G.wood.box(l.p.add(V(0, -0.1, 0)), 0.07, 0.08, 0.07, 0, { cell: 1 });
+  }
   // the gesperrte Sitze: upholstered benches in shallow arcs
   for (let r = 0; r < SEATS.rows; r++) {
     const z = SEATS.first - r * SEATS.pitch;
@@ -421,15 +440,29 @@ export function buildTheatre(scene) {
     const xs = []; for (let x = 0; x <= PROSC.halfFace + 1e-6; x += 0.5) xs.push(x);
     G.wood.band(xs.map((x) => [x, -apronZ(x)]), 0, STAGE.floor, -1, { su: 1, sv: 1 });
     G.stage.ribbon(xs.map((x) => [x, -apronZ(x)]), xs.map((x) => [x, 0]), STAGE.floor, 1);
-    for (let z = 0; z < STAGE.set; z += 1) {
-      const z1 = Math.min(STAGE.set, z + 1), row = []; for (let x = 0; x <= 9 + 1e-6; x += 1) row.push(x);
+    for (let z = 0; z < STAGE.set; z += 0.5) {   // half-metre cells: the desks' candles leave pools on the boards
+      const z1 = Math.min(STAGE.set, z + 0.5), row = []; for (let x = 0; x <= 9 + 1e-6; x += 0.5) row.push(x);
       G.stage.ribbon(row.map((x) => [x, z]), row.map((x) => [x, z1]), (x, zz) => stageY(zz), 1);
     }
     // back cloth and wings of the closed set, the borders overhead
     G.set.quad(V(0, stageY(STAGE.set), STAGE.set), V(9.2, 0, 0), V(0, 11, 0), V(0, 0, -1), { su: 4, sv: 4, flipV: true });
     for (const z of [2.6, 5.6, 8.6]) G.set.quad(V(6.9, stageY(z), z), V(2.4, 0, 0.6), V(0, 11, 0), V(-0.25, 0, -1), { su: 4, sv: 4, flipV: true });
     for (const z of [1.5, 4.5, 7.5, 10.5]) G.set.quad(V(0, stageY(z) + 10.2, z), V(9.2, 0, 0), V(0, 1.6, 0), V(0, 0, -1), { su: 4, sv: 1.6, flipV: true });
-    G.set.quad(V(0, stageY(STAGE.set) + 11, 0), V(9.2, 0, 0), V(0, 0, STAGE.set), down, { su: 4, sv: 4 });
+    // the flies above stay open [inf]: the bare walls of the stage house, the battens and the rolled-up drops of the
+    // repertory, the grid under the roof. Heights are conjecture: no section of the stage house survives.
+    const FLY = 22, top = (zz) => stageY(zz) + FLY;
+    G.fly.quad(V(STAGE.halfWidth, stageY(0), 0), V(0, 0, STAGE.set + 1), V(0, FLY, 0), V(-1, 0, 0), { su: 3, sv: 3, cell: 2 });
+    G.fly.quad(V(0, stageY(STAGE.set) + 11, STAGE.set + 0.6), V(STAGE.halfWidth, 0, 0), V(0, FLY - 11, 0), V(0, 0, -1), { su: 3, sv: 3, cell: 2 });
+    G.fly.quad(V(0, top(0), 0), V(STAGE.halfWidth, 0, 0), V(0, 0, STAGE.set + 0.6), down, { su: 3, sv: 3, cell: 2 });
+    G.fly.quad(V(PROSC.half, PROSC.top, 0.02), V(STAGE.halfWidth - PROSC.half, 0, 0), V(0, top(0) - PROSC.top, 0), V(0, 0, 1), { su: 3, sv: 3, cell: 2 });
+    G.fly.quad(V(0, PROSC.top, 0.02), V(PROSC.half, 0, 0), V(0, top(0) - PROSC.top, 0), V(0, 0, 1), { su: 3, sv: 3, cell: 2 });
+    for (let z = 0.9; z < STAGE.set; z += 0.75) {
+      const y = stageY(z) + 12.6 + ((z * 7.3) % 1) * 1.2;
+      G.wood.box(V(0, y, z), 2 * 8.6, 0.07, 0.07, 0, { cell: 4 });                                   // a batten
+      if ((Math.round(z * 4) % 3) === 0) G.set.box(V(0, y - 0.2, z), 2 * 8.4, 0.3, 0.3, 0, { cell: 4, su: 4, sv: 1 }); // a rolled drop
+    }
+    for (let z = 0.5; z < STAGE.set; z += 1.1) G.wood.box(V(STAGE.halfWidth - 1.2, stageY(z) + 8.5, z), 0.06, 0.06, 1.0, 0, { cell: 2 });   // fly-gallery rail
+    G.wood.box(V(STAGE.halfWidth - 1.2, stageY(5) + 8.38, STAGE.set / 2), 2.4, 0.08, STAGE.set, 0, { cell: 2 });                     // its floor
   }
   // the ceiling, on its joists, coffered with rosettes [E20]
   {
@@ -438,6 +471,17 @@ export function buildTheatre(scene) {
   }
 
   for (const g of Object.values(G)) g.mirror();
+  // the orchestra's risers, not mirrored: they follow the players, who sit round a point left of the axis
+  const RT = new Geo('risers'), RF = new Geo('riser-fronts');
+  {
+    const arc = (r) => { const pts = []; for (let a = RISERS.a0; a <= RISERS.a1 + 1e-6; a += 4) { const t = (a * Math.PI) / 180; pts.push([RISERS.cx + r * Math.sin(t), RISERS.cz + r * Math.cos(t)]); } return pts; };
+    for (const [r0, r1, h] of RISERS.bands) {
+      const a = arc(r0), b = arc(r1);
+      RT.ribbon(a, b, (x, z) => stageY(z) + h, 1, { s: 1 });
+      RF.band(a, (x, z) => stageY(z), (x, z) => stageY(z) + h, -1, { su: 1, sv: 1 });
+      for (const k of [0, a.length - 1]) RF.band([a[k], b[k]], (x, z) => stageY(z), (x, z) => stageY(z) + h, k ? 1 : -1, { su: 1, sv: 1 });
+    }
+  }
   for (const g of Object.values(parapets)) g.mirror();
   const meshes = [];
   const add = (g, m) => g.count && meshes.push(finish(scene, g, m));
@@ -452,6 +496,9 @@ export function buildTheatre(scene) {
   add(G.drape, mat(scene, 'drape', T.drape));
   add(G.rail, mat(scene, 'rail', T.rail));
   add(G.wood, mat(scene, 'wood', null, { color: '#4a3020' }));
+  add(G.fly, mat(scene, 'flies', T.plaster, { color: '#6a5a48' }));
+  add(RT, mat(scene, 'risers', T.stage));
+  add(RF, mat(scene, 'riser-fronts', null, { color: '#5a3e28' }));
   for (const [p, g] of Object.entries(parapets)) add(g, mat(scene, `parapet-${p}`, paint.parapetTexture(scene, p)));
 
   // mirror the places people go
@@ -515,6 +562,10 @@ export function lightFlames(scene, flames) {
   scene.setRenderingAutoClearDepthStencil(1, false, false, false);   // the flames stay behind whatever stands in front of them
   const list = [];
   for (const f of flames) {
+    if (f.glow) {   // the chandelier's own glow: one wide soft halo round the ring of candles, seen through the haze
+      const g = new Sprite('glow', mgr); g.position = f.p; g.width = g.height = f.glow; g.color.a = 0.22;
+      continue;
+    }
     const core = new Sprite('flame', mgr); core.position = f.p ?? f; core.width = f.size ?? 0.09; core.height = (f.size ?? 0.09) * 1.5;
     const halo = new Sprite('halo', mgr); halo.position = (f.p ?? f).clone(); halo.width = halo.height = (f.size ?? 0.09) * 6; halo.color.a = 0.35;
     list.push({ core, halo, base: core.height, phase: Math.random() * 10 });

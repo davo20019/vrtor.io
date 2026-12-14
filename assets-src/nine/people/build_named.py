@@ -20,37 +20,71 @@ BLACK = (0.035, 0.035, 0.04)
 WHITE = (0.93, 0.92, 0.88)
 GLOVE = (0.93, 0.91, 0.85)
 
+# Beethoven's face from the Klein life mask (1812, Wien Museum 136437, photos CC BY 4.0) and Decker (1824):
+# displacements (centre, radii, move) in metres from the midpoint of the eyes; +x his left, -y forward, +z up.
+# Measured on the frontal photo (eye distance as the scale): cheekbones 134 mm across, nose 38 mm wide at the
+# wings and short (eye line to its base 43 mm), mouth 53 mm wide, eye line to mouth 64 mm, jaw 98 mm across at the
+# chin's level, forehead high; in profile the lower lip and the chin come forward.
+BEETHOVEN_FACE = [
+    ((0.056, -0.004, -0.03), (0.024, 0.03, 0.028), (0.006, -0.002, 0.0)),     # broad cheekbones
+    ((0.05, 0.006, -0.088), (0.028, 0.04, 0.03), (0.008, -0.002, 0.003)),     # square, broad jaw
+    ((0.0, -0.05, -0.038), (0.011, 0.02, 0.014), (0.0, 0.003, 0.004)),        # short nose, tip up and in
+    ((0.014, -0.036, -0.046), (0.01, 0.014, 0.011), (0.004, 0.0, 0.0)),       # broad nostril wings
+    ((0.026, -0.03, -0.072), (0.012, 0.015, 0.012), (0.004, 0.0, 0.002)),     # wide mouth
+    ((0.0, -0.042, -0.083), (0.02, 0.012, 0.007), (0.0, -0.004, 0.0), False), # lower lip forward
+    ((0.0, -0.032, -0.108), (0.03, 0.02, 0.02), (0.0, -0.006, 0.001), False), # strong chin forward
+    ((0.0, -0.045, -0.108), (0.0045, 0.01, 0.012), (0.0, 0.0025, 0.0), False),# cleft chin
+    ((0.0, -0.01, -0.095), (0.07, 0.07, 0.035), (0.0, 0.0, 0.004), False),    # shorter lower face
+    ((0.0, -0.02, 0.055), (0.055, 0.035, 0.03), (0.0, -0.003, 0.005), False), # high, broad forehead
+    ((0.026, -0.03, 0.014), (0.02, 0.012, 0.008), (0.0, -0.003, -0.0015)),    # heavy brows, the frown
+    # second pass, against Decker's drawing of May 1824 and the mask in three-quarter view:
+    ((0.025, -0.032, -0.076), (0.012, 0.014, 0.011), (0.0, 0.002, -0.008)),  # the mouth's corners turned down
+    ((0.0, -0.04, -0.068), (0.012, 0.01, 0.005), (0.0, 0.0015, -0.001), False),  # upper lip set firm, not smiling
+    ((0.03, -0.034, 0.008), (0.018, 0.012, 0.008), (0.0, -0.006, -0.0035)),   # brows lower and further over the eyes
+    ((0.0, -0.04, 0.01), (0.012, 0.01, 0.01), (0.0, 0.002, -0.001), False),  # the knit between the brows
+    ((0.062, 0.0, -0.045), (0.02, 0.035, 0.035), (0.004, 0.0, 0.0)),          # broad face below the cheekbones
+]
+
 SPECS = {
     # Thalberg: black dress coat, white neckcloth and waistcoat, black satin knee breeches, black silk
-    # stockings, shoes with buckles. Grey thick hair, freshly cut; stocky, broad face (Waldmueller 1823).
-    'beethoven': dict(avatar='Male_Adult_03', height=1.63, sex='m', texres=2048, tile=2048,
-                      hair=dict(inflate=0.022, noise=0.55, top_boost=0.012, grey=0.55, color=(0.5, 0.48, 0.45)),
-                      coat=dict(color=BLACK, buttons=(0.06, 0.06, 0.06)), waistcoat=WHITE,
-                      legs=dict(kind='breeches', color=(0.03, 0.03, 0.035), stockings=(0.05, 0.05, 0.055)),
-                      girth=1.06, belly=0.02, coat_material=True, skin_tint=(1.0, 0.9, 0.84)),
-    'umlauf': dict(avatar='Male_Adult_20', height=1.68, sex='m', texres=2048, tile=2048,
-                   hair=dict(inflate=0.012, whiskers=0.45), coat=dict(color=BLACK, buttons=(0.08, 0.08, 0.08)),
-                   waistcoat=WHITE, legs=dict(kind='pantaloons', color=BLACK), prop='roll'),
-    'haizinger': dict(avatar='Male_Adult_16', height=1.69, sex='m', tile=1024,
-                      hair=dict(inflate=0.012, color=(0.33, 0.22, 0.13)), coat=dict(color=BLACK, buttons=(0.08, 0.08, 0.08)),
-                      waistcoat=WHITE, legs=dict(kind='pantaloons', color=BLACK), prop='music'),
-    'seipelt': dict(avatar='Male_Adult_13', height=1.68, sex='m', tile=1024,
-                    hair=dict(inflate=0.012, whiskers=0.5), coat=dict(color=BLACK, buttons=(0.08, 0.08, 0.08)),
-                    waistcoat=(0.9, 0.88, 0.8), legs=dict(kind='pantaloons', color=BLACK), prop='music'),
-    'schuppanzigh': dict(avatar='Business_Male_01', height=1.66, sex='m', tile=1024,
-                         hair=dict(inflate=0.01, grey=0.25), coat=dict(color=(0.1, 0.09, 0.08), buttons=(0.1, 0.09, 0.08)),
-                         waistcoat=WHITE, legs=dict(kind='pantaloons', color=BLACK), girth=1.12, belly=0.075,
-                         seated=True, prop='violin'),
-    # Unger, 20, contralto: white evening dress, dark hair in curls
-    'unger': dict(avatar='Female_Adult_02', height=1.56, sex='f', texres=2048, tile=2048,
-                  hair=dict(color=(0.13, 0.08, 0.05)),
+    # stockings, shoes with buckles. Grey thick hair, freshly cut, over the ears; stocky, about 1.64 m.
+    'beethoven': dict(body='Male_Adult_08', head='Male_Adult_03', age=53, height=1.64, sex='m', texres=2048, tile=2048,
+                      hair=dict(style='bushy', color=(0.14, 0.11, 0.09), grey=0.55, thick=1.0),
+                      coat=dict(color=BLACK, buttons=(0.06, 0.06, 0.06)), waistcoat=WHITE, neckcloth='knot', points=0.9,
+                      legs=dict(kind='breeches', color=(0.03, 0.03, 0.035), stockings=(0.05, 0.05, 0.055)), buckles=True,
+                      girth=1.1, belly=0.025, coat_material=True,
+                      skin=dict(tint=(1.0, 0.91, 0.87), sat=0.9, pits=0.09), face=BEETHOVEN_FACE),
+    'umlauf': dict(body='Business_Male_06', head='Male_Adult_20', age=42, height=1.68, sex='m', texres=2048, tile=2048,
+                   hair=dict(style='swept', color=(0.14, 0.09, 0.06), grey=0.15, whiskers=0.45), coat=dict(color=BLACK, buttons=(0.08, 0.08, 0.08)),
+                   waistcoat=WHITE, legs=dict(kind='pantaloons', color=BLACK), prop='roll', neckcloth='bow',
+                   skin=dict(tint=(1.0, 0.96, 0.93), sat=0.86)),
+    'haizinger': dict(body='Business_Male_06', head='Male_Adult_16', age=28, height=1.69, sex='m', tile=1024,
+                      hair=dict(style='crop', color=(0.33, 0.22, 0.13), whiskers=0.35), coat=dict(color=BLACK, buttons=(0.08, 0.08, 0.08)),
+                      waistcoat=WHITE, legs=dict(kind='pantaloons', color=BLACK), prop='music', neckcloth='bow',
+                      skin=dict(tint=(1.0, 0.97, 0.95), sat=0.86)),
+    'seipelt': dict(body='Male_Adult_08', head='Male_Adult_13', age=36, height=1.68, sex='m', tile=1024,
+                    hair=dict(style='swept', color=(0.1, 0.07, 0.05), whiskers=0.55), coat=dict(color=BLACK, buttons=(0.08, 0.08, 0.08)),
+                    waistcoat=(0.9, 0.88, 0.8), legs=dict(kind='pantaloons', color=BLACK), prop='music', neckcloth='knot',
+                    skin=dict(tint=(1.0, 0.96, 0.93), sat=0.86)),
+    'schuppanzigh': dict(body='Male_Adult_08', head='Business_Male_01', age=47, height=1.66, sex='m', tile=1024,
+                         hair=dict(style='crop', color=(0.22, 0.15, 0.09), grey=0.3, whiskers=0.4),
+                         coat=dict(color=(0.1, 0.09, 0.08), buttons=(0.1, 0.09, 0.08)), neckcloth='knot',
+                         waistcoat=WHITE, legs=dict(kind='pantaloons', color=BLACK), girth=1.14, belly=0.075,
+                         seated=True, prop='violin', skin=dict(tint=(1.04, 0.93, 0.88), sat=0.9)),
+    # Unger, 20, contralto: white evening dress, dark hair dressed up with curls at the temples
+    'unger': dict(body='Female_Adult_03', head='Female_Adult_07', age=20, height=1.56, sex='f', texres=2048, tile=2048,
+                  hair=dict(style='dressed', color=(0.11, 0.07, 0.045), knot='apollo', n_ringlets=4, ringlet_len=0.055),
                   dress=dict(color=(0.94, 0.93, 0.89), trim=(0.94, 0.93, 0.89), band=(0.86, 0.84, 0.78), hem='flounce'),
-                  gloves=GLOVE, headwear=dict(kind='none'), prop='music'),
+                  gloves=GLOVE, headwear=dict(kind='none'), prop='music',
+                  skin=dict(tint=(1.02, 0.97, 0.96), sat=0.9),
+                  face=[((0.0, -0.01, -0.1), (0.06, 0.06, 0.035), (0.0, 0.0, 0.005), False),      # shorter, younger chin
+                        ((0.048, 0.0, -0.06), (0.03, 0.03, 0.03), (-0.003, -0.003, 0.0)),         # rounder cheeks, softer jaw
+                        ((0.05, 0.02, -0.095), (0.03, 0.03, 0.025), (-0.004, 0.0, 0.003))]),
     # Sontag, 18, soprano: fair hair, light dress
-    'sontag': dict(avatar='Female_Adult_13', height=1.54, sex='f', tile=1024,
-                   hair=dict(color=(0.62, 0.48, 0.28)),
+    'sontag': dict(body='Female_Adult_03', head='Female_Adult_13', age=18, height=1.54, sex='f', tile=1024,
+                   hair=dict(style='dressed', color=(0.62, 0.48, 0.28), knot='knot', n_ringlets=3),
                    dress=dict(color=(0.95, 0.88, 0.86), trim=(0.97, 0.95, 0.92), band=(0.85, 0.7, 0.7), hem='rouleaux'),
-                   gloves=GLOVE, headwear=dict(kind='none'), prop='music'),
+                   gloves=GLOVE, headwear=dict(kind='none'), prop='music', skin=dict(tint=(1.02, 0.98, 0.97), sat=0.88)),
 }
 
 ANIMS = {
@@ -104,11 +138,9 @@ def build_figure(name):
     if sp.get('prop') == 'roll':
         extra += ['paper']
     if sp.get('prop') == 'violin':
-        extra += ['wood', 'wood_dark', 'ebony', 'ivory']
+        extra += ['wood', 'wood_dark', 'ebony', 'ivory', 'vtop', 'maple']
     sp['posed_swatches'] = extra
     fig = FG.build(sp, decimate=None)
-    if sp.get('girth'):
-        girth(fig, sp['girth'], sp.get('belly', 0.0))
     return fig
 
 
@@ -681,7 +713,7 @@ def split_coat(fig, tile, S):
     uvt = me.uv_layers['TILE'].data
     rp = fig._body_rp; cm = fig._coat_mask
     H, W = cm.shape
-    coat_sw = [n for n in fig.swatch_names if n in ('tails', 'coat', 'collar')]
+    coat_sw = [n for n in fig.swatch_names if n in ('tails', 'coat', 'collar', 'lapel')]
     is_coat = np.zeros(len(me.polygons), bool)
     # body faces: raster each triangle in the body rect, count coat texels
     tris = [t for t in me.loop_triangles if src[t.polygon_index].value == 0]
@@ -753,16 +785,6 @@ def build(name):
     props = make_props(fig)
     # painting uses the rest-pose mesh; pieces get their TILE uv
     tile = TP.paint_tile(fig, S)
-    if sp.get('skin_tint'):
-        # complexion: Beethoven's ruddy, pock-marked face (Waldmueller 1823, Decker 1824, Klein life mask 1812)
-        reg = tile[S // 2:, :S // 2]
-        hm = FG.hairness_map(reg, FG.head_skin_ref(reg))
-        skin = (1 - hm)[..., None]
-        reg = reg * (1 - skin * (1 - np.array(sp['skin_tint'], np.float32)))
-        sp_n = PT.noise2(reg.shape[0], reg.shape[1], 2.0, seed=7, octaves=1)
-        pits = PT.smoothstep(0.72, 0.8, sp_n) * (1 - hm)
-        reg = reg * (1 - 0.07 * pits)[..., None]
-        tile[S // 2:, :S // 2] = np.clip(reg, 0, 1)
     for o in garments:
         o.data.uv_layers[0].name = 'UVChannel_1'
         finish_keep(o, fig)
@@ -806,7 +828,7 @@ def build(name):
     EX.finalize(fig.mesh, name + '_mesh')
     a.name = name; a.data.name = name + '_skeleton'
     export(fig, os.path.join(WORK, f'{name}_raw.glb'))
-    meta = dict(name=name, triangles=tris, height=sp['height'], avatar=sp['avatar'],
+    meta = dict(name=name, triangles=tris, height=sp['height'], avatar=sp['avatar'], head=sp.get('head'), body=sp.get('body'),
                 animations=[t.name for t in a.animation_data.nla_tracks],
                 materials=[m.name for m in me.materials])
     if sp.get('coat_material'):

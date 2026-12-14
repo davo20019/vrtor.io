@@ -19,9 +19,11 @@
   "variants": [
    {
     "id": "man_seated_1",
-    "avatar": "Business_Male_01",
+    "head": "Business_Male_03",
+    "body": "Male_Adult_08",
+    "age": 34,
     "sex": "m",
-    "height": 1.66,
+    "height": 1.631,
     "pose": "seated",
     "seat_height": 0.45,
     "right_hand": "top hat",
@@ -29,26 +31,28 @@
     "variants": [
      {
       "name": "man_seated_1",
-      "lod0": 2651,
-      "lod1": 758
+      "lod0": 3892,
+      "lod1": 876
      },
      {
       "name": "man_seated_1_waveA",
-      "lod0": 2651,
-      "lod1": 758
+      "lod0": 3892,
+      "lod1": 876
      },
      {
       "name": "man_seated_1_waveB",
-      "lod0": 2651,
-      "lod1": 758
+      "lod0": 3892,
+      "lod1": 876
      }
     ]
    },
    {
     "id": "man_seated_2",
-    "avatar": "Male_Adult_14",
+    "head": "Business_Male_07",
+    "body": "Male_Adult_08",
+    "age": 57,
     "sex": "m",
-    "height": 1.64,
+    "height": 1.645,
     "pose": "seated",
     "seat_height": 0.45,
     "right_hand": "top hat",
@@ -56,26 +60,28 @@
     "variants": [
      {
       "name": "man_seated_2",
-      "lod0": 2651,
-      "lod1": 757
+      "lod0": 3805,
+      "lod1": 877
      },
      {
       "name": "man_seated_2_waveA",
-      "lod0": 2651,
-      "lod1": 757
+      "lod0": 3805,
+      "lod1": 877
      },
      {
       "name": "man_seated_2_waveB",
-      "lod0": 2651,
-      "lod1": 757
+      "lod0": 3805,
+      "lod1": 876
      }
     ]
    },
    {
     "id": "man_seated_3",
-    "avatar": "Male_Adult_08",
+    "head": "Male_Adult_20",
+    "body": "Business_Male_06",
+    "age": 35,
     "sex": "m",
-    "height": 1.68,
+    "height": 1.712,
     "pose": "seated",
     "seat_height": 0.45,
     "right_hand": "top hat",
@@ -83,26 +89,28 @@
     "variants": [
      {
       "name": "man_seated_3",
-      "lod0": 2650,
-      "lod1": 757
+      "lod0": 3892,
+      "lod1": 876
      },
      {
       "name": "man_seated_3_waveA",
-      "lod0": 2650,
-      "lod1": 757
+      "lod0": 3892,
+      "lod1": 876
      },
      {
       "name": "man_seated_3_waveB",
-      "lod0": 2650,
-      "lod1": 757
+      "lod0": 3892,
+      "lod1": 876
      }
     ]
    },
    {
     "id": "man_seated_4",
-    "avatar": "Business_Male_07",
+    "head": "Male_Adult_14",
+    "body": "Business_Male_06",
+    "age": 46,
     "sex": "m",
-    "height": 1.63,
+    "height": 1.702,
     "pose": "seated",
     "seat_height": 0.45,
     "right_hand": "top hat",
@@ -110,26 +118,144 @@
     "variants": [
      {
       "name": "man_seated_4",
-      "lod0": 2650,
-      "lod1": 757
+      "lod0": 3891,
+      "lod1": 877
      },
      {
       "name": "man_seated_4_waveA",
-      "lod0": 2650,
-      "lod1": 757
+      "lod0": 3891,
+      "lod1": 877
      },
      {
       "name": "man_seated_4_waveB",
-      "lod0": 2650,
-      "lod1": 757
+      "lod0": 3891,
+      "lod1": 877
+     }
+    ]
+   },
+   {
+    "id": "man_seated_5",
+    "head": "Male_Adult_07",
+    "body": "Male_Adult_08",
+    "age": 34,
+    "sex": "m",
+    "height": 1.669,
+    "pose": "seated",
+    "seat_height": 0.45,
+    "right_hand": "top hat",
+    "wave_hand": "right",
+    "variants": [
+     {
+      "name": "man_seated_5",
+      "lod0": 3891,
+      "lod1": 876
+     },
+     {
+      "name": "man_seated_5_waveA",
+      "lod0": 3891,
+      "lod1": 876
+     },
+     {
+      "name": "man_seated_5_waveB",
+      "lod0": 3891,
+      "lod1": 876
+     }
+    ]
+   },
+   {
+    "id": "man_seated_6",
+    "head": "Business_Male_03",
+    "body": "Male_Adult_08",
+    "age": 40,
+    "sex": "m",
+    "height": 1.604,
+    "pose": "seated",
+    "seat_height": 0.45,
+    "right_hand": "top hat",
+    "wave_hand": "right",
+    "variants": [
+     {
+      "name": "man_seated_6",
+      "lod0": 3892,
+      "lod1": 876
+     },
+     {
+      "name": "man_seated_6_waveA",
+      "lod0": 3892,
+      "lod1": 877
+     },
+     {
+      "name": "man_seated_6_waveB",
+      "lod0": 3892,
+      "lod1": 877
+     }
+    ]
+   },
+   {
+    "id": "man_seated_7",
+    "head": "Business_Male_07",
+    "body": "Business_Male_06",
+    "age": 58,
+    "sex": "m",
+    "height": 1.658,
+    "pose": "seated",
+    "seat_height": 0.45,
+    "right_hand": "top hat",
+    "wave_hand": "right",
+    "variants": [
+     {
+      "name": "man_seated_7",
+      "lod0": 3990,
+      "lod1": 875
+     },
+     {
+      "name": "man_seated_7_waveA",
+      "lod0": 3990,
+      "lod1": 875
+     },
+     {
+      "name": "man_seated_7_waveB",
+      "lod0": 3990,
+      "lod1": 875
+     }
+    ]
+   },
+   {
+    "id": "man_seated_8",
+    "head": "Male_Adult_20",
+    "body": "Business_Male_06",
+    "age": 30,
+    "sex": "m",
+    "height": 1.653,
+    "pose": "seated",
+    "seat_height": 0.45,
+    "right_hand": "top hat",
+    "wave_hand": "right",
+    "variants": [
+     {
+      "name": "man_seated_8",
+      "lod0": 3891,
+      "lod1": 876
+     },
+     {
+      "name": "man_seated_8_waveA",
+      "lod0": 3891,
+      "lod1": 876
+     },
+     {
+      "name": "man_seated_8_waveB",
+      "lod0": 3891,
+      "lod1": 876
      }
     ]
    },
    {
     "id": "woman_seated_1",
-    "avatar": "Female_Party_02",
+    "head": "Female_Adult_15",
+    "body": "Female_Adult_03",
+    "age": 35,
     "sex": "f",
-    "height": 1.55,
+    "height": 1.578,
     "pose": "seated",
     "seat_height": 0.45,
     "right_hand": "white handkerchief",
@@ -137,26 +263,28 @@
     "variants": [
      {
       "name": "woman_seated_1",
-      "lod0": 2719,
-      "lod1": 757
+      "lod0": 3609,
+      "lod1": 872
      },
      {
       "name": "woman_seated_1_waveA",
-      "lod0": 2835,
-      "lod1": 758
+      "lod0": 3725,
+      "lod1": 871
      },
      {
       "name": "woman_seated_1_waveB",
-      "lod0": 2835,
-      "lod1": 757
+      "lod0": 3725,
+      "lod1": 871
      }
     ]
    },
    {
     "id": "woman_seated_2",
-    "avatar": "Business_Female_04",
+    "head": "Business_Female_04",
+    "body": "Female_Adult_03",
+    "age": 52,
     "sex": "f",
-    "height": 1.53,
+    "height": 1.5,
     "pose": "seated",
     "seat_height": 0.45,
     "right_hand": "white handkerchief",
@@ -164,26 +292,28 @@
     "variants": [
      {
       "name": "woman_seated_2",
-      "lod0": 2755,
-      "lod1": 760
+      "lod0": 3469,
+      "lod1": 877
      },
      {
       "name": "woman_seated_2_waveA",
-      "lod0": 2871,
-      "lod1": 759
+      "lod0": 3585,
+      "lod1": 877
      },
      {
       "name": "woman_seated_2_waveB",
-      "lod0": 2871,
-      "lod1": 759
+      "lod0": 3585,
+      "lod1": 877
      }
     ]
    },
    {
     "id": "woman_seated_3",
-    "avatar": "Female_Adult_17",
+    "head": "Female_Adult_05",
+    "body": "Female_Adult_03",
+    "age": 32,
     "sex": "f",
-    "height": 1.56,
+    "height": 1.548,
     "pose": "seated",
     "seat_height": 0.45,
     "right_hand": "white handkerchief",
@@ -191,26 +321,28 @@
     "variants": [
      {
       "name": "woman_seated_3",
-      "lod0": 2787,
-      "lod1": 758
+      "lod0": 3989,
+      "lod1": 877
      },
      {
       "name": "woman_seated_3_waveA",
-      "lod0": 2903,
-      "lod1": 759
+      "lod0": 3989,
+      "lod1": 877
      },
      {
       "name": "woman_seated_3_waveB",
-      "lod0": 2903,
-      "lod1": 759
+      "lod0": 3989,
+      "lod1": 878
      }
     ]
    },
    {
     "id": "woman_seated_4",
-    "avatar": "Female_Adult_08",
+    "head": "Female_Adult_17",
+    "body": "Female_Adult_03",
+    "age": 37,
     "sex": "f",
-    "height": 1.54,
+    "height": 1.566,
     "pose": "seated",
     "seat_height": 0.45,
     "right_hand": "white handkerchief",
@@ -218,26 +350,144 @@
     "variants": [
      {
       "name": "woman_seated_4",
-      "lod0": 2699,
-      "lod1": 760
+      "lod0": 3466,
+      "lod1": 878
      },
      {
       "name": "woman_seated_4_waveA",
-      "lod0": 2815,
-      "lod1": 760
+      "lod0": 3582,
+      "lod1": 877
      },
      {
       "name": "woman_seated_4_waveB",
-      "lod0": 2815,
-      "lod1": 760
+      "lod0": 3582,
+      "lod1": 877
+     }
+    ]
+   },
+   {
+    "id": "woman_seated_5",
+    "head": "Female_Adult_13",
+    "body": "Female_Adult_03",
+    "age": 21,
+    "sex": "f",
+    "height": 1.546,
+    "pose": "seated",
+    "seat_height": 0.45,
+    "right_hand": "white handkerchief",
+    "wave_hand": "right",
+    "variants": [
+     {
+      "name": "woman_seated_5",
+      "lod0": 3489,
+      "lod1": 877
+     },
+     {
+      "name": "woman_seated_5_waveA",
+      "lod0": 3605,
+      "lod1": 877
+     },
+     {
+      "name": "woman_seated_5_waveB",
+      "lod0": 3605,
+      "lod1": 877
+     }
+    ]
+   },
+   {
+    "id": "woman_seated_6",
+    "head": "Female_Adult_07",
+    "body": "Female_Adult_03",
+    "age": 30,
+    "sex": "f",
+    "height": 1.526,
+    "pose": "seated",
+    "seat_height": 0.45,
+    "right_hand": "white handkerchief",
+    "wave_hand": "right",
+    "variants": [
+     {
+      "name": "woman_seated_6",
+      "lod0": 3466,
+      "lod1": 878
+     },
+     {
+      "name": "woman_seated_6_waveA",
+      "lod0": 3582,
+      "lod1": 878
+     },
+     {
+      "name": "woman_seated_6_waveB",
+      "lod0": 3582,
+      "lod1": 878
+     }
+    ]
+   },
+   {
+    "id": "woman_seated_7",
+    "head": "Female_Adult_02",
+    "body": "Female_Adult_03",
+    "age": 44,
+    "sex": "f",
+    "height": 1.514,
+    "pose": "seated",
+    "seat_height": 0.45,
+    "right_hand": "white handkerchief",
+    "wave_hand": "right",
+    "variants": [
+     {
+      "name": "woman_seated_7",
+      "lod0": 3526,
+      "lod1": 878
+     },
+     {
+      "name": "woman_seated_7_waveA",
+      "lod0": 3642,
+      "lod1": 877
+     },
+     {
+      "name": "woman_seated_7_waveB",
+      "lod0": 3642,
+      "lod1": 877
+     }
+    ]
+   },
+   {
+    "id": "woman_seated_8",
+    "head": "Female_Adult_08",
+    "body": "Female_Adult_03",
+    "age": 29,
+    "sex": "f",
+    "height": 1.564,
+    "pose": "seated",
+    "seat_height": 0.45,
+    "right_hand": "white handkerchief",
+    "wave_hand": "right",
+    "variants": [
+     {
+      "name": "woman_seated_8",
+      "lod0": 3750,
+      "lod1": 877
+     },
+     {
+      "name": "woman_seated_8_waveA",
+      "lod0": 3866,
+      "lod1": 878
+     },
+     {
+      "name": "woman_seated_8_waveB",
+      "lod0": 3866,
+      "lod1": 877
      }
     ]
    },
    {
     "id": "man_standing_1",
-    "avatar": "Male_Adult_07",
+    "head": "Business_Male_07",
+    "body": "Business_Male_06",
+    "age": 66,
     "sex": "m",
-    "height": 1.67,
+    "height": 1.7,
     "pose": "standing",
     "seat_height": null,
     "right_hand": "top hat",
@@ -245,26 +495,28 @@
     "variants": [
      {
       "name": "man_standing_1",
-      "lod0": 2866,
-      "lod1": 757
+      "lod0": 3989,
+      "lod1": 876
      },
      {
       "name": "man_standing_1_waveA",
-      "lod0": 2866,
-      "lod1": 757
+      "lod0": 3989,
+      "lod1": 876
      },
      {
       "name": "man_standing_1_waveB",
-      "lod0": 2866,
-      "lod1": 757
+      "lod0": 3989,
+      "lod1": 876
      }
     ]
    },
    {
     "id": "man_standing_2",
-    "avatar": "Male_Adult_11",
+    "head": "Male_Adult_16",
+    "body": "Male_Adult_08",
+    "age": 23,
     "sex": "m",
-    "height": 1.65,
+    "height": 1.64,
     "pose": "standing",
     "seat_height": null,
     "right_hand": "top hat",
@@ -272,26 +524,28 @@
     "variants": [
      {
       "name": "man_standing_2",
-      "lod0": 2867,
-      "lod1": 758
+      "lod0": 3989,
+      "lod1": 876
      },
      {
       "name": "man_standing_2_waveA",
-      "lod0": 2867,
-      "lod1": 758
+      "lod0": 3989,
+      "lod1": 876
      },
      {
       "name": "man_standing_2_waveB",
-      "lod0": 2867,
-      "lod1": 758
+      "lod0": 3989,
+      "lod1": 876
      }
     ]
    },
    {
     "id": "man_standing_3",
-    "avatar": "Male_Adult_02",
+    "head": "Male_Adult_08",
+    "body": "Business_Male_06",
+    "age": 40,
     "sex": "m",
-    "height": 1.62,
+    "height": 1.619,
     "pose": "standing",
     "seat_height": null,
     "right_hand": "top hat",
@@ -299,26 +553,115 @@
     "variants": [
      {
       "name": "man_standing_3",
-      "lod0": 2867,
-      "lod1": 757
+      "lod0": 3990,
+      "lod1": 876
      },
      {
       "name": "man_standing_3_waveA",
-      "lod0": 2867,
-      "lod1": 757
+      "lod0": 3990,
+      "lod1": 875
      },
      {
       "name": "man_standing_3_waveB",
-      "lod0": 2867,
-      "lod1": 757
+      "lod0": 3990,
+      "lod1": 875
+     }
+    ]
+   },
+   {
+    "id": "man_standing_4",
+    "head": "Business_Male_07",
+    "body": "Business_Male_06",
+    "age": 61,
+    "sex": "m",
+    "height": 1.681,
+    "pose": "standing",
+    "seat_height": null,
+    "right_hand": "top hat",
+    "wave_hand": "right",
+    "variants": [
+     {
+      "name": "man_standing_4",
+      "lod0": 3989,
+      "lod1": 877
+     },
+     {
+      "name": "man_standing_4_waveA",
+      "lod0": 3989,
+      "lod1": 876
+     },
+     {
+      "name": "man_standing_4_waveB",
+      "lod0": 3989,
+      "lod1": 876
+     }
+    ]
+   },
+   {
+    "id": "man_standing_5",
+    "head": "Male_Adult_16",
+    "body": "Business_Male_06",
+    "age": 25,
+    "sex": "m",
+    "height": 1.68,
+    "pose": "standing",
+    "seat_height": null,
+    "right_hand": "top hat",
+    "wave_hand": "right",
+    "variants": [
+     {
+      "name": "man_standing_5",
+      "lod0": 3990,
+      "lod1": 877
+     },
+     {
+      "name": "man_standing_5_waveA",
+      "lod0": 3990,
+      "lod1": 877
+     },
+     {
+      "name": "man_standing_5_waveB",
+      "lod0": 3990,
+      "lod1": 877
+     }
+    ]
+   },
+   {
+    "id": "man_standing_6",
+    "head": "Male_Adult_08",
+    "body": "Male_Adult_08",
+    "age": 43,
+    "sex": "m",
+    "height": 1.696,
+    "pose": "standing",
+    "seat_height": null,
+    "right_hand": "top hat",
+    "wave_hand": "right",
+    "variants": [
+     {
+      "name": "man_standing_6",
+      "lod0": 3989,
+      "lod1": 874
+     },
+     {
+      "name": "man_standing_6_waveA",
+      "lod0": 3989,
+      "lod1": 874
+     },
+     {
+      "name": "man_standing_6_waveB",
+      "lod0": 3989,
+      "lod1": 874
      }
     ]
    },
    {
     "id": "woman_standing_1",
-    "avatar": "Female_Adult_05",
+    "head": "Business_Female_03",
+    "body": "Female_Adult_03",
+    "age": 42,
     "sex": "f",
-    "height": 1.53,
+    "height": 1.513,
     "pose": "standing",
     "seat_height": null,
     "right_hand": "white handkerchief",
@@ -326,26 +669,28 @@
     "variants": [
      {
       "name": "woman_standing_1",
-      "lod0": 2872,
-      "lod1": 760
+      "lod0": 3457,
+      "lod1": 878
      },
      {
       "name": "woman_standing_1_waveA",
-      "lod0": 2988,
-      "lod1": 756
+      "lod0": 3573,
+      "lod1": 877
      },
      {
       "name": "woman_standing_1_waveB",
-      "lod0": 2988,
-      "lod1": 758
+      "lod0": 3573,
+      "lod1": 878
      }
     ]
    },
    {
     "id": "woman_standing_2",
-    "avatar": "Female_Adult_14",
+    "head": "Female_Adult_04",
+    "body": "Female_Adult_03",
+    "age": 29,
     "sex": "f",
-    "height": 1.56,
+    "height": 1.568,
     "pose": "standing",
     "seat_height": null,
     "right_hand": "white handkerchief",
@@ -353,26 +698,28 @@
     "variants": [
      {
       "name": "woman_standing_2",
-      "lod0": 2862,
-      "lod1": 756
+      "lod0": 3521,
+      "lod1": 878
      },
      {
       "name": "woman_standing_2_waveA",
-      "lod0": 2978,
-      "lod1": 755
+      "lod0": 3637,
+      "lod1": 877
      },
      {
       "name": "woman_standing_2_waveB",
-      "lod0": 2978,
-      "lod1": 756
+      "lod0": 3637,
+      "lod1": 877
      }
     ]
    },
    {
     "id": "woman_standing_3",
-    "avatar": "Female_Adult_09",
+    "head": "Female_Adult_15",
+    "body": "Female_Adult_03",
+    "age": 32,
     "sex": "f",
-    "height": 1.52,
+    "height": 1.58,
     "pose": "standing",
     "seat_height": null,
     "right_hand": "white handkerchief",
@@ -380,24 +727,26 @@
     "variants": [
      {
       "name": "woman_standing_3",
-      "lod0": 2865,
-      "lod1": 760
+      "lod0": 3761,
+      "lod1": 872
      },
      {
       "name": "woman_standing_3_waveA",
-      "lod0": 2981,
-      "lod1": 756
+      "lod0": 3877,
+      "lod1": 871
      },
      {
       "name": "woman_standing_3_waveB",
-      "lod0": 2981,
-      "lod1": 756
+      "lod0": 3877,
+      "lod1": 872
      }
     ]
    },
    {
     "id": "officer_1",
-    "avatar": "Male_Adult_06",
+    "head": "Male_Adult_11",
+    "body": "Business_Male_06",
+    "age": 34,
     "sex": "m",
     "height": 1.7,
     "pose": "standing",
@@ -407,24 +756,26 @@
     "variants": [
      {
       "name": "officer_1",
-      "lod0": 2791,
-      "lod1": 756
+      "lod0": 3779,
+      "lod1": 880
      },
      {
       "name": "officer_1_waveA",
-      "lod0": 2791,
-      "lod1": 756
+      "lod0": 3779,
+      "lod1": 879
      },
      {
       "name": "officer_1_waveB",
-      "lod0": 2791,
-      "lod1": 756
+      "lod0": 3779,
+      "lod1": 879
      }
     ]
    },
    {
     "id": "officer_2",
-    "avatar": "Business_Male_03",
+    "head": "Business_Male_03",
+    "body": "Business_Male_06",
+    "age": 50,
     "sex": "m",
     "height": 1.66,
     "pose": "seated",
@@ -434,18 +785,18 @@
     "variants": [
      {
       "name": "officer_2",
-      "lod0": 2575,
-      "lod1": 757
+      "lod0": 3563,
+      "lod1": 879
      },
      {
       "name": "officer_2_waveA",
-      "lod0": 2575,
-      "lod1": 757
+      "lod0": 3563,
+      "lod1": 880
      },
      {
       "name": "officer_2_waveB",
-      "lod0": 2575,
-      "lod1": 757
+      "lod0": 3563,
+      "lod1": 880
      }
     ]
    }
@@ -455,287 +806,965 @@
   "file": "players.glb",
   "nodes": "<name> and <name>_lod1",
   "chair": "not included in the seated players: prop_chair shares their origin",
-  "strings": "_A = bow at the frog, _B = bow near the middle; alternate or mix to vary the desks",
+  "strings": "player_<part>_<k>_A = bow at the frog, _B = bow near the middle; k numbers the different players of a part (variants)",
+  "nodes_by_part": "player_<part>_<k> for winds, brass and percussion (horn 1 to 4, trombone 1 alto, 2 tenor, 3 bass); chorus_man_<k>, chorus_woman_<k>, chorus_boy_<k>",
   "piano": "prop_piano shares origin and facing with pianist_kreutzer: keyboard 0.14 m in front of the seat edge, keys 0.73 m high",
+  "variants": {
+   "violin": 6,
+   "viola": 4,
+   "cello": 4,
+   "bass": 4,
+   "flute": 3,
+   "oboe": 3,
+   "clarinet": 3,
+   "bassoon": 3,
+   "contrabassoon": 1,
+   "horn": 4,
+   "trumpet": 2,
+   "trombone": 3,
+   "timpani": 1,
+   "triangle": 1,
+   "cymbals": 1,
+   "bassdrum": 1,
+   "chorus_man": 6,
+   "chorus_woman": 6,
+   "chorus_boy": 3
+  },
   "items": [
    {
-    "name": "player_violin_A",
-    "identity": "P1",
-    "avatar": "Male_Adult_13",
+    "name": "player_violin_1_A",
+    "identity": "m0",
+    "head": "Male_Adult_01",
+    "body": "Business_Male_06",
+    "age": 30,
     "posture": "seated",
-    "lod0": 2767,
-    "lod1": 896,
-    "height": 1.66,
+    "lod0": 4479,
+    "lod1": 1180,
+    "height": 1.644,
     "holds": "violin under the chin, bow in the right hand"
    },
    {
-    "name": "player_violin_B",
-    "identity": "P1",
-    "avatar": "Male_Adult_13",
+    "name": "player_violin_1_B",
+    "identity": "m0",
+    "head": "Male_Adult_01",
+    "body": "Business_Male_06",
+    "age": 30,
     "posture": "seated",
-    "lod0": 2767,
-    "lod1": 896,
-    "height": 1.66,
+    "lod0": 4479,
+    "lod1": 1179,
+    "height": 1.644,
     "holds": "violin under the chin, bow in the right hand"
    },
    {
-    "name": "player_viola_A",
-    "identity": "P2",
-    "avatar": "Male_Adult_16",
+    "name": "player_violin_2_A",
+    "identity": "m1",
+    "head": "Business_Male_01",
+    "body": "Business_Male_06",
+    "age": 42,
     "posture": "seated",
-    "lod0": 2767,
-    "lod1": 896,
-    "height": 1.64,
+    "lod0": 4480,
+    "lod1": 1179,
+    "height": 1.681,
+    "holds": "violin under the chin, bow in the right hand"
+   },
+   {
+    "name": "player_violin_2_B",
+    "identity": "m1",
+    "head": "Business_Male_01",
+    "body": "Business_Male_06",
+    "age": 42,
+    "posture": "seated",
+    "lod0": 4480,
+    "lod1": 1179,
+    "height": 1.681,
+    "holds": "violin under the chin, bow in the right hand"
+   },
+   {
+    "name": "player_violin_3_A",
+    "identity": "m2",
+    "head": "Business_Male_07",
+    "body": "Male_Adult_08",
+    "age": 56,
+    "posture": "seated",
+    "lod0": 4480,
+    "lod1": 1178,
+    "height": 1.698,
+    "holds": "violin under the chin, bow in the right hand"
+   },
+   {
+    "name": "player_violin_3_B",
+    "identity": "m2",
+    "head": "Business_Male_07",
+    "body": "Male_Adult_08",
+    "age": 56,
+    "posture": "seated",
+    "lod0": 4480,
+    "lod1": 1178,
+    "height": 1.698,
+    "holds": "violin under the chin, bow in the right hand"
+   },
+   {
+    "name": "player_violin_4_A",
+    "identity": "m3",
+    "head": "Business_Male_06",
+    "body": "Male_Adult_08",
+    "age": 27,
+    "posture": "seated",
+    "lod0": 4479,
+    "lod1": 1180,
+    "height": 1.669,
+    "holds": "violin under the chin, bow in the right hand"
+   },
+   {
+    "name": "player_violin_4_B",
+    "identity": "m3",
+    "head": "Business_Male_06",
+    "body": "Male_Adult_08",
+    "age": 27,
+    "posture": "seated",
+    "lod0": 4479,
+    "lod1": 1180,
+    "height": 1.669,
+    "holds": "violin under the chin, bow in the right hand"
+   },
+   {
+    "name": "player_violin_5_A",
+    "identity": "m4",
+    "head": "Business_Male_04",
+    "body": "Business_Male_06",
+    "age": 68,
+    "posture": "seated",
+    "lod0": 4479,
+    "lod1": 1180,
+    "height": 1.639,
+    "holds": "violin under the chin, bow in the right hand"
+   },
+   {
+    "name": "player_violin_5_B",
+    "identity": "m4",
+    "head": "Business_Male_04",
+    "body": "Business_Male_06",
+    "age": 68,
+    "posture": "seated",
+    "lod0": 4479,
+    "lod1": 1180,
+    "height": 1.639,
+    "holds": "violin under the chin, bow in the right hand"
+   },
+   {
+    "name": "player_violin_6_A",
+    "identity": "m5",
+    "head": "Male_Adult_20",
+    "body": "Business_Male_06",
+    "age": 28,
+    "posture": "seated",
+    "lod0": 4480,
+    "lod1": 1179,
+    "height": 1.649,
+    "holds": "violin under the chin, bow in the right hand"
+   },
+   {
+    "name": "player_violin_6_B",
+    "identity": "m5",
+    "head": "Male_Adult_20",
+    "body": "Business_Male_06",
+    "age": 28,
+    "posture": "seated",
+    "lod0": 4480,
+    "lod1": 1179,
+    "height": 1.649,
+    "holds": "violin under the chin, bow in the right hand"
+   },
+   {
+    "name": "player_viola_1_A",
+    "identity": "m6",
+    "head": "Male_Adult_03",
+    "body": "Male_Adult_08",
+    "age": 60,
+    "posture": "seated",
+    "lod0": 4479,
+    "lod1": 1179,
+    "height": 1.627,
     "holds": "viola under the chin, bow in the right hand"
    },
    {
-    "name": "player_viola_B",
-    "identity": "P2",
-    "avatar": "Male_Adult_16",
+    "name": "player_viola_1_B",
+    "identity": "m6",
+    "head": "Male_Adult_03",
+    "body": "Male_Adult_08",
+    "age": 60,
     "posture": "seated",
-    "lod0": 2767,
-    "lod1": 896,
-    "height": 1.64,
+    "lod0": 4479,
+    "lod1": 1179,
+    "height": 1.627,
     "holds": "viola under the chin, bow in the right hand"
    },
    {
-    "name": "player_cello_A",
-    "identity": "P3",
-    "avatar": "Male_Adult_20",
+    "name": "player_viola_2_A",
+    "identity": "m7",
+    "head": "Male_Adult_16",
+    "body": "Male_Adult_08",
+    "age": 26,
     "posture": "seated",
-    "lod0": 2767,
-    "lod1": 896,
-    "height": 1.67,
-    "holds": "cello held between the calves (no endpin in 1824), bow in the right hand"
-   },
-   {
-    "name": "player_cello_B",
-    "identity": "P3",
-    "avatar": "Male_Adult_20",
-    "posture": "seated",
-    "lod0": 2767,
-    "lod1": 896,
-    "height": 1.67,
-    "holds": "cello held between the calves (no endpin in 1824), bow in the right hand"
-   },
-   {
-    "name": "player_bass_A",
-    "identity": "P4",
-    "avatar": "Male_Adult_08",
-    "posture": "standing",
-    "lod0": 2983,
-    "lod1": 895,
-    "height": 1.68,
-    "holds": "Viennese double bass on a short peg, standing, bow in the right hand"
-   },
-   {
-    "name": "player_bass_B",
-    "identity": "P4",
-    "avatar": "Male_Adult_08",
-    "posture": "standing",
-    "lod0": 2983,
-    "lod1": 895,
-    "height": 1.68,
-    "holds": "Viennese double bass on a short peg, standing, bow in the right hand"
-   },
-   {
-    "name": "player_flute",
-    "identity": "P5",
-    "avatar": "Business_Male_06",
-    "posture": "seated",
-    "lod0": 2388,
-    "lod1": 897,
+    "lod0": 4479,
+    "lod1": 1180,
     "height": 1.65,
+    "holds": "viola under the chin, bow in the right hand"
+   },
+   {
+    "name": "player_viola_2_B",
+    "identity": "m7",
+    "head": "Male_Adult_16",
+    "body": "Male_Adult_08",
+    "age": 26,
+    "posture": "seated",
+    "lod0": 4479,
+    "lod1": 1180,
+    "height": 1.65,
+    "holds": "viola under the chin, bow in the right hand"
+   },
+   {
+    "name": "player_viola_3_A",
+    "identity": "m8",
+    "head": "Male_Adult_14",
+    "body": "Business_Male_06",
+    "age": 47,
+    "posture": "seated",
+    "lod0": 4480,
+    "lod1": 1179,
+    "height": 1.701,
+    "holds": "viola under the chin, bow in the right hand"
+   },
+   {
+    "name": "player_viola_3_B",
+    "identity": "m8",
+    "head": "Male_Adult_14",
+    "body": "Business_Male_06",
+    "age": 47,
+    "posture": "seated",
+    "lod0": 4480,
+    "lod1": 1179,
+    "height": 1.701,
+    "holds": "viola under the chin, bow in the right hand"
+   },
+   {
+    "name": "player_viola_4_A",
+    "identity": "m9",
+    "head": "Male_Adult_11",
+    "body": "Business_Male_06",
+    "age": 29,
+    "posture": "seated",
+    "lod0": 4480,
+    "lod1": 1179,
+    "height": 1.618,
+    "holds": "viola under the chin, bow in the right hand"
+   },
+   {
+    "name": "player_viola_4_B",
+    "identity": "m9",
+    "head": "Male_Adult_11",
+    "body": "Business_Male_06",
+    "age": 29,
+    "posture": "seated",
+    "lod0": 4480,
+    "lod1": 1179,
+    "height": 1.618,
+    "holds": "viola under the chin, bow in the right hand"
+   },
+   {
+    "name": "player_cello_1_A",
+    "identity": "m10",
+    "head": "Male_Adult_13",
+    "body": "Male_Adult_08",
+    "age": 39,
+    "posture": "seated",
+    "lod0": 4480,
+    "lod1": 1180,
+    "height": 1.662,
+    "holds": "cello held between the calves (no endpin in 1824), bow in the right hand"
+   },
+   {
+    "name": "player_cello_1_B",
+    "identity": "m10",
+    "head": "Male_Adult_13",
+    "body": "Male_Adult_08",
+    "age": 39,
+    "posture": "seated",
+    "lod0": 4480,
+    "lod1": 1180,
+    "height": 1.662,
+    "holds": "cello held between the calves (no endpin in 1824), bow in the right hand"
+   },
+   {
+    "name": "player_cello_2_A",
+    "identity": "m11",
+    "head": "Male_Adult_07",
+    "body": "Male_Adult_08",
+    "age": 36,
+    "posture": "seated",
+    "lod0": 4480,
+    "lod1": 1180,
+    "height": 1.683,
+    "holds": "cello held between the calves (no endpin in 1824), bow in the right hand"
+   },
+   {
+    "name": "player_cello_2_B",
+    "identity": "m11",
+    "head": "Male_Adult_07",
+    "body": "Male_Adult_08",
+    "age": 36,
+    "posture": "seated",
+    "lod0": 4480,
+    "lod1": 1180,
+    "height": 1.683,
+    "holds": "cello held between the calves (no endpin in 1824), bow in the right hand"
+   },
+   {
+    "name": "player_cello_3_A",
+    "identity": "m12",
+    "head": "Male_Adult_08",
+    "body": "Business_Male_06",
+    "age": 49,
+    "posture": "seated",
+    "lod0": 4480,
+    "lod1": 1179,
+    "height": 1.663,
+    "holds": "cello held between the calves (no endpin in 1824), bow in the right hand"
+   },
+   {
+    "name": "player_cello_3_B",
+    "identity": "m12",
+    "head": "Male_Adult_08",
+    "body": "Business_Male_06",
+    "age": 49,
+    "posture": "seated",
+    "lod0": 4480,
+    "lod1": 1179,
+    "height": 1.663,
+    "holds": "cello held between the calves (no endpin in 1824), bow in the right hand"
+   },
+   {
+    "name": "player_cello_4_A",
+    "identity": "m13",
+    "head": "Male_Adult_02",
+    "body": "Business_Male_06",
+    "age": 31,
+    "posture": "seated",
+    "lod0": 4479,
+    "lod1": 1180,
+    "height": 1.629,
+    "holds": "cello held between the calves (no endpin in 1824), bow in the right hand"
+   },
+   {
+    "name": "player_cello_4_B",
+    "identity": "m13",
+    "head": "Male_Adult_02",
+    "body": "Business_Male_06",
+    "age": 31,
+    "posture": "seated",
+    "lod0": 4479,
+    "lod1": 1180,
+    "height": 1.629,
+    "holds": "cello held between the calves (no endpin in 1824), bow in the right hand"
+   },
+   {
+    "name": "player_bass_1_A",
+    "identity": "m14",
+    "head": "Business_Male_03",
+    "body": "Male_Adult_08",
+    "age": 34,
+    "posture": "standing",
+    "lod0": 4480,
+    "lod1": 1179,
+    "height": 1.7,
+    "holds": "Viennese double bass on a short peg, standing, bow in the right hand"
+   },
+   {
+    "name": "player_bass_1_B",
+    "identity": "m14",
+    "head": "Business_Male_03",
+    "body": "Male_Adult_08",
+    "age": 34,
+    "posture": "standing",
+    "lod0": 4480,
+    "lod1": 1179,
+    "height": 1.7,
+    "holds": "Viennese double bass on a short peg, standing, bow in the right hand"
+   },
+   {
+    "name": "player_bass_2_A",
+    "identity": "m15",
+    "head": "Male_Adult_01",
+    "body": "Male_Adult_08",
+    "age": 28,
+    "posture": "standing",
+    "lod0": 4479,
+    "lod1": 1179,
+    "height": 1.649,
+    "holds": "Viennese double bass on a short peg, standing, bow in the right hand"
+   },
+   {
+    "name": "player_bass_2_B",
+    "identity": "m15",
+    "head": "Male_Adult_01",
+    "body": "Male_Adult_08",
+    "age": 28,
+    "posture": "standing",
+    "lod0": 4479,
+    "lod1": 1179,
+    "height": 1.649,
+    "holds": "Viennese double bass on a short peg, standing, bow in the right hand"
+   },
+   {
+    "name": "player_bass_3_A",
+    "identity": "m16",
+    "head": "Business_Male_01",
+    "body": "Business_Male_06",
+    "age": 41,
+    "posture": "standing",
+    "lod0": 4480,
+    "lod1": 1179,
+    "height": 1.67,
+    "holds": "Viennese double bass on a short peg, standing, bow in the right hand"
+   },
+   {
+    "name": "player_bass_3_B",
+    "identity": "m16",
+    "head": "Business_Male_01",
+    "body": "Business_Male_06",
+    "age": 41,
+    "posture": "standing",
+    "lod0": 4480,
+    "lod1": 1180,
+    "height": 1.67,
+    "holds": "Viennese double bass on a short peg, standing, bow in the right hand"
+   },
+   {
+    "name": "player_bass_4_A",
+    "identity": "m17",
+    "head": "Business_Male_07",
+    "body": "Business_Male_06",
+    "age": 62,
+    "posture": "standing",
+    "lod0": 4479,
+    "lod1": 1179,
+    "height": 1.671,
+    "holds": "Viennese double bass on a short peg, standing, bow in the right hand"
+   },
+   {
+    "name": "player_bass_4_B",
+    "identity": "m17",
+    "head": "Business_Male_07",
+    "body": "Business_Male_06",
+    "age": 62,
+    "posture": "standing",
+    "lod0": 4479,
+    "lod1": 1179,
+    "height": 1.671,
+    "holds": "Viennese double bass on a short peg, standing, bow in the right hand"
+   },
+   {
+    "name": "player_flute_1",
+    "identity": "m18",
+    "head": "Business_Male_06",
+    "body": "Male_Adult_08",
+    "age": 31,
+    "posture": "seated",
+    "lod0": 3995,
+    "lod1": 1179,
+    "height": 1.678,
     "holds": "one-keyed style boxwood flute to the right"
    },
    {
-    "name": "player_oboe",
-    "identity": "P6",
-    "avatar": "Male_Adult_01",
+    "name": "player_flute_2",
+    "identity": "m19",
+    "head": "Business_Male_04",
+    "body": "Male_Adult_08",
+    "age": 68,
     "posture": "seated",
-    "lod0": 2387,
-    "lod1": 898,
-    "height": 1.63,
+    "lod0": 3997,
+    "lod1": 1179,
+    "height": 1.683,
+    "holds": "one-keyed style boxwood flute to the right"
+   },
+   {
+    "name": "player_flute_3",
+    "identity": "m20",
+    "head": "Male_Adult_20",
+    "body": "Business_Male_06",
+    "age": 32,
+    "posture": "seated",
+    "lod0": 3900,
+    "lod1": 1180,
+    "height": 1.643,
+    "holds": "one-keyed style boxwood flute to the right"
+   },
+   {
+    "name": "player_oboe_1",
+    "identity": "m21",
+    "head": "Male_Adult_03",
+    "body": "Business_Male_06",
+    "age": 55,
+    "posture": "seated",
+    "lod0": 3764,
+    "lod1": 1179,
+    "height": 1.641,
     "holds": "boxwood oboe"
    },
    {
-    "name": "player_clarinet",
-    "identity": "P1",
-    "avatar": "Male_Adult_13",
+    "name": "player_oboe_2",
+    "identity": "m22",
+    "head": "Male_Adult_16",
+    "body": "Male_Adult_08",
+    "age": 25,
     "posture": "seated",
-    "lod0": 2371,
-    "lod1": 896,
-    "height": 1.66,
+    "lod0": 3764,
+    "lod1": 1180,
+    "height": 1.712,
+    "holds": "boxwood oboe"
+   },
+   {
+    "name": "player_oboe_3",
+    "identity": "m23",
+    "head": "Male_Adult_14",
+    "body": "Male_Adult_08",
+    "age": 50,
+    "posture": "seated",
+    "lod0": 3764,
+    "lod1": 1179,
+    "height": 1.656,
+    "holds": "boxwood oboe"
+   },
+   {
+    "name": "player_clarinet_1",
+    "identity": "m24",
+    "head": "Male_Adult_11",
+    "body": "Business_Male_06",
+    "age": 28,
+    "posture": "seated",
+    "lod0": 3928,
+    "lod1": 1179,
+    "height": 1.672,
     "holds": "boxwood clarinet"
    },
    {
-    "name": "player_bassoon",
-    "identity": "P2",
-    "avatar": "Male_Adult_16",
+    "name": "player_clarinet_2",
+    "identity": "m25",
+    "head": "Male_Adult_13",
+    "body": "Business_Male_06",
+    "age": 42,
     "posture": "seated",
-    "lod0": 2397,
-    "lod1": 898,
+    "lod0": 3928,
+    "lod1": 1179,
+    "height": 1.686,
+    "holds": "boxwood clarinet"
+   },
+   {
+    "name": "player_clarinet_3",
+    "identity": "m26",
+    "head": "Male_Adult_07",
+    "body": "Male_Adult_08",
+    "age": 29,
+    "posture": "seated",
+    "lod0": 4023,
+    "lod1": 1180,
+    "height": 1.699,
+    "holds": "boxwood clarinet"
+   },
+   {
+    "name": "player_bassoon_1",
+    "identity": "m27",
+    "head": "Male_Adult_08",
+    "body": "Male_Adult_08",
+    "age": 42,
+    "posture": "seated",
+    "lod0": 3824,
+    "lod1": 1180,
+    "height": 1.634,
+    "holds": "bassoon across the body"
+   },
+   {
+    "name": "player_bassoon_2",
+    "identity": "m28",
+    "head": "Male_Adult_02",
+    "body": "Business_Male_06",
+    "age": 29,
+    "posture": "seated",
+    "lod0": 3919,
+    "lod1": 1178,
+    "height": 1.613,
+    "holds": "bassoon across the body"
+   },
+   {
+    "name": "player_bassoon_3",
+    "identity": "m29",
+    "head": "Business_Male_03",
+    "body": "Business_Male_06",
+    "age": 44,
+    "posture": "seated",
+    "lod0": 3822,
+    "lod1": 1179,
     "height": 1.64,
     "holds": "bassoon across the body"
    },
    {
-    "name": "player_contrabassoon",
-    "identity": "P3",
-    "avatar": "Male_Adult_20",
+    "name": "player_contrabassoon_1",
+    "identity": "m30",
+    "head": "Male_Adult_01",
+    "body": "Male_Adult_08",
+    "age": 30,
     "posture": "standing",
-    "lod0": 2613,
-    "lod1": 897,
-    "height": 1.67,
+    "lod0": 4100,
+    "lod1": 1180,
+    "height": 1.697,
     "holds": "contrabassoon, standing (Uhlmann pattern, 1.62 m)"
    },
    {
-    "name": "player_horn",
-    "identity": "P5",
-    "avatar": "Business_Male_06",
+    "name": "player_horn_1",
+    "identity": "m31",
+    "head": "Business_Male_01",
+    "body": "Business_Male_06",
+    "age": 48,
     "posture": "seated",
-    "lod0": 2760,
-    "lod1": 898,
-    "height": 1.65,
+    "lod0": 4329,
+    "lod1": 1180,
+    "height": 1.609,
     "holds": "natural horn, bell on the right thigh, right hand in the bell"
    },
    {
-    "name": "player_trumpet",
-    "identity": "P6",
-    "avatar": "Male_Adult_01",
+    "name": "player_horn_2",
+    "identity": "m32",
+    "head": "Business_Male_07",
+    "body": "Business_Male_06",
+    "age": 63,
     "posture": "seated",
-    "lod0": 2363,
-    "lod1": 897,
-    "height": 1.63,
+    "lod0": 4244,
+    "lod1": 1178,
+    "height": 1.652,
+    "holds": "natural horn, bell on the right thigh, right hand in the bell"
+   },
+   {
+    "name": "player_horn_3",
+    "identity": "m33",
+    "head": "Business_Male_06",
+    "body": "Business_Male_06",
+    "age": 30,
+    "posture": "seated",
+    "lod0": 4426,
+    "lod1": 1179,
+    "height": 1.717,
+    "holds": "natural horn, bell on the right thigh, right hand in the bell"
+   },
+   {
+    "name": "player_horn_4",
+    "identity": "m34",
+    "head": "Business_Male_04",
+    "body": "Male_Adult_08",
+    "age": 63,
+    "posture": "seated",
+    "lod0": 4428,
+    "lod1": 1180,
+    "height": 1.685,
+    "holds": "natural horn, bell on the right thigh, right hand in the bell"
+   },
+   {
+    "name": "player_trumpet_1",
+    "identity": "m35",
+    "head": "Male_Adult_20",
+    "body": "Male_Adult_08",
+    "age": 31,
+    "posture": "seated",
+    "lod0": 3664,
+    "lod1": 1180,
+    "height": 1.642,
     "holds": "natural trumpet folded once"
    },
    {
-    "name": "player_trombone",
-    "identity": "P4",
-    "avatar": "Male_Adult_08",
+    "name": "player_trumpet_2",
+    "identity": "m36",
+    "head": "Male_Adult_03",
+    "body": "Business_Male_06",
+    "age": 63,
+    "posture": "seated",
+    "lod0": 3761,
+    "lod1": 1179,
+    "height": 1.609,
+    "holds": "natural trumpet folded once"
+   },
+   {
+    "name": "player_trombone_1",
+    "identity": "m37",
+    "head": "Male_Adult_16",
+    "body": "Business_Male_06",
+    "age": 21,
     "posture": "standing",
-    "lod0": 2609,
-    "lod1": 898,
+    "lod0": 3952,
+    "lod1": 1179,
+    "height": 1.645,
+    "holds": "tenor trombone, standing"
+   },
+   {
+    "name": "player_trombone_2",
+    "identity": "m38",
+    "head": "Male_Adult_14",
+    "body": "Male_Adult_08",
+    "age": 47,
+    "posture": "standing",
+    "lod0": 3855,
+    "lod1": 1180,
+    "height": 1.673,
+    "holds": "tenor trombone, standing"
+   },
+   {
+    "name": "player_trombone_3",
+    "identity": "m39",
+    "head": "Male_Adult_11",
+    "body": "Male_Adult_08",
+    "age": 32,
+    "posture": "standing",
+    "lod0": 3952,
+    "lod1": 1180,
     "height": 1.68,
     "holds": "tenor trombone, standing"
    },
    {
-    "name": "player_timpani",
-    "identity": "P1",
-    "avatar": "Male_Adult_13",
+    "name": "player_timpani_1",
+    "identity": "m40",
+    "head": "Male_Adult_13",
+    "body": "Business_Male_06",
+    "age": 40,
     "posture": "standing",
-    "lod0": 2967,
-    "lod1": 895,
-    "height": 1.66,
+    "lod0": 4480,
+    "lod1": 1179,
+    "height": 1.643,
     "holds": "pair of hand-screw kettledrums with sticks, standing behind them"
    },
    {
-    "name": "player_triangle",
-    "identity": "P2",
-    "avatar": "Male_Adult_16",
+    "name": "player_triangle_1",
+    "identity": "m41",
+    "head": "Male_Adult_07",
+    "body": "Business_Male_06",
+    "age": 29,
     "posture": "standing",
-    "lod0": 2491,
-    "lod1": 898,
-    "height": 1.64,
+    "lod0": 3551,
+    "lod1": 1179,
+    "height": 1.635,
     "holds": "triangle in the left hand, beater in the right"
    },
    {
-    "name": "player_cymbals",
-    "identity": "P3",
-    "avatar": "Male_Adult_20",
+    "name": "player_cymbals_1",
+    "identity": "m42",
+    "head": "Male_Adult_08",
+    "body": "Male_Adult_08",
+    "age": 47,
     "posture": "standing",
-    "lod0": 2627,
-    "lod1": 897,
-    "height": 1.67,
+    "lod0": 4043,
+    "lod1": 1180,
+    "height": 1.713,
     "holds": "a pair of cymbals, one in each hand"
    },
    {
-    "name": "player_bassdrum",
-    "identity": "P6",
-    "avatar": "Male_Adult_01",
+    "name": "player_bassdrum_1",
+    "identity": "m43",
+    "head": "Male_Adult_02",
+    "body": "Male_Adult_08",
+    "age": 35,
     "posture": "standing",
-    "lod0": 2687,
-    "lod1": 898,
-    "height": 1.63,
+    "lod0": 4044,
+    "lod1": 1179,
+    "height": 1.692,
     "holds": "Turkish bass drum on a strap, beater in the right hand"
    },
    {
     "name": "chorus_man_1",
-    "identity": "C1",
-    "avatar": "Male_Adult_07",
+    "identity": "m44",
+    "head": "Business_Male_03",
+    "body": "Business_Male_06",
+    "age": 43,
     "posture": "standing",
-    "lod0": 2483,
-    "lod1": 897,
-    "height": 1.67,
+    "lod0": 3422,
+    "lod1": 1180,
+    "height": 1.632,
     "holds": "open part held in both hands"
    },
    {
     "name": "chorus_man_2",
-    "identity": "C2",
-    "avatar": "Male_Adult_11",
+    "identity": "m45",
+    "head": "Male_Adult_01",
+    "body": "Business_Male_06",
+    "age": 28,
     "posture": "standing",
-    "lod0": 2483,
-    "lod1": 897,
-    "height": 1.64,
+    "lod0": 3520,
+    "lod1": 1179,
+    "height": 1.668,
     "holds": "open part held in both hands"
    },
    {
     "name": "chorus_man_3",
-    "identity": "C3",
-    "avatar": "Business_Male_07",
+    "identity": "m0",
+    "head": "Male_Adult_01",
+    "body": "Business_Male_06",
+    "age": 30,
     "posture": "standing",
-    "lod0": 2484,
-    "lod1": 898,
-    "height": 1.62,
+    "lod0": 3519,
+    "lod1": 1180,
+    "height": 1.644,
+    "holds": "open part held in both hands"
+   },
+   {
+    "name": "chorus_man_4",
+    "identity": "m1",
+    "head": "Business_Male_01",
+    "body": "Business_Male_06",
+    "age": 42,
+    "posture": "standing",
+    "lod0": 3423,
+    "lod1": 1179,
+    "height": 1.681,
+    "holds": "open part held in both hands"
+   },
+   {
+    "name": "chorus_man_5",
+    "identity": "m2",
+    "head": "Business_Male_07",
+    "body": "Male_Adult_08",
+    "age": 56,
+    "posture": "standing",
+    "lod0": 3337,
+    "lod1": 1180,
+    "height": 1.698,
+    "holds": "open part held in both hands"
+   },
+   {
+    "name": "chorus_man_6",
+    "identity": "m3",
+    "head": "Business_Male_06",
+    "body": "Male_Adult_08",
+    "age": 27,
+    "posture": "standing",
+    "lod0": 3423,
+    "lod1": 1180,
+    "height": 1.669,
     "holds": "open part held in both hands"
    },
    {
     "name": "chorus_woman_1",
-    "identity": "W1",
-    "avatar": "Female_Adult_01",
+    "identity": "f0",
+    "head": "Business_Female_02",
+    "body": "Female_Adult_03",
+    "age": 33,
     "posture": "standing",
-    "lod0": 2951,
-    "lod1": 899,
-    "height": 1.55,
+    "lod0": 3086,
+    "lod1": 1179,
+    "height": 1.535,
     "holds": "open part held in both hands"
    },
    {
     "name": "chorus_woman_2",
-    "identity": "W2",
-    "avatar": "Female_Adult_04",
+    "identity": "f1",
+    "head": "Female_Adult_01",
+    "body": "Female_Adult_03",
+    "age": 27,
     "posture": "standing",
-    "lod0": 2950,
-    "lod1": 898,
-    "height": 1.53,
+    "lod0": 2990,
+    "lod1": 1179,
+    "height": 1.562,
     "holds": "open part held in both hands"
    },
    {
     "name": "chorus_woman_3",
-    "identity": "W3",
-    "avatar": "Female_Adult_15",
+    "identity": "f2",
+    "head": "Female_Adult_14",
+    "body": "Female_Adult_03",
+    "age": 42,
     "posture": "standing",
-    "lod0": 2951,
-    "lod1": 886,
-    "height": 1.56,
+    "lod0": 3250,
+    "lod1": 1180,
+    "height": 1.544,
+    "holds": "open part held in both hands"
+   },
+   {
+    "name": "chorus_woman_4",
+    "identity": "f3",
+    "head": "Business_Female_03",
+    "body": "Female_Adult_03",
+    "age": 43,
+    "posture": "standing",
+    "lod0": 3049,
+    "lod1": 1179,
+    "height": 1.579,
+    "holds": "open part held in both hands"
+   },
+   {
+    "name": "chorus_woman_5",
+    "identity": "f4",
+    "head": "Female_Adult_04",
+    "body": "Female_Adult_03",
+    "age": 24,
+    "posture": "standing",
+    "lod0": 3309,
+    "lod1": 1180,
+    "height": 1.543,
+    "holds": "open part held in both hands"
+   },
+   {
+    "name": "chorus_woman_6",
+    "identity": "f5",
+    "head": "Female_Adult_15",
+    "body": "Female_Adult_03",
+    "age": 29,
+    "posture": "standing",
+    "lod0": 2990,
+    "lod1": 1179,
+    "height": 1.564,
     "holds": "open part held in both hands"
    },
    {
     "name": "chorus_boy_1",
-    "identity": "B1",
-    "avatar": "Male_Child_01",
+    "identity": "b0",
+    "head": "Male_Child_01",
+    "body": "Male_Child_01",
+    "age": 11,
     "posture": "standing",
-    "lod0": 1922,
-    "lod1": 900,
-    "height": 1.42,
+    "lod0": 2440,
+    "lod1": 1180,
+    "height": 1.36,
+    "holds": "open part held in both hands"
+   },
+   {
+    "name": "chorus_boy_2",
+    "identity": "b1",
+    "head": "Female_Child_01",
+    "body": "Male_Child_01",
+    "age": 11,
+    "posture": "standing",
+    "lod0": 2440,
+    "lod1": 1180,
+    "height": 1.41,
+    "holds": "open part held in both hands"
+   },
+   {
+    "name": "chorus_boy_3",
+    "identity": "b2",
+    "head": "Male_Child_01",
+    "body": "Male_Child_01",
+    "age": 11,
+    "posture": "standing",
+    "lod0": 2440,
+    "lod1": 1179,
+    "height": 1.46,
     "holds": "open part held in both hands"
    },
    {
     "name": "pianist_kreutzer",
     "identity": "K",
-    "avatar": "Business_Male_04",
+    "head": "Business_Male_04",
+    "body": "Male_Adult_08",
+    "age": 44,
     "posture": "seated",
-    "lod0": 2243,
-    "lod1": 896,
-    "height": 1.66,
+    "lod0": 3280,
+    "lod1": 1179,
+    "height": 1.692,
     "holds": "playing a Viennese grand"
    },
    {
@@ -755,8 +1784,8 @@
  "named": {
   "beethoven": {
    "file": "beethoven.glb",
-   "triangles": 7508,
-   "height": 1.63,
+   "triangles": 9963,
+   "height": 1.64,
    "base_avatar": "Male_Adult_03",
    "skeleton": "Rocketbox biped (Bip01), 80 joints",
    "animations": [
@@ -772,9 +1801,9 @@
     "coat"
    ],
    "coat_factor_default": [
-    0.0019,
-    0.0019,
-    0.0025,
+    0.002,
+    0.002,
+    0.0026,
     1.0
    ],
    "role": "Ludwig van Beethoven, 53",
@@ -791,7 +1820,7 @@
   },
   "umlauf": {
    "file": "umlauf.glb",
-   "triangles": 7650,
+   "triangles": 9315,
    "height": 1.68,
    "base_avatar": "Male_Adult_20",
    "skeleton": "Rocketbox biped (Bip01), 80 joints",
@@ -811,9 +1840,9 @@
   },
   "unger": {
    "file": "unger.glb",
-   "triangles": 8946,
+   "triangles": 10003,
    "height": 1.56,
-   "base_avatar": "Female_Adult_02",
+   "base_avatar": "Female_Adult_07",
    "skeleton": "Rocketbox biped (Bip01), 80 joints",
    "animations": [
     "idle",
@@ -838,7 +1867,7 @@
   },
   "sontag": {
    "file": "sontag.glb",
-   "triangles": 8793,
+   "triangles": 9907,
    "height": 1.54,
    "base_avatar": "Female_Adult_13",
    "skeleton": "Rocketbox biped (Bip01), 80 joints",
@@ -858,7 +1887,7 @@
   },
   "haizinger": {
    "file": "haizinger.glb",
-   "triangles": 7602,
+   "triangles": 9312,
    "height": 1.69,
    "base_avatar": "Male_Adult_16",
    "skeleton": "Rocketbox biped (Bip01), 80 joints",
@@ -878,7 +1907,7 @@
   },
   "seipelt": {
    "file": "seipelt.glb",
-   "triangles": 7248,
+   "triangles": 9235,
    "height": 1.68,
    "base_avatar": "Male_Adult_13",
    "skeleton": "Rocketbox biped (Bip01), 80 joints",
@@ -898,7 +1927,7 @@
   },
   "schuppanzigh": {
    "file": "schuppanzigh.glb",
-   "triangles": 7872,
+   "triangles": 10523,
    "height": 1.66,
    "base_avatar": "Business_Male_01",
    "skeleton": "Rocketbox biped (Bip01), 80 joints",
@@ -950,6 +1979,20 @@
     "author": "Victoria and Albert Museum",
     "licence": "reference measurement only",
     "use": "top hat size"
+   },
+   {
+    "input": "Beethoven life mask by Franz Klein (1812), cast, Wien Museum (object 136437, inv. 77283), photographs",
+    "url": "https://sammlung.wienmuseum.at/en/object/136437-abguss-der-lebendmaske-ludwig-van-beethovens",
+    "author": "Wien Museum",
+    "licence": "CC BY 4.0",
+    "use": "reference only: proportions of Beethoven's face (no image is shipped)"
+   },
+   {
+    "input": "Stefan Decker, Beethoven, drawn from life in May 1824, lithograph, Wien Museum inv. 248298",
+    "url": "https://sammlung.wienmuseum.at/en/object/248298-ludwig-van-beethoven/",
+    "author": "Wien Museum",
+    "licence": "CC0",
+    "use": "reference only: Beethoven's face, hair and dress in 1824"
    },
    {
     "input": "Portraits of Beethoven: F. G. Waldmueller 1823, S. Decker 1824, F. Klein life mask 1812; Thalberg's account of his dress at the premiere",

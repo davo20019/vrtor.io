@@ -138,6 +138,30 @@ def transfer_weights(o, src):
     bpy.context.view_layer.objects.active = o
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
     bpy.ops.object.modifier_apply(modifier=md.name)
+    fill_weights(o)
+
+
+def fill_weights(o, fallback='Bip01 Pelvis'):
+    """Vertices left without skin weights collapse to the origin in a skinned glTF (the spike from the coat's
+    hem to the floor): give each the weights of the nearest weighted vertex of the same piece, else the pelvis."""
+    me = o.data
+    tot = [sum(g.weight for g in v.groups) for v in me.vertices]
+    bad = [i for i, t in enumerate(tot) if t < 1e-4]
+    if not bad:
+        return 0
+    good = [i for i, t in enumerate(tot) if t >= 1e-4]
+    names = {g.index: g.name for g in o.vertex_groups}
+    for i in bad:
+        co = me.vertices[i].co
+        if good:
+            j = min(good, key=lambda j: (me.vertices[j].co - co).length_squared)
+            ws = [(names[g.group], g.weight) for g in me.vertices[j].groups if g.weight > 0]
+        else:
+            ws = [(fallback, 1.0)]
+        for n, w in ws:
+            vg = o.vertex_groups.get(n) or o.vertex_groups.new(name=n)
+            vg.add([i], w, 'REPLACE')
+    return len(bad)
 
 
 def bvh_of(obj, deps=True):

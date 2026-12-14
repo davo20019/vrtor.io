@@ -13,6 +13,7 @@ curl -sfL "$B/LICENSE.md" -o "$R/LICENSE.md"
 # avatar folder, texture prefix
 AVATARS="
 Professions/Business_Male_01 m005
+Professions/Business_Male_02 m006
 Professions/Business_Male_03 m007
 Professions/Business_Male_04 m008
 Professions/Business_Male_06 m010
@@ -23,21 +24,27 @@ Adults/Male_Adult_03 m004
 Adults/Male_Adult_06 m012
 Adults/Male_Adult_07 m013
 Adults/Male_Adult_08 m014
+Adults/Male_Adult_10 m016
 Adults/Male_Adult_11 m017
 Adults/Male_Adult_13 m019
 Adults/Male_Adult_14 m020
 Adults/Male_Adult_16 m022
 Adults/Male_Adult_20 m026
 Children/Male_Child_01 cm001
+Children/Female_Child_01 cf001
 Professions/Business_Female_02 f004
 Professions/Business_Female_03 f005
 Professions/Business_Female_04 f006
 Adults/Female_Adult_01 f001
 Adults/Female_Adult_02 f002
+Adults/Female_Adult_03 f003
 Adults/Female_Adult_04 f007
 Adults/Female_Adult_05 f008
+Adults/Female_Adult_07 f010
 Adults/Female_Adult_08 f011
 Adults/Female_Adult_09 f012
+Adults/Female_Adult_11 f014
+Adults/Female_Adult_12 f015
 Adults/Female_Adult_13 f016
 Adults/Female_Adult_14 f017
 Adults/Female_Adult_15 f018

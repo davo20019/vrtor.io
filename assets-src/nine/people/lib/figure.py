@@ -1,3 +1,4 @@
+import os
 """Builds a period-dressed figure on a Rocketbox body.
 
 build(spec) -> Fig with:
@@ -17,7 +18,7 @@ import rbx, pieces as P, paint as PT
 HEAD_RECT = (0.0, 0.5, 0.5, 1.0)
 BODY_RECT = (0.5, 0.5, 1.0, 1.0)
 SW_COLS, SW_ROWS = 4, 4          # swatch grid in the bottom half
-SWATCH_SPAN = {'skirt': (2, 2), 'hair': (1, 1)}
+SWATCH_SPAN = {'skirt': (2, 2), 'hair': (2, 1)}
 
 
 def alloc_swatches(names):
@@ -445,17 +446,84 @@ class Fig:
     pass
 
 
-def build(spec, decimate=None, keep_tongue=False):
+def transplant_head(arm, mesh, head_avatar):
+    """Replace the body's head by another avatar's (same Bip01 skeleton): the neck seam sits under the cravat."""
+    arm2, mesh2 = rbx.load_avatar(head_avatar, height=None, keep_hair_cards=False)
+    # align the other skeleton's neck to ours (identical for adults of one sex; children differ a little)
+    off = rbx.rest_head(arm, 'Neck') - rbx.rest_head(arm2, 'Neck')
+    k2 = list(mesh2['slot_kinds'])
+    bm = bmesh.new(); bm.from_mesh(mesh2.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if k2[f.material_index] != 'head'], context='FACES')
+    bm.to_mesh(mesh2.data); bm.free()
+    mesh2.data.transform(Matrix.Translation(off))
+    rbx.remove_slot_faces(mesh, 'head')
+    tex = dict(mesh['tex']); tex['head'] = dict(mesh2['tex'])['head']
+    for md in list(mesh2.modifiers):
+        mesh2.modifiers.remove(md)
+    mesh2.parent = None
+    mesh2.data.uv_layers[0].name = mesh.data.uv_layers[0].name
+    bpy.ops.object.select_all(action='DESELECT')
+    mesh2.select_set(True); mesh.select_set(True)
+    bpy.context.view_layer.objects.active = mesh
+    bpy.ops.object.join()
+    bpy.data.objects.remove(arm2)
+    mesh['tex'] = tex
+    kinds = []
+    for m in mesh.data.materials:
+        n = m.name.lower() if m else ''
+        kinds.append('head' if 'head' in n else 'opacity' if 'opacity' in n else 'body' if 'body' in n else 'other')
+    mesh['slot_kinds'] = kinds
+
+
+def build(spec, decimate=None, keep_tongue=False, lod=0):
     """decimate: target triangle count for the avatar part (None keeps all)."""
+    import hair as HR, garments as GA, face as FC
     fig = Fig(); fig.spec = spec
+    fig.detail = spec.get('detail', 0)
     H = spec['height']
-    arm, mesh = rbx.load_avatar(spec['avatar'], height=H, keep_hair_cards=spec.get('hair_cards', False))
+    body_av = spec.get('body') or spec['avatar']; head_av = spec.get('head') or spec.get('avatar') or body_av
+    spec.setdefault('avatar', head_av)
+    arm, mesh = rbx.load_avatar(body_av, height=None, keep_hair_cards=False)
+    if head_av != body_av:
+        transplant_head(arm, mesh, head_av)
+    rbx.scale_to_height(arm, mesh, H)
     fig.arm = arm; fig.mesh = mesh; fig.k = H / (1.65 if spec['sex'] == 'm' else 1.55)
     fig.L = landmarks(arm, mesh, H, spec['sex'])
     tex = dict(mesh['tex'])
     fig.headtex = PT.load_image_np(tex['head'], spec.get('texres', 1024))
     fig.bodytex = PT.load_image_np(tex['body'], spec.get('texres', 1024))
     _strip_inner(mesh, keep_tongue)
+    kinds = list(mesh['slot_kinds'])
+    # modern hair geometry outside the scalp goes; the scalp stays under the sculpted hair
+    sk = HR.Skull(mesh, kinds, fig.L)
+    skin = head_skin_ref(fig.headtex); hm = hairness_map(fig.headtex, skin)
+    hh, hw_ = hm.shape
+    import bmesh as _bm
+    def hm_fn(f):
+        vals = []
+        for l in f.loops:
+            u, v = l[_uvlayer[0]].uv
+            vals.append(hm[min(max(int(v * hh), 0), hh - 1), min(max(int(u * hw_), 0), hw_ - 1)])
+        return float(np.mean(vals))
+    _uvlayer = [None]
+    bm = _bm.new(); bm.from_mesh(mesh.data); _uvlayer[0] = bm.loops.layers.uv.active
+    kill = []
+    for f in bm.faces:
+        if f.material_index >= len(kinds) or kinds[f.material_index] != 'head':
+            continue
+        c = f.calc_center_median()
+        v = c - sk.C
+        if v.length < 1e-4:
+            continue
+        loc, n, i, dist = sk.tree.ray_cast(sk.C, v.normalized(), 1.0)
+        if c.y < sk.ey + 0.03 and abs(c.x) < 0.075 and c.z < sk.ez + 0.045:
+            continue                      # the face: lips, lids and brows stay
+        if loc is not None and v.length > dist + 0.009 and hm_fn(f) > 0.35:
+            kill.append(f)
+    _bm.ops.delete(bm, geom=kill, context='FACES')
+    bm.to_mesh(mesh.data); bm.free()
+    if spec.get('face'):
+        FC.apply(mesh, kinds, fig.L, spec['face'])
     # untouched skinned copy of the body for draping skirts and tails in any pose
     proxy = mesh.copy(); proxy.data = mesh.data.copy(); proxy.name = mesh.name + '_proxy'
     bpy.context.scene.collection.objects.link(proxy)
@@ -469,41 +537,162 @@ def build(spec, decimate=None, keep_tongue=False):
     if spec['sex'] == 'f' and spec.get('skirt', True):
         _delete_lower_body(fig)
         fig.W = vertex_cats(mesh)
-    hair = spec.get('hair', {})
-    if hair.get('inflate', 0):
-        inflate_hair(mesh, fig.L, fig.headtex, hair['inflate'], noise=hair.get('noise', 0.3), seed=spec.get('seed', 0),
-                     top_boost=hair.get('top_boost', 0.0))
+    if spec.get('girth'):
+        apply_girth(fig, spec['girth'], spec.get('belly', 0.0), spec.get('shoulders', 1.0))
+    if spec['sex'] == 'm' and (spec.get('legs') or {}).get('kind') == 'breeches':
+        slim_lower_legs(fig)
     if decimate:
         _decimate(mesh, decimate)
         fig.W = vertex_cats(mesh)
+    fig.skull = HR.Skull(mesh, list(mesh['slot_kinds']), fig.L)
     # rest-pose pieces
     pcs = []
+    hs = spec.get('hair', {})
     if spec['sex'] == 'm':
+        coat = spec['coat']
+        officer = coat.get('kind') == 'officer'
+        boy = spec.get('boy')
+        tree = GA.body_tree(fig)
         if spec.get('cravat', True):
-            pcs += piece_cravat(fig)
-            pcs += piece_shirt_points(fig)
+            pcs += GA.neckcloth(fig, spec.get('neckcloth', 'knot' if not officer else 'plain'),
+                                swatch='stock' if (officer or spec.get('stock')) else 'linen')
+            if not officer:
+                pcs += GA.shirt_points(fig, spec.get('points', 0.8))
+        elif boy:
+            pcs += boy_collar(fig)
         if spec.get('collar', True):
-            officer = spec['coat'].get('kind') == 'officer'
-            pcs += piece_collar(fig, 'collar' if spec['coat'].get('collar_color') else 'coat',
-                                height=0.06 if officer else 0.075, open_deg=12 if officer else 38)
-        if spec['coat'].get('kind') == 'officer':
+            pcs += GA.coat_collar(fig, 'collar' if coat.get('collar_color') else 'coat',
+                                  height=0.058 if officer else 0.088, officer=officer)
+        if not officer and not boy:
+            pcs += GA.lapels(fig, tree, closed=coat.get('closed', False))
+            pcs += GA.front_hem(fig, tree)
+        pcs += GA.cuffs(fig, 'cuffc' if coat.get('cuff_color') else 'coat', length=0.075 if not officer else 0.095)
+        if spec.get('buckles'):
+            pcs += GA.buckles(fig)
+        if officer:
             pcs += piece_sword(fig)
+            pcs += GA.officer_sash(fig)
     else:
         d = spec['dress']
         if d.get('sleeves', 'puff') == 'puff':
             pcs += piece_puff(fig, 1) + piece_puff(fig, -1)
+        pcs += GA.waist_band(fig)
         hw = spec.get('headwear', {'kind': 'none'})
-        pcs += piece_hair_curls(fig, knot=hw['kind'] in ('none', 'flowers'), curls=True)
         if hw['kind'] not in ('none', 'flowers'):
             pcs += piece_headwear(fig, hw)
+    if hs.get('style') or spec['sex'] == 'f':
+        hs2 = dict(hs); hs2.setdefault('style', 'dressed' if spec['sex'] == 'f' else 'crop')
+        hw = spec.get('headwear', {'kind': 'none'})
+        if spec['sex'] == 'f' and hw['kind'] in ('turban', 'toque', 'bonnet', 'cap'):
+            hs2['knot'] = 'none'
+        pcs += hair_pieces(fig, hs2, lod)
     for x in spec.get('extra_pieces', []):
         pcs += x(fig)
     fig.rest_pieces = pcs
+    if os.environ.get('PIECE_TRIS'):
+        from collections import Counter
+        cnt = Counter()
+        for o in pcs:
+            cnt[o.name.split('.')[0]] += P.tri_count(o)
+        print('PIECES', spec.get('id'), P.tri_count(mesh), dict(cnt))
     posed_sw = spec.get('posed_swatches', ['tails', 'hat'] if spec['sex'] == 'm' else ['skirt', 'petticoat', 'hankie'])
     swn = sorted(set(o['swatch'] for o in pcs) | set(posed_sw))
     fig.swatches = alloc_swatches(swn)
     _join(fig)
     return fig
+
+
+def hair_pieces(fig, hs, lod=0):
+    import hair as HR
+    sk = fig.skull
+    seed = fig.spec.get('seed', 0)
+    out = [HR.shell(fig, sk, hs['style'], seed=seed, thick_scale=hs.get('thick', 1.0),
+                    nu=28 if not fig.detail else 22, nv=9 if not fig.detail else 7)]
+    if hs['style'] == 'dressed':
+        if hs.get('knot', 'knot') != 'none':
+            out += HR.knot(fig, sk, hs.get('knot', 'knot'), seed)
+        if hs.get('ringlets', True):
+            out += HR.ringlets(fig, sk, seed, n=hs.get('n_ringlets', 3), length=hs.get('ringlet_len', 0.05), lod=lod)
+    if hs['style'] in ('queue', 'wig'):
+        out += HR.queue(fig, sk, length=hs.get('queue_len', 0.14))
+    if hs['style'] == 'wig':
+        out += HR.wig_rolls(fig, sk, n=hs.get('rolls', 1))
+    return out
+
+
+def boy_collar(fig):
+    """Wide open white collar of a skeleton suit, lying on the shoulders."""
+    L = fig.L; mesh = fig.mesh; k = fig.k
+    c = (0.0, L['neck'].y)
+    rows = []
+    for t, (dz, off) in enumerate(((0.01, 0.004), (-0.025, 0.012), (-0.06, 0.016))):
+        z = L['neck_z'] + dz * k
+        rr = body_ring(mesh, z, c, n=24, dz=0.015, W=fig.W)
+        row = []
+        for j in range(15):
+            th = math.radians(28) + (2 * math.pi - math.radians(56)) * j / 14
+            thc = (th + math.pi) % (2 * math.pi) - math.pi
+            row.append(ring_point(c, interp_ring(rr, thc) + off, thc, z))
+        rows.append(row)
+    o = P.grid_surface('boycollar', rows, swatch='linen')
+    P.solidify(o, 0.002)
+    P.weights_fn(o, lambda co: {'Bip01 Spine2': 0.6, 'Bip01 Neck': 0.4})
+    return [o]
+
+
+def apply_girth(fig, g, belly, shoulders=1.0):
+    """Stockier or slimmer trunk: widen the torso and thighs, push the belly forward. Body and proxy."""
+    L = fig.L; k = fig.k
+    waist = L['waist_z']; neck = L['neck_z']
+    for o in (fig.mesh, fig.proxy):
+        kinds = list(o['slot_kinds']) if 'slot_kinds' in o else None
+        for v in o.data.vertices:
+            c = v.co
+            if c.z > neck + 0.02 or c.z < L['knee_z']:
+                continue
+            if abs(c.x) > 0.19 * k and c.z > waist:   # arms
+                continue
+            t = 1.0 - abs(c.z - (waist + 0.02)) / (neck - L['knee_z'])
+            s = 1.0 + (g - 1.0) * max(0.0, min(1.0, t * 1.6))
+            c.x *= s
+            c.y = L['yc'] + (c.y - L['yc']) * (1.0 + (s - 1.0) * 0.8)
+            if c.y < L['yc']:
+                bz = math.exp(-((c.z - (waist + 0.01)) / (0.13 * k)) ** 2)
+                bx = math.exp(-(c.x / (0.13 * k)) ** 2)
+                c.y -= belly * bz * bx
+    fig.proxy_rest = np.array([v.co[:] for v in fig.proxy.data.vertices], np.float32)
+
+
+def slim_lower_legs(fig):
+    """Knee breeches and stockings (1824): the modern trouser legs of the donor body, wide to the shoe, are drawn in
+    round the calf and ankle so the leg below the knee has a stockinged shape. Body and proxy."""
+    L = fig.L; k = fig.k
+    kz, az = L['knee_z'], L['ankle_z']
+    for o in (fig.mesh, fig.proxy):
+        W = vertex_cats(o)
+        ic, ifo = CAT_NAMES.index('calf'), CAT_NAMES.index('foot')
+        for i, v in enumerate(o.data.vertices):
+            c = v.co
+            if c.z > kz - 0.02 or c.z < az - 0.01 or W[i, ifo] > 0.6 or W[i, ic] < 0.3:
+                continue
+            side = 1 if c.x > 0 else -1
+            kn = Vector((L['kneeL'].x * side, L['kneeL'].y, kz)); an = Vector((L['ankleL'].x * side, L['ankleL'].y, az))
+            t = (kz - c.z) / max(kz - az, 0.05)                 # 0 at the knee, 1 at the ankle
+            ax = kn + (an - kn) * t
+            d = Vector((c.x - ax.x, c.y - ax.y, 0))
+            r = d.length
+            # calf fullest a third of the way down, a slim ankle (stockinged leg, men about 1.65 m)
+            target = (0.052 - 0.006 * abs(t - 0.3) / 0.7 - 0.016 * max(0.0, t - 0.45) / 0.55) * k
+            if t < 0.3:
+                target = (0.05 + 0.002 * t / 0.3) * k
+            if d.y > 0:
+                target *= 1.12                                 # the calf's swell at the back
+            if r > target and r > 1e-6:
+                f = target / r
+                blend = min(1.0, (kz - 0.02 - c.z) / 0.06)     # ease in below the knee band
+                f = 1 - (1 - f) * blend
+                c.x = ax.x + d.x * f; c.y = ax.y + d.y * f
+    fig.proxy_rest = np.array([v.co[:] for v in fig.proxy.data.vertices], np.float32)
 
 
 def _strip_inner(mesh, keep_tongue):

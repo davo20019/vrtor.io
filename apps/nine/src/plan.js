@@ -87,3 +87,13 @@ export const COURT = { tier: 1, bays: 2 };
 /** The chandelier of the engraving [E20]: a crown with a ring of lights over the middle of the house. Size and fuel
  *  are not recorded; candles are assumed (gas came to Vienna's streets in 1818, nobody dates it in this house). */
 export const CHANDELIER = { x: 0, z: -9.2, y: 10.2, radius: 1.35, lights: 32, tiers: 2 };
+
+/** Risers for the back of the orchestra: the "Gerüst" Stubenrauch's stage carpenters put up for concerts [inf: no plan
+ *  of the evening survives; height and extent are conjecture]. Three arcs about the point the players face. */
+export const RISERS = { cx: -0.2, cz: 0.25, a0: -82, a1: 96, bands: [[4.2, 5.05, 0.22], [5.05, 5.8, 0.44], [5.8, 7.1, 0.66]] };
+export function riserY(x, z) {
+  const dx = x - RISERS.cx, dz = z - RISERS.cz, r = Math.hypot(dx, dz), a = (Math.atan2(dx, dz) * 180) / Math.PI;
+  if (a < RISERS.a0 || a > RISERS.a1) return 0;
+  for (const [r0, r1, h] of RISERS.bands) if (r >= r0 && r < r1) return h;
+  return 0;
+}

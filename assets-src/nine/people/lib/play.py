@@ -189,7 +189,7 @@ def brass(fig, kind):
         hand_to(fig, 'R', M @ (an['rh'] + Vector((0, 0, -0.03))), SR + Vector((-0.3, 0, -0.4)), fingers=Vector((0.3, -0.2, 0.6)))
         hand_to(fig, 'L', M @ (an['lh'] + Vector((0, 0, -0.03))), SL + Vector((0.3, 0, -0.4)), fingers=Vector((-0.3, -0.2, 0.6)))
     else:  # trombone, standing
-        inst, an = IN.trombone()
+        inst, an = IN.trombone(kind[1] if isinstance(kind, tuple) else 'tenor')
         M = align(an['mouth'], Vector((0, 1, 0)), Mo, Mo + Vector((0.02, -1, -0.45)), Vector((0, 0, -1)), Vector((1, 0, 0.3)))
         place(inst, M)
         hand_to(fig, 'L', M @ (an['lh'] + Vector((0.03, 0, 0))), SL + Vector((0.3, 0.05, -0.4)), fingers=Vector((0, -0.4, 1)))

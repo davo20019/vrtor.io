@@ -19,12 +19,12 @@ class Atlas:
         h = tile_img.shape[0]
         self.img[r * t:r * t + h, c * t:c * t + h] = tile_img
         self.used += cells
-        return (c / n, r / n, (h / self.size))
+        return (c * t / self.size, r * t / self.size, (h / self.size))
 
     def place_at(self, tile_img, col, row):
         t = self.tile; h, w = tile_img.shape[:2]
         self.img[row * t:row * t + h, col * t:col * t + w] = tile_img
-        return (col / self.n, row / self.n, h / self.size)
+        return (col * t / self.size, row * t / self.size, h / self.size)
 
 
 def remap_uv(obj, off):
@@ -45,6 +45,15 @@ def finalize(obj, name):
     for a in list(me.attributes):
         if a.name in ('src',):
             me.attributes.remove(a)
+    # stray vertices at the exact origin (a piece row that failed to place) would draw spikes to the floor
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(me)
+    bad = [v for v in bm.verts if v.co.length < 1e-5]
+    if bad:
+        print('finalize: removed', len(bad), 'vertices at the origin from', name)
+        bmesh.ops.delete(bm, geom=bad, context='VERTS')
+        bm.to_mesh(me)
+    bm.free()
     obj.name = name; me.name = name
     return obj
 

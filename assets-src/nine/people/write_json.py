@@ -25,6 +25,10 @@ REFERENCES = [
          author='The Metropolitan Museum of Art', licence='CC0', use='reference only: garments and instrument sizes'),
     dict(input='V&A top hat O1140163 (crown height 165 mm)', url='https://collections.vam.ac.uk/item/O1140163/',
          author='Victoria and Albert Museum', licence='reference measurement only', use='top hat size'),
+    dict(input='Beethoven life mask by Franz Klein (1812), cast, Wien Museum (object 136437, inv. 77283), photographs', url='https://sammlung.wienmuseum.at/en/object/136437-abguss-der-lebendmaske-ludwig-van-beethovens',
+         author='Wien Museum', licence='CC BY 4.0', use='reference only: proportions of Beethoven\'s face (no image is shipped)'),
+    dict(input='Stefan Decker, Beethoven, drawn from life in May 1824, lithograph, Wien Museum inv. 248298', url='https://sammlung.wienmuseum.at/en/object/248298-ludwig-van-beethoven/',
+         author='Wien Museum', licence='CC0', use='reference only: Beethoven\'s face, hair and dress in 1824'),
     dict(input='Portraits of Beethoven: F. G. Waldmueller 1823, S. Decker 1824, F. Klein life mask 1812; Thalberg\'s account of his dress at the premiere',
          url='https://www.beethoven.de/', author='public domain works', licence='PD', use='reference only: face proportions, hair, dress'),
 ]
@@ -60,10 +64,12 @@ def main():
                       box_sitters='use the seated variants', chair='not included: use prop_chair from players.glb or the theatre seat',
                       variants=aud),
         players=dict(file='players.glb', nodes='<name> and <name>_lod1', chair='not included in the seated players: prop_chair shares their origin',
-                     strings='_A = bow at the frog, _B = bow near the middle; alternate or mix to vary the desks',
+                     strings='player_<part>_<k>_A = bow at the frog, _B = bow near the middle; k numbers the different players of a part (variants)',
+                     nodes_by_part='player_<part>_<k> for winds, brass and percussion (horn 1 to 4, trombone 1 alto, 2 tenor, 3 bass); chorus_man_<k>, chorus_woman_<k>, chorus_boy_<k>',
                      piano='prop_piano shares origin and facing with pianist_kreutzer: keyboard 0.14 m in front of the seat edge, keys 0.73 m high',
-                     items=[dict(x, holds=INSTR.get(x['name'].replace('player_', '').rsplit('_', 1)[0] if x['name'].endswith(('_A', '_B')) else x['name'].replace('player_', ''), 'open part held in both hands' if x['name'].startswith('chorus') else ('playing a Viennese grand' if 'kreutzer' in x['name'] else None)))
-                            for x in pl]),
+                     variants=pl['variants'],
+                     items=[dict(x, holds=INSTR.get(x['name'].replace('player_', '').split('_')[0], 'open part held in both hands' if x['name'].startswith('chorus') else ('playing a Viennese grand' if 'kreutzer' in x['name'] else None)))
+                            for x in pl['items']]),
         named={},
         credits=dict(shipped=[ROCKETBOX], references=REFERENCES,
                      line='People: Microsoft Rocketbox avatars and animations (https://github.com/microsoft/Microsoft-Rocketbox), Copyright (c) 2020 Microsoft, MIT License; 1824 dress, instruments and poses rebuilt for VRtor.'),

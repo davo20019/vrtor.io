@@ -18,13 +18,29 @@ fit Contant's section. No colour of the house in 1824 is recorded: the cream, go
 behind the orchestra, the lamps' places and their brightness are inferred, and the light is computed from candles
 and oil lamps, not photographed. Everything in the theatre is drawn in code here.
 
+The stage behind the orchestra is conjecture: no set, plan or picture of the stage on 7 May 1824 survives. Kanne
+wrote that the stage was "not closed off". The model shows what a stage carpenter of the house would have put up
+for a concert: risers (a "Gerüst") for the back rows of the orchestra, the ordinary wing flats, a plain backcloth
+and the flies left open above, with battens and rolled drops. The oil lamps on the back wall under the first tier,
+over the standing parterre, are also inferred.
+
+The music on the desks is the score's first edition (Mainz: B. Schott's Söhne, 1826), from IMSLP 46254 by way of
+Wikimedia Commons (`File:IMSLP46254-PMLP01607-Symphony No.9, Op.125, Beethoven, color.pdf`), public domain. The
+players of 1824 read from manuscript parts, which are not published; the printed pages stand in for them.
+
 ## The people
 
 Microsoft Rocketbox avatars and animations (https://github.com/microsoft/Microsoft-Rocketbox),
 Copyright (c) 2020 Microsoft, MIT License. Re-dressed for 1824, given instruments, desks, parts and poses for VRtor.
 Dress after the Wiener Moden plates of 1823 to 1825 (Wien Museum, CC0) and dresses of the 1820s in the
-Metropolitan Museum of Art (CC0), used as references only. The faces are not likenesses of Beethoven, Umlauf,
-Schuppanzigh, Unger, Sontag, Haizinger or Seipelt.
+Metropolitan Museum of Art (CC0), used as references only.
+
+Beethoven is dressed as Sigismond Thalberg remembered him that evening: black dress coat, white neckcloth and
+waistcoat, black satin knee breeches, black silk stockings, shoes with buckles. His face and hair are shaped after
+Stefan Decker's drawing from life of May 1824 (lithograph, Wien Museum 248298, CC0) and photographs of the cast of
+Franz Klein's life mask of 1812 (Wien Museum 136437, CC BY 4.0), used as references only: no image of either is
+shipped. It is an approximation, not a portrait. The faces of Umlauf, Schuppanzigh, Unger, Sontag, Haizinger and
+Seipelt are not likenesses: no reliable picture fixes them closely enough.
 
 Who stood where follows the record: Umlauf conducting, Beethoven beside him facing the orchestra and marking the
 tempo (Thalberg, Böhm, Schindler); Schuppanzigh leading the violins; the soloists in front. The orchestra's

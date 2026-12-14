@@ -143,12 +143,16 @@ def _paint_man(fig, A, base, detail, fold, nz, x, y, z, th, hand, foot, leg, arm
         sc = np.where(stripe[..., None], C(0.05, 0.04, 0.03)[None, None], C(0.86, 0.66, 0.24)[None, None])
         out[sash] = (sc * (detail ** 0.5 * fold ** 0.6)[..., None])[sash]
     else:
-        wv = (0.05 + 0.035 * PT.smoothstep(waist, chest + 0.08, z)) * k
+        wv = (0.036 + 0.036 * PT.smoothstep(waist, chest + 0.08, z)) * k
         if coat.get('closed'):
             wv = wv * np.where(z < chest + 0.04, 0.0, 1.0) + (z >= chest + 0.04) * 0.035 * k
         lw = (0.03 + 0.03 * PT.smoothstep(chest - 0.05, neck - 0.03, z)) * k
         vest = torso & front & (np.abs(x) < wv) & (z > waist - 0.035 * k) & (z < neck + 0.03)
-        out[vest] = fabric(wcol, detail, fold, nz, 0.35, 0.6)[vest]
+        vc = fabric(wcol, detail, fold, nz, 0.35, 0.6)
+        piq = 1.0
+        shade = 1 - 0.38 * PT.smoothstep(0.0, 0.014, np.abs(x) - (wv - 0.014))
+        vc = vc * (piq * shade)[..., None]
+        out[vest] = vc[vest]
         shirt = vest & (z > neck - 0.045 * k) & (np.abs(x) < 0.035 * k)
         out[shirt] = fabric(white, detail, fold, nz, 0.3, 0.4)[shirt]
         lap = torso & front & (np.abs(x) >= wv) & (np.abs(x) < wv + lw) & (z > chest - 0.06) & (z < neck + 0.03)
@@ -198,7 +202,7 @@ def _paint_man(fig, A, base, detail, fold, nz, x, y, z, th, hand, foot, leg, arm
     else:
         out[leg] = fabric(lcol, detail, fold, nz, 0.5, 0.9)[leg]
     out[foot] = np.clip(shoe[None, None] * (detail ** 1.0 * fold ** 1.3)[..., None] + 0.04 * np.clip(fold - 1, 0, 1)[..., None], 0, 1)[foot]
-    if legs['kind'] == 'breeches':
+    if legs['kind'] == 'breeches' and not spec.get('buckles'):   # painted buckles where none are modelled
         bk = foot & (np.abs(x) > 0.0) & (np.abs(z - (L['ankle_z'] - 0.02)) < 0.012) & (y < L['ankleL'].y - 0.06 * k)
         out[bk] = C(0.75, 0.72, 0.62)
     if spec.get('gloves'):
@@ -210,7 +214,7 @@ def wv_at(fig, z):
     L = fig.L; k = fig.k
     waist = L['waist_z']; neck = L['neck_z']; chest = waist + 0.55 * (neck - waist)
     t = min(max((z - waist) / (chest + 0.08 - waist), 0), 1); t = t * t * (3 - 2 * t)
-    return (0.05 + 0.035 * t) * k
+    return (0.036 + 0.036 * t) * k
 
 
 def skin_tone(fig):
@@ -232,7 +236,7 @@ def _paint_woman(fig, A, base, detail, fold, nz, x, y, z, th, hand, foot, leg, a
     dcol = C(*d['color'])
     skin = skin_tone(fig)
     waist = L['waist_z']; sh = L['sh_z']; neck = L['neck_z']
-    sk = np.clip(skin[None, None] * (0.92 + 0.12 * (fold - 1) + 0.04 * (nz - 0.5))[..., None], 0, 1)
+    sk = np.clip(skin[None, None] * (0.95 + 0.08 * (np.clip(fold, 0.9, 1.08) - 1) + 0.03 * (nz - 0.5))[..., None], 0, 1)
     dress_c = fabric(dcol, detail, fold, nz, 0.35, 0.8, sheen=d.get('sheen', 0.04))
     body = torso | leg
     out[body | armr | foot] = dress_c[body | armr | foot]
@@ -322,6 +326,27 @@ def paint_head_rect(fig, S):
         grey = np.stack([lb, lb, lb], -1) * 1.0 + 0.45 * g
         a = (PT.smoothstep(0.35, 0.75, hm) * scalp * g)[..., None]
         out = out * (1 - a) + np.clip(grey, 0, 1) * a
+    sp_sk = spec.get('skin', {})
+    tint = C(*sp_sk.get('tint', (1.0, 1.0, 1.0))); sat = sp_sk.get('sat', 0.88)
+    skinm = m & ~hair
+    lb = PT.lum(out)[..., None]
+    adj = np.clip((lb + (out - lb) * sat) * tint[None, None], 0, 1)
+    out[skinm] = adj[skinm]
+    if getattr(fig, '_skin', None) is not None:
+        s1 = fig._skin
+        l1 = float(PT.lum(s1[None, None])[0, 0])
+        fig._skin = np.clip((l1 + (s1 - l1) * sat) * tint, 0, 1)
+    if sp_sk.get('pits'):
+        pn = PT.noise2(h, w, 1.6, seed=spec.get('seed', 0) + 3, octaves=1)
+        pits = PT.smoothstep(0.7, 0.78, pn) * skinm
+        out = out * (1 - sp_sk['pits'] * pits)[..., None]
+    if spec['sex'] == 'f':
+        # the shoulders and chest on the head mesh take the body's bare-skin paint, so the seam does not show
+        dh, fh = shade_of(base, w)
+        skc = skin_tone(fig)
+        v = np.clip(skc[None, None] * (0.95 + 0.08 * (np.clip(fh, 0.9, 1.08) - 1))[..., None], 0, 1)
+        t = (1 - PT.smoothstep(L['neck_z'] - 0.035, L['neck_z'] - 0.01, z)) * m
+        out = out * (1 - t[..., None]) + v * t[..., None]
     if spec['sex'] == 'f':
         # 1824 hair is dressed up: bare nape below the knot
         nape = m & (y > hc.y + 0.0) & (z < L['eye_z'] - 0.04) & (hm > 0.4)
@@ -431,9 +456,63 @@ def paint_swatch(kind, w, h, spec, seed=0):
         barbs = 0.8 + 0.2 * np.sin(V * 90 + U * 8) ** 2
         return c[None, None] * (barbs * (0.92 + 0.1 * nz))[..., None]
     if kind == 'hair':
-        hc = C(*spec['hair'].get('color', (0.2, 0.14, 0.09)))
-        strands = 0.75 + 0.35 * PT.noise2(h, w, 1.0, seed=seed + 7, octaves=2) + 0.15 * np.sin(U * 50 + V * 30 + nz * 9)
-        return np.clip(hc[None, None] * strands[..., None], 0, 1)
+        hs = spec.get('hair', {})
+        hc = C(*hs.get('color', (0.2, 0.14, 0.09)))
+        def stretched(sd, sc):
+            n = PT.noise2(max(h // 8, 4), w, sc, seed=sd, octaves=2)
+            n = np.concatenate([n, n[:, ::-1]], 1)[:, ::2]          # mirrored: no seam round the head
+            yy = np.linspace(0, n.shape[0] - 1.001, h); y0 = np.floor(yy).astype(int); fy = (yy - y0)[:, None]
+            return n[y0] * (1 - fy) + n[np.minimum(y0 + 1, n.shape[0] - 1)] * fy
+        s1 = stretched(seed + 7, 1.0); s2 = stretched(seed + 8, 2.5)
+        clump = 0.82 + 0.18 * np.sin(np.minimum(U, 1 - U) * math.pi * 2 * 9 + nz * 4) ** 2
+        strands = (0.62 + 0.5 * s1 + 0.15 * (s2 - 0.5)) * clump * (0.9 + 0.12 * V)
+        if hs.get('style', 'crop') in ('crop', 'boy', 'bushy', 'long'):
+            # curl clumps: soft discs lit from above with dark gaps between them
+            rr = np.random.default_rng(seed + 11)
+            cur = np.zeros((h, w), np.float32) + 0.55
+            cw = max(3.0, w / 34.0)
+            for _ in range(int(w * h / (cw * cw) * 1.6)):
+                cx, cy = rr.uniform(0, w), rr.uniform(0, h); rad = cw * rr.uniform(0.7, 1.2)
+                x0, x1 = int(max(cx - rad, 0)), int(min(cx + rad + 1, w)); y0, y1 = int(max(cy - rad, 0)), int(min(cy + rad + 1, h))
+                if x1 <= x0 or y1 <= y0:
+                    continue
+                X, Y = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
+                d = np.hypot(X - cx, Y - cy) / rad
+                val = np.clip(1.05 - d, 0, 1) ** 0.6 * (1 + 0.35 * (Y - cy) / rad)
+                sub = cur[y0:y1, x0:x1]
+                np.maximum(sub, val, out=sub)
+            strands = strands * (0.45 + 0.75 * cur)
+        out = hc[None, None] * strands[..., None]
+        g = hs.get('grey', 0.0)
+        if hs.get('powder'):
+            pc = C(0.86, 0.85, 0.82)
+            out = pc[None, None] * (0.85 + 0.15 * s1 * clump)[..., None]
+        elif g:
+            wh = (stretched(seed + 9, 0.8) > 1 - g * 0.85).astype(np.float32)
+            grey = C(0.78, 0.77, 0.74)[None, None] * (0.75 + 0.35 * s1)[..., None]
+            mix = np.clip(0.35 * g + 0.65 * wh, 0, 1)[..., None]
+            out = out * (1 - mix) + grey * mix
+        return np.clip(out, 0, 1)
+    if kind in ('ribbon', 'stock'):
+        c = C(0.02, 0.02, 0.022)
+        return c[None, None] * (0.9 + 0.3 * np.sin(V * 30 + nz * 3) ** 2)[..., None]
+    if kind == 'lapel':
+        c = C(*spec['coat'].get('lapel_color', spec['coat']['color']))
+        f = 0.95 + 0.1 * nz + 0.03 * (fine - 0.5)
+        out = c[None, None] * f[..., None]
+        out[(U < 0.06) | (U > 0.94)] *= 0.7      # edges
+        out[np.abs(U - 0.9) < 0.012] *= 0.8      # stitching
+        return out
+    if kind == 'cuffc':
+        c = C(*spec['coat']['cuff_color'])
+        return c[None, None] * (0.9 + 0.12 * nz)[..., None]
+    if kind == 'sash':
+        stripe = (np.floor(V * 9).astype(int) % 3 == 0)
+        out = np.where(stripe[..., None], C(0.05, 0.04, 0.03)[None, None], C(0.86, 0.66, 0.24)[None, None])
+        return out * (0.85 + 0.25 * nz)[..., None]
+    if kind == 'band':
+        d = spec['dress']; c = C(*d.get('band', d['color']))
+        return c[None, None] * (0.85 + 0.2 * np.sin(V * math.pi) + 0.05 * nz)[..., None]
     if kind == 'hat':
         c = C(*spec.get('hat_color', (0.03, 0.028, 0.026)))
         sheen = 0.03 * np.sin(U * math.pi * 2) ** 2
@@ -441,32 +520,81 @@ def paint_swatch(kind, w, h, spec, seed=0):
         band = (V > 0.30) & (V < 0.40)
         out[band] = C(0.015, 0.015, 0.015)
         return out
-    if kind in ('wood', 'wood_dark', 'brass', 'paper', 'metal', 'leather', 'drumhead', 'ivory', 'ebony', 'gold', 'skin', 'veneer', 'chair'):
+    if kind in ('wood', 'wood_dark', 'brass', 'paper', 'metal', 'leather', 'drumhead', 'ivory', 'ebony', 'gold', 'skin', 'veneer', 'chair',
+                'vtop', 'boxwood', 'maple', 'copper'):
         return paint_material(kind, U, V, nz, fine, seed)
     if col is not None:
         return C(*col)[None, None] * (0.9 + 0.1 * nz)[..., None]
     return C(0.5, 0.5, 0.5)[None, None] * np.ones((h, w, 1), np.float32)
 
 
+def _streak(U, c=0.3, w=0.07):
+    """A baked highlight running along a turned or swept part (u goes round it)."""
+    d = np.abs(((U - c + 0.5) % 1.0) - 0.5)
+    return np.exp(-(d / w) ** 2)
+
+
+def _fhole(Un, V, side):
+    """Distance-ish mask of one f-hole in the normalised top plate (u 0..1 across the local width, v along)."""
+    s = (Un - 0.5) * 2 * side          # -1..1 across, positive on this side
+    m = np.zeros_like(Un, bool)
+    # stem: an S from the upper eye (s 0.36, v 0.535) to the lower eye (s 0.56, v 0.38)
+    t = np.clip((0.535 - V) / 0.155, 0, 1)
+    sc = 0.36 + 0.2 * t + 0.035 * np.sin(t * 2 * math.pi)
+    stem = (V > 0.375) & (V < 0.54) & (np.abs(s - sc) < 0.022 + 0.01 * np.sin(t * math.pi))
+    eye1 = (s - 0.355) ** 2 / 0.035 ** 2 + (V - 0.535) ** 2 / 0.011 ** 2 < 1
+    eye2 = (s - 0.57) ** 2 / 0.045 ** 2 + (V - 0.378) ** 2 / 0.014 ** 2 < 1
+    notch = (np.abs(V - 0.455) < 0.003) & (np.abs(s - sc) < 0.06)
+    return stem | eye1 | eye2 | notch
+
+
 def paint_material(kind, U, V, nz, fine, seed):
-    if kind in ('wood', 'chair'):
-        # spruce/maple-like varnished wood, warm orange-brown
+    if kind == 'chair':
         g = 0.85 + 0.15 * np.sin(V * 160 + nz * 8) * 0.5 + 0.1 * nz
-        return C(0.52, 0.27, 0.1)[None, None] * g[..., None]
+        return C(0.4, 0.22, 0.1)[None, None] * g[..., None]
+    if kind == 'wood':
+        # flamed maple under an orange-brown varnish: flames run across the back, the varnish pools darker at the edge
+        flame = 0.5 + 0.5 * np.sin(V * 90 + np.sin(U * 9) * 2.2 + nz * 4)
+        g = 0.78 + 0.22 * flame ** 3 + 0.08 * (nz - 0.5)
+        edge = 1 - 0.25 * (np.abs(U - 0.5) * 2) ** 6
+        return np.clip(C(0.5, 0.22, 0.07)[None, None] * (g * edge)[..., None], 0, 1)
+    if kind == 'vtop':
+        # spruce top: straight fine grain, varnish golden brown, darker toward the edges, black purfling, f-holes
+        grain = 0.9 + 0.1 * np.sin(U * 260 + nz * 3) ** 8 * -1 + 0.04 * fine
+        edge = 1 - 0.35 * PT.smoothstep(0.55, 1.0, np.abs(U - 0.5) * 2)
+        wear = 1 + 0.12 * np.exp(-(((U - 0.62) / 0.12) ** 2 + ((V - 0.3) / 0.12) ** 2))
+        out = C(0.6, 0.3, 0.09)[None, None] * (grain * edge * wear)[..., None]
+        purf = (np.abs(np.abs(U - 0.5) * 2 - 0.93) < 0.012) & (V > 0.02) & (V < 0.985)
+        out[purf] = C(0.04, 0.025, 0.02)
+        fh = _fhole(U, V, 1) | _fhole(U, V, -1)
+        out[fh] = C(0.02, 0.012, 0.008)
+        return np.clip(out, 0, 1)
     if kind == 'wood_dark':
         g = 0.85 + 0.15 * np.sin(V * 120 + nz * 6) * 0.5 + 0.1 * nz
-        return C(0.24, 0.12, 0.06)[None, None] * g[..., None]
+        return C(0.2, 0.1, 0.05)[None, None] * (g * (0.85 + 0.35 * _streak(U, 0.25, 0.1)))[..., None]
+    if kind == 'boxwood':
+        # pale yellow boxwood, often stained; a soft highlight along the bore
+        g = 0.88 + 0.12 * np.sin(V * 70 + nz * 5) * 0.5 + 0.08 * nz
+        return np.clip(C(0.72, 0.5, 0.24)[None, None] * (g * (0.78 + 0.4 * _streak(U, 0.3, 0.12)))[..., None], 0, 1)
+    if kind == 'maple':
+        g = 0.88 + 0.1 * np.sin(V * 60 + nz * 4) + 0.06 * nz
+        return np.clip(C(0.7, 0.52, 0.3)[None, None] * g[..., None], 0, 1)
+    if kind == 'copper':
+        g = 0.75 + 0.2 * nz + 0.55 * _streak(U, 0.3, 0.05) - 0.2 * _streak(U, 0.8, 0.15)
+        return np.clip(C(0.62, 0.32, 0.16)[None, None] * g[..., None] + 0.08 * _streak(U, 0.3, 0.025)[..., None], 0, 1)
     if kind == 'veneer':
         # flame mahogany veneer of a Viennese case
         g = 0.8 + 0.2 * np.sin(V * 40 + np.sin(U * 12) * 3 + nz * 5) ** 2
         return C(0.42, 0.17, 0.08)[None, None] * g[..., None]
     if kind == 'brass':
-        g = 0.85 + 0.25 * nz + 0.15 * np.sin(U * math.pi * 4) ** 2
-        return np.clip(C(0.78, 0.6, 0.28)[None, None] * g[..., None], 0, 1)
+        # polished brass under candles: dark body, a bright streak and a softer second one round each tube
+        g = 0.55 + 0.15 * nz + 0.75 * _streak(U, 0.28, 0.05) + 0.25 * _streak(U, 0.62, 0.08) - 0.15 * _streak(U, 0.85, 0.1)
+        out = C(0.76, 0.55, 0.22)[None, None] * g[..., None] + 0.12 * _streak(U, 0.28, 0.02)[..., None]
+        return np.clip(out, 0, 1)
     if kind == 'gold':
-        return np.clip(C(0.85, 0.68, 0.3)[None, None] * (0.85 + 0.25 * nz)[..., None], 0, 1)
+        return np.clip(C(0.85, 0.68, 0.3)[None, None] * (0.75 + 0.25 * nz + 0.4 * _streak(U, 0.3, 0.06))[..., None], 0, 1)
     if kind == 'metal':
-        return C(0.62, 0.6, 0.56)[None, None] * (0.85 + 0.2 * nz)[..., None]
+        return C(0.5, 0.49, 0.46)[None, None] * (0.75 + 0.15 * nz + 0.5 * _streak(U, 0.3, 0.06))[..., None]
     if kind == 'paper':
         out = C(0.86, 0.82, 0.7)[None, None] * (0.95 + 0.06 * nz)[..., None]
         staff = ((V * 24) % 1.0) < 0.05
@@ -477,12 +605,12 @@ def paint_material(kind, U, V, nz, fine, seed):
     if kind == 'leather':
         return C(0.18, 0.1, 0.06)[None, None] * (0.85 + 0.2 * nz)[..., None]
     if kind == 'drumhead':
-        return C(0.86, 0.8, 0.66)[None, None] * (0.9 + 0.12 * nz)[..., None]
+        return C(0.84, 0.77, 0.62)[None, None] * (0.88 + 0.12 * nz + 0.05 * fine)[..., None]
     if kind == 'ivory':
-        out = C(0.9, 0.87, 0.78)[None, None] * (0.95 + 0.05 * nz)[..., None]
-        return out
+        out = C(0.88, 0.83, 0.68)[None, None] * (0.92 + 0.05 * nz + 0.12 * _streak(U, 0.3, 0.1))[..., None]
+        return np.clip(out, 0, 1)
     if kind == 'ebony':
-        return C(0.05, 0.04, 0.035)[None, None] * (0.9 + 0.2 * nz)[..., None]
+        return C(0.045, 0.035, 0.03)[None, None] * (0.9 + 0.2 * nz + 1.2 * _streak(U, 0.3, 0.06))[..., None]
     if kind == 'skin':
         return C(0.85, 0.66, 0.55)[None, None] * (0.95 + 0.05 * nz)[..., None]
     return C(0.5, 0.5, 0.5)[None, None] * np.ones(U.shape + (1,), np.float32)

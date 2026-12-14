@@ -214,12 +214,14 @@ async function startScene() {
   scene.clearColor = new Color4(0.03, 0.02, 0.015, 1);
   scene.skipPointerMovePicking = true;
   scene.ambientColor = new Color3(0, 0, 0);
-  theatre = buildTheatre(scene);
+  // the warm haze of some four hundred candles and oil lamps: far things sink a little into it
+  scene.fogMode = Scene.FOGMODE_EXP2; scene.fogDensity = 0.016; scene.fogColor = new Color3(0.11, 0.075, 0.045);
   plan = stagePlan();
+  theatre = buildTheatre(scene, { desks: plan.desks });
   const desks = buildDesks(scene, plan.desks);
   const reserved = places();
   const L = lamps();
-  const flames = [...(theatre.flames ?? []).map((p) => ({ p, size: 0.07 })), ...L.filter((l) => l.dir && l.p.y < 2).map((l) => ({ p: l.p.add(V(0, 0.06, 0)), size: 0.06 })), ...desks.flames];
+  const flames = [...(theatre.flames ?? []).map((p) => ({ p, size: 0.07 })), ...L.filter((l) => l.dir && l.p.y < 2).map((l) => ({ p: l.p.add(V(0, 0.06, 0)), size: 0.06 })), ...L.filter((l) => l.sconce).map((l) => ({ p: l.p, size: 0.06 })), ...desks.flames, { p: V(0, 10.75, -9.2), glow: 7 }];
   lightFlames(scene, flames);
 
   walker = new UniversalCamera('walk', V(0, 3, -8), scene);

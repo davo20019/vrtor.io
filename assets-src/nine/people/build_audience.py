@@ -14,76 +14,52 @@ WORK = os.path.join(HERE, 'work'); REV = os.path.join(HERE, 'review')
 os.makedirs(OUT, exist_ok=True); os.makedirs(WORK, exist_ok=True); os.makedirs(REV, exist_ok=True)
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 
-# Colours are sRGB. Sources: people.md (Wien Museum plates 48706, 48708, 48713, 48117, 48125, 55090;
-# Met 678885, 90816; V&A measurements).
-NAVY = (0.06, 0.08, 0.2); BLACK = (0.035, 0.035, 0.04); GREEN = (0.08, 0.17, 0.11); BROWN = (0.26, 0.15, 0.08)
-CLARET = (0.36, 0.07, 0.09); GREY = (0.33, 0.34, 0.35)
-CREAM = (0.9, 0.86, 0.74); WHITE = (0.93, 0.92, 0.88); BUFF = (0.78, 0.7, 0.54); YELLOW = (0.86, 0.74, 0.38)
-GLOVE = (0.93, 0.91, 0.85)
+import cast as CA
 
-MEN_SEATED = [
-    dict(id='man_seated_1', avatar='Business_Male_01', height=1.66, hair=dict(inflate=0.012, whiskers=0.45),
-         coat=dict(color=NAVY, buttons=(0.82, 0.64, 0.3)), waistcoat=CREAM, legs=dict(kind='pantaloons', color=BUFF), frame=120),
-    dict(id='man_seated_2', avatar='Male_Adult_14', height=1.64, hair=dict(inflate=0.01, grey=0.6),
-         coat=dict(color=BLACK, buttons=(0.12, 0.12, 0.12)), waistcoat=WHITE,
-         legs=dict(kind='breeches', color=BLACK, stockings=(0.9, 0.9, 0.87)), frame=400),
-    dict(id='man_seated_3', avatar='Male_Adult_08', height=1.68, hair=dict(inflate=0.012, whiskers=0.6),
-         coat=dict(color=GREEN, buttons=(0.8, 0.62, 0.3)), waistcoat=YELLOW, legs=dict(kind='pantaloons', color=(0.5, 0.5, 0.48)), frame=700),
-    dict(id='man_seated_4', avatar='Business_Male_07', height=1.63, hair=dict(inflate=0.008, grey=0.5),
-         coat=dict(color=BROWN, buttons=(0.25, 0.15, 0.08)), waistcoat=WHITE, legs=dict(kind='pantaloons', color=(0.16, 0.15, 0.14)), frame=900),
-]
-WOMEN_SEATED = [
-    dict(id='woman_seated_1', avatar='Female_Party_02', height=1.55, hair=dict(color=(0.12, 0.08, 0.05)),
-         dress=dict(color=(0.93, 0.91, 0.85), trim=(0.85, 0.7, 0.35), band=(0.85, 0.7, 0.35), hem='rouleaux', sheen=0.06),
-         gloves=GLOVE, necklace=(0.95, 0.93, 0.88),
-         headwear=dict(kind='turban', color=(0.94, 0.92, 0.86), stripe=(0.85, 0.68, 0.3)), trim_color=(0.85, 0.68, 0.3), frame=150),
-    dict(id='woman_seated_2', avatar='Business_Female_04', height=1.53, hair=dict(color=(0.3, 0.2, 0.12)),
-         dress=dict(color=(0.92, 0.72, 0.72), trim=(0.95, 0.94, 0.9), band=(0.8, 0.5, 0.52), hem='flounce'),
-         gloves=GLOVE, headwear=dict(kind='cap', color=(0.95, 0.94, 0.9)), frame=500),
-    dict(id='woman_seated_3', avatar='Female_Adult_17', height=1.56, hair=dict(color=(0.42, 0.3, 0.17)),
-         dress=dict(color=(0.55, 0.68, 0.85), trim=(0.95, 0.94, 0.9), band=(0.4, 0.5, 0.7), hem='vandyke'),
-         gloves=GLOVE, necklace=(0.9, 0.75, 0.4),
-         headwear=dict(kind='beret', color=(0.5, 0.06, 0.1), feather=(0.96, 0.96, 0.94), feathers=3), frame=800),
-    dict(id='woman_seated_4', avatar='Female_Adult_08', height=1.54, hair=dict(color=(0.16, 0.1, 0.06)),
-         dress=dict(color=(0.6, 0.08, 0.12), trim=(0.6, 0.08, 0.12), band=(0.5, 0.06, 0.1), hem='flounce'),
-         gloves=GLOVE, necklace=(0.95, 0.93, 0.88),
-         headwear=dict(kind='toque', color=(0.06, 0.05, 0.06), feather=(0.95, 0.95, 0.93), feathers=1), frame=1000),
-]
-MEN_STANDING = [
-    dict(id='man_standing_1', avatar='Male_Adult_07', height=1.67, hair=dict(inflate=0.012, whiskers=0.5),
-         coat=dict(color=CLARET, buttons=(0.82, 0.64, 0.3)), waistcoat=WHITE, legs=dict(kind='pantaloons', color=(0.85, 0.83, 0.76)), frame=40),
-    dict(id='man_standing_2', avatar='Male_Adult_11', height=1.65, hair=dict(inflate=0.012),
-         coat=dict(color=NAVY, buttons=(0.82, 0.64, 0.3), closed=True), waistcoat=CREAM, legs=dict(kind='pantaloons', color=(0.22, 0.22, 0.24)), frame=200, clip='m_idle_neutral_03'),
-    dict(id='man_standing_3', avatar='Male_Adult_02', height=1.62, hair=dict(inflate=0.01, whiskers=0.4),
-         coat=dict(color=GREY, buttons=(0.2, 0.2, 0.2)), waistcoat=(0.1, 0.1, 0.1), legs=dict(kind='pantaloons', color=BLACK), frame=300),
-]
-WOMEN_STANDING = [
-    dict(id='woman_standing_1', avatar='Female_Adult_05', height=1.53, hair=dict(color=(0.25, 0.16, 0.09)),
-         dress=dict(color=(0.6, 0.5, 0.68), trim=(0.6, 0.5, 0.68), band=(0.45, 0.35, 0.52), hem='band', sleeves='long', neckline='high'),
-         shawl=dict(color=(0.16, 0.3, 0.18), border=(0.65, 0.2, 0.12)),
-         headwear=dict(kind='bonnet', color=(0.82, 0.72, 0.48)), trim_color=(0.45, 0.25, 0.35), frame=60),
-    dict(id='woman_standing_2', avatar='Female_Adult_14', height=1.56, hair=dict(color=(0.35, 0.22, 0.12)),
-         dress=dict(color=(0.88, 0.8, 0.52), trim=(0.88, 0.8, 0.52), band=(0.7, 0.6, 0.35), hem='rouleaux', sleeves='long', neckline='high'),
-         shawl=dict(color=(0.6, 0.1, 0.1), border=(0.2, 0.12, 0.05)),
-         headwear=dict(kind='cap', color=(0.95, 0.94, 0.9)), frame=250, clip='f_idle_neutral_03'),
-    dict(id='woman_standing_3', avatar='Female_Adult_09', height=1.52, hair=dict(color=(0.2, 0.13, 0.08)),
-         dress=dict(color=(0.16, 0.13, 0.12), trim=(0.16, 0.13, 0.12), band=(0.1, 0.08, 0.07), hem='band', sleeves='long', neckline='high'),
-         shawl=dict(color=(0.86, 0.82, 0.72), border=(0.5, 0.3, 0.15)),
-         headwear=dict(kind='bonnet', color=(0.18, 0.14, 0.12)), trim_color=(0.5, 0.3, 0.15), frame=400),
-]
-OFFICERS = [
-    dict(id='officer_1', avatar='Male_Adult_06', height=1.70, hair=dict(inflate=0.01, whiskers=0.7),
-         coat=dict(kind='officer', color=(0.9, 0.89, 0.85), collar_color=(0.62, 0.08, 0.1), cuff_color=(0.62, 0.08, 0.1)),
-         legs=dict(kind='pantaloons', color=(0.42, 0.46, 0.5)), frame=100, officer=True),
-    dict(id='officer_2', avatar='Business_Male_03', height=1.66, hair=dict(inflate=0.01, whiskers=0.5),
-         coat=dict(kind='officer', color=(0.9, 0.89, 0.85), collar_color=(0.45, 0.62, 0.8), cuff_color=(0.45, 0.62, 0.8)),
-         legs=dict(kind='pantaloons', color=(0.42, 0.46, 0.5)), frame=500, officer=True, seated=True),
-]
+# Identities come from lib/cast.py (heads, ages, hair, clothes varied per person). Colours are sRGB; sources in
+# the research notes (Wien Museum plates 48706, 48708, 48713, 48117, 48125, 55090; Met 678885, 90816; V&A).
+N = dict(man_seated=8, woman_seated=8, man_standing=6, woman_standing=3)
+
+
+def _people():
+    out = []
+    for k in range(1, N['man_seated'] + 1):
+        sp = CA.man(100 + k * 3, 'audience', seed=7); sp.update(id=f'man_seated_{k}', frame=120 + 97 * k); out.append((sp, 'm', True))
+    for k in range(1, N['woman_seated'] + 1):
+        sp = CA.woman(k, 'audience', seed=3, seated=True); sp.update(id=f'woman_seated_{k}', frame=150 + 113 * k); out.append((sp, 'f', True))
+    for k in range(1, N['man_standing'] + 1):
+        sp = CA.man(200 + k * 5, 'audience', seed=19); sp.update(id=f'man_standing_{k}', frame=40 + 61 * k)
+        if k % 2 == 0:
+            sp['clip'] = 'm_idle_neutral_03'
+        out.append((sp, 'm', False))
+    for k in range(1, N['woman_standing'] + 1):
+        sp = CA.woman(20 + k, 'audience', seed=5, seated=False); sp.update(id=f'woman_standing_{k}', frame=60 + 170 * k)
+        if k == 2:
+            sp['clip'] = 'f_idle_neutral_03'
+        out.append((sp, 'f', False))
+    # Austrian officers: an artillery officer in the brown coat with red facings, and a Jaeger officer in pike
+    # grey with green; black stock, gold and black sash, sword, shako in the hand (a white infantry coat read as a
+    # waiter's jacket at a distance)
+    o1 = CA.man(300, 'audience', seed=1)
+    o1.update(id='officer_1', head='Male_Adult_11', height=1.70, frame=100, officer=True, neckcloth='plain',
+              hair=dict(style='crop', color=(0.12, 0.08, 0.05), whiskers=0.7),
+              coat=dict(kind='officer', color=(0.3, 0.2, 0.12), collar_color=(0.62, 0.08, 0.1), cuff_color=(0.62, 0.08, 0.1),
+                        buttons=(0.85, 0.68, 0.32)),
+              legs=dict(kind='pantaloons', color=(0.42, 0.46, 0.5)))
+    o2 = CA.man(301, 'audience', seed=2)
+    o2.update(id='officer_2', head='Business_Male_03', height=1.66, frame=500, officer=True, seated=True, neckcloth='plain',
+              hair=dict(style='swept', color=(0.2, 0.13, 0.08), whiskers=0.5),
+              coat=dict(kind='officer', color=(0.42, 0.45, 0.47), collar_color=(0.1, 0.26, 0.14), cuff_color=(0.1, 0.26, 0.14),
+                        buttons=(0.85, 0.68, 0.32)),
+              legs=dict(kind='pantaloons', color=(0.38, 0.41, 0.43)))
+    out += [(o1, 'm', False), (o2, 'm', True)]
+    return out
 
 
 def prep(spec, sex, seated):
     s = dict(spec); s['sex'] = sex; s['seated'] = spec.get('seated', seated)
-    s['seed'] = abs(hash(spec['id'])) % 1000
+    s.setdefault('seed', sum(map(ord, spec['id'])) * 7)
+    s['detail'] = 1
     if sex == 'f':
         s['posed_swatches'] = ['skirt', 'petticoat', 'hankie'] + (['shawl'] if spec.get('shawl') else [])
     if sex == 'm':
@@ -91,12 +67,11 @@ def prep(spec, sex, seated):
     return s
 
 
-ALL = [prep(s, 'm', True) for s in MEN_SEATED] + [prep(s, 'f', True) for s in WOMEN_SEATED] + \
-      [prep(s, 'm', False) for s in MEN_STANDING] + [prep(s, 'f', False) for s in WOMEN_STANDING] + \
-      [prep(s, 'm', False) for s in OFFICERS]
+ALL = [prep(s, sex, seated) for s, sex, seated in _people()]
 
-LOD0_AVATAR = {'m': 2000, 'f': 1240}
-LOD1 = 760
+LOD0_AVATAR = {'m': 2150, 'f': 1600}
+LOD0_MAX = 3990
+LOD1 = 880
 
 
 def base_pose(fig):
@@ -136,11 +111,13 @@ def extras(fig, wave):
 
 def main():
     rbx.reset()
-    atlas = EX.Atlas(2048, 512)
+    atlas = EX.Atlas(4096, 680)
     variants = []; meta = []
-    for sp in ALL:
+    only = ARGS[ARGS.index('--only') + 1].split(',') if '--only' in ARGS else None
+    todo = [sp for sp in ALL if not only or sp['id'] in only]
+    for sp in todo:
         fig = FG.build(sp, decimate=LOD0_AVATAR[sp['sex']])
-        tile = TP.paint_tile(fig, 512)
+        tile = TP.paint_tile(fig, 680)
         off = atlas.place(tile)
         for wave in (None, 'A', 'B'):
             base_pose(fig)
@@ -152,6 +129,12 @@ def main():
             name = sp['id'] + ('' if not wave else '_wave' + wave)
             o = PO.static_copy(fig, name, extras(fig, wave))
             EX.remap_uv(o, off)
+            n0 = P.tri_count(o)
+            if n0 > LOD0_MAX:
+                md = o.modifiers.new('dec', 'DECIMATE'); md.ratio = LOD0_MAX / n0; md.use_collapse_triangulate = True
+                bpy.context.view_layer.objects.active = o
+                bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
+                bpy.ops.object.modifier_apply(modifier='dec')
             o1 = EX.decimate_static(o, LOD1, name + '_lod1')
             variants += [o, o1]
             meta.append(dict(name=name, lod0=P.tri_count(o), lod1=P.tri_count(o1)))
@@ -171,11 +154,13 @@ def main():
             o.hide_render = False
     for o in variants:
         EX.finalize(o, o.name)
-    EX.export_glb(variants, os.path.join(WORK, 'audience_raw.glb'))
+    EX.export_glb(variants, os.path.join(WORK, 'audience_raw.glb' if not only else 'audience_part.glb'), jpeg_quality=85)
+    if only:
+        return
     info = []
     for sp in ALL:
         fig = sp['_fig']
-        info.append(dict(id=sp['id'], avatar=sp['avatar'], sex=sp['sex'], height=sp['height'],
+        info.append(dict(id=sp['id'], head=sp.get('head'), body=sp.get('body'), age=sp.get('age'), sex=sp['sex'], height=sp['height'],
                          pose='seated' if sp['seated'] else 'standing', seat_height=PS.SEAT_H if sp['seated'] else None,
                          right_hand=('shako' if sp.get('officer') else 'top hat') if sp['sex'] == 'm' else 'white handkerchief',
                          wave_hand='right', variants=[x for x in meta if x['name'].startswith(sp['id'])]))
@@ -185,6 +170,8 @@ def main():
 def close_render(variants):
     review.setup_scene(res=(1600, 900))
     pick = ['man_seated_1', 'woman_seated_1', 'woman_seated_3', 'man_standing_1', 'woman_standing_2', 'officer_1']
+    if '--only' in ARGS:
+        pick = [n for n in pick if n in bpy.data.objects]
     objs = [bpy.data.objects[n] for n in pick]
     for o in variants:
         o.hide_render = o not in objs
