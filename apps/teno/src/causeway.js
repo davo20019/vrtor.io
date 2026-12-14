@@ -189,13 +189,31 @@ void main() {
       // banked where the broom stops; damp where water was thrown down to lay the dust.
       float st = smoothstep(0.47, 0.53, fbm(q * vec2(0.06, 0.11) + 13.0));
       float crack = (1.0 - smoothstep(0.0, 0.015, abs(vnoise(q * 1.3 + 2.0) - 0.5))) * st * fine * smoothstep(0.55, 0.75, vnoise(q * 0.4 + 9.0));
-      vec3 stucco = srgb(vec3(0.8, 0.77, 0.7)) * (1.0 + (vnoise(q * 3.0) - 0.5) * 0.12 * fine);
+      vec3 stucco = srgb(vec3(0.74, 0.71, 0.645)) * (1.0 + (vnoise(q * 3.0) - 0.5) * 0.12 * fine);
       c = mix(c, stucco * (1.0 - crack * 0.22), st * 0.85);
       float dust = smoothstep(0.55, 0.8, vnoise(q * vec2(0.5, 0.25) + 31.0)) * (1.0 - st * 0.6);
       c = mix(c, srgb(vec3(0.6, 0.53, 0.42)), dust * 0.35);
       float damp = smoothstep(0.74, 0.8, fbm(q * 0.09 + 41.0));
       c = mix(c, c * vec3(0.62, 0.62, 0.64), damp * 0.8);
       wet = max(wet, damp * 0.6);
+      // Swept: fans of broom strokes a couple of metres across, the dust lying in the arcs between them (the lords
+      // swept the ground before Moctezuma, Díaz). Each fan's strokes run round its own centre.
+      vec2 cell = floor(q / vec2(2.6, 2.2)), cf = fract(q / vec2(2.6, 2.2));
+      vec2 cen = vec2(h21(cell), h21(cell + 7.7)) * 0.6 + 0.2;
+      float rr = length((cf - cen) * vec2(2.6, 2.2));
+      float fan = (1.0 - smoothstep(0.6, 1.3, rr)) * step(0.35, h21(cell + 3.3));
+      // Strokes in short broken arcs, not whole rings: on only over part of the circle and where the broom pressed.
+      vec2 dv = (cf - cen) * vec2(2.6, 2.2);
+      float ang = atan(dv.y, dv.x), a0 = h21(cell + 5.5) * 6.2832;
+      float arc = smoothstep(0.9, 0.3, abs(mod(ang - a0 + 3.1416, 6.2832) - 3.1416));
+      float strokes = (0.5 + 0.5 * sin(rr * 34.0 + vnoise(q * 3.0) * 4.0 + vnoise(vec2(ang * 3.0, rr * 9.0)) * 3.0)) * vnoise(vec2(ang * 7.0, rr * 4.0) + 3.0);
+      c *= 1.0 + fan * (0.04 * mid + (strokes - 0.25) * 0.05 * fine * arc);
+      c = mix(c, srgb(vec3(0.6, 0.54, 0.44)), smoothstep(1.15, 1.35, rr) * (1.0 - smoothstep(1.35, 1.6, rr)) * step(0.35, h21(cell + 3.3)) * 0.25 * mid);
+      // Bare feet in the dust: small prints, thicker down the middle where the crowds walked.
+      vec2 fc = floor(q / vec2(0.55, 0.3)), ff = fract(q / vec2(0.55, 0.3)) - 0.5;
+      vec2 fo = vec2(h21(fc + 4.0), h21(fc + 9.0)) - 0.5;
+      float print = 1.0 - smoothstep(0.7, 1.0, length((ff - fo * 0.5) * vec2(0.55, 0.3) / vec2(0.12, 0.05)));
+      c *= 1.0 - print * step(0.55 - worn * 0.25, h21(fc + 2.0)) * 0.12 * fine * (1.0 - st * 0.5);
     }
   } else if (ao < ${(WIDTH / 2 + 0.02).toFixed(2)}) {
     // Dressed stone kerb: blocks about 0.9 m long.

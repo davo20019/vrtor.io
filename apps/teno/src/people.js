@@ -266,8 +266,9 @@ export function buildPeople(scene, bodies) {
       const dens = 0.22 + 0.55 * Math.min(1, ss / ROUTE_S[4]);
       for (const side of [-1, 1]) for (let row = 0; row < 2; row++) {
         if (rr() > dens * (row ? 0.5 : 1)) continue;
-        const o = side * (WIDTH / 2 - 0.45 - row * 0.7 - rr() * 0.2);
-        const x = p.x + p.dz * o + (rr() - 0.5) * 0.25, z = p.z - p.dx * o + (rr() - 0.5) * 0.25;
+        // The second row stands in the gaps of the first, half a step along, so no two people share a spot.
+        const o = side * (WIDTH / 2 - 0.45 - row * 0.85 - rr() * 0.12), pr = row ? along(ss + 0.45) : p;
+        const x = pr.x + pr.dz * o + (rr() - 0.5) * 0.12, z = pr.z - pr.dx * o + (rr() - 0.5) * 0.12;
         // Turned to the column: across the causeway where it is passing them, back down it where it is still coming.
         const tp = along(Math.max(s - 190, Math.min(s + 48, ss)));
         const yaw = Math.atan2(tp.x - x, tp.z - z) + (rr() - 0.5) * 0.7;
@@ -478,7 +479,7 @@ export function buildMeeting(scene, people, bodies, at, front = []) {
     const L = (lx, lz) => [f.x + rx2 * lx + fx2 * lz, f.z + rz2 * lx + fz2 * lz];
     // On the roof, behind the parapet over the street.
     for (let k = (3 + r() * 7) | 0; k > 0; k--) {
-      const [x, z] = L((r() - 0.5) * f.w * 0.8, f.d / 2 - 0.9 - r() * 1.5);
+      const [x, z] = L((r() - 0.5) * f.w * 0.8, f.d / 2 - 1.3 - r() * 1.5);
       watcher(x, f.roof, z, Math.atan2(mx0 - x, mz0 - z));
     }
     // At the door and along the wall.
@@ -559,11 +560,42 @@ export function buildMeeting(scene, people, bodies, at, front = []) {
     b.box(0, 0, 0, 0.012, 1.1, 0.9, ['#e8e1d0', '#c7543a', '#d8b860', '#e8e1d0'][k], { ao: [1, 1] });
     b.pop();
   }
+  // Flowers: Moctezuma gave Cortés flowers, hung necklaces and garlands of flowers on him and set a wreath on his
+  // head, and gave flowers and garlands to the others (Florentine Codex, Book 12, ch. 16). Here they are still in the
+  // lords' baskets beside him, garlands coiled on top, and some have fallen on the cloths and the street. Which
+  // flowers is not said: the colours are those of marigold, plumeria and magnolia, all grown in the valley.
+  const FLOWER = ['#e39a1c', '#f0b52a', '#f3efe2', '#efd9d0', '#d9a3a8', '#f2e6b8', '#c8452e'];
+  const flower = (bb, x, y, z, s = 1) => { const c = FLOWER[(r() * FLOWER.length) | 0]; bb.cylinder(x, z, y, y + 0.025 * s, 0.035 * s, 0.045 * s, 5, c, { ao: [0.85, 1], top: c }); };
+  for (const [ds, o] of [[4.9, -1.9], [5.6, 2.0], [1.4, -2.3], [1.2, 2.4]]) {
+    b.push(...P(ds, o).flatMap((v, k) => (k === 0 ? [v, TOP] : [v])), r() * 6);
+    b.cylinder(0, 0, 0, 0.2, 0.3, 0.26, 10, '#a8865a', { ao: [0.6, 1], top: '#6a5638' });
+    for (let k = 0; k < 26; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * 0.27; flower(b, Math.cos(a) * d, 0.2 + (0.27 - d) * 0.4 + r() * 0.03, Math.sin(a) * d, 1.2); }
+    // A garland coiled on top: flowers threaded close on a cord.
+    for (let k = 0; k < 40; k++) { const a = k * 0.32, d = 0.06 + k * 0.004; flower(b, Math.cos(a) * d, 0.33 + k * 0.001, Math.sin(a) * d, 0.9); }
+    b.pop();
+  }
+  // What lies on the street: fallen flowers near the meeting; a few maize husks (from food wrapped in them, carried
+  // by the crowd) and flowers dropped all along. Sparse: the street had been swept. In 20 m pieces, drawn only near, so nothing small shimmers far off.
+  const strewn = new Map(), STRAW = ['#d8c79c', '#cdb98a', '#e2d4ae', '#bfa878'];
+  const piece = (ds) => { const k = Math.floor(ds / 20); if (!strewn.has(k)) strewn.set(k, new Builder()); return strewn.get(k); };
+  for (let k = 0; k < 160; k++) {
+    const ds = -1 + r() * 9, o = (r() - 0.5) * 4.5, [x, z] = P(ds, o);
+    flower(piece(ds), x, TOP + 0.002, z);
+  }
+  for (let k = 0; k < 300; k++) {
+    const ds = -150 + r() * 210, o = (r() - 0.5) * (WIDTH - 1.2) * (r() < 0.6 ? 1 : 0.5), [x, z] = P(ds, o), bb = piece(ds);
+    if (r() < 0.12) { flower(bb, x, TOP + 0.002, z); continue; }
+    bb.push(x, TOP + 0.002, z, r() * 6.28);
+    bb.tier(0, 0, 0, 0.008, 0.05, 0.16 + r() * 0.08, 0.025, 0.12, STRAW[(r() * STRAW.length) | 0], { ao: [0.85, 1] });
+    bb.pop();
+  }
+  const strewMat = solidMaterial(scene, 'meeting-strewn');
+  const litter = [...strewn.values()].map((bb, i) => { const m = bb.build(scene, `meeting-strewn-${i}`, strewMat); m.addLODLevel(40, null); return m; });
   const props = b.build(scene, 'meeting', people.solid);
   const canoes = boats.build(scene, 'meeting-canoes', solidMaterial(scene, 'meeting-canoes', { detail: true }));
   canoes.addLODLevel(1500, null);
   props.addLODLevel(1800, null);
-  return { moct, cortes, malin, lords, folk, props, canoes, standing, list, centre: P(1.5, 0) };
+  return { moct, cortes, malin, lords, folk, props, canoes, litter, standing, list, centre: P(1.5, 0) };
 }
 
 /** Tlatelolco's market, as seen four days later: buyers and sellers among the stalls (Cortés: 60,000 a day). */

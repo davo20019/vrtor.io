@@ -197,7 +197,7 @@ async function start() {
   const ready = () => scene.meshes.every((m) => !m.isEnabled() || !m.material || m.isReady(true));
   await new Promise((done) => { const check = () => (ready() || performance.now() > until ? done() : setTimeout(check, 100)); check(); });
   continueInVr(rig, ui.vr);
-  if (new URLSearchParams(location.search).has('debug')) window.tenoDebug = { world, walker, goTo, engine, scene, V, Vector3, get feet() { return feet; } };
+  if (new URLSearchParams(location.search).has('debug')) window.tenoDebug = { world, walker, goTo, engine, scene, V, Vector3, get feet() { return feet; }, get rig() { return rig; } };
   ui.loading.hidden = true; ui.hint.hidden = false; ui.learn.disabled = false; ui.sound.hidden = false; render();
   // Then the people, while you look.
   ui.more.hidden = false;

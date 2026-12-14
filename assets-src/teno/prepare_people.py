@@ -346,7 +346,7 @@ def bone_tail(rig, name): return rig.matrix_world @ rig.data.bones[name].tail_lo
 
 
 # ---------- What they wear ----------
-def dress(kind, body, rig, H):
+def dress(kind, body, rig, H, wear=()):
     """Parts for one item of dress or kit, fitted to this body."""
     z = lambda f: f * H
     hips = bone_head(rig, 'Hips')
@@ -359,7 +359,8 @@ def dress(kind, body, rig, H):
     if kind == 'maxtlatl':
         # The loincloth: a band round the hips and between the legs, its ends hanging before and behind.
         p = shell(body, lambda c, w: z(0.43) < c.z < z(0.54) and armness(w) < 0.3 and abs(c.x) < 0.17, 0.008, 'cotton', flag=(0, 255))
-        for side in (-1, 1):
+        # Under a cloak the end behind is hidden by it (and would stand out through it), so it is left off.
+        for side in ((-1,) if 'tilma' in wear or 'tilma-long' in wear else (-1, 1)):
             y = side * 0.13 if side > 0 else -0.115
             q = Part()
             top, bot = z(0.535), z(0.36 if side < 0 else 0.38)
@@ -775,7 +776,7 @@ def build_type(name, spec, vats):
     brows = mesh_part(parts['brows'], RECT['brows'], flag=(0, 254))
     hair = mesh_part(parts['hair'], RECT['hair'], flag=(0, 254))
     wear = spec['wear']
-    worn = [dress(k, B, rig, H) for k in wear]
+    worn = [dress(k, B, rig, H, wear) for k in wear]
     # The atlas for this body (shared by all its types; each type paints its own tight clothes into its own copy).
     atlas = build_atlas(group, body, parts, rig, H)
     tints = paint_body(atlas, body, wear, H, rig)
@@ -810,7 +811,7 @@ def build_type(name, spec, vats):
         o = decimated(obj, r)
         V, I = arrays(o, rig, scale)
         if k < 3:
-            hv, hi = arrays(decimated(hob, (0.6, 0.3, 0.1)[k]), rig, scale)
+            hv, hi = arrays(decimated(hob, (0.6, 0.6, 0.1)[k]), rig, scale)  # (the braid falls apart below 0.6)
             I += [i + len(V) for i in hi]; V += hv
         lods.append((V, I))
     # Motion, once per body: every clip its types use, back to back in one texture of skinning matrices.

@@ -22,7 +22,9 @@ market's sections by trade Díaz (ch. 92) and Cortés. The lords at the meeting 
 (Cortés); their gold ear spools and lip plugs after the Codex Mendoza and Sahagún, Book 8. The canal beside the street
 into the city follows Cortés, who describes the main streets as half earth and half canal; the people watching from roofs and canoes
 the Florentine Codex, Book 12, and Cortés; the arcades round Tlatelolco's market Cortés, its cooked food
-and fires Sahagún, Book 10. Cortés's sixty thousand people a day is his estimate; about twenty thousand are drawn.
+and fires Sahagún, Book 10. The flowers and garlands at the meeting the Florentine Codex, Book 12, ch. 16 (which
+flowers is not said; their colours here are marigold, plumeria and magnolia); the swept street Díaz (the lords swept
+the ground before Moctezuma and laid cloths on it). Cortés's sixty thousand people a day is his estimate; about twenty thousand are drawn.
 
 Made here, from nothing: the houses and their plans, the canal grid, the calpolli temples' places, the towns round
 the lake, the chinampas and willows, the bridges' places along the causeway, the fort at Xoloc, the dike's height,
@@ -30,7 +32,7 @@ Tlatelolco's temple (drawn as a smaller twin of Tenochtitlan's: its last stage's
 the colours of the shrines (after the codices: Tlaloc's blue and white, Huitzilopochtli's red and white), the people's
 clothes and arms (after the Florentine Codex, the Codex Mendoza, the Lienzo de Tlaxcala and Anawalt's *Indian Clothing
 Before Cortés*), the canoes, reeds, smoke, mist and the volcanoes' snowline, the street canal's width and coping, the
-far crowds' painted cards and the numbers of people. The people are not portraits.
+baskets the flowers are in, the husks on the street, the chipped plaster and stains on the walls, the far crowds' painted cards and the numbers of people. The people are not portraits.
 
 ## Sound (`sound/*`)
 

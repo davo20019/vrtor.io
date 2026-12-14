@@ -81,7 +81,8 @@ vec3 lit(vec3 a, vec3 n, float ao) {
 
 // Filmic tone curve and sRGB, as the picture is shown.
 vec3 finish(vec3 c) {
-  c = max(c, 0.0);
+  // Exposure: lime plaster in full sun sits below the curve's shoulder, so it keeps its texture instead of going flat.
+  c = max(c, 0.0) * 0.72;
   c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
   return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
 }
@@ -244,17 +245,26 @@ vec3 detail(vec3 a, vec3 n, float ao) {
   vec3 c = a * (1.0 + g + blot);
   if (!up) {
     // Walls: rain streaks down from the parapet, splash and damp along the foot, worn where people pass.
-    float streak = smoothstep(0.55, 0.9, dn(vec2(q.x * 1.7, q.y * 0.12 + dn(vec2(q.x * 0.5, 1.0)) * 3.0))) * mid;
+    // (Stronger high on the wall, where the water spills over the parapet and from the spouts.)
+    float streak = smoothstep(0.55, 0.9, dn(vec2(q.x * 1.7, q.y * 0.12 + dn(vec2(q.x * 0.5, 1.0)) * 3.0))) * mid * (0.7 + 0.9 * smoothstep(0.8, 0.97, ao));
     float foot = (1.0 - smoothstep(0.62, 0.95, ao)) * (0.75 + 0.5 * dn(q * vec2(0.8, 3.0)));
     c *= 1.0 - 0.13 * streak * lum - 0.22 * foot;
     c = mix(c, c * vec3(0.93, 0.88, 0.8), foot * 0.6);
+    // Near the ground (the lowest half metre of a wall, from its ao) the plaster has chipped and spalled off in
+    // patches, showing the adobe or the reddish tezontle under it; only on plastered (light) walls.
+    float low = 1.0 - smoothstep(0.66, 0.74, ao);
+    float chip = smoothstep(0.52, 0.6, dn(q * vec2(1.6, 2.4) + 13.0) * 0.7 + dn(q * 6.0) * 0.3 * fine + low * 0.35 - 0.3) * low * step(0.5, lum) * mid;
+    vec3 under = mix(vec3(0.42, 0.33, 0.24), vec3(0.3, 0.16, 0.12), step(0.6, dn(q * 0.3 + 2.0)));
+    c = mix(c, under, chip * 0.85);
+    // Contact shadow where the wall meets the ground: the sky is half hidden there.
+    c *= 0.78 + 0.22 * smoothstep(0.66, 0.7, ao);
   } else {
     // Floors: swept dust and wear, darker in the joints of the stucco; patches of lime and of bare earth some metres
     // across, so the ground holds texture at a distance; damp patches.
     float wear = dn(q * 0.25 + 11.0);
     c = mix(c, c * vec3(0.96, 0.93, 0.87), smoothstep(0.4, 0.8, wear) * 0.5);
     float lime = smoothstep(0.5, 0.58, dn(q * 0.07 + 5.0) * 0.65 + dn(q * 0.23) * 0.35);
-    c = mix(c, c * vec3(1.12, 1.1, 1.06), lime * 0.6 * mid);
+    c = mix(c, c * vec3(1.06, 1.05, 1.03), lime * 0.6 * mid);
     float earth = smoothstep(0.6, 0.7, dn(q * 0.05 + 17.0));
     c = mix(c, c * vec3(0.84, 0.8, 0.74), earth * 0.6);
     float damp = smoothstep(0.8, 0.86, dn(q * 0.11 + 29.0) * 0.7 + dn(q * 0.6 + 3.0) * 0.3) * mid;

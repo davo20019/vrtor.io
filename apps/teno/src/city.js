@@ -70,8 +70,9 @@ function distEdge(x, z, poly) {
 // Díaz and Cortés: the houses whitewashed with lime, flat-roofed, the lords' houses of stone with flat roofs and
 // gardens on them; the commoners' of adobe on stone footings. Doorways without doors, closed by a hanging mat; a
 // wooden lintel over each; water spouts of wood or stone out through the parapets.
-const WHITE = ['#efeadf', '#ebe5d8', '#f2eee5', '#e7e0d1'], ADOBE = ['#c4ad8c', '#b9a07e', '#cdb898'], OCHRE = ['#e3d3b2', '#dccaa4'];
-const ROOF = ['#e6dfd1', '#e1d9c9', '#dad1bf'];
+// Lime plaster, a little short of white (fresh lime is about 0.8 albedo, weathered less).
+const WHITE = ['#e0d9cb', '#dbd3c3', '#e3ddd0', '#d6cebd'], ADOBE = ['#c4ad8c', '#b9a07e', '#cdb898'], OCHRE = ['#e3d3b2', '#dccaa4'];
+const ROOF = ['#d6cebf', '#d0c7b6', '#c9bfad'];
 const DOOR = '#1d1813', TEZONTLE = '#74463a', STONE = '#8d8473', WOOD = '#5a4532', MAT = '#a48a5a';
 const CLUTTER = ['#9a5a3a', '#8a4f33', '#b07a4a', '#c9a24a', '#6e5638', '#5f6a3a'];
 
@@ -80,7 +81,8 @@ function doorway(b, rnd, x, fz, y0, h = 2.0, w = 1.1) {
   b.box(x, fz + 0.01, y0, y0 + h, w, 0.02, DOOR, { noTop: true, faces: [0, 0, 1, 0], ao: [0.3, 0.45] });
   // The walls are thick (adobe or stone, half a metre and more): plastered jambs stand out round the opening and a
   // stone sill is set in it, so the doorway reads as a hole through the wall, dark inside.
-  for (const sx of [-1, 1]) b.box(x + sx * (w / 2 + 0.14), fz + 0.17, y0, y0 + h, 0.28, 0.34, '#ddd5c5', { ao: [0.55, 0.95] });
+  // Jambs handled smooth and grey at hand height, scuffed at the foot.
+  for (const sx of [-1, 1]) b.box(x + sx * (w / 2 + 0.14), fz + 0.17, y0, y0 + h, 0.28, 0.34, '#c9bfad', { ao: [0.45, 0.92] });
   b.box(x, fz + 0.2, y0 - 0.02, y0 + 0.08, w + 0.2, 0.4, '#a0978a', { ao: [0.6, 0.9] });
   b.box(x, fz + 0.06, y0 + h, y0 + h + 0.22, w + 0.7, 0.14, WOOD, { ao: [0.7, 0.9] });
   b.box(x, fz + 0.22, y0 + h, y0 + h + 0.12, w + 0.5, 0.3, WOOD, { ao: [0.55, 0.85] });
@@ -89,7 +91,9 @@ function doorway(b, rnd, x, fz, y0, h = 2.0, w = 1.1) {
 
 /** A block of rooms rw x rd at (x, z), flat-roofed, with a coped parapet and a spout or two through it. */
 function rooms(b, rnd, x, z, rw, rd, h, wall, roof) {
-  b.box(x, z, 0, h, rw, rd, wall, { ao: [0.66, 1], top: roof });
+  // The block with its corners rounded off (plaster over adobe wears round), as a prism with chamfered corners.
+  const e = 0.14, X = rw / 2, Z = rd / 2;
+  b.prism([[x - X + e, z - Z], [x + X - e, z - Z], [x + X, z - Z + e], [x + X, z + Z - e], [x + X - e, z + Z], [x - X + e, z + Z], [x - X, z + Z - e], [x - X, z - Z + e]], 0, h, wall, { ao: [0.66, 1], top: roof });
   // Parapet with a slightly wider coping, round the roof.
   const t = 0.28;
   b.box(x, z + rd / 2 - t / 2, h, h + 0.4, rw, t, wall, { ao: [0.92, 1] });
@@ -98,7 +102,8 @@ function rooms(b, rnd, x, z, rw, rd, h, wall, roof) {
   b.box(x - rw / 2 + t / 2, z, h, h + 0.4, t, rd - 2 * t, wall, { ao: [0.92, 1] });
   b.tier(x, z, h + 0.4, h + 0.48, rw + 0.12, rd + 0.12, rw + 0.12, rd + 0.12, wall, { ao: [0.9, 1], noTop: true });
   // A wooden spout through the parapet, draining the roof to the street side.
-  b.box(x + (rnd() - 0.5) * rw * 0.6, z + rd / 2 + 0.3, h + 0.05, h + 0.2, 0.16, 0.6, WOOD, { ao: [0.7, 0.9] });
+  const sx = x + (rnd() - 0.5) * rw * 0.6;
+  b.box(sx, z + rd / 2 + 0.3, h + 0.05, h + 0.2, 0.16, 0.6, WOOD, { ao: [0.7, 0.9] });
   // Things on the roof: pots, firewood, maize laid out to dry, a few plants in pots.
   const n = (rnd() * 4) | 0;
   for (let k = 0; k < n; k++) {
@@ -111,14 +116,14 @@ function rooms(b, rnd, x, z, rw, rd, h, wall, roof) {
 }
 
 /** One house compound in the current frame, footprint about w x d, its street side +z. Detailed. */
-function house(b, rnd, w, d, kind) {
+function house(b, rnd, w, d, kind, front = false) {
   const pick = (a) => a[(rnd() * a.length) | 0];
   const r = rnd();
   const wall = kind === 3 || r < 0.72 ? pick(WHITE) : r < 0.92 ? pick(ADOBE) : pick(OCHRE);
   const roof = pick(ROOF);
   const h = 2.8 + rnd() * 0.7;
   // The footing: a course of stone under the whole compound, the yard floor of lime on it.
-  b.box(0, 0, -0.05, 0.3, w + 0.4, d + 0.4, kind === 3 ? TEZONTLE : STONE, { ao: [0.6, 0.85], top: '#d9d0bd' });
+  b.box(0, 0, -0.05, 0.3, w + 0.3, d + 0.3, kind === 3 ? TEZONTLE : STONE, { ao: [0.6, 0.85], top: '#b3a893' });
   b.push(0, 0.3, 0);
   const H = h - 0.3;
   if (kind === 0) {
@@ -159,6 +164,17 @@ function house(b, rnd, w, d, kind) {
     b.box(0, d / 2 - 3.5, H + 0.2, H + 0.45, w + 0.02, 7.02, '#9b3b2d', { ao: [0.9, 1], noTop: true });
     doorway(b, rnd, 0, d / 2, 0, 2.4, 1.6);
     b.pop();
+  }
+  if (front) {
+    // On the main street the rooms along the front open onto it, each with its own door; a plastered bench runs
+    // along the wall's foot here and there, with pots and bundles by the doors.
+    const fz = kind === 0 ? d / 2 - 0.1 : d / 2, y0 = kind === 3 ? 0.6 : 0;
+    for (const sx of [-1, 1]) {
+      const x = sx * w * (0.3 + rnd() * 0.08);
+      doorway(b, rnd, x, fz, y0, 1.9 + rnd() * 0.2, 0.95 + rnd() * 0.2);
+      if (rnd() < 0.7) b.cylinder(x + sx * (0.9 + rnd() * 0.3), fz + 0.4, y0, y0 + 0.45 + rnd() * 0.2, 0.2, 0.26, 7, CLUTTER[(rnd() * CLUTTER.length) | 0], { ao: [0.55, 1] });
+    }
+    if (rnd() < 0.6) { const L = w * (0.2 + rnd() * 0.15), x = (rnd() - 0.5) * w * 0.3; b.box(x, fz + 0.24, y0, y0 + 0.42, L, 0.48, wall, { ao: [0.5, 0.9] }); }
   }
   b.pop();
   return { wall, roof, h };
@@ -310,7 +326,7 @@ export function buildCity(scene, land) {
       const rnd = seeded(l.seed);
       near.push(l.x, l.y, l.z, l.yaw);
       if (l.platform !== null && l.platform !== undefined) near.box(0, 0, l.platform - 1.6 - l.y, 0, l.w + 3, l.d + 3, '#8a7d68', { ao: [0.6, 0.9], top: '#9d8f78' });
-      const { wall, roof, h } = house(near, rnd, l.w, l.d, l.kind);
+      const { wall, roof, h } = house(near, rnd, l.w, l.d, l.kind, !!l.front);
       if (l.front) front.push({ x: l.x, z: l.z, yaw: l.yaw, s: l.s, side: l.side, w: l.w, d: l.d, roof: l.y + 0.3 + h - 0.3 + (l.kind === 3 ? 0.6 : 0), y: l.y + 0.3 });
       near.pop();
       mid.push(l.x, l.y, l.z, l.yaw);

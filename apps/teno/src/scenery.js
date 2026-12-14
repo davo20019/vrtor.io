@@ -43,7 +43,9 @@ void main() {
   float edge = pow(abs(dot(v, n)), 1.4);
   float t = vUv.y;
   vec2 q = vec2(vUv.x * 6.0, t * 7.0 - time * 0.02);
-  float billow = 0.55 + 0.45 * (vnoise(q) * 0.65 + vnoise(q * 2.3 + 4.0) * 0.35);
+  float nz = vnoise(q) * 0.65 + vnoise(q * 2.3 + 4.0) * 0.35;
+  // The thin city smoke breaks into puffs (a smooth thin tube reads as a streak drawn across the sky).
+  float billow = density < 0.3 ? smoothstep(0.35, 0.85, nz) : 0.55 + 0.45 * nz;
   float a = edge * billow * density * smoothstep(0.0, 0.04, t) * (1.0 - smoothstep(0.55, 1.0, t));
   // Lit on the sun's side, the shadow side taking the sky.
   float lit_ = 0.55 + 0.45 * max(dot(n, sunDir), 0.0);
@@ -102,10 +104,11 @@ function plumes(scene) {
   for (let k = 0; k < 9; k++) { const [x, z] = grid(tu - 130 + r() * 260, tv - 110 - r() * 190); fires.push([x, 1.9, z, 'cook']); }
   const wisps = fires.map(([fx, fy, fz, kind]) => {
     const cook = kind === 'cook', H = cook ? 22 + r() * 16 : fy > 10 ? 140 : 60 + r() * 50, S = [];
-    for (let i = 0; i <= 8; i++) { const t = i / 8; S.push([fx + t * t * H * 0.6, fy + t * H, fz + t * t * H * 0.2, (cook ? 0.3 : 0.6) + t * t * (cook ? 7 : fy > 10 ? 26 : 16) + t * 3]); }
+    // Rising, then drifting a little east and spreading out (not bending over in an arc).
+    for (let i = 0; i <= 8; i++) { const t = i / 8; S.push([fx + t * t * H * 0.25, fy + t * H, fz + t * t * H * 0.08, (cook ? 0.4 : 0.8) + t * (cook ? 6 : fy > 10 ? 34 : 22) + t * t * 6]); }
     return tube(S, 8);
   });
-  const city = plumeMesh(scene, 'plume-fires', wisps, 0.16);
+  const city = plumeMesh(scene, 'plume-fires', wisps, 0.12);
   return [popo, city];
 }
 
