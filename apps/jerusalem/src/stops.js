@@ -91,12 +91,13 @@ export function buildStops(scene, w) {
     for (let s = 0; s < S[S.length - 1]; s += 2) { const p = pointAt(pts, S, s), d = len([p.x - PLACES.dominusFlevit[0], p.z - PLACES.dominusFlevit[1]]); if (d < best) { best = d; sJ = s; } }
     const J = pointAt(pts, S, sJ), list = [], b = bag();
     const yawJ = yawTo(J.dx, J.dz);
-    // The colt (Mark 11:2), a mantle folded over its back, Jesus sitting on it. The riding figure is built for the
-    // grown donkey, its origin on the ground under it, seat at 1.16 m and 0.055 m ahead (measured on the mesh: the
-    // manifest's floor of -0.605 is not where its origin is); the colt's seat is 1.221 m, 0.2 m ahead.
+    // The donkey with a mantle folded over its back and Jesus sitting on it, the colt walking at its side (Matt 21:2-7;
+    // Mark 11:2 names the colt). The riding figure is built as a pair with donkey__stand: both at the same point and
+    // heading (the people manifest's `mount`).
     const gJ = at(J.x, J.z);
-    list.push({ fig: 'colt', pose: 'stand', x: J.x, y: gJ, z: J.z, yaw: yawJ });
-    list.push({ fig: 'jesus', pose: 'ride', x: J.x + Math.sin(yawJ) * 0.145, y: gJ + 0.061, z: J.z + Math.cos(yawJ) * 0.145, yaw: yawJ, lift: 0, jesus: true });
+    list.push({ fig: 'donkey', pose: 'stand', x: J.x, y: gJ, z: J.z, yaw: yawJ });
+    list.push({ fig: 'jesus', pose: 'ride', x: J.x, y: gJ, z: J.z, yaw: yawJ, lift: 0, jesus: true });
+    { const x = J.x + J.dz * -1.25 - J.dx * 1.7, z = J.z - J.dx * -1.25 - J.dz * 1.7; list.push({ fig: 'colt', pose: 'stand', x, y: at(x, z), z, yaw: yawJ + 0.12 }); }
     // Two laying their mantles on the road in front of him (Mark 11:8).
     for (const [s, o, fig] of [[4.5, -0.8, 'man5'], [7, 0.9, 'man5']]) { const p = pointAt(pts, S, sJ + s), x = p.x + p.dz * o, z = p.z - p.dx * o; list.push({ fig, pose: 'spread', x, y: at(x, z), z, yaw: yawTo(-p.dx, -p.dz) }); }
     // Mantles spread on the road in front, and cut branches.
@@ -119,7 +120,7 @@ export function buildStops(scene, w) {
     for (let k = 0; k < 30; k++) person(sJ - 4 - rnd() * 30, (rnd() < 0.5 ? -1 : 1) * (2.2 + rnd() * 4));
     for (let k = 0; k < 12; k++) person(sJ - 2 + rnd() * 40, (rnd() < 0.5 ? -1 : 1) * (5 + rnd() * 6), false, rnd() < 0.5 ? 'watch' : 'stand');
     // Two disciples walk beside the donkey.
-    for (const s of [-1, 1]) { const x = J.x + J.dz * s * 0.9 - J.dx * 0.3, z = J.z - J.dx * s * 0.9 - J.dz * 0.3; list.push({ fig: s > 0 ? 'man4' : 'man2', pose: 'walk', x, y: at(x, z), z, yaw: yawJ }); }
+    for (const s of [-1, 1]) { const x = J.x + J.dz * s * (s > 0 ? 0.95 : 2.2) - J.dx * (s > 0 ? 0.3 : -0.4), z = J.z - J.dx * s * (s > 0 ? 0.95 : 2.2) - J.dz * (s > 0 ? 0.3 : -0.4); list.push({ fig: s > 0 ? 'man4' : 'man2', pose: 'walk', x, y: at(x, z), z, yaw: yawJ }); }
     { const f = palmFrond(scene); f.thinInstanceSetBuffer('matrix', fronds.m.slice(0, fronds.n * 16), 16, true); f.thinInstanceRefreshBoundingInfo(false); b.list.push(f); }
     const V = pointAt(pts, S, sJ - 11);
     { const [tx, tz] = T(40, 0), sx = V.x + V.dz * 1.2, sz = V.z - V.dx * 1.2, a1 = Math.atan2(J.x - sx, J.z - sz), a2 = Math.atan2(tx - sx, tz - sz);

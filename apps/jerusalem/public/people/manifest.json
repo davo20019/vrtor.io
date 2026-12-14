@@ -56,6 +56,26 @@
    "file": "colt__stand",
    "lift": 0.0
   },
+  "donkey__stand": {
+   "file": "donkey__stand",
+   "lift": 0.0
+  },
+  "donkey__walk": {
+   "file": "donkey__stand",
+   "lift": 0.0
+  },
+  "donkey__watch": {
+   "file": "donkey__stand",
+   "lift": 0.0
+  },
+  "donkey__wave": {
+   "file": "donkey__stand",
+   "lift": 0.0
+  },
+  "donkey__branch": {
+   "file": "donkey__stand",
+   "lift": 0.0
+  },
   "dovecage__stand": {
    "file": "dovecage__stand",
    "lift": 0.0
@@ -126,7 +146,8 @@
   },
   "jesus__ride": {
    "file": "jesus__on_donkey",
-   "lift": 0.605
+   "lift": 0.0,
+   "mount": "donkey__stand"
   },
   "man1__stand": {
    "file": "man1__stand",
@@ -202,7 +223,7 @@
   },
   "man3__sell": {
    "file": "man3__money_changer",
-   "lift": 0.412
+   "lift": 0.395
   },
   "man3__recline": {
    "file": "man3__recline",

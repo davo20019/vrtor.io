@@ -31,8 +31,8 @@ def main():
     if not (SRC / 'manifest.json').exists():
         sys.exit(f'no people built yet at {SRC}')
     built = {e['file'][:-4]: e for e in json.loads((SRC / 'manifest.json').read_text())['files'] if 'animation' not in e}
-    # Only the figures the scenes use (not the grown donkey).
-    figures = sorted({b.split('__')[0] for b in built} - {'donkey'})
+    # Every figure, the grown donkey too: Jesus rides it (Matt 21:7), the riding pose built as its pair.
+    figures = sorted({b.split('__')[0] for b in built})
     DST.mkdir(parents=True, exist_ok=True)
     for old in DST.glob('*.glb'):
         old.unlink()
@@ -43,7 +43,12 @@ def main():
             if got:
                 e = built[f'{fig}__{got}']
                 # Seated figures have their origin on the seat: lift is the seat's height over the feet.
-                files[f'{fig}__{pose}'] = {'file': f'{fig}__{got}', 'lift': (e.get('extras') or {}).get('surfaceHeight', 0.0)}
+                ex = e.get('extras') or {}
+                files[f'{fig}__{pose}'] = {'file': f'{fig}__{got}', 'lift': ex.get('surfaceHeight', 0.0)}
+                # A rider built as a pair with its mount: both stand at the same point with the same heading.
+                if ex.get('mount'):
+                    files[f'{fig}__{pose}']['mount'] = ex['mount']
+                    needed.add(ex['mount'])
                 needed.add(f'{fig}__{got}')
     # Each built file once: the near one for close views, the .lo one for crowds.
     for name in sorted(needed):
