@@ -195,6 +195,8 @@ const forward = () => (inXr() ? rig.headForward() : walker.getDirection(Vector3.
 
 /** Each frame: the room's light, the eyes adjusting, the candle in its draught. */
 let probeFrames = 0;
+/** Light the room by the lamps for a few frames and let the probe take it in (again, once every surface is in). */
+function captureRoom() { world.lamps.set(true); probeFrames = 3; world.probe.capture(); }
 function lightFrame(dt) {
   const w = world, ip = scene.imageProcessingConfiguration, spot = w.roomLight.spot;
   const h = head();
@@ -305,7 +307,7 @@ async function start() {
   setStage('sealed');
   world.replicas.then(() => {
     if (q0.has('debug')) console.info('[tut] replicas in');
-    world.lamps.set(true); probeFrames = 3; world.probe.capture();
+    captureRoom();
   }).catch((e) => console.warn('[tut] replicas', e));
   feet = first.stand.clone(); walker.position.copyFrom(feet.add(V(0, EYE, 0))); walker.setTarget(first.at);
   let stepAcc = 0;
@@ -352,6 +354,7 @@ async function start() {
     };
     check();
   });
+  world.loadObjects();
   await Promise.race([scene.whenReadyAsync(), new Promise((r) => setTimeout(r, 4000))]);
   // The surfaces and then the objects keep coming in while you are on the steps: say how far along they are.
   let objectsIn = false;
@@ -361,7 +364,9 @@ async function start() {
     ui.hint.textContent = k < 1 ? `Loading the tomb's surfaces: ${Math.round(100 * k)}%`
       : !objectsIn ? `Bringing in the Antechamber's objects: ${Math.round(100 * replicaShare())}%` : 'Drag to look · WASD to walk';
     if (k < 1 || !objectsIn) setTimeout(rest, 400);
+    else if (late) captureRoom();
   };
+  const late = share() < 1;
   setTimeout(rest, 0);
   continueInVr(rig, ui.vr);
   const q = new URLSearchParams(location.search);

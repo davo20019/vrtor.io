@@ -79,7 +79,10 @@ export async function buildWorld(engine) {
   probe.setMeshes(room);
   probe.use(new Set(room.map((m) => m.material).filter((m) => m && m.getClassName() === 'PBRMaterial')));
   /** The measured replicas arrive after the room is up: light them, shadow them, reflect them. */
-  const replicas = loadReplicas(scene).then(({ meshes, materials }) => {
+  // Started by main.js once the opening's surfaces are in, so on a slow line they don't wait behind the objects.
+  let go;
+  const asked = new Promise((r) => { go = r; });
+  const replicas = asked.then(() => loadReplicas(scene)).then(({ meshes, materials }) => {
     room.push(...meshes);
     for (const l of lamps.lights) l.light.includedOnlyMeshes.push(...meshes);
     // Big things throw the shadows in Burton's photographs; poles, staves and little pots only add cost.
@@ -92,7 +95,7 @@ export async function buildWorld(engine) {
     return meshes;
   });
   return {
-    probe, replicas,
+    probe, replicas, loadObjects: () => go(),
     scene, mats, tomb, furniture, land, sky, sun, sky1, day, candle, torch, roomLight, lamps, dust, floors,
     floorMeshes: [tomb.ground, ...floors.list],
     ready: mats.ready,
