@@ -1,0 +1,444 @@
+{
+ "files": {
+  "boy__stand": {
+   "file": "boy__stand",
+   "lift": 0.0
+  },
+  "boy__walk": {
+   "file": "boy__stand",
+   "lift": 0.0
+  },
+  "boy__watch": {
+   "file": "boy__stand",
+   "lift": 0.0
+  },
+  "boy__wave": {
+   "file": "boy__palm_raised",
+   "lift": 0.0
+  },
+  "boy__branch": {
+   "file": "boy__palm_raised",
+   "lift": 0.0
+  },
+  "burial__bier": {
+   "file": "burial__bier",
+   "lift": 0.0
+  },
+  "burial__body": {
+   "file": "burial__body",
+   "lift": 0.0
+  },
+  "burial__cloths": {
+   "file": "burial__cloths",
+   "lift": 0.0
+  },
+  "burial__headcloth": {
+   "file": "burial__headcloth",
+   "lift": 0.0
+  },
+  "colt__stand": {
+   "file": "colt__stand",
+   "lift": 0.0
+  },
+  "colt__walk": {
+   "file": "colt__stand",
+   "lift": 0.0
+  },
+  "colt__watch": {
+   "file": "colt__stand",
+   "lift": 0.0
+  },
+  "colt__wave": {
+   "file": "colt__stand",
+   "lift": 0.0
+  },
+  "colt__branch": {
+   "file": "colt__stand",
+   "lift": 0.0
+  },
+  "girl__stand": {
+   "file": "girl__stand",
+   "lift": 0.0
+  },
+  "girl__walk": {
+   "file": "girl__stand",
+   "lift": 0.0
+  },
+  "girl__watch": {
+   "file": "girl__stand",
+   "lift": 0.0
+  },
+  "girl__wave": {
+   "file": "girl__palm_raised",
+   "lift": 0.0
+  },
+  "girl__branch": {
+   "file": "girl__palm_raised",
+   "lift": 0.0
+  },
+  "jesus__stand": {
+   "file": "jesus__stand",
+   "lift": 0.0
+  },
+  "jesus__walk": {
+   "file": "jesus__stand",
+   "lift": 0.0
+  },
+  "jesus__watch": {
+   "file": "jesus__stand",
+   "lift": 0.0
+  },
+  "jesus__wave": {
+   "file": "jesus__stand",
+   "lift": 0.0
+  },
+  "jesus__branch": {
+   "file": "jesus__stand",
+   "lift": 0.0
+  },
+  "jesus__pray": {
+   "file": "jesus__pray",
+   "lift": 0.0
+  },
+  "jesus__recline": {
+   "file": "jesus__recline",
+   "lift": 0.0
+  },
+  "jesus__ride": {
+   "file": "jesus__on_donkey",
+   "lift": 0.605
+  },
+  "man1__stand": {
+   "file": "man1__stand",
+   "lift": 0.0
+  },
+  "man1__walk": {
+   "file": "man1__stand",
+   "lift": 0.0
+  },
+  "man1__watch": {
+   "file": "man1__stand",
+   "lift": 0.0
+  },
+  "man1__wave": {
+   "file": "man1__stand",
+   "lift": 0.0
+  },
+  "man1__branch": {
+   "file": "man1__stand",
+   "lift": 0.0
+  },
+  "man2__stand": {
+   "file": "man2__stand",
+   "lift": 0.0
+  },
+  "man2__walk": {
+   "file": "man2__stand",
+   "lift": 0.0
+  },
+  "man2__watch": {
+   "file": "man2__stand",
+   "lift": 0.0
+  },
+  "man2__wave": {
+   "file": "man2__stand",
+   "lift": 0.0
+  },
+  "man2__branch": {
+   "file": "man2__stand",
+   "lift": 0.0
+  },
+  "man2__kneel": {
+   "file": "man2__kneel",
+   "lift": 0.0
+  },
+  "man2__pray": {
+   "file": "man2__kneel",
+   "lift": 0.0
+  },
+  "man2__sleep": {
+   "file": "man2__asleep_tree",
+   "lift": 0.0
+  },
+  "man3__stand": {
+   "file": "man3__stand",
+   "lift": 0.0
+  },
+  "man3__walk": {
+   "file": "man3__stand",
+   "lift": 0.0
+  },
+  "man3__watch": {
+   "file": "man3__watch",
+   "lift": 0.0
+  },
+  "man3__wave": {
+   "file": "man3__stand",
+   "lift": 0.0
+  },
+  "man3__branch": {
+   "file": "man3__stand",
+   "lift": 0.0
+  },
+  "man3__sell": {
+   "file": "man3__money_changer",
+   "lift": 0.412
+  },
+  "man3__recline": {
+   "file": "man3__recline",
+   "lift": 0.0
+  },
+  "man3__carry": {
+   "file": "man3__carry_front",
+   "lift": 0.0
+  },
+  "man4__stand": {
+   "file": "man4__stand",
+   "lift": 0.0
+  },
+  "man4__walk": {
+   "file": "man4__stand",
+   "lift": 0.0
+  },
+  "man4__watch": {
+   "file": "man4__stand",
+   "lift": 0.0
+  },
+  "man4__wave": {
+   "file": "man4__palm_raised",
+   "lift": 0.0
+  },
+  "man4__branch": {
+   "file": "man4__palm_raised",
+   "lift": 0.0
+  },
+  "man4__recline": {
+   "file": "man4__recline",
+   "lift": 0.0
+  },
+  "man5__stand": {
+   "file": "man5__stand",
+   "lift": 0.0
+  },
+  "man5__walk": {
+   "file": "man5__stand",
+   "lift": 0.0
+  },
+  "man5__watch": {
+   "file": "man5__stand",
+   "lift": 0.0
+  },
+  "man5__wave": {
+   "file": "man5__stand",
+   "lift": 0.0
+  },
+  "man5__branch": {
+   "file": "man5__stand",
+   "lift": 0.0
+  },
+  "man5__lie": {
+   "file": "man5__asleep_lying",
+   "lift": 0.0
+  },
+  "man5__spread": {
+   "file": "man5__spread_mantle",
+   "lift": 0.0
+  },
+  "man6__stand": {
+   "file": "man6__stand",
+   "lift": 0.0
+  },
+  "man6__walk": {
+   "file": "man6__stand",
+   "lift": 0.0
+  },
+  "man6__watch": {
+   "file": "man6__stand",
+   "lift": 0.0
+  },
+  "man6__wave": {
+   "file": "man6__stand",
+   "lift": 0.0
+  },
+  "man6__branch": {
+   "file": "man6__stand",
+   "lift": 0.0
+  },
+  "man6__kneel": {
+   "file": "man6__kneel",
+   "lift": 0.0
+  },
+  "man6__pray": {
+   "file": "man6__kneel",
+   "lift": 0.0
+  },
+  "man6__sell": {
+   "file": "man6__money_changer",
+   "lift": 0.376
+  },
+  "man6__lie": {
+   "file": "man6__asleep_lying",
+   "lift": 0.0
+  },
+  "man7__stand": {
+   "file": "man7__stand",
+   "lift": 0.0
+  },
+  "man7__walk": {
+   "file": "man7__stand",
+   "lift": 0.0
+  },
+  "man7__watch": {
+   "file": "man7__stand",
+   "lift": 0.0
+  },
+  "man7__wave": {
+   "file": "man7__palm_raised",
+   "lift": 0.0
+  },
+  "man7__branch": {
+   "file": "man7__palm_raised",
+   "lift": 0.0
+  },
+  "man7__sleep": {
+   "file": "man7__asleep_tree",
+   "lift": 0.0
+  },
+  "man7__recline": {
+   "file": "man7__recline",
+   "lift": 0.0
+  },
+  "man8__stand": {
+   "file": "man8__stand",
+   "lift": 0.0
+  },
+  "man8__walk": {
+   "file": "man8__stand",
+   "lift": 0.0
+  },
+  "man8__watch": {
+   "file": "man8__watch",
+   "lift": 0.0
+  },
+  "man8__wave": {
+   "file": "man8__stand",
+   "lift": 0.0
+  },
+  "man8__branch": {
+   "file": "man8__stand",
+   "lift": 0.0
+  },
+  "man8__kneel": {
+   "file": "man8__kneel",
+   "lift": 0.0
+  },
+  "man8__pray": {
+   "file": "man8__kneel",
+   "lift": 0.0
+  },
+  "man8__recline": {
+   "file": "man8__recline",
+   "lift": 0.0
+  },
+  "man8__carry_back": {
+   "file": "man8__carry_back",
+   "lift": 0.0
+  },
+  "woman1__stand": {
+   "file": "woman1__stand",
+   "lift": 0.0
+  },
+  "woman1__walk": {
+   "file": "woman1__stand",
+   "lift": 0.0
+  },
+  "woman1__watch": {
+   "file": "woman1__watch",
+   "lift": 0.0
+  },
+  "woman1__wave": {
+   "file": "woman1__stand",
+   "lift": 0.0
+  },
+  "woman1__branch": {
+   "file": "woman1__stand",
+   "lift": 0.0
+  },
+  "woman1__kneel": {
+   "file": "woman1__kneel",
+   "lift": 0.0
+  },
+  "woman1__pray": {
+   "file": "woman1__kneel",
+   "lift": 0.0
+  },
+  "woman2__stand": {
+   "file": "woman2__stand",
+   "lift": 0.0
+  },
+  "woman2__walk": {
+   "file": "woman2__stand",
+   "lift": 0.0
+  },
+  "woman2__watch": {
+   "file": "woman2__watch",
+   "lift": 0.0
+  },
+  "woman2__wave": {
+   "file": "woman2__palm_raised",
+   "lift": 0.0
+  },
+  "woman2__branch": {
+   "file": "woman2__palm_raised",
+   "lift": 0.0
+  },
+  "woman3__stand": {
+   "file": "woman3__stand",
+   "lift": 0.0
+  },
+  "woman3__walk": {
+   "file": "woman3__stand",
+   "lift": 0.0
+  },
+  "woman3__watch": {
+   "file": "woman3__watch",
+   "lift": 0.0
+  },
+  "woman3__wave": {
+   "file": "woman3__stand",
+   "lift": 0.0
+  },
+  "woman3__branch": {
+   "file": "woman3__stand",
+   "lift": 0.0
+  },
+  "woman3__kneel": {
+   "file": "woman3__kneel",
+   "lift": 0.0
+  },
+  "woman3__pray": {
+   "file": "woman3__kneel",
+   "lift": 0.0
+  },
+  "woman4__stand": {
+   "file": "woman4__stand",
+   "lift": 0.0
+  },
+  "woman4__walk": {
+   "file": "woman4__stand",
+   "lift": 0.0
+  },
+  "woman4__watch": {
+   "file": "woman4__watch",
+   "lift": 0.0
+  },
+  "woman4__wave": {
+   "file": "woman4__palm_raised",
+   "lift": 0.0
+  },
+  "woman4__branch": {
+   "file": "woman4__palm_raised",
+   "lift": 0.0
+  }
+ }
+}

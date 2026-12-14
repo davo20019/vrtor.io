@@ -1,0 +1,293 @@
+// The city round the Temple in AD 33: its walls, Herod's palace and towers, the houses of the Upper and Lower City,
+// the Pool of Siloam and the Pilgrimage Road up from it, the Pool of Bethesda, and the tombs across the Kidron.
+// Measured monuments are drawn as measured; the houses are plain blocks of local stone where no plan survives
+// (most of them), sized like the excavated ones (spec.md).
+import { C, LEVEL, PLACES, PLATFORM, FIRST_WALL_NORTH, FIRST_WALL_SOUTH, SECOND_WALL, PILGRIM_ROAD, ll } from './site.js';
+import { prism, thickWall, flight, rect, columns, ccw, inset, pit, inside } from './shapes.js';
+import { seeded } from './builder.js';
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+const len = (a) => Math.hypot(a[0], a[1]);
+const unit = (a) => { const l = len(a); return [a[0] / l, a[1] / l]; };
+const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k];
+const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+const segDist = (p, a, b) => { const ab = sub(b, a), t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / (ab[0] ** 2 + ab[1] ** 2))); return len(sub(p, add(a, ab, t))); };
+const lineDist = (p, pts) => { let d = Infinity; for (let k = 0; k + 1 < pts.length; k++) d = Math.min(d, segDist(p, pts[k], pts[k + 1])); return d; };
+
+export function buildCity(b, scene, mats, grid, ground, { shadows, keepOut = [] }) {
+  const lights = [];          // window glows at night: [x, y, z]
+  const out = { lights };
+
+  // ---------------------------------------------------------------- the walls
+  // The First Wall, about 5 m thick (Kishle, IAA 2025) and over 10 m high, 60 towers (War 5.144-145); the Second
+  // Wall's course is not known (two courses are argued; the short one is drawn, est.), 14 towers (War 5.146).
+  const gates = [ll(31.77619, 35.23101), ll(31.77010, 35.22860), ll(31.76970, 35.23509)];   // Gennath, Essenes, Siloam
+  const wallLines = [];
+  const raise = (pts, t, h, every, side) => {
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const a = pts[k], c = pts[k + 1], L = len(sub(c, a)), d = unit(sub(c, a)), n = [-d[1] * side, d[0] * side];
+      const n2 = Math.max(1, Math.round(L / 6));
+      for (let s = 0; s < n2; s++) {
+        const p = lerp(a, c, s / n2), q = lerp(a, c, (s + 1) / n2), m = lerp(p, q, 0.5);
+        if (gates.some((g) => len(sub(g, m)) < 5)) continue;
+        if (keepOut.some((f) => f(m[0], m[1]))) continue;
+        thickWall(b, 'ashlar', [p, q], t, (x, z) => ground(x, z) - 2, (x, z) => ground(x, z) + h, { tile: 12.84, seg: 0 });
+      }
+      const nt = Math.floor(L / every);
+      for (let s = 1; s <= nt; s++) {
+        const m = lerp(a, c, s / (nt + 1));
+        if (gates.some((g) => len(sub(g, m)) < 12)) continue;
+        if (keepOut.some((f) => f(m[0], m[1]))) continue;
+        const tc = add(m, n, t / 2 + 2);
+        const g = ground(tc[0], tc[1]);
+        prism(b, 'ashlar', rect(tc[0], tc[1], 10, 9, Math.atan2(-d[1], d[0])), g - 2, g + h + 4, { tile: 12.84, topKey: 'roof' });
+        grid.block([rect(tc[0], tc[1], 10, 9, Math.atan2(-d[1], d[0]))]);
+      }
+      grid.band([a, c], t, NaN);
+      wallLines.push([a, c]);
+    }
+    for (const g of gates) grid.paint([rect(g[0], g[1], 12, 6, 0)], (x, z) => ground(x, z), 1);
+  };
+  const N1 = FIRST_WALL_NORTH.map(([x, z]) => [x, z]), S1 = FIRST_WALL_SOUTH.map(([x, z]) => [x, z]);
+  raise(N1, 5, 10, 42, 1);
+  raise(S1, 5, 10, 42, -1);
+  raise(SECOND_WALL, 4, 9, 34, 1);
+  out.wallLines = wallLines;
+
+  // ---------------------------------------------------------------- Herod's palace and its three towers
+  // The towers (War 5.161-175): Hippicus 25 cubits square, solid to 30, 80 high; Phasael 40 square, solid to 40,
+  // 90 high (its base survives as "David's Tower", 22.5 x 19.7 m on OSM); Mariamne 20 square, 50 high.
+  const towers = [[PLACES.hippicus, 25, 30, 80], [PLACES.phasael, 40, 40, 90], [ll(31.77630, 35.22900), 20, 20, 50]];
+  for (const [[x, z], side, solid, high] of towers) {
+    const g = ground(x, z), s = side * C;
+    prism(b, 'ashlar', rect(x, z, s, s, 0.05), g - 3, g + solid * C, { tile: 12.84, topKey: 'paving' });
+    prism(b, 'ashlar', rect(x, z, s - 1.2, s - 1.2, 0.05), g + solid * C, g + (high - 5) * C, { tile: 12.84, topKey: 'roof' });
+    for (let k = 0; k < 4; k++) {      // turrets (2 cubits) and battlements (3) on the corners, est. 3 m square
+      const a = 0.05 + (k * Math.PI) / 2, r = (s - 1.2) / 2 - 1.5, cx = x + Math.cos(a) * r - Math.sin(a) * r, cz = z - Math.sin(a) * r - Math.cos(a) * r;
+      prism(b, 'ashlar', rect(cx, cz, 3, 3, 0.05), g + (high - 5) * C, g + high * C, { tile: 12.84, topKey: 'roof' });
+    }
+    // Windows of the upper storeys (est.): dark slits on each face.
+    for (let k = 0; k < 4; k++) for (let w = -1; w <= 1; w++) {
+      const a = 0.05 + (k * Math.PI) / 2, dx = Math.sin(a), dz = Math.cos(a), o = (s - 1.2) / 2 + 0.03;
+      b.box('dark', x + dx * o + dz * w * s * 0.25, g + (solid + 8) * C, z + dz * o - dx * w * s * 0.25, 1.2, 2.4, 0.04, a, { top: false });
+    }
+    grid.block([rect(x, z, s + 1, s + 1, 0.05)]);
+    lights.push([x, g + (solid + 8) * C, z]);
+  }
+  // The palace: a podium about 330 x 130 m along the city's west wall (Kishle, Armenian Garden excavations), with
+  // two great halls and gardens between (War 5.176-182). Layout est.
+  const palace = { a: ll(31.77600, 35.22800), dir: unit(sub(ll(31.77300, 35.22800), ll(31.77600, 35.22800))) };
+  {
+    const d = palace.dir, n = [-d[1], d[0]];   // n points east
+    const at = (t, r) => add(add(palace.a, d, t), n, r);
+    const top = 771.5;
+    const pod = ccw([at(0, 0), at(320, 0), at(320, 125), at(0, 125)]);
+    prism(b, 'ashlar', pod, (x, z) => ground(x, z) - 2, top, { tile: 12.84, topKey: 'paving', seg: 12 });
+    grid.paint([pod], top, 6);
+    palace.ring = pod;
+    const yaw = Math.atan2(-d[1], d[0]);
+    // The palace wall, 30 cubits high, round the top (War 5.177).
+    const rim = inset(pod, 1.5);
+    for (let k = 0; k < 4; k++) thickWall(b, 'ashlar', [rim[k], rim[(k + 1) % 4]], 2.5, top, top + 30 * C, { tile: 12.84, seg: 0 });
+    for (const [t0, t1] of [[20, 110], [210, 300]]) {      // the two halls (the Caesareum and the Agrippeum)
+      const hall = ccw([at(t0, 15), at(t1, 15), at(t1, 105), at(t0, 105)]);
+      prism(b, 'plaster', hall, top, top + 14, { tile: 4, topKey: 'roof' });
+      grid.block([hall]);
+      const c = lerp(at(t0, 60), at(t1, 60), 0.5);
+      for (let w = 0; w < 8; w++) lights.push([...at(t0 + 8 + w * 11, 104).flatMap((v, i) => (i === 0 ? [v, top + 6] : [v]))]);
+      void c;
+    }
+    // The garden between, with porticoes and pools (est.).
+    const gpool = ccw([at(140, 45), at(180, 45), at(180, 75), at(140, 75)]);
+    pit(b, 'plaster', gpool, top + 0.01, top - 1.2, { tile: 4 });
+    b.floor('water', [gpool], top - 0.3);
+    grid.block([gpool]);
+    out.palaceGarden = { at, top, yaw };
+    for (const r of rim) void r;
+    grid.block([...[0, 1, 2, 3].map((k) => { const p = rim[k], q = rim[(k + 1) % 4], dd = unit(sub(q, p)), nn = [-dd[1] * 1.3, dd[0] * 1.3]; return [add(p, nn, -1), add(q, nn, -1), add(q, nn, 1), add(p, nn, 1)]; })]);
+  }
+
+  // ---------------------------------------------------------------- the Pool of Siloam (Reich and Shukron, 2004+)
+  // Three flights of five steps with landings between, round a trapezoid about 60 m across (outline est. +-15 m),
+  // the floor at about 630.5; the Pilgrimage Road starts at its north-west corner.
+  const siloam = ccw([PLACES.siloamNW, PLACES.siloamNE, PLACES.siloamSE, PLACES.siloamSW]);
+  {
+    const rim = 634.0, rise = 3.5 / 15;
+    let o = 0;
+    for (let k = 0; k < 15; k++) {
+      const ring = inset(siloam, o), y = rim - k * rise;
+      // Each step: its riser down from its tread, and the tread itself, a band round the next step in.
+      prism(b, 'paving', ring, 630.0, y, { tile: 2, sides: k > 0, top: false });
+      o += k % 5 === 4 ? 1.6 : 0.42;
+      b.floor('paving', k < 14 ? [ccw(ring), [...ccw(inset(siloam, o))].reverse()] : [ccw(ring)], y, { tile: 2 });
+    }
+    b.floor('water', [inset(siloam, 4.0)], 631.4);
+    // Where the land round the pool is higher than its rim, a retaining wall holds it back.
+    { const r = [...ccw(inset(siloam, -0.6))].reverse();
+      for (let i = 0; i < r.length; i++) {
+        const [ax, az] = r[i], [bx, bz] = r[(i + 1) % r.length], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 3);
+        for (let k = 0; k < n; k++) {
+          const x0 = ax + ((bx - ax) * k) / n, z0 = az + ((bz - az) * k) / n, x1 = ax + ((bx - ax) * (k + 1)) / n, z1 = az + ((bz - az) * (k + 1)) / n;
+          const t0 = Math.max(rim, ground(x0, z0) + 0.3), t1 = Math.max(rim, ground(x1, z1) + 0.3);
+          if (t0 > rim + 0.05 || t1 > rim + 0.05) b.wall('rubble', x0, z0, x1, z1, rim - 0.05, rim - 0.05, t0, t1, { tile: 3 });
+        }
+      } }
+    prism(b, 'paving', siloam, (x, z) => ground(x, z) - 2, rim, { tile: 8, top: false, seg: 8 });
+    grid.paint([siloam], (x, z) => {
+      let o = 0, best = rim;
+      for (let k = 0; k < 15; k++) { if (!inside(x, z, inset(siloam, o))) break; best = rim - k * rise; o += k % 5 === 4 ? 1.6 : 0.42; }
+      return best;
+    }, 7);
+    grid.block([inset(siloam, 5.5)]);
+    out.siloam = siloam;
+  }
+
+  // ---------------------------------------------------------------- the Pilgrimage Road (excavated; opened 2026)
+  // About 600 m from the pool up to the Temple's SW corner, 8 m wide, paved with big slabs over a drain, in stretches
+  // of steps and landings; coins under it run to AD 30/31 (Szanton et al. 2019): new in AD 33.
+  const road = [...PILGRIM_ROAD];
+  {
+    const S = [0];
+    for (let k = 1; k < road.length; k++) S.push(S[k - 1] + len(sub(road[k], road[k - 1])));
+    const total = S[S.length - 1], y0 = 634.0, y1 = LEVEL.streetSW - 0.4;
+    // Heights follow the ground (smoothed and made to climb all the way), between the two ends.
+    const raw = []; for (let s = 0; s <= total; s += 4) { const k = S.findIndex((v) => v >= s) || 1, t = (s - S[k - 1]) / (S[k] - S[k - 1]), p = lerp(road[k - 1], road[k], t); raw.push(ground(p[0], p[1])); }
+    // The street lies on the ground (the terrain is brought to its excavated levels), smoothed, always climbing.
+    let hs = raw.map((_, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - 3); j <= Math.min(raw.length - 1, i + 3); j++) { s += raw[j]; n++; } return s / n; });
+    hs[0] = y0;
+    for (let i = 1; i < hs.length; i++) hs[i] = Math.max(hs[i], hs[i - 1] + 0.02);
+    const k1 = hs.length - 1, over = hs[k1] - y1;
+    if (over > 0) hs = hs.map((v, i) => v - (over * i) / k1);
+    const heightAt = (s) => { const f = Math.max(0, Math.min(hs.length - 1.001, s / 4)), i = Math.floor(f); return hs[i] + (hs[i + 1] - hs[i]) * (f - i); };
+    // Steps: a riser wherever the rise since the last tread reaches 0.17 m (treads come out 1 to 3 m, as excavated).
+    let last = y0, from = 0;
+    const W = 8, treads = [];
+    for (let s = 0.5; s <= total; s += 0.25) {
+      const y = heightAt(s);
+      if (y - last >= 0.17 || s >= total - 0.25) { treads.push([from, s, last]); from = s; last = y; }
+    }
+    for (const [s0, s1, y] of treads) {
+      const k = Math.max(1, S.findIndex((v) => v >= (s0 + s1) / 2));
+      const a = road[k - 1], c = road[k], d = unit(sub(c, a)), p0 = add(a, d, Math.max(0, s0 - S[k - 1])), p1 = add(a, d, Math.min(S[k] - S[k - 1], s1 - S[k - 1]));
+      const n = [-d[1] * W / 2, d[0] * W / 2];
+      const ring = ccw([add(p0, n, -1), add(p1, n, -1), add(p1, n), add(p0, n)]);
+      prism(b, 'paving', ring, (x, z) => Math.min(y - 0.25, ground(x, z) - 1), y, { tile: 8 });
+    }
+    grid.band(road, W - 0.5, (x, z) => {
+      let best = Infinity, sAt = 0;
+      for (let k = 0; k + 1 < road.length; k++) { const a = road[k], c = road[k + 1], ab = sub(c, a), L = len(ab), t = Math.max(0, Math.min(1, ((x - a[0]) * ab[0] + (z - a[1]) * ab[1]) / (L * L))); const d = len(sub([x, z], add(a, ab, t))); if (d < best) { best = d; sAt = S[k] + t * L; } }
+      const tr = treads.find(([s0, s1]) => sAt >= s0 && sAt < s1);
+      return tr ? tr[2] : heightAt(sAt);
+    }, 3);
+    // Shops along it (est.): low rooms with dark doors on either side.
+    const rnd = seeded(77);
+    for (let s = 30; s < total - 30; s += 9 + rnd() * 6) {
+      const k = Math.max(1, S.findIndex((v) => v >= s)), a = road[k - 1], c = road[k], d = unit(sub(c, a)), p = add(a, d, s - S[k - 1]);
+      for (const side of [-1, 1]) {
+        const n = [-d[1] * side, d[0] * side], q = add(p, n, W / 2 + 3.2), y = heightAt(s);
+        const r = rect(q[0], q[1], 7.2, 6, Math.atan2(-d[1], d[0]));
+        prism(b, 'rubble', r, (x, z) => Math.min(y, ground(x, z)) - 1, y + 3.4 + rnd() * 0.6, { tile: 3, topKey: 'roof' });
+        const door = add(p, n, W / 2 + 0.17);
+        b.box('dark', door[0], y + 1.1, door[1], 1.6, 2.2, 0.04, Math.atan2(-d[1], d[0]), { top: false });
+        grid.block([r]);
+      }
+    }
+    out.road = { pts: road, heightAt, total, S };
+  }
+
+  // ---------------------------------------------------------------- the Pool of Bethesda (John 5:2)
+  // Two pools, north 53 x 40 m and south 47 x 52 m, 13 m deep, a dam about 6 m wide between (Gibson, after Van der
+  // Vliet); the five porches are not found: colonnades on the four sides and across the dam (est.).
+  {
+    const [bx, bz] = PLACES.bethesda, top = 735.0, yaw = 0.0;
+    const north = rect(bx, bz + 3 + 20, 53, 40, yaw), south = rect(bx + 3, bz - 3 - 26, 47, 52, yaw);
+    out.bethesdaPools = [north, south];
+    for (const p of [north, south]) { pit(b, 'ashlar', p, top, top - 13, { tile: 12.84 }); b.floor('water', [inset(p, 0.01)], top - 5); grid.block([p]); }
+    const all = rect(bx + 1, bz - 3, 60, 112, yaw);
+    b.floor('paving', [all, [...north].reverse(), [...south].reverse()], top, { tile: 8 });
+    grid.paint([all], top, 7);
+    for (const p of [north, south]) grid.block([p]);
+    const spots = [];
+    const ring = inset(all, 2.5);
+    for (let k = 0; k < 4; k++) { const a = ring[k], c = ring[(k + 1) % 4], L = len(sub(c, a)); for (let s = 1.5; s < L; s += 3.6) { const p = add(a, unit(sub(c, a)), s); spots.push([p[0], top, p[1]]); } }
+    for (let s = -27; s <= 27; s += 3.6) { spots.push([bx + 1 + s, top, bz - 3 - 1.5], [bx + 1 + s, top, bz - 3 + 1.5]); }
+    columns(scene, 'bethesda-cols', spots, { d: 0.6, h: 5.4, material: mats.marble, capital: 'ionic', shadows });
+    const roofRing = (r) => { for (let k = 0; k < 4; k++) { const a = r[k], c = r[(k + 1) % 4], m = lerp(a, c, 0.5), dd = unit(sub(c, a)); prism(b, 'roof', rect(m[0] - dd[1] * 2, m[1] + dd[0] * 2, len(sub(c, a)) + 4, 5, Math.atan2(-dd[1], dd[0])), top + 5.4, top + 5.9, { tile: 4 }); } };
+    roofRing(ring);
+    prism(b, 'roof', rect(bx + 1, bz - 3, 56, 4.6, 0), top + 5.4, top + 5.9, { tile: 4 });
+    out.bethesda = all;
+  }
+
+  // ---------------------------------------------------------------- tombs across the Kidron (Hachlili 2005; Avigad 1954)
+  {
+    const [ax, az] = PLACES.absalom, g = ground(ax, az);
+    prism(b, 'rock', rect(ax, az, 6.8, 6.8, 0.15), g - 1, g + 6.4, { tile: 3, topKey: 'rock' });
+    prism(b, 'rock', rect(ax, az, 6.0, 6.0, 0.15), g + 6.4, g + 8.4, { tile: 3 });
+    b.cylinder('rock', ax, g + 8.4, az, 2.6, 2.6, 2.4, { seg: 24, top: true, tile: 3 });
+    b.cylinder('rock', ax, g + 10.8, az, 2.6, 0.25, 8.4, { seg: 24, top: true, tile: 3 });
+    grid.block([rect(ax, az, 7.6, 7.6, 0.15)]);
+    const [zx, zz] = PLACES.zechariah, gz = ground(zx, zz);
+    prism(b, 'rock', rect(zx, zz, 5.2, 5.2, 0.15), gz - 1, gz + 5.0, { tile: 3 });
+    b.raw('rock', [[zx - 2.7, gz + 5, zz - 2.7], [zx + 2.7, gz + 5, zz - 2.7], [zx + 2.7, gz + 5, zz + 2.7], [zx - 2.7, gz + 5, zz + 2.7], [zx, gz + 9.2, zz]], [0, 4, 1, 1, 4, 2, 2, 4, 3, 3, 4, 0]);
+    grid.block([rect(zx, zz, 6, 6, 0.15)]);
+    // Bnei Hezir: a Doric porch of two columns cut into the cliff, 6 m above its foot.
+    const [hx, hz] = PLACES.hezir, gh = ground(hx, hz);
+    prism(b, 'rock', rect(hx + 6, hz, 10, 12, 0.15), gh - 2, gh + 13, { tile: 3 });
+    b.box('dark', hx + 0.95, gh + 7.5, hz, 0.04, 3, 5.2, 0.15 + Math.PI / 2, { top: false });
+    for (const s of [-1.2, 1.2]) b.cylinder('rock', hx + 0.6, gh + 6, hz + s, 0.27, 0.24, 3.0, { seg: 12 });
+    grid.block([rect(hx + 6, hz, 10, 12, 0.15)]);
+  }
+
+  // ---------------------------------------------------------------- houses
+  // Lower City: small courtyard houses of field stone, one or two storeys, flat roofs; the Upper City: mansions of
+  // dressed stone, plastered, round a courtyard, two storeys (the Palatial Mansion about 600 m2; Avigad; Geva).
+  const city = [...S1, ...[...N1].reverse()];
+  const second = [ll(31.77619, 35.23101), ...SECOND_WALL, PLATFORM.nw, ll(31.77707, 35.23415)];
+  const platform = inset(ccw([PLATFORM.sw, PLATFORM.se, PLATFORM.ne, PLATFORM.nw]), -18);
+  const westStreet = [add(PLATFORM.sw, [0, -40]), ll(31.77707, 35.23415)];
+  const tyropoeon = (x, z) => x > -150 + (z + 300) * 0.05;   // east of the Tyropoeon's line: the Lower City (est.)
+  const rnd = seeded(5);
+  const blocked = (x, z, r) => inside(x, z, platform) || inside(x, z, palace.ring) || lineDist([x, z], road) < 6 + r || lineDist([x, z], westStreet) < 10 + r
+    || inside(x, z, inset(siloam, -10)) || wallLines.some(([a, c]) => segDist([x, z], a, c) < 7 + r) || towers.some(([[tx, tz]]) => Math.hypot(tx - x, tz - z) < 18)
+    || keepOut.some((f) => f(x, z) || f(x - r, z - r) || f(x + r, z - r) || f(x - r, z + r) || f(x + r, z + r));
+  let count = 0;
+  const yawCity = -0.12;
+  const cy = Math.cos(yawCity), sy = Math.sin(yawCity);
+  for (let i = -70; i <= 70; i++) for (let j = -80; j <= 70; j++) {
+    const gx = i * 13, gz = j * 13 - 300, x = gx * cy + gz * sy + (rnd() - 0.5) * 3, z = -gx * sy + gz * cy + (rnd() - 0.5) * 3;
+    const inCity = inside(x, z, city), inSecond = inside(x, z, second);
+    const bezetha = !inCity && !inSecond && z > 300 && z < 470 && x > -260 && x < 40;
+    if (!inCity && !inSecond && !(bezetha && rnd() < 0.25)) continue;
+    const lower = tyropoeon(x, z) || inSecond;
+    if (!lower && (i + j) % 2) continue;           // mansions on a 26 m grid
+    const w = lower ? 7.5 + rnd() * 3.5 : 16 + rnd() * 6, d = lower ? 7 + rnd() * 3.5 : 15 + rnd() * 5;
+    if (blocked(x, z, Math.max(w, d) / 2)) continue;
+    if (rnd() < (lower ? 0.1 : 0.12)) continue;      // yards, gardens, lanes
+    const yaw = yawCity + (rnd() - 0.5) * 0.12, r = rect(x, z, w, d, yaw);
+    const gs = r.map(([px, pz]) => ground(px, pz)), gmin = Math.min(...gs), gmax = Math.max(...gs);
+    if (gmax - gmin > 3.5) continue;                // too steep to build without a terrace
+    const storeys = lower ? (rnd() < 0.45 ? 2 : 1) : 2;
+    const h = (lower ? 3.4 : 4.2) * storeys + (rnd() - 0.5) * 0.4;
+    const key = lower ? 'rubble' : 'plaster';
+    if (lower || rnd() < 0.3) {
+      prism(b, key, r, gmin - 1.5, gmax + h, { tile: 3, topKey: 'roof' });
+      // A parapet round the roof (Deut. 22:8), 0.8 m.
+      const pr = inset(r, 0.3);
+      for (let k = 0; k < 4; k++) thickWall(b, key, [pr[k], pr[(k + 1) % 4]], 0.35, gmax + h, gmax + h + 0.8, { tile: 3, seg: 0 });
+    } else {
+      // A mansion round its courtyard.
+      const court = inset(r, Math.min(w, d) * 0.3);
+      prism(b, key, r, gmin - 1.5, gmax + h, { tile: 3, top: false });
+      b.floor('roof', [r, [...court].reverse()], gmax + h, { tile: 3 });
+      pit(b, 'plaster', court, gmax + h, gmax + 0.05, { tile: 3, floorKey: 'paving' });
+    }
+    grid.block([r]);
+    if (rnd() < 0.35) lights.push([x, gmax + 1.6 + (storeys - 1) * 3.6, z]);
+    count++;
+  }
+  out.houses = count;
+  out.ring = ccw(city);
+  out.inside = (x, z) => inside(x, z, out.ring) || inside(x, z, second);
+  out.blockedCity = blocked;
+  return out;
+}

@@ -30,6 +30,8 @@ const NINE = { name: 'The first Ninth', code: 'nine', service: 'NINE' };
 
 // Jesus calms the storm (Mark 4:35-41) on the Sea of Galilee, in the first-century Galilee boat (apps/galilee).
 const GALILEE = { name: 'The storm on the Sea of Galilee', code: 'galilee', service: 'GALILEE' };
+// Jerusalem in the last week of Jesus, spring AD 33: the Temple, the city, Gethsemane and the tomb (apps/jerusalem).
+const JERUSALEM = { name: 'Jerusalem, the last week', code: 'jerusalem', service: 'JERUSALEM' };
 // A full-size Cybertruck to walk around and sit in, built with the building-3d-replicas skill (apps/cyb).
 const CYB = { name: 'Cybertruck', code: 'cyb', service: 'CYB' };
 // The second-generation Roadster revealed on 15 October 2026, built the same way from the reveal photos (apps/rds).
@@ -248,6 +250,7 @@ export const SUBJECTS = {
   'ninth-symphony': NINE,
   'ode-to-joy': NINE,
   'beethoven-9': NINE,
+  jerusalem: JERUSALEM,
 
   galilee: GALILEE,
 

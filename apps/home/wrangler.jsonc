@@ -31,6 +31,7 @@
     { "binding": "TUT", "service": "vrtor-tut" },
     { "binding": "NINE", "service": "vrtor-nine" },
     { "binding": "GALILEE", "service": "vrtor-galilee" },
+    { "binding": "JERUSALEM", "service": "vrtor-jerusalem" },
     { "binding": "CYB", "service": "vrtor-cyb" },
     { "binding": "SND", "service": "vrtor-snd" },
     { "binding": "RDS", "service": "vrtor-rds" },
