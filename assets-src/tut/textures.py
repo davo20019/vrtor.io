@@ -426,19 +426,27 @@ def gilt():
     save('cow_mr', met)
 
 
+HALF = {'gravel_normal', 'cliff_normal', 'cliff_albedo', 'door171_normal', 'door171_albedo'}
+
+
 def encode():
     os.makedirs(DEST, exist_ok=True)
     for f in sorted(os.listdir(OUT)):
-        if not f.endswith('.png'):
+        if not f.endswith('.png') or f.startswith('_'):
             continue
         name = f[:-4]
         src = os.path.join(OUT, f)
         dst = os.path.join(DEST, f'{name}.ktx2')
         if os.path.exists(dst) and os.path.getmtime(dst) > os.path.getmtime(src):
             continue
+        if name in HALF:
+            # Seen from a distance or underfoot only: half the size is enough, and a quarter of the bytes.
+            im = Image.open(src)
+            src = os.path.join(OUT, f'_{name}.png')
+            im.resize((im.width // 2, im.height // 2), Image.LANCZOS).save(src)
         if name.endswith('_normal'):
-            # ETC1S at top quality: a quarter the size of UASTC, which matters on a slow line; rough stone hides the blocks.
-            flags = ['-etc1s', '-q', '255', '-comp_level', '2', '-normal_map', '-linear']
+            # ETC1S: a quarter the size of UASTC, which matters on a slow line; rough stone hides the blocks.
+            flags = ['-etc1s', '-q', '180', '-comp_level', '2', '-normal_map', '-linear']
         elif name.endswith('_mr'):
             flags = ['-uastc', '-uastc_level', '1', '-uastc_rdo_l', '2.0', '-linear']
         else:

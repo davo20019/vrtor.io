@@ -8,7 +8,7 @@ import { V } from './geo.js';
 
 export const CANDLE = Color3.FromHexString('#ff8a3a');
 export const TORCH = Color3.FromHexString('#ffc58a');
-export const LAMP = Color3.FromHexString('#ffe4c4');
+export const LAMP = Color3.FromHexString('#fff0de');
 
 function flameTexture(scene) {
   const t = new DynamicTexture('flame', { width: 64, height: 128 }, scene, true);

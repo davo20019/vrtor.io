@@ -1,6 +1,7 @@
 // Materials. The textures are drawn (assets-src/tut/textures.py); colours are from the cards and Lucas's chemistry:
 // white limestone, grey gypsum plaster, gold leaf on gesso, black resin, white paint, calcite, ebony.
 import { Color3, PBRMaterial, Texture } from '@babylonjs/core';
+import { dusty } from './dust.js';
 
 const BASE = import.meta.env.BASE_URL;
 const lin = (hex) => Color3.FromHexString(hex).toLinearSpace();
@@ -13,6 +14,13 @@ export function createMaterials(scene) {
     return t;
   };
   const ready = [];
+  // On a slow line the order matters: what you see at the top of the steps loads first, its relief next, then the
+  // rest (passage, doors below, the room) while you look round and walk down.
+  const FIRST = ['gravel_albedo', 'cliff_albedo', 'rock_albedo', 'door4_albedo'];
+  const SECOND = ['plaster_albedo', 'gravel_normal', 'cliff_normal', 'rock_normal', 'door4_normal', 'plaster_normal'];
+  const later = [[], []];
+  const names = new Set();
+  const when = (list, fn) => { list.forEach((n) => names.add(n)); const k = list.filter(Boolean).reduce((a, n) => Math.min(a, FIRST.includes(n) ? -1 : SECOND.includes(n) ? 0 : 1), 9); if (k < 0) fn(); else later[k].push(fn); };
   const pbr = (name, { color = '#ffffff', rough = 0.8, metal = 0, albedo = null, normal = null, mr = null, level = 1, uv = 1, cull = true, emissive = null } = {}) => {
     const m = new PBRMaterial(name, scene);
     m.albedoColor = lin(color);
@@ -22,19 +30,19 @@ export function createMaterials(scene) {
     m.useHorizonOcclusion = false;
     m.useRadianceOverAlpha = false;
     m.backFaceCulling = cull;
-    if (albedo) { m.albedoTexture = tex(albedo); m.albedoTexture.uScale = m.albedoTexture.vScale = uv; ready.push(m.albedoTexture); }
-    if (normal) { m.bumpTexture = tex(normal, { normal: true }); m.bumpTexture.level = level; m.bumpTexture.uScale = m.bumpTexture.vScale = uv; ready.push(m.bumpTexture); }
-    if (mr) {
-      m.metallicTexture = tex(mr); m.metallicTexture.uScale = m.metallicTexture.vScale = uv;
+    if (albedo) when([albedo], () => { m.albedoTexture = tex(albedo); m.albedoTexture.uScale = m.albedoTexture.vScale = uv; ready.push(m.albedoTexture); });
+    if (normal) when([normal], () => { m.bumpTexture = tex(normal, { normal: true }); m.bumpTexture.level = level; m.bumpTexture.uScale = m.bumpTexture.vScale = uv; ready.push(m.bumpTexture); });
+    if (mr) when([mr], () => {
+      m.metallicTexture = tex(mr); m.metallicTexture.uScale = m.metallicTexture.vScale = uv; ready.push(m.metallicTexture);
       m.useRoughnessFromMetallicTextureGreen = true; m.useMetallnessFromMetallicTextureBlue = true; m.useRoughnessFromMetallicTextureAlpha = false;
       m.roughness = 1; m.metallic = 1;
-    }
+    });
     if (emissive) m.emissiveColor = lin(emissive);
     return m;
   };
   const M = {
     // Rock: "a white, amorphous limestone containing flint". A touch warmer outside, where the sun and dust are.
-    rock: pbr('rock', { color: '#efe8dc', rough: 0.92, albedo: 'rock_albedo', normal: 'rock_normal', level: 0.8 }),
+    rock: pbr('rock', { color: '#f7f5f0', rough: 0.95, albedo: 'rock_albedo', normal: 'rock_normal', level: 1.35 }),
     rockOut: pbr('rock-out', { color: '#f2e3cc', rough: 0.95, albedo: 'rock_albedo', normal: 'rock_normal', level: 0.7 }),
     rubble: pbr('rubble', { color: '#d8d0c2', rough: 0.95, albedo: 'rock_albedo', normal: 'rock_normal', level: 1.6, cull: false }),
     step: pbr('step', { color: '#f0e2cb', rough: 0.95, albedo: 'rock_albedo', normal: 'rock_normal', level: 0.8 }),
@@ -61,7 +69,7 @@ export function createMaterials(scene) {
     resin: pbr('resin', { color: '#0b0907', rough: 0.22 }),        // black resin, glossy
     ebony: pbr('ebony', { color: '#130d09', rough: 0.4 }),
     ivory: pbr('ivory', { color: '#e9dcc0', rough: 0.45 }),
-    white: pbr('white', { color: '#d6ccb6', rough: 0.8 }),        // white paint on gesso
+    white: pbr('white', { color: '#e9e3d6', rough: 0.9, normal: 'plaster_normal', level: 0.7, uv: 0.5 }), // whitewash on wood
     painted: pbr('painted', { color: '#efe4cc', rough: 0.7 }),     // the painted chest's ivory ground
     teal: pbr('teal', { color: '#1f4a45', rough: 0.6 }),
     redwood: pbr('redwood', { color: '#6a2a16', rough: 0.55 }),
@@ -84,7 +92,13 @@ export function createMaterials(scene) {
   // No environment map: fully metallic gold would read black except where a lamp glints. Gold leaf on gesso still
   // scatters some light, so let half of it through as diffuse.
   for (const k of ['gilt', 'chariot', 'cow', 'bronze', 'tin']) M[k].metallic = 0.5;
+  // Fine dust lies on every floor and top surface in the room, and in the hollows (dust.js).
+  dusty(M.rock, { top: 0.55, hollow: 0, wear: 0 });
+  dusty(M.white, { top: 0.6, hollow: 0, wear: 0.2, wearColor: [0.32, 0.24, 0.16] });
   M.passRock = M.rock;
   M.ready = ready;
+  M.total = () => names.size;
+  /** Ask for the next batch of textures: the steps' relief, then everything else. */
+  M.loadNext = () => { const fns = later.shift() ?? []; fns.forEach((f) => f()); return later.length > 0 || fns.length > 0; };
   return M;
 }

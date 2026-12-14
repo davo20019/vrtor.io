@@ -1,5 +1,7 @@
 import { Color3, Engine, KhronosTextureContainer2, UniversalCamera, Vector3 } from '@babylonjs/core';
-import '@babylonjs/loaders/glTF'; // tracked hands are .glb
+// glTF 2.0 (the replicas; the tracked hands), with its extensions fetched only when a file uses one.
+import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
+import { registerBuiltInGLTFExtensions } from '@babylonjs/loaders/glTF/2.0/Extensions/dynamic.js';
 import { continueInVr, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, presenceCard, xrPose, xrSupported, onPhoneTurn } from '@vrtor/xr-shell';
 import { buildWorld } from './world.js';
 import { replicaShare } from './replicas.js';
@@ -11,8 +13,11 @@ import { CANDLE, LAMP, TORCH } from './light.js';
 import { AXIS_Z, BLOCK13, BREACH, GATE_B, GROUND, PASSAGE, ROOM, STAIR, passageFloor } from './plan.js';
 import './style.css';
 
+registerBuiltInGLTFExtensions();
 const BASE = import.meta.env.BASE_URL;
 const ktx2 = (file) => new URL(`${BASE}ktx2/${file}`, location.href).href;
+// One decoder worker: each worker fetches the 230 KB transcoder for itself, and on a slow line four at once cost seconds.
+KhronosTextureContainer2.DefaultNumWorkers = 1;
 KhronosTextureContainer2.URLConfig = {
   ...KhronosTextureContainer2.URLConfig,
   jsDecoderModule: ktx2('babylon.ktx2Decoder.js'), jsMSCTranscoder: ktx2('msc_basis_transcoder.js'),
@@ -212,7 +217,9 @@ function lightFrame(dt) {
     // "At first I could see nothing": the flame gutters in the outflow, the eyes take ten seconds or more.
     draught = Math.max(0.15, 1 - t / 9);
     const eyes = Math.min(1, Math.max(0, (t - 1.2) / 13)) ** 1.6;
-    exposure = 0.35 + 2.0 * eyes;
+    // Even with the eyes used to it, one candle leaves most of the room black: shapes come out of it where the gold
+    // catches the flame ("strange animals, statues, and gold, everywhere the glint of gold").
+    exposure = 0.3 + 1.15 * eyes;
     roomLevel = Math.min(1, t / 1.5);
     scene.fogColor.set(0.05, 0.035, 0.02);
     scene.fogDensity = 0.08 + 1.4 * (1 - eyes);
@@ -243,13 +250,16 @@ function lightFrame(dt) {
     exposure = Math.max(exposure, 1.6);
   } else if (reveal.state === 'seeing') {
     spot.position.set(BLOCK13.x0 - 0.04, BREACH.y, BREACH.z); spot.direction.set(-1, -0.25, 0.1);
-    spot.angle = 2.7; spot.exponent = 1.0; spot.diffuse = CANDLE; spot.specular = CANDLE;
-    spot.intensity = 12 * roomLevel * flick;
+    spot.angle = 2.7; spot.exponent = 2.2; spot.diffuse = CANDLE; spot.specular = CANDLE;
+    spot.intensity = 9 * roomLevel * flick;
   } else spot.intensity = 0;
   // The candle in the hole still burns while the torch is in.
   w.candle.light.intensity *= 1;
   // Reflections and bounce from the room follow the light in it.
-  scene.environmentIntensity = stage === 'inside' ? 1 : reveal.state === 'torch' ? 0.3 : reveal.state === 'seeing' ? 0.15 * roomLevel * flick : 0;
+  scene.environmentIntensity = stage === 'inside' ? 0.55 : reveal.state === 'torch' ? 0.12 : reveal.state === 'seeing' ? 0.03 * roomLevel * flick : 0;
+  // A small flame and a hard beam: deep blacks between the lit places. The lamps light the room more evenly.
+  const contrast = reveal.state === 'seeing' ? 1.55 : reveal.state === 'torch' ? 1.35 : stage === 'inside' ? 1.12 : 1;
+  ip.contrast += (contrast - ip.contrast) * Math.min(1, dt * 2);
   ip.exposure += (exposure - ip.exposure) * Math.min(1, dt * (reveal.state === 'seeing' ? 6 : 1.5));
   w.dust.set(roomLevel, roomColor);
   audio.update(dt, { depth, inside: under, breath: ['breach', 'torch'].includes(stage) && !inXr() ? 1 : ['breach', 'torch'].includes(stage) ? 1 : stage === 'door2' ? 0.5 : 0, flame: world.candle.root.isEnabled() ? draught : -1 });
@@ -339,38 +349,36 @@ async function start() {
     if (stepAcc > 0.7) { stepAcc = 0; audio.step(stage === 'fill' && next.x < STAIR.x0 + 0.2); }
     feet = next; walker.position.copyFrom(feet.add(V(0, EYE, 0)));
   });
-  // Real progress: the surfaces are most of the download. Open as soon as what you see at the top of the steps is in
-  // (or after 30 s on a slow line); the rest keeps coming in while you read the card.
-  const byUrl = new Map(world.ready.map((t) => [t.url ?? t.name, t]));
-  const all = [...byUrl.values()];
-  const opening = new Set(['gravel_albedo', 'cliff_albedo', 'rock_albedo', 'door4_albedo']);
-  const isFirst = (t) => [...opening].some((n) => (t.url ?? t.name).includes(`/${n}.`));
-  const share = () => all.filter((t) => t.isReady()).length / all.length;
+  // Real progress, in the order things are needed: the surfaces at the top of the steps open the page; their relief
+  // comes next; then, while you look round and go down, the rest of the tomb's surfaces and the Antechamber's objects.
+  const mats = world.mats;
+  const uniq = () => [...new Map(world.ready.map((t) => [t.url ?? t.name, t])).values()];
+  const share = () => uniq().filter((t) => t.isReady()).length / mats.total();
+  const allIn = () => uniq().every((t) => t.isReady());
   const until = performance.now() + 30000;
   await new Promise((done) => {
     const check = () => {
-      ui.pct.textContent = `${Math.round(40 + 55 * share())}%`;
-      if (all.filter(isFirst).every((t) => t.isReady()) || performance.now() > until) done(); else setTimeout(check, 150);
+      ui.pct.textContent = `${Math.round(40 + 55 * uniq().filter((t) => t.isReady()).length / Math.max(1, uniq().length))}%`;
+      if (allIn() || performance.now() > until) done(); else setTimeout(check, 150);
     };
     check();
   });
-  world.loadObjects();
-  await Promise.race([scene.whenReadyAsync(), new Promise((r) => setTimeout(r, 4000))]);
-  // The surfaces and then the objects keep coming in while you are on the steps: say how far along they are.
+  mats.loadNext();
+  const after = () => { if (allIn()) { mats.loadNext(); world.loadObjects(); } else setTimeout(after, 200); };
+  after();
+  await Promise.race([scene.whenReadyAsync(), new Promise((r) => setTimeout(r, 1500))]);
   let objectsIn = false;
   world.replicas.then(() => { objectsIn = true; }, () => { objectsIn = true; });
   const rest = () => {
-    const k = share();
-    ui.hint.textContent = k < 1 ? `Loading the tomb's surfaces: ${Math.round(100 * k)}%`
-      : !objectsIn ? `Bringing in the Antechamber's objects: ${Math.round(100 * replicaShare())}%` : 'Drag to look · WASD to walk';
+    const k = share(), o = replicaShare(), p = Math.round(100 * (0.45 * k + 0.55 * o));
+    ui.hint.textContent = k < 1 || !objectsIn ? `Bringing in the tomb: ${Math.min(99, p)}%` : 'Drag to look · WASD to walk';
     if (k < 1 || !objectsIn) setTimeout(rest, 400);
-    else if (late) captureRoom();
+    else captureRoom();
   };
-  const late = share() < 1;
   setTimeout(rest, 0);
   continueInVr(rig, ui.vr);
   const q = new URLSearchParams(location.search);
-  if (q.has('debug')) window.tutDebug = { labels, world, walker, go, turn, setStage, engine, scene, breach, peek, lookIn, reveal, get stage() { return stage; } };
+  if (q.has('debug')) window.tutDebug = { rig, labels, world, walker, go, turn, setStage, engine, scene, breach, peek, lookIn, reveal, get stage() { return stage; } };
   if (q.has('page')) { turn(Math.max(0, Math.min(PAGES.length - 1, +q.get('page') - 1))); }
   ui.loading.hidden = true; ui.hint.hidden = false; ui.learn.disabled = false; ui.sound.hidden = false; render();
 }

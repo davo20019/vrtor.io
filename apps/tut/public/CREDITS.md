@@ -5,7 +5,8 @@ noise (`assets-src/tut/textures.py`), the sounds synthesized in the browser, and
 (`models/*.glb`) built in Blender as measured replicas: their sizes from Carter's object cards, their places from the
 1:10 plan, their shapes and poses fitted to Harry Burton's photographs of 1922-23 (public domain) through cameras
 solved from the room's known sizes (`assets-src/tut/couches`, `statues`, `chariots`, `objects_west`, `objects_east`).
-Their patterns and painted scenes are drawn for VRtor; no photograph is shipped. The KTX2 decoders in `ktx2/` are Apache 2.0
+Their patterns and painted scenes are drawn for VRtor; no photograph is shipped. Dust and wear are computed in the
+browser from each object's shape (`src/dust.js`). The KTX2 decoders in `ktx2/` are Apache 2.0
 (licence files alongside); the Draco decoders in `draco/` are Google's, Apache 2.0 (github.com/google/draco).
 
 ## Used under licence

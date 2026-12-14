@@ -5,8 +5,8 @@
 //
 // The objects themselves are measured replicas built in Blender (assets-src/tut/*/, loaded by replicas.js). This file
 // keeps the food boxes under the cow couch, where you can't walk, and what the captions say.
-import { TransformNode } from '@babylonjs/core';
-import { Builder, box, noise3, pillow } from './geo.js';
+import { MeshBuilder, TransformNode } from '@babylonjs/core';
+import { Builder, box, noise3, pillow, torus } from './geo.js';
 import { ROOM } from './plan.js';
 
 const deg = (d) => (d * Math.PI) / 180;
@@ -88,10 +88,31 @@ function smalls(scene, F, node, put, label, blockers) {
       if (z > 4.86) continue;
       // Not two alike, and none square to its neighbours: they were pushed in by hand.
       const sz = 1 + 0.12 * noise3(row, layer, 9);
-      const box1 = pillow(scene, 0.36 * sz, 0.18 * sz, 0.25 * sz);
-      put('white', box1, at(x, z, 30 * noise3(row, layer, 5)), 0, 0.1 + layer * 0.175, 0, deg(14 * noise3(row, layer, 3)), 0, deg(12 * noise3(row, layer, 4)));
+      // Each case is two halves, base and lid, shaped round its joint of meat or trussed bird, whitewashed outside,
+      // the joint between them a dark line, the halves tied together with cord across the middle.
+      const L = 0.36 * sz * (1 + 0.15 * noise3(row, layer, 11)), Hh = 0.18 * sz, Wd = 0.25 * sz;
+      const n0 = at(x, z, 30 * noise3(row, layer, 5));
+      const n1 = node(0, 0.1 + layer * 0.175, 0, 0, n0, deg(14 * noise3(row, layer, 3)), deg(12 * noise3(row, layer, 4)));
+      put('white', pillow(scene, L, Hh, Wd, 10), n1);
+      const seam = torus(scene, 0.5, 0.012, 10); seam.scaling.set(L * 0.985, 0.4, Wd * 0.985);
+      put('resin', seam, n1, 0, 0.004, 0);
+      for (const cx of [-0.16, 0.16]) {
+        const cord = torus(scene, 0.5, 0.012, 8); cord.scaling.set(Hh * 1.03, 0.5, Wd * 1.03);
+        put('reed', cord, n1, cx * L, 0, 0, 0, 0, deg(90));
+      }
       k++;
     }
+  }
+
+  // The floor as Burton found it: a film of dust, flakes of the rock knocked from the walls and ceiling when the
+  // room was cut, and bits that came off the things themselves (gesso, wood, a few rush and linen scraps).
+  for (let i = 0; i < 260; i++) {
+    const x = 0.08 + (ROOM.w - 0.16) * (0.5 + 0.5 * noise3(i * 1.7, 3, 9)) , z = 0.08 + (ROOM.l - 0.16) * (0.5 + 0.5 * noise3(i * 2.3, 7, 1));
+    const xx = Math.min(ROOM.w - 0.05, Math.max(0.05, x + 0.9 * noise3(i, 1, 2))), zz = Math.min(ROOM.l - 0.05, Math.max(0.05, z + 0.9 * noise3(i, 2, 3)));
+    const s = 0.008 + 0.03 * Math.abs(noise3(i, 4, 4)) ** 1.5;
+    const chip = MeshBuilder.CreatePolyhedron('chip', { type: i % 3 ? 1 : 2, size: 1 }, scene);
+    chip.scaling.set(s, s * (0.25 + 0.2 * Math.abs(noise3(i, 5, 5))), s * (0.6 + 0.4 * Math.abs(noise3(i, 6, 6))));
+    put(i % 9 === 0 ? 'wood' : i % 13 === 0 ? 'linen' : 'rubble', chip, at(xx, zz, 360 * noise3(i, 8, 8)), 0, s * 0.1, 0);
   }
 
   // Everything else on, under and around the couches, the east side, the north and south ends: measured replicas too

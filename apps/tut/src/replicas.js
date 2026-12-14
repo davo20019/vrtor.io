@@ -3,6 +3,7 @@
 // coordinates (x east, y up, glTF z = -north) and loaded under one root that turns glTF's frame into ours.
 import { DracoDecoder, LoadAssetContainerAsync, PBRMaterial, ReflectionProbe, RenderTargetTexture } from '@babylonjs/core';
 import { V } from './geo.js';
+import { cavities, dusty } from './dust.js';
 
 const BASE = import.meta.env.BASE_URL;
 DracoDecoder.DefaultConfiguration = {
@@ -36,6 +37,7 @@ export async function loadReplicas(scene, done = () => {}) {
       m.isPickable = false;
       if (m === root || !m.getTotalVertices()) continue;
       m.receiveShadows = true;
+      cavities(m);
       meshes.push(m);
     }
     for (const t of c.transformNodes) t.computeWorldMatrix(true);
@@ -75,6 +77,13 @@ function tune(mat) {
   // ground showing through where it has rubbed.
   if (name === 'gilt') { mat.metallic = 0.88; mat.roughness = 0.46; mat.albedoColor.set(0.8, 0.62, 0.34); }
   if (name === 'gilt_dark') { mat.metallic = 0.85; mat.roughness = 0.58; }
+  // Dust and wear (dust.js): gold rubs through to gesso and red bole, paint to the wood under it.
+  const gold = /^gilt|couches_(cow|hippo|footpanel)|chariots_relief|statues_collar|bronze/.test(name);
+  const pale = /white|gesso|ivory|calcite|linen|faience|objects_east_chest|footstool|leopard/.test(name);
+  if (gold) dusty(mat, { top: 0.55, hollow: 0.85, wear: 0.55, metal: 1, wearColor: [0.5, 0.36, 0.24] });
+  else if (/resin|ebony/.test(name)) dusty(mat, { top: 0.65, hollow: 0.7, wear: 0.25, wearColor: [0.09, 0.06, 0.04] });
+  else if (pale) dusty(mat, { top: 0.35, hollow: 0.75, wear: 0.3, wearColor: [0.3, 0.21, 0.13] });
+  else dusty(mat, { top: 0.55, hollow: 0.65, wear: 0.25, wearColor: [0.36, 0.26, 0.17] });
 }
 
 /**
