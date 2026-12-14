@@ -27,8 +27,9 @@ class LeafPlugin extends MaterialPluginBase {
 }
 
 /** `mesh`'s material must be alpha tested at a low cut-off (its samples are dropped here, not its pixels). */
+// Each mesh that draws (every thin-instanced clone, every LOD level) needs its own call: clones don't copy observers.
 export function softLeaves(mesh) {
-  new LeafPlugin(mesh.material);
+  if (!mesh.material.pluginManager?.getPlugin('Leaves')) new LeafPlugin(mesh.material);
   const gl = mesh.getEngine()._gl;
   mesh.onBeforeRenderObservable.add(() => gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE));
   mesh.onAfterRenderObservable.add(() => gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE));

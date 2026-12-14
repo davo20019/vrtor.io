@@ -3,7 +3,7 @@
 // The look is taken from photographs of the Mount of Olives and of Gethsemane's grove in March and April: olives
 // with thick, twisted, often split and hollow trunks and a dense grey-green crown, silver underneath; grass short and
 // patchy on thin terra rossa; red anemones, yellow crown daisies and white chamomile in it.
-import { Color3, DynamicTexture, Matrix, Mesh, MeshBuilder, Quaternion, StandardMaterial, Texture, Vector3, VertexData } from '@babylonjs/core';
+import { Color3, DynamicTexture, Matrix, Mesh, MeshBuilder, Quaternion, SceneLoader, StandardMaterial, Texture, Vector3, VertexData } from '@babylonjs/core';
 import { softLeaves } from './leaves.js';
 
 const BASE = import.meta.env.BASE_URL;
@@ -23,6 +23,7 @@ export function instance(mesh, list, { tint = () => [1, 1, 1], squash = 1 } = {}
   m.thinInstanceSetBuffer('color', C, 4, true);
   m.thinInstanceRefreshBoundingInfo(false);
   m.isPickable = false; m.freezeWorldMatrix(); m.setEnabled(true); m.receiveShadows = true;
+  if (mesh.metadata?.soft) softLeaves(m);
   return m;
 }
 
@@ -46,94 +47,128 @@ function tube(p, idx, uv, path, seg, rnd, ripple = 0.22) {
   for (let j = 0; j + 1 < path.length; j++) for (let k = 0; k < seg; k++) { const a = k0 + j * (seg + 1) + k, c = a + seg + 1; idx.push(a, c, a + 1, a + 1, c, c + 1); }
 }
 
-/** An old olive, about 6 m: two or three twisted stems from one split base, a dense crown in lumps, leaf cards over it. */
-export function makeOlive(scene, mats, seed = 3) {
-  const rnd = rng(seed);
-  // The trunk: stems that lean apart and twist, thick at the foot (old trees reach 1.5 to 2 m across).
-  const p = [], idx = [], uv = [];
-  const stems = [[0.55, 0.25, 0.32], [-0.4, 0.35, 0.28], [0.05, -0.5, 0.26]];
-  for (const [ax, az, r0] of stems) {
-    const path = [];
-    for (let j = 0; j <= 5; j++) {
-      const t = j / 5, bend = Math.sin(t * 2.4 + ax * 3) * 0.25;
-      path.push([ax * (0.25 + t * 1.25) + bend, t * 2.6, az * (0.25 + t * 1.25) - bend * 0.6, r0 * (1.25 - 0.75 * t) + (j === 0 ? 0.18 : 0)]);
+/** A tube along `path` ([[x, y, z, r], ...]) in any direction (rings square to the path), twisted and fluted. */
+function limb(p, idx, uv, path, seg, rnd, ripple = 0.22) {
+  const k0 = p.length / 3, ph = rnd() * 6, V3 = (x, y, z) => new Vector3(x, y, z);
+  let along = 0;
+  path.forEach(([x, y, z, r], j) => {
+    const a0 = path[Math.max(0, j - 1)], a1 = path[Math.min(path.length - 1, j + 1)];
+    const d = V3(a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]).normalize();
+    const u = Vector3.Cross(d, Math.abs(d.y) < 0.9 ? Vector3.Up() : V3(1, 0, 0)).normalize(), v = Vector3.Cross(d, u);
+    if (j) along += Math.hypot(x - path[j - 1][0], y - path[j - 1][1], z - path[j - 1][2]);
+    for (let k = 0; k <= seg; k++) {
+      const a = (k / seg) * Math.PI * 2 + j * 0.35, w = r * (1 + ripple * Math.sin(a * 3 + j * 1.3 + ph) + 0.1 * ripple / 0.22 * Math.sin(a * 7 - j));
+      p.push(x + (u.x * Math.cos(a) + v.x * Math.sin(a)) * w, y + (u.y * Math.cos(a) + v.y * Math.sin(a)) * w, z + (u.z * Math.cos(a) + v.z * Math.sin(a)) * w);
+      uv.push(k / seg * Math.max(1, Math.round(r * 8)), along / 0.8);
     }
-    tube(p, idx, uv, path, 7, rnd);
-    // Two limbs out of each stem into the crown.
-    for (const s of [-1, 1]) {
-      const [x, y, z] = path[4], d = [ax * 1.2 + s * az * 0.8, az * 1.2 - s * ax * 0.8];
-      tube(p, idx, uv, [[x, y, z, 0.12], [x + d[0] * 0.6, y + 0.8, z + d[1] * 0.6, 0.08], [x + d[0], y + 1.5, z + d[1], 0.04]], 4, rnd, 0.1);
-    }
-  }
-  const trunk = fromArrays('olive-trunk', scene, p, idx, uv);
-  const bark = new StandardMaterial('olive-bark', scene);
-  bark.diffuseTexture = new Texture(`${BASE}tex/bark_albedo.jpg`, scene); bark.diffuseColor = new Color3(0.78, 0.76, 0.7); bark.specularColor = Color3.Black();
-  trunk.material = bark;
-
-  // The crown: lumps of foliage, darker under, silvery on top where the light catches the leaves' undersides.
-  const cp = [], ci = [], cu = [], cc = [];
-  // Open and uneven, in clumps at the limbs' ends with gaps between, as old olives are when pruned (photographs of
-  // the Gethsemane trees).
-  const lumps = [[0.5, 4.0, 0.3, 1.5], [-1.5, 3.6, 1.0, 1.25], [1.7, 3.6, -1.0, 1.3], [-0.6, 4.6, -1.3, 1.1], [1.2, 3.3, 1.7, 1.0], [-1.8, 3.2, -0.7, 0.95], [0.1, 4.9, 0.9, 0.9]];
-  for (const [x, y, z, r] of lumps) {
-    const s = MeshBuilder.CreateIcoSphere('l', { radius: r * 0.9, subdivisions: 1, flat: false }, scene);
-    const pos = s.getVerticesData('position'), ind = s.getIndices(), k0 = cp.length / 3;
-    for (let i = 0; i < pos.length; i += 3) {
-      const nx = pos[i] / r / 0.9, ny = pos[i + 1] / r / 0.9, nz = pos[i + 2] / r / 0.9, bump = 1 + 0.2 * Math.sin(nx * 5 + seed + x) * Math.sin(nz * 4.3 + ny * 3) + 0.14 * Math.sin(ny * 11 + nx * 9 + z) * Math.sin(nz * 8 - nx * 5);
-      cp.push(x + pos[i] * bump, y + pos[i + 1] * bump * 0.72, z + pos[i + 2] * bump); cu.push(0, 0);
-      const lit = 0.45 + 0.55 * Math.max(0, ny) * (0.8 + 0.2 * (bump - 0.8));
-      cc.push(0.4 * lit + 0.08, 0.44 * lit + 0.09, 0.34 * lit + 0.07, 1);
-    }
-    for (const i of ind) ci.push(k0 + i);
-    s.dispose();
-  }
-  const crown = fromArrays('olive-crown', scene, cp, ci, cu, cc);
-  const cm = new StandardMaterial('olive-crown', scene);
-  cm.diffuseColor = new Color3(1.0, 1.04, 0.98); cm.specularColor = Color3.Black();
-  crown.material = cm;
-
-  // Leaf cards over the crown's surface, so its edge is leaves against the sky and not a smooth hull.
-  const lp = [], li = [], lu = [], ln = [];
-  for (let k = 0; k < 85; k++) {
-    const [x, y, z, r] = lumps[k % lumps.length], a = rnd() * 6.28, e = rnd() * 1.2 - 0.2;
-    const cx = x + Math.cos(a) * Math.cos(e) * r * 1.0, cy = y + Math.sin(e) * r * 0.72, cz = z + Math.sin(a) * Math.cos(e) * r * 1.0, s = 0.55 + rnd() * 0.4;
-    const b = rnd() * Math.PI, c = Math.cos(b), sn = Math.sin(b), n = lp.length / 3;
-    for (const [qx, qy] of [[-1, -0.7], [1, -0.7], [1, 0.7], [-1, 0.7]]) { lp.push(cx + qx * c * s, cy + qy * s, cz + qx * sn * s); ln.push(Math.cos(a) * 0.5, 0.7, Math.sin(a) * 0.5); lu.push((qx + 1) / 2, (qy + 0.7) / 1.4); }
-    li.push(n, n + 1, n + 2, n, n + 2, n + 3);
-  }
-  const leaves = new Mesh('olive-cards', scene), vd = new VertexData();
-  Object.assign(vd, { positions: lp, indices: li, normals: ln, uvs: lu }); vd.applyToMesh(leaves);
-  const t = new Texture(`${BASE}tex/leaf_albedo.png`, scene); t.hasAlpha = true; t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
-  const lm = new StandardMaterial('olive-cards', scene);
-  lm.diffuseTexture = t; lm.diffuseColor = new Color3(0.78, 0.84, 0.76); lm.specularColor = Color3.Black(); lm.backFaceCulling = false; lm.alphaCutOff = 0.3;
-  leaves.material = lm; leaves.isPickable = false; leaves.setEnabled(false);
-  softLeaves(leaves);
-  return { trunk, crown, leaves };
+  });
+  for (let j = 0; j + 1 < path.length; j++) for (let k = 0; k < seg; k++) { const a = k0 + j * (seg + 1) + k, c = a + seg + 1; idx.push(a, c, a + 1, a + 1, c, c + 1); }
 }
 
-/** An olive seen from afar: a short stem and one lumpy crown with the same light and dark. */
-export function makeFarOlive(scene, seed = 7) {
-  const rnd = rng(seed), p = [], idx = [], uv = [];
-  tube(p, idx, uv, [[0, 0, 0, 0.45], [0.1, 1.4, 0, 0.3], [0.15, 2.8, 0.1, 0.2]], 5, rnd);
-  const stem = fromArrays('olive-stem', scene, p, idx, uv);
-  const bark = new StandardMaterial('olive-stem', scene); bark.diffuseColor = Color3.FromHexString('#5a5246'); bark.specularColor = Color3.Black();
-  stem.material = bark;
-  const s = MeshBuilder.CreateIcoSphere('l', { radius: 2.6, subdivisions: 1, flat: false }, scene);
-  const pos = s.getVerticesData('position'), ind = s.getIndices(), cp = [], cc = [], cu = [];
-  for (let i = 0; i < pos.length; i += 3) {
-    const nx = pos[i] / 2.6, ny = pos[i + 1] / 2.6, nz = pos[i + 2] / 2.6, bump = 1 + 0.16 * Math.sin(nx * 4 + seed) * Math.sin(nz * 3.7 + ny * 2);
-    cp.push(pos[i] * bump * 1.1, 3.8 + pos[i + 1] * bump * 0.68, pos[i + 2] * bump); cu.push(0, 0);
-    const lit = 0.5 + 0.5 * Math.max(0, ny); cc.push(0.42 * lit + 0.08, 0.47 * lit + 0.08, 0.35 * lit + 0.06, 1);
+/** A crooked path from `o` along `dir` (normalised [x, y, z]), `n` steps over `L` metres, radius r0 to r1. */
+function crooked(rnd, o, dir, L, r0, r1, n, wander = 0.35, rise = 0) {
+  const pts = [[...o, r0]]; let [dx, dy, dz] = dir, [x, y, z] = o;
+  for (let j = 1; j <= n; j++) {
+    dx += (rnd() - 0.5) * wander; dy += (rnd() - 0.5) * wander * 0.6 + rise; dz += (rnd() - 0.5) * wander;
+    const m = Math.hypot(dx, dy, dz); dx /= m; dy /= m; dz /= m;
+    x += dx * L / n; y += dy * L / n; z += dz * L / n;
+    pts.push([x, y, z, r0 + (r1 - r0) * (j / n)]);
   }
-  s.dispose();
-  const crown = fromArrays('olive-lump', scene, cp, [...ind], cu, cc);
-  const cm = new StandardMaterial('olive-lump', scene); cm.specularColor = Color3.Black();
-  crown.material = cm;
-  // Both in one mesh for the far groves (one draw a block): the stem's colour as vertex colour.
-  const sc = []; for (let i = 0; i < p.length / 3; i++) sc.push(0.353, 0.322, 0.275, 1);
-  const k0 = p.length / 3, tree = fromArrays('olive-far', scene, [...p, ...cp], [...idx, ...ind.map((i) => i + k0)], [...uv, ...cu], [...sc, ...cc]);
-  tree.material = cm;
-  return { stem, crown, tree };
+  return pts;
+}
+
+/**
+ * An old olive, about 6 m high and 7 across (photographs of the Gethsemane trees and the Mount of Olives groves): a
+ * gnarled foot from which two or three fluted stems lean apart, split and twisting; limbs, branches and twigs out of
+ * them into open clumps of sprays; the leaves on cards (olive_leaf.png), small, narrow, grey-green above and silver
+ * beneath. `near`: with the twigs and every spray; otherwise the wood to the branches and half the cards, larger.
+ */
+export function makeOlive(scene, mats, seed = 3, near = true) {
+  const rnd = rng(seed), p = [], idx = [], uv = [], tips = [];
+  // The foot: a low burl wider than the stems, fluted deep.
+  limb(p, idx, uv, [[0, -0.3, 0, 0.78], [0.02, 0.15, 0, 0.72], [0.04, 0.5, 0.02, 0.58]], 12, rnd, 0.38);
+  const stems = [[0.55, 0.35, 0.34], [-0.5, 0.25, 0.3], [0.05, -0.55, 0.27]].slice(0, 2 + (rnd() < 0.6 ? 1 : 0));
+  for (const [ax, az, r0] of stems) {
+    // Each stem leans out from the foot (the old trunk split, its heart rotted away: the stems stand apart), twisting.
+    const o = [ax * 0.32, 0.1, az * 0.32], path = crooked(rnd, o, [ax * 0.55, 1, az * 0.55], 2.4 + rnd() * 0.5, r0, r0 * 0.6, 6, 0.3);
+    limb(p, idx, uv, path, near ? 8 : 6, rnd, 0.3);
+    // Limbs from the top and from part way up, out and up into the crown.
+    const from = [path[6], path[6], path[4]];
+    for (let q = 0; q < 3; q++) {
+      const [x, y, z, r] = from[q], az0 = Math.atan2(az, ax) + (q - 1) * 1.1 + (rnd() - 0.5) * 0.6;
+      const lp = crooked(rnd, [x, y, z], [Math.cos(az0) * 0.9, 0.75, Math.sin(az0) * 0.9], 1.3 + rnd() * 0.6, r * 0.55, r * 0.3, 4, 0.5);
+      limb(p, idx, uv, lp, near ? 5 : 4, rnd, 0.15);
+      // Branches from the limb's end and middle.
+      for (const at of [2, 4]) for (let b = 0; b < 2; b++) {
+        const [bx, by, bz, br] = lp[at], ba = az0 + (rnd() - 0.5) * 2.2;
+        const bpth = crooked(rnd, [bx, by, bz], [Math.cos(ba), 0.35 + rnd() * 0.6, Math.sin(ba)], 0.8 + rnd() * 0.5, br * 0.7, 0.02, 2, 0.6);
+        if (near) limb(p, idx, uv, bpth, 4, rnd, 0.05);
+        const end = bpth[2];
+        // Twigs and their sprays, drooping a little at the ends as olive shoots do.
+        for (let t = 0; t < (near ? 3 : 2); t++) {
+          const ta = ba + (rnd() - 0.5) * 2.4, tp = crooked(rnd, end.slice(0, 3), [Math.cos(ta), 0.1 + rnd() * 0.5, Math.sin(ta)], 0.45 + rnd() * 0.3, 0.018, 0.006, 2, 0.6, -0.15);
+          // (The twigs themselves are drawn on the cards: as tubes they are thinner than a pixel past a few metres.)
+          tips.push([...tp[2].slice(0, 3), Math.cos(ta), 0.2, Math.sin(ta)]);
+        }
+        tips.push([...bpth[1].slice(0, 3), Math.cos(ba), 0.4, Math.sin(ba)]);
+      }
+    }
+  }
+  const trunk = fromArrays(near ? 'olive-trunk' : 'olive-wood', scene, p, idx, uv);
+  const bark = mats.oliveBark ?? (mats.oliveBark = new StandardMaterial('olive-bark', scene));
+  if (!bark.diffuseTexture) {
+    bark.diffuseTexture = new Texture(`${BASE}tex/bark_albedo.jpg`, scene); bark.bumpTexture = new Texture(`${BASE}tex/bark_normal.jpg`, scene);
+    bark.diffuseColor = new Color3(0.72, 0.7, 0.64); bark.specularColor = Color3.Black();   // olive bark: grey, fissured
+  }
+  trunk.material = bark;
+
+  // The sprays: a card at each twig's end and along the branches, its foot at the twig, leaning out and up; normals
+  // from the crown's middle, so the crown is lit as one soft mass (silvery on top, darker under and inside).
+  const lp = [], li = [], lu = [], ln = [];
+  let cx = 0, cy = 0, cz = 0; for (const t of tips) { cx += t[0]; cy += t[1]; cz += t[2]; } cx /= tips.length; cy /= tips.length; cz /= tips.length;
+  for (const [x, y, z, dx, dy, dz] of tips) for (let c = 0; c < (near ? 2 : 1); c++) {
+    const s = (near ? 0.55 : 0.85) + rnd() * 0.3, d = new Vector3(dx + (rnd() - 0.5) * 0.8, dy + 0.5 + rnd() * 0.4, dz + (rnd() - 0.5) * 0.8).normalize();
+    const side = Vector3.Cross(d, new Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5)).normalize();
+    const nrm = new Vector3(x - cx, (y - cy) * 1.4 + 0.6, z - cz).normalize(), n0 = lp.length / 3;
+    for (const [a, b2] of [[-0.5, -0.1], [0.5, -0.1], [0.5, 0.9], [-0.5, 0.9]]) {
+      lp.push(x + side.x * a * s + d.x * b2 * s, y + side.y * a * s + d.y * b2 * s, z + side.z * a * s + d.z * b2 * s);
+      ln.push(nrm.x, nrm.y, nrm.z); lu.push(a + 0.5, 1 - (b2 + 0.1));
+    }
+    li.push(n0, n0 + 1, n0 + 2, n0, n0 + 2, n0 + 3);
+  }
+  const leaves = new Mesh(near ? 'olive-cards' : 'olive-sprays', scene), vd = new VertexData();
+  Object.assign(vd, { positions: lp, indices: li, normals: ln, uvs: lu }); vd.applyToMesh(leaves);
+  leaves.material = mats.oliveLeaf ?? (mats.oliveLeaf = leafMat(scene, 'olive-leaf', 'olive_leaf.png'));
+  leaves.isPickable = false; leaves.setEnabled(false); leaves.metadata = { soft: true };
+  return { trunk, leaves };
+}
+
+/** A card material whose cut-out is resolved per sample (leaves.js), two-sided, no highlight. */
+function leafMat(scene, name, file) {
+  const t = new Texture(`${BASE}tex/${file}`, scene); t.hasAlpha = true; t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE; t.anisotropicFilteringLevel = 4;
+  const m = new StandardMaterial(name, scene);
+  m.diffuseTexture = t; m.specularColor = Color3.Black(); m.backFaceCulling = false; m.alphaCutOff = 0.3;
+  m.diffuseColor = new Color3(1.02, 1.04, 1.0);
+  return m;
+}
+
+/**
+ * An olive seen from afar: three crossed cards with the whole tree drawn on them (olive_far.png). Mipmapped, a far
+ * grove becomes soft grey-green dots, not dark blobs. Normals up, so every side is lit the same.
+ */
+export function makeFarOlive(scene, mats) {
+  const p = [], idx = [], uv = [], n = [], W = 7.2, H = 7.2;
+  for (let k = 0; k < 3; k++) {
+    const a = (k * Math.PI) / 3, c = Math.cos(a) * W / 2, s = Math.sin(a) * W / 2, b = p.length / 3;
+    p.push(-c, -0.15, -s, c, -0.15, s, c, H - 0.15, s, -c, H - 0.15, -s); uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+    for (let q = 0; q < 4; q++) n.push(0.15, 0.95, 0.15);
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  const tree = new Mesh('olive-far', scene), vd = new VertexData();
+  Object.assign(vd, { positions: p, indices: idx, uvs: uv, normals: n }); vd.applyToMesh(tree);
+  tree.material = mats.oliveFar ?? (mats.oliveFar = leafMat(scene, 'olive-far', 'olive_far.png'));
+  tree.isPickable = false; tree.setEnabled(false); tree.metadata = { soft: true };
+  return { tree };
 }
 
 /** A date palm, about 9 m: a trunk ringed with old leaf bases, a crown of eighteen arching fronds (no fruit: in spring the dates are not yet grown). */
@@ -170,14 +205,29 @@ export function makeDatePalm(scene, seed = 5) {
   return { trunk, crown };
 }
 
-/** Limestone breaking through the soil: flattened, rough lumps, grey-white and lichened. */
-export function makeRock(scene, mats, seed = 11) {
-  const rnd = rng(seed), s = MeshBuilder.CreateIcoSphere('r', { radius: 1, subdivisions: 1 }, scene);
-  const pos = s.getVerticesData('position'), cp = [], cu = [];
-  for (let i = 0; i < pos.length; i += 3) { const b = 0.75 + 0.45 * rnd(); cp.push(pos[i] * b * 1.3, Math.max(-0.2, pos[i + 1] * b * 0.5), pos[i + 2] * b); cu.push(pos[i] * 0.5 + 0.5, pos[i + 2] * 0.5 + 0.5); }
-  const m = fromArrays('rock', scene, cp, [...s.getIndices()], cu); s.dispose();
-  m.material = mats.rock;
-  return m;
+/**
+ * Limestone breaking through the soil and loose stones: two photo-scanned rocks (Poly Haven boulder_01 and rock_09, CC0;
+ * assets-src/jerusalem/rocks.py), each 1 m across with its foot at 0, in the hills' grey-white limestone. Resolves to
+ * { A, B }: meshes ready to instance or clone (A a rounded outcrop 0.56 m high, B a flat slab 0.23 m high).
+ */
+let rocks;
+export function loadRocks(scene) {
+  return rocks ??= SceneLoader.ImportMeshAsync('', `${BASE}models/`, 'rocks.glb', scene).then((res) => {
+    const out = {};
+    for (const [key, name] of [['A', 'rockA'], ['B', 'rockB']]) {
+      const m = res.meshes.find((q) => q.name === name);
+      m.setParent(null); m.bakeCurrentTransformIntoVertices(); m.refreshBoundingInfo();
+      const mat = new StandardMaterial(name, scene);
+      mat.diffuseTexture = new Texture(`${BASE}tex/${name}_albedo.jpg`, scene, false, false);
+      mat.bumpTexture = new Texture(`${BASE}tex/${name}_normal.jpg`, scene, false, false); mat.bumpTexture.level = 0.8;
+      for (const t of [mat.diffuseTexture, mat.bumpTexture]) t.anisotropicFilteringLevel = 4;
+      mat.specularColor = new Color3(0.04, 0.04, 0.04); mat.specularPower = 12;
+      m.material = mat; m.isPickable = false; m.setEnabled(false);
+      out[key] = m;
+    }
+    res.meshes.find((q) => q.name === '__root__')?.dispose();
+    return out;
+  });
 }
 
 /** Tufts of spring grass with flowers: two crossed cards on a texture drawn here (blades, anemones, daisies). */
@@ -203,8 +253,7 @@ export function makeTuft(scene) {
   }
   const m = new Mesh('tuft', scene), vd = new VertexData(); Object.assign(vd, { positions: p, indices: idx, uvs: uv, normals: n }); vd.applyToMesh(m);
   const mat = new StandardMaterial('tuft', scene); mat.diffuseTexture = t; mat.specularColor = Color3.Black(); mat.backFaceCulling = false; mat.alphaCutOff = 0.3;
-  m.material = mat; m.isPickable = false; m.setEnabled(false);
-  softLeaves(m);
+  m.material = mat; m.isPickable = false; m.setEnabled(false); m.metadata = { soft: true };
   return m;
 }
 
@@ -228,9 +277,14 @@ export function terraces(b, ground, centre, R, { step = 2.6, cell = 5, skip = ()
     for (const [a, c, pa, pc] of E) if ((h[a] - lvl) * (h[c] - lvl) < 0) { const t = (lvl - h[a]) / (h[c] - h[a]); pts.push([pa[0] + (pc[0] - pa[0]) * t, pa[1] + (pc[1] - pa[1]) * t]); }
     if (pts.length !== 2) continue;
     const [[ax, az], [bx, bz]] = pts, mx = (ax + bx) / 2, mz = (az + bz) / 2, L = Math.hypot(bx - ax, bz - az);
-    if (L < 0.5 || Math.hypot(mx - cx, mz - cz) > R || skip(mx, mz) || rnd() < 0.12) continue;
+    // Fewer toward the edge of the farmed ground, so it ends raggedly and not in a circle.
+    const edge = Math.hypot(mx - cx, mz - cz) / R;
+    if (L < 0.5 || edge > 1 || skip(mx, mz) || rnd() < 0.12 + Math.max(0, edge - 0.55) * 1.8) continue;
     const hgt = 0.6 + rnd() * 0.4;
-    b.box('rubble', mx, lvl + hgt / 2 - 0.45, mz, L + 0.3, hgt, 0.6, Math.atan2(-(bz - az), bx - ax), { tile: 2, col: [0.95 + rnd() * 0.1, 0.92 + rnd() * 0.1, 0.86, 1] });
+    // Field stones gathered off the slope itself: grey with the red soil in their joints, darker than the fresh-cut
+    // ashlar of the city, so from across the valley they are lines of shade on the hill, not white lines.
+    const k = 0.74 + rnd() * 0.12;
+    b.box('rubble', mx, lvl + hgt / 2 - 0.45, mz, L + 0.3, hgt, 0.6, Math.atan2(-(bz - az), bx - ax), { tile: 2, col: [k * 1.02, k * 0.95, k * 0.86, 1] });
     walls++;
   }
   return walls;

@@ -246,8 +246,15 @@ export function buildStops(scene, w) {
     for (const [fig, dx, dz, pose, yaw] of [['man2', 13, 2.5, 'sleep', 0.3], ['man5', 14.5, 5.5, 'lie', 2.1], ['man6', 12, 7, 'lie', -1.4]]) list.push({ fig, pose, x: jx + dx, y: at(jx + dx, jz + dz), z: jz + dz, yaw });
     // The visitor among them, 17 m behind him, the city across the Kidron beyond.
     { const sx = jx + 17, sz = jz + 3.5; spots.gethsemane = { stand: [sx, sz], look: [jx - 4, jz, (at(jx, jz) - at(sx, sz)) * 0.8 - 0.4] }; }
-    { const b = bag(), rock = mat('#9a9282'), dark = mat('#0c0b0a');
-      const boulder = (x, z, sx, sy, sz, ry) => { const r = b.add(MeshBuilder.CreateIcoSphere('boulder', { radius: 0.5, subdivisions: 2, flat: true }, scene), rock); r.scaling.set(sx, sy, sz); r.rotation.y = ry; r.position.set(x, at(x, z) + sy * 0.25, z); return r; };
+    { const b = bag(), rock = w.rocks.A.material.clone('press-rock'), dark = mat('#0c0b0a');   // (its own copy: the scan's meshes and these primitives can't be merged together)
+      // Limestone from the scanned rock (nature.js loadRocks): `sx` by `sz` across and `sy` high; a tall one stands on end.
+      const boulder = (x, z, sx, sy, sz, ry) => {
+        const A = w.rocks.A, r = b.add(A.clone('boulder'), A.material), H = 0.53;
+        r.setEnabled(true); r.rotation.y = ry;
+        if (sy > sx) { r.rotation.z = Math.PI / 2; r.scaling.set(sy, sx / H, sz); r.position.set(x, at(x, z) + sy / 2 - 0.25, z); }
+        else { r.scaling.set(sx, sy / H, sz); r.position.set(x, at(x, z) - sy * 0.2, z); }
+        return r;
+      };
       // One asleep sitting with his back to a boulder.
       boulder(jx + 13 - Math.sin(0.3) * 0.5, jz + 2.5 - Math.cos(0.3) * 0.5, 0.9, 0.7, 0.6, 0.3);
       // The rock he kneels at, the bedrock the Church of All Nations keeps before its altar (est. size 1.6 x 0.8 m).

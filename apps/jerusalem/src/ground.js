@@ -1,7 +1,7 @@
 // The land: Jerusalem's hills as they were in AD 33 (assets-src/jerusalem/prepare_terrain.py), near and far.
 // Near: 3.6 km square, a height every 4 m, cut into 450 m chunks drawn at 6 m, 18 m or 36 m by distance.
 // Far: 60 km square at 200 m, with the near square cut out, out to the Judaean desert, the Dead Sea and Moab.
-import { Color3, Mesh, MeshBuilder, StandardMaterial, Texture, VertexData } from '@babylonjs/core';
+import { Color3, MaterialDefines, MaterialPluginBase, Mesh, MeshBuilder, StandardMaterial, Texture, VertexData } from '@babylonjs/core';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -33,6 +33,67 @@ export async function loadGround() {
 
 /** Terrain meshes. `holes(x, z)` true where something else is drawn instead (the pools); `cap(x, z)` the highest the
  *  near land may come there (under the rock the tomb is cut into, so it does not show inside). */
+class SplatDefines extends MaterialDefines { SPLAT = false; }
+
+/**
+ * The hills' surface from photo scans (Poly Haven CC0, assets-src/jerusalem/prepare_textures.py): short spring grass
+ * (sparse_grass), red-brown terra rossa with its stones (dry_ground_rocks) and grey limestone (rock_boulder_dry), laid
+ * by slope and by a broad patchwork, over the colour map of the land (which still tells field from rock from town).
+ * Late March on the Mount of Olives: green-yellow grass, thinner as the slope steepens, the soil showing through in
+ * patches, limestone breaking out where it is steep. Each scan is read with its footprint widened along the short side
+ * (notes on flicker: far ground seen edge on), so it averages instead of crawling.
+ */
+class SplatPlugin extends MaterialPluginBase {
+  constructor(material, maps) {
+    super(material, 'Splat', 150, new SplatDefines());
+    this.maps = maps; this._enable(true);
+  }
+  prepareDefines(defines) { defines.SPLAT = true; }
+  getClassName() { return 'SplatPlugin'; }
+  getSamplers(samplers) { samplers.push('splatGrass', 'splatSoil', 'splatRock'); }
+  bindForSubMesh(ubo) { ubo.setTexture('splatGrass', this.maps.grass); ubo.setTexture('splatSoil', this.maps.soil); ubo.setTexture('splatRock', this.maps.rock); }
+  getCustomCode(type) {
+    if (type !== 'fragment') return null;
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: `
+        uniform sampler2D splatGrass; uniform sampler2D splatSoil; uniform sampler2D splatRock;
+        float splatHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float splatNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(splatHash(i), splatHash(i + vec2(1, 0)), f.x), mix(splatHash(i + vec2(0, 1)), splatHash(i + vec2(1, 1)), f.x), f.y);
+        }
+        vec3 splatRead(sampler2D t, vec2 uv) {
+          vec2 dx = dFdx(uv), dy = dFdy(uv); float lx = length(dx), ly = length(dy);
+          // Widen the short side to at least a third of the long one.
+          if (lx < ly) dx *= max(1.0, ly / 3.0 / max(lx, 1e-6)); else dy *= max(1.0, lx / 3.0 / max(ly, 1e-6));
+          return textureGrad(t, uv, dx, dy).rgb;
+        }`,
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
+        #ifdef SPLAT
+        {
+          vec2 w = vPositionW.xz;
+          vec3 g = splatRead(splatGrass, w / 3.1), so = splatRead(splatSoil, w / 4.3), ro = splatRead(splatRock, w / 5.7);
+          so *= vec3(1.04, 0.92, 0.84);                                     // terra rossa
+          ro *= vec3(0.78, 0.78, 0.8);                                     // weathered grey, not fresh-cut
+          g *= vec3(0.76, 1.02, 1.1);                                      // the scan is dry summer grass: March is greener
+          // Patches: value noise at 40 m and 11 m (smooth, far coarser than a pixel, so it never sparkles).
+          float n1 = splatNoise(w / 40.0), n2 = splatNoise(w / 11.0 + 7.3), n = n1 * 0.65 + n2 * 0.35;
+          float slope = length(normalize(vNormalW).xz);                    // sine of the slope
+          // Limestone where it steepens (over about 14 degrees) and in scattered outcrops; the soil showing in patches,
+          // more on the slopes where the grass thins.
+          float rockW = smoothstep(0.72, 1.08, n + slope * 0.9) * 0.75;
+          float soilW = smoothstep(0.5, 0.85, n2 * 0.6 + n1 * 0.25 + slope * 0.7) * 0.8 * (1.0 - rockW);
+          vec3 splat = mix(mix(g, so, soilW), ro, rockW);
+          // The colour map keeps telling field from rock from town, its own green taken down.
+          vec3 m = baseColor.rgb, grey = vec3(dot(m, vec3(0.3, 0.55, 0.15)));
+          m = mix(grey, m, 0.45);
+          baseColor.rgb = splat * mix(vec3(1.0), m / 0.44, 0.45);
+        }
+        #endif`,
+    };
+  }
+}
+
 export function buildTerrain(scene, ground, { holes = () => false, cap = () => Infinity } = {}) {
   const { near: info } = ground, [cx, cz] = info.centre, E = info.extent, x0 = cx - E / 2, z0 = cz - E / 2;
   const tex = new Texture(`${BASE}site/near.jpg`, scene, false, true);
@@ -45,6 +106,9 @@ export function buildTerrain(scene, ground, { holes = () => false, cap = () => I
   mat.diffuseColor = new Color3(0.98, 0.9, 0.74);
   // Far chunks without the fine detail, which would shimmer there.
   const plain = mat.clone('land-near-far');
+  const scan = (f) => { const t = new Texture(`${BASE}tex/${f}`, scene); t.anisotropicFilteringLevel = 8; return t; };
+  const maps = { grass: scan('grass_albedo.jpg'), soil: scan('soil_albedo.jpg'), rock: scan('rock_albedo.jpg') };
+  for (const m of [mat, plain]) new SplatPlugin(m, maps);
   mat.detailMap.texture = detail; mat.detailMap.isEnabled = true; mat.detailMap.diffuseBlendLevel = 0.4; mat.detailMap.bumpLevel = 0.5;
   const meshes = [];
   const CH = 450, n = Math.round(E / CH);

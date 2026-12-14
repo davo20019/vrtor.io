@@ -11,6 +11,7 @@ import { createMaterials } from './mats.js';
 import { buildTemple } from './temple.js';
 import { buildCity } from './city.js';
 import { buildOlives } from './olives.js';
+import { loadRocks } from './nature.js';
 import { buildGolgotha } from './golgotha.js';
 import { buildUpperRoom } from './upper.js';
 import { createSky, dirOf } from './sky.js';
@@ -48,8 +49,9 @@ export async function buildWorld(engine, onProgress) {
   const [gx, gz] = PLACES.allNations;
   const city = buildCity(b, scene, mats, grid, ground.at, { shadows: casters, keepOut: [golgotha.keepOut, upper.keepOut] });
   onProgress?.(0.55);
+  const rocks = await loadRocks(scene);
   const olives = buildOlives(b, scene, mats, grid, ground.at, {
-    shadows: casters, city: inset(city.ring, -12), keepOut: [golgotha.keepOut, upper.keepOut, city.inside],
+    shadows: casters, rocks, city: inset(city.ring, -12), keepOut: [golgotha.keepOut, upper.keepOut, city.inside],
     clear: [[gx + 6, gz + 4, 5], ...[10, 14, 18].map((d) => [gx + 2 + d, gz + 4.6, 3.5]), [gx + 24, gz + 9, 6.5], [gx + 29, gz + 5.5, 4], [gx + 33, gz + 8, 3.5]], extra: golgotha.oliveSpots,
   });
   const meshes = b.build(scene, mats, { shadows: casters });
@@ -81,7 +83,7 @@ export async function buildWorld(engine, onProgress) {
     const byName = {};
     for (const m of res.meshes) { if (m === root) continue; m.isPickable = false; byName[m.name] = m; }
     const ch = byName.chamber;
-    ch.material = mats.tombIn; ch.freezeWorldMatrix(); ch.doNotSyncBoundingInfo = true;
+    ch.material = mats.tombIn; ch.freezeWorldMatrix(); ch.doNotSyncBoundingInfo = true; ch.addLODLevel(60, null);   // only seen from its door
     tombIn.push(ch);
     for (const l of [key, hemi]) l.excludedMeshes.push(ch);
     for (const l of [doorLight, sunIn, bounce]) l.includedOnlyMeshes = [...l.includedOnlyMeshes, ch];
@@ -108,7 +110,7 @@ export async function buildWorld(engine, onProgress) {
   }
   const stelaMat = new StandardMaterial('warning', scene); stelaMat.diffuseTexture = stelaTex; stelaMat.specularColor = Color3.Black();
   const stelaFace = MeshBuilder.CreatePlane('warning', { width: 0.58, height: 0.87 }, scene);
-  stelaFace.material = stelaMat; stelaFace.isPickable = false; stelaFace.setEnabled(false);
+  stelaFace.material = stelaMat; stelaFace.isPickable = false; stelaFace.setEnabled(false); stelaFace.addLODLevel(150, null);
   const sb = new Builder(), captions = [];
   for (const s of temple.inner.stelae) {
     const y = LEVEL.court;
@@ -209,7 +211,7 @@ export async function buildWorld(engine, onProgress) {
   }
   onProgress?.(0.85);
   return {
-    scene, sky, setTime, walk, at, grid, ground: ground.at, floorAt: at, addCaster, temple, golgotha, upper, city, olives,
+    scene, sky, setTime, walk, at, grid, ground: ground.at, floorAt: at, addCaster, temple, golgotha, upper, city, olives, rocks,
     siloam: city.siloam, captions, ready: [...meshes, ...terrain.meshes], meshes, terrain,
     floors: () => grid.floors(scene),
   };

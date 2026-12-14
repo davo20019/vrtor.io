@@ -5,7 +5,7 @@ import { Color3, Matrix, Mesh, MeshBuilder, Quaternion, StandardMaterial, Textur
 import { OLIVES_ROAD, PLACES, PLATFORM } from './site.js';
 import { prism, rect, inside, inset, ccw } from './shapes.js';
 import { seeded } from './builder.js';
-import { instance, makeDatePalm, makeFarOlive, makeOlive, makeRock, makeTuft, terraces } from './nature.js';
+import { instance, makeDatePalm, makeFarOlive, makeOlive, makeTuft, terraces } from './nature.js';
 
 const BASE = import.meta.env.BASE_URL;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -16,7 +16,7 @@ const lineDist = (p, pts) => { let d = Infinity; for (let k = 0; k + 1 < pts.len
 /** Gethsemane: the grove at the foot of the Mount of Olives, by the Church of All Nations today. */
 export const GETHSEMANE = { grove: PLACES.allNations, press: PLACES.grotto };
 
-export function buildOlives(b, scene, mats, grid, ground, { shadows, city, keepOut = [], clear = [], extra = [] }) {
+export function buildOlives(b, scene, mats, grid, ground, { shadows, rocks: scans, city, keepOut = [], clear = [], extra = [] }) {
   const cleared = (x, z) => clear.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r);
   // ---------------------------------------------------------------- the road
   const road = OLIVES_ROAD;
@@ -58,27 +58,26 @@ export function buildOlives(b, scene, mats, grid, ground, { shadows, city, keepO
   }
   for (const [x, z] of extra) { near.push([x, ground(x, z), z, 0.8 + rnd() * 0.3, rnd() * 6.28]); grid.blockDisc(x, z, 0.6, 8); }
   // The slopes round the Palm Sunday road are seen close: those trees are drawn whole, with the grove's.
-  const [fx, fz] = PLACES.dominusFlevit, closeBy = (x, z) => Math.hypot(x - fx, z - fz) < 170;
+  const [fx, fz] = PLACES.dominusFlevit, closeBy = (x, z) => Math.hypot(x - fx, z - fz) < 125;
   for (let k = far.length - 1; k >= 0; k--) if (closeBy(far[k][0], far[k][2])) { const [t] = far.splice(k, 1); t[3] *= 1.1; near.push(t); grid.blockDisc(t[0], t[2], 0.6, 8); }
-  const tint = (i) => { const t = 0.88 + ((i * 7919) % 100) / 450; return [t * 0.97, t, t * 0.92]; };
+  const tint = (i) => { const t = 0.9 + ((i * 7919) % 100) / 600; return [t * 0.98, t, t * 0.95]; };
   const sink = (list) => list.map(([x, y, z, s, yaw]) => [x, y - 0.15, z, s, yaw]);
-  const olive = makeOlive(scene, mats), farOlive = makeFarOlive(scene);
-  // Two sets, the road's and the grove's, so each is drawn only where it is seen.
-  // (Three sets: the road's, the grove's and the garden's by the tomb; LOD goes by each set's middle, so they must not
-  // be spread across the valley.)
-  const inGrove = (x, z) => Math.hypot(x - gx, z - gz) < 60;
-  const byRoad = near.filter(([x, , z]) => closeBy(x, z)), byGrove = near.filter(([x, , z]) => !closeBy(x, z) && inGrove(x, z)), others = near.filter(([x, , z]) => !closeBy(x, z) && !inGrove(x, z));
-  for (const list of [byRoad, byGrove, others]) {
-    if (!list.length) continue;
-    const [t, c, l] = [olive.trunk, olive.crown, olive.leaves].map((m) => instance(m, sink(list), { tint }));
-    // From 450 m off the same trees as the far ones; the leaf cards go.
-    t.addLODLevel(450, instance(farOlive.stem, sink(list), { tint })); c.addLODLevel(450, instance(farOlive.crown, sink(list), { tint })); l.addLODLevel(450, null);
-    shadows?.push(t, c, l);
+  const olive = makeOlive(scene, mats, 3, true), mid = makeOlive(scene, mats, 3, false), farOlive = makeFarOlive(scene, mats);
+  // The trees drawn whole in cells of 160 m, so each cell's detail goes by its own distance (LOD is measured to a
+  // thin-instanced mesh's middle): twigs and every spray to 170 m, the wood to the branches and fewer, larger sprays to
+  // 450 m, then the tree drawn on crossed cards like the far groves.
+  const cells = new Map();
+  for (const t of near) { const key = `${Math.floor(t[0] / 160)},${Math.floor(t[2] / 160)}`; (cells.get(key) ?? cells.set(key, []).get(key)).push(t); }
+  for (const list of cells.values()) {
+    const L = sink(list), t = instance(olive.trunk, L, { tint }), l = instance(olive.leaves, L, { tint });
+    t.addLODLevel(170, instance(mid.trunk, L, { tint })); t.addLODLevel(450, instance(farOlive.tree, L, { tint }));
+    l.addLODLevel(170, instance(mid.leaves, L, { tint })); l.addLODLevel(450, null);
+    shadows?.push(t, l);
   }
   // The far groves in 1 km blocks, so the blocks behind the visitor are not drawn.
   const blocks = new Map();
   for (const t of far) { const key = `${Math.floor(t[0] / 1000)},${Math.floor(t[2] / 1000)}`; (blocks.get(key) ?? blocks.set(key, []).get(key)).push(t); }
-  for (const list of blocks.values()) shadows?.push(instance(farOlive.tree, sink(list), { tint }));
+  for (const list of blocks.values()) instance(farOlive.tree, sink(list), { tint });
 
   // ---------------------------------------------------------------- the hillside close up
   // Date palms by the road (est.: a few, as in old photographs of Bethphage and the Kidron gardens).
@@ -92,12 +91,13 @@ export function buildOlives(b, scene, mats, grid, ground, { shadows, city, keepO
   const date = makeDatePalm(scene);
   for (const m of [date.trunk, date.crown]) { const i = instance(m, palms); i.addLODLevel(450, null); shadows?.push(i); }
   // Limestone through the grass, and the grass and flowers, round the road and in the grove.
-  for (const [ox, oz, R, nr, nt] of [[fx, fz, 150, 520, 3200], [gx, gz, 55, 160, 1100]]) {
+  for (const [ox, oz, R, nr, nt] of [[fx, fz, 150, 430, 3200], [gx, gz, 55, 170, 1100]]) {
     for (let k = 0; k < nr; k++) {
       const a = rd() * 6.28, r = Math.sqrt(rd()) * R, x = ox + Math.cos(a) * r, z = oz + Math.sin(a) * r;
       if (lineDist([x, z], road) < 3.2 || keepOut.some((f) => f(x, z)) || cleared(x, z)) continue;
-      const s = 0.25 + rd() ** 3 * 1.4;
-      rocks.push([x, ground(x, z) - 0.12 * s, z, s, rd() * 6.28, 0.6 + rd() * 0.5]);
+      // Mostly loose stones and slabs a span to a metre across; one in seven an outcrop of the bedrock, up to 3.5 m.
+      const big = rd() < 0.14, s = big ? 1.4 + rd() * 2.1 : 0.2 + rd() ** 2 * 0.9;
+      rocks.push([x, ground(x, z) - (big ? 0.18 : 0.05) * s, z, s, rd() * 6.28, big ? 0.7 + rd() * 0.6 : 0.8 + rd() * 0.5, big]);
     }
     for (let k = 0; k < nt; k++) {
       const a = rd() * 6.28, r = Math.sqrt(rd()) * R, x = ox + Math.cos(a) * r, z = oz + Math.sin(a) * r;
@@ -107,11 +107,17 @@ export function buildOlives(b, scene, mats, grid, ground, { shadows, city, keepO
   }
   // Split by place, and gone from 400 m off (the grass and stones are too small to see from there).
   const byPlace = (list) => [list.filter(([x, , z]) => Math.hypot(x - fx, z - fz) < 200), list.filter(([x, , z]) => Math.hypot(x - fx, z - fz) >= 200)];
-  for (const part of byPlace(rocks)) { if (!part.length) continue; const m = instance(makeRock(scene, mats), part, { tint: (i) => { const t = 0.9 + ((i * 131) % 20) / 100; return [t * 1.06, t * 1.04, t]; } }); m.addLODLevel(400, null); shadows?.push(m); }
+  // The outcrops are the rounded scan (A), the loose stones mostly the flat one (B).
+  const rockTint = (i) => { const t = 0.88 + ((i * 131) % 24) / 100; return [t * 1.02, t * 1.01, t * 0.97]; };
+  for (const part of byPlace(rocks)) for (const [scan, pick] of [[scans.A, (r, i) => r[6] || i % 3 === 0], [scans.B, (r, i) => !r[6] && i % 3 !== 0]]) {
+    const list = part.filter(pick); if (!list.length) continue;
+    const m = instance(scan, list); m.thinInstanceSetBuffer('color', new Float32Array(list.flatMap((_, i) => [...rockTint(i), 1])), 4, true);
+    m.addLODLevel(260, null); shadows?.push(m);
+  }
   const tuft = makeTuft(scene);
   for (const part of byPlace(tufts)) { if (!part.length) continue; instance(tuft, part, { tint: (i) => { const t = 0.85 + ((i * 97) % 30) / 100; return [t, t, t * 0.95]; } }).addLODLevel(400, null); }
   // Terraces of dry stone across the slopes (the hill was farmed in steps, as its old terraces still show).
-  terraces(b, ground, [fx, fz], 240, { step: 3.5, cell: 7, skip: (x, z) => lineDist([x, z], road) < 5 || inside(x, z, city) || keepOut.some((f) => f(x, z)) || Math.hypot(x - gx, z - gz) < 60 });
+  terraces(b, ground, [fx, fz], 120, { step: 4, cell: 7, skip: (x, z) => lineDist([x, z], road) < 5 || inside(x, z, city) || keepOut.some((f) => f(x, z)) || Math.hypot(x - gx, z - gz) < 60 });
 
   // ---------------------------------------------------------------- Gethsemane's terraces and the oil press
   // Low dry-stone terrace walls across the slope (est.), and by the cave a beam press of the period: a crushing
