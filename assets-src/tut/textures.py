@@ -73,41 +73,45 @@ def rgb(h, lo, hi):
 
 # ---------------------------------------------------------------- rock: 1024 px over 1.2 m
 def rock():
+    """The Antechamber's rock as Burton photographed it: rough-cut, never plastered, dressed with a pick in passes,
+    so the face is a field of shallow scallops 5 to 12 cm long running mostly one way; pale, mottled, with dark specks.
+    1024 px over 1.2 m."""
+    from scipy.spatial import cKDTree
     n = 1024
-    base = spectral(n, 1.9, 1)
-    fine = spectral(n, 1.2, 2)
-    # Pick marks: short scallops, mostly one way (a rough-cut wall is dressed in passes).
-    marks = np.zeros((n, n))
-    yy, xx = np.mgrid[0:n, 0:n]
-    for _ in range(900):
-        cx, cy = rng.integers(0, n, 2)
-        ang = rng.normal(0.5, 0.35)
-        L, W = rng.uniform(30, 70), rng.uniform(8, 16)
-        dx = (xx - cx + n / 2) % n - n / 2
-        dy = (yy - cy + n / 2) % n - n / 2
-        u = dx * math.cos(ang) + dy * math.sin(ang)
-        v = -dx * math.sin(ang) + dy * math.cos(ang)
-        d = (u / L) ** 2 + (v / W) ** 2
-        marks -= np.where(d < 1, (1 - d) * (0.6 + 0.4 * (u / L + 1) / 2), 0)
-    marks = (marks - marks.min()) / (marks.max() - marks.min())
-    h = 0.55 * base + 0.2 * fine + 0.35 * marks
-    # Flint nodules: dark grey-brown, harder, standing a little proud.
-    flint = spectral(n, 1.7, 3)
-    nod = np.clip((flint - 0.87) * 30, 0, 1) * 0  # one nodule per tile repeats as a pattern: left out
-    # Calcite veins: thin pale lines along a ridge of another noise field.
-    vein = spectral(n, 2.0, 4)
-    veins = np.clip(1 - np.abs(vein - 0.5) * 140, 0, 1) * (spectral(n, 2.0, 5) > 0.55)
-    shade = 0.75 + 0.25 * base
-    col = rgb(shade, (150, 142, 128), (232, 225, 210)).astype(float)
-    col = col * (1 - nod[..., None]) + np.array([128, 118, 104]) * nod[..., None] * (0.8 + 0.4 * fine[..., None])
-    col = col * (1 - 0.5 * veins[..., None]) + np.array([244, 238, 228]) * 0.5 * veins[..., None]
-    # Dust in the hollows.
-    col *= (0.72 + 0.28 * (h - h.min()) / (h.max() - h.min()))[..., None]
+    rng = np.random.default_rng(7)
+    # Scallops: the nearest of ~260 pick strikes, in coordinates stretched along the stroke direction, so each cell
+    # is a long shallow scoop. Tiled 3 x 3 so the texture repeats without a seam.
+    k = 260
+    pts = rng.uniform(0, n, (k, 2))
+    ang = 0.55
+    c, s_ = math.cos(ang), math.sin(ang)
+    stretch = 1.9
+    def warp(xy):
+        u = xy[..., 0] * c + xy[..., 1] * s_
+        v = -xy[..., 0] * s_ + xy[..., 1] * c
+        return np.stack([u / stretch, v], -1)
+    tiles = np.concatenate([pts + np.array([dx, dy]) * n for dx in (-1, 0, 1) for dy in (-1, 0, 1)])
+    tree = cKDTree(warp(tiles))
+    yy, xx = np.mgrid[0:n, 0:n].astype(float)
+    grid = np.stack([xx, yy], -1).reshape(-1, 2)
+    d, i = tree.query(warp(grid), k=1)
+    d = d.reshape(n, n)
+    depth = rng.uniform(0.6, 1.0, len(tiles))[i].reshape(n, n)
+    scoop = -(d / d.max()) ** 2 * depth
+    scoop = gaussian_filter(scoop, 1.2, mode='wrap')
+    base = spectral(n, 2.4, 1)
+    fine = spectral(n, 1.1, 2)
+    h = 0.55 * scoop / np.abs(scoop).max() + 0.35 * base + 0.06 * fine
+    # Colour: a pale cream limestone, mottled in broad patches, the hollows a touch darker with dust, dark specks.
+    mott = spectral(n, 2.2, 11)
+    shade = 0.82 + 0.12 * mott + 0.06 * (h - h.min()) / (h.max() - h.min())
+    col = rgb(np.clip(shade, 0, 1), (120, 112, 98), (240, 233, 219)).astype(float)
+    specks = (rng.random((n, n)) > 0.9965).astype(float)
+    specks = np.clip(gaussian_filter(specks, 0.8, mode='wrap') * 6, 0, 1) * (spectral(n, 2.0, 12) > 0.4)
+    col = col * (1 - 0.55 * specks[..., None]) + np.array([96, 84, 70]) * 0.55 * specks[..., None]
     save('rock_albedo', np.clip(col, 0, 255).astype(np.uint8))
-    save('rock_normal', normal_map(h + 0.4 * nod, 14))
+    save('rock_normal', normal_map(h, 5))
 
-
-# ---------------------------------------------------------------- plaster: 1024 over 1.5 m, tileable
 def plaster_height(n, m, seed):
     base = spectral(n, 2.3, seed, m)
     fine = spectral(n, 1.1, seed + 1, m)
@@ -242,7 +246,10 @@ def blocking(name, w_m, h_m, px_per_m, seals, distinct=1.0, holes=(), seed=0, pa
         imp = np.asarray(blur) * (distinct + (1 - distinct) * np.clip(smear * 1.6 - 0.3, 0, 1))
     hgt = hgt + 0.9 * imp
     # Impressions hold a little dust and soot: darker in the field.
-    col *= (1 + 0.12 * np.clip(imp, -1, 0))[..., None]
+    # Only faintly: in Burton's photographs the seals read by their relief in raking light, not as dark marks; the
+    # plaster itself is mottled where it was smoothed by hand.
+    col *= (1 + 0.035 * np.clip(imp, -1, 0))[..., None]
+    col *= (1 + 0.07 * spectral(H, 2.6, 60 + seed, W))[..., None]
     for poly in patches:
         m = Image.new('L', (W, H), 0)
         ImageDraw.Draw(m).polygon([(px * px_per_m, py * px_per_m) for px, py in poly], fill=255)

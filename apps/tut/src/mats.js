@@ -48,7 +48,7 @@ export function createMaterials(scene) {
     // The first doorway stands in the shade at the foot of the stair, which the light model doesn't darken by itself.
     door4: pbr('door4', { color: '#c9c4ba', rough: 0.9, albedo: 'door4_albedo', normal: 'door4_normal', level: 0.3 }),
     door13: pbr('door13', { rough: 0.9, albedo: 'door13_albedo', normal: 'door13_normal', level: 0.3 }),
-    door28: pbr('door28', { rough: 0.9, albedo: 'door28_albedo', normal: 'door28_normal', level: 0.3 }),
+    door28: pbr('door28', { rough: 0.9, albedo: 'door28_albedo', normal: 'door28_normal', level: 0.25 }),
     door171: pbr('door171', { rough: 0.9, albedo: 'door171_albedo', normal: 'door171_normal', level: 0.3, cull: false }),
     beam: pbr('beam', { color: '#5a4630', rough: 0.85 }),
     lintel: pbr('lintel', { color: '#d9d4c8', rough: 0.9 }),     // whitewashed (Lucas)
@@ -61,7 +61,7 @@ export function createMaterials(scene) {
     resin: pbr('resin', { color: '#0b0907', rough: 0.22 }),        // black resin, glossy
     ebony: pbr('ebony', { color: '#130d09', rough: 0.4 }),
     ivory: pbr('ivory', { color: '#e9dcc0', rough: 0.45 }),
-    white: pbr('white', { color: '#e8e0cf', rough: 0.85 }),        // white paint on gesso
+    white: pbr('white', { color: '#d6ccb6', rough: 0.8 }),        // white paint on gesso
     painted: pbr('painted', { color: '#efe4cc', rough: 0.7 }),     // the painted chest's ivory ground
     teal: pbr('teal', { color: '#1f4a45', rough: 0.6 }),
     redwood: pbr('redwood', { color: '#6a2a16', rough: 0.55 }),

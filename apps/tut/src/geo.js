@@ -171,7 +171,50 @@ export function spline(pts, n = 6) {
   return out;
 }
 
-export const box = (scene, w, h, d) => MeshBuilder.CreateBox('box', { width: w, height: h, depth: d }, scene);
+/**
+ * A box with softly rounded edges (radius about 8 mm, less on thin boards): made things have no knife edges, and a
+ * rounded edge catches the light the way a real one does.
+ */
+export function box(scene, w, h, d, r = Math.min(0.008, 0.3 * Math.min(w, h, d))) {
+  const half = [w / 2, h / 2, d / 2];
+  const cut = (hh) => { const k = Math.min(r, hh * 0.999); return [-hh, -hh + k * 0.3, -hh + k, hh - k, hh - k * 0.3, hh]; };
+  const ax = half.map(cut);
+  const pos = [], nrm = [], uv = [], idx = [];
+  // Each face: a grid over its two axes; every point is pulled onto the rounded box.
+  const faces = [[0, 1, 2, 1], [0, 1, 2, -1], [1, 2, 0, 1], [1, 2, 0, -1], [2, 0, 1, 1], [2, 0, 1, -1]];
+  for (const [a, b, c, sgn] of faces) {
+    const base = pos.length / 3, A = ax[a], B = ax[b];
+    for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) {
+      const p = [0, 0, 0]; p[a] = A[i]; p[b] = B[j]; p[c] = sgn * half[c];
+      const q = p.map((v, k) => Math.max(-half[k] + Math.min(r, half[k]), Math.min(half[k] - Math.min(r, half[k]), v)));
+      const n = p.map((v, k) => v - q[k]); const l = Math.hypot(...n) || 1;
+      const rr = Math.min(r, ...half);
+      const out = q.map((v, k) => v + (n[k] / l) * rr);
+      pos.push(...out); nrm.push(...n.map((v) => v / l));
+      uv.push((A[i] + half[a]) / (2 * half[a] || 1), (B[j] + half[b]) / (2 * half[b] || 1));
+    }
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) {
+      const k0 = base + j * 6 + i, k1 = k0 + 1, k2 = k0 + 6, k3 = k2 + 1;
+      // Wind so the face looks outward (left-handed, clockwise seen from outside).
+      const flip = sgn > 0;
+      if (flip) idx.push(k0, k2, k1, k1, k2, k3); else idx.push(k0, k1, k2, k1, k3, k2);
+    }
+  }
+  const m = new Mesh('box', scene);
+  const vd = new VertexData(); vd.positions = pos; vd.normals = nrm; vd.uvs = uv; vd.indices = idx; vd.applyToMesh(m);
+  return m;
+}
+
+/** A food case: an oval box, flat on top and bottom, rounded at the ends (Carter 62). Long axis along x. */
+export function pillow(scene, L, H, W, seg = 16) {
+  const m = MeshBuilder.CreateSphere('pillow', { diameter: 2, segments: seg }, scene);
+  const pos = m.getVerticesData('position');
+  const f = (v, e) => Math.sign(v) * Math.abs(v) ** e;
+  for (let i = 0; i < pos.length; i += 3) { pos[i] = f(pos[i], 0.9) * L / 2; pos[i + 1] = f(pos[i + 1], 0.65) * H / 2; pos[i + 2] = f(pos[i + 2], 0.85) * W / 2; }
+  m.setVerticesData('position', pos);
+  const nrm = []; VertexData.ComputeNormals(pos, m.getIndices(), nrm); m.setVerticesData('normal', nrm);
+  return m;
+}
 export const ellipsoid = (scene, rx, ry, rz, seg = 14) => { const m = MeshBuilder.CreateSphere('ell', { diameter: 2, segments: seg }, scene); m.scaling.set(rx, ry, rz); return m; };
 export const cyl = (scene, r, h, tess = 16, r2 = r) => MeshBuilder.CreateCylinder('cyl', { diameterTop: 2 * r2, diameterBottom: 2 * r, height: h, tessellation: tess }, scene);
 export const torus = (scene, R, r, tess = 32) => MeshBuilder.CreateTorus('torus', { diameter: 2 * R, thickness: 2 * r, tessellation: tess }, scene);

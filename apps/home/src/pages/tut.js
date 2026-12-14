@@ -35,7 +35,7 @@ export default {
   madeTitle: 'How exact is it?',
   made: [
     'The tomb is surveyed. The steps, the passage, the doorways and the Antechamber have the sizes and slopes of the Theban Mapping Project\'s survey of KV62, and the Annexe door and the Burial Chamber\'s sealed doorway are where they are.',
-    'Every object is where the excavators drew it. Each piece in the Antechamber is placed from the 1:10 plan of the room drawn in 1922-23, checked against Harry Burton\'s photographs, at the size on Carter\'s object cards. The objects themselves are simplified: their carving, inlay and painting are left out.',
+    'Every object is where the excavators drew it. Each piece in the Antechamber is placed from the 1:10 plan of the room drawn in 1922-23, checked against Harry Burton\'s photographs, at the size on Carter\'s object cards. Each object is a measured replica, its shape fitted to Burton\'s photographs; what no photograph shows is inferred.',
     'The words are from the record. Carter\'s account is quoted from his book of 1923, and where his journal of the day says something different, that is shown too. The seals are drawn from his descriptions. No photograph was taken on 26 November, so the people there are only their words. The valley round the steps is a simplified stand-in.',
   ],
   faq: [

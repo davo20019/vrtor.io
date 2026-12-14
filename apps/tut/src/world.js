@@ -11,6 +11,7 @@ import { buildFurniture } from './furniture.js';
 import { createMaterials } from './mats.js';
 import { createCandle, createDust, createLamps, createRoomLight, createTorch } from './light.js';
 import { buildFloors } from './walk.js';
+import { createRoomProbe, loadReplicas } from './replicas.js';
 import { valley } from './valley.js';
 import { AXIS_Z, BLOCK13, BREACH, GATE_B, GROUND, ROOM, SUN } from './plan.js';
 
@@ -73,7 +74,25 @@ export async function buildWorld(engine) {
   // Static parts don't need their bounds or matrices recomputed.
   for (const m of [...room, ...outside, ...passage]) { m.isPickable = m === tomb.ground; m.doNotSyncBoundingInfo = true; }
   tomb.ground.isPickable = true;
+  // What the gold reflects: the room by lamplight (replicas.js).
+  const probe = createRoomProbe(scene);
+  probe.setMeshes(room);
+  probe.use(new Set(room.map((m) => m.material).filter((m) => m && m.getClassName() === 'PBRMaterial')));
+  /** The measured replicas arrive after the room is up: light them, shadow them, reflect them. */
+  const replicas = loadReplicas(scene).then(({ meshes, materials }) => {
+    room.push(...meshes);
+    for (const l of lamps.lights) l.light.includedOnlyMeshes.push(...meshes);
+    // Big things throw the shadows in Burton's photographs; poles, staves and little pots only add cost.
+    for (const m of meshes) {
+      const b = m.getBoundingInfo().boundingBox.extendSizeWorld;
+      if (Math.max(b.x, b.y, b.z) > 0.15 && !/pole|yoke|axle|obj(14|23|24|25|27|31|41|48|51|52|53|88)\b/.test(m.name + ' ' + (m.parent?.name ?? ''))) roomLight.shadows.addShadowCaster(m, false);
+    }
+    probe.setMeshes(room);
+    probe.use(materials);
+    return meshes;
+  });
   return {
+    probe, replicas,
     scene, mats, tomb, furniture, land, sky, sun, sky1, day, candle, torch, roomLight, lamps, dust, floors,
     floorMeshes: [tomb.ground, ...floors.list],
     ready: mats.ready,

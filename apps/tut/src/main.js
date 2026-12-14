@@ -2,6 +2,7 @@ import { Color3, Engine, KhronosTextureContainer2, UniversalCamera, Vector3 } fr
 import '@babylonjs/loaders/glTF'; // tracked hands are .glb
 import { continueInVr, createCard, createMenuControls, createPresence, createXr, mountPresenceControls, presenceCard, xrPose, xrSupported, onPhoneTurn } from '@vrtor/xr-shell';
 import { buildWorld } from './world.js';
+import { replicaShare } from './replicas.js';
 import { V } from './geo.js';
 import { createAudio } from './audio.js';
 import { createLabels, createSubtitles } from './captions.js';
@@ -81,7 +82,7 @@ function content() {
   return {
     kicker: 'History · Valley of the Kings, Egypt',
     title: 'Tutankhamun\'s tomb, November 1922',
-    body: 'Go down the sixteen steps to the sealed doors of the tomb of Tutankhamun and be there when Howard Carter breaks a hole and holds up a candle. The tomb\'s size and each object\'s place follow the excavators\' plans and Harry Burton\'s photographs; the objects are simplified models at their real sizes.',
+    body: 'Go down the sixteen steps to the sealed doors of the tomb of Tutankhamun and be there when Howard Carter breaks a hole and holds up a candle. The tomb\'s size and each object\'s place follow the excavators\' plans and Harry Burton\'s photographs; the objects are measured replicas, fitted to those photographs.',
     fact: controls(),
     actions: [action('Begin', () => turn(0), true), action('Go to', () => { places = true; render(); }), sound, ...extra],
   };
@@ -193,6 +194,7 @@ const head = () => (inXr() ? rig.headPosition() : walker.position.clone());
 const forward = () => (inXr() ? rig.headForward() : walker.getDirection(Vector3.Forward()));
 
 /** Each frame: the room's light, the eyes adjusting, the candle in its draught. */
+let probeFrames = 0;
 function lightFrame(dt) {
   const w = world, ip = scene.imageProcessingConfiguration, spot = w.roomLight.spot;
   const h = head();
@@ -219,7 +221,11 @@ function lightFrame(dt) {
   const flick = w.candle.update(dt, draught);
   // Looking in on a flat screen, your own torch would sit in front of your eye: keep just its light.
   if (looking && stage === 'torch') w.torch.root.setEnabled(false);
-  if (stage === 'inside') {
+  // Once, as the replicas arrive: light the room by the lamps for a frame so the probe can take it in. You are at the
+  // top of the steps then, where the room's lights reach nothing you can see.
+  const probing = probeFrames > 0;
+  if (probing && --probeFrames === 0) w.lamps.set(stage === 'inside');
+  if (stage === 'inside' || probing) {
     // Callender's lamps: the first in the doorway throws the shadows, the second hangs in the room.
     spot.position.set(ROOM.w + 0.3, 1.85, AXIS_Z); spot.direction.set(-1, -0.35, 0.05);
     spot.angle = 2.9; spot.exponent = 0.6; spot.diffuse = LAMP; spot.specular = LAMP; spot.intensity = 24;
@@ -240,12 +246,15 @@ function lightFrame(dt) {
   } else spot.intensity = 0;
   // The candle in the hole still burns while the torch is in.
   w.candle.light.intensity *= 1;
+  // Reflections and bounce from the room follow the light in it.
+  scene.environmentIntensity = stage === 'inside' ? 1 : reveal.state === 'torch' ? 0.3 : reveal.state === 'seeing' ? 0.15 * roomLevel * flick : 0;
   ip.exposure += (exposure - ip.exposure) * Math.min(1, dt * (reveal.state === 'seeing' ? 6 : 1.5));
   w.dust.set(roomLevel, roomColor);
   audio.update(dt, { depth, inside: under, breath: ['breach', 'torch'].includes(stage) && !inXr() ? 1 : ['breach', 'torch'].includes(stage) ? 1 : stage === 'door2' ? 0.5 : 0, flame: world.candle.root.isEnabled() ? draught : -1 });
 }
 
 // ------------------------------------------------------------------------------------------------ start
+const q0 = new URLSearchParams(location.search);
 async function start() {
   ui.pct.textContent = '10%';
   world = await buildWorld(engine); scene = world.scene;
@@ -294,6 +303,10 @@ async function start() {
     createMenuControls(scene, rig, panel, { open: () => { open = true; render(); }, close });
   }
   setStage('sealed');
+  world.replicas.then(() => {
+    if (q0.has('debug')) console.info('[tut] replicas in');
+    world.lamps.set(true); probeFrames = 3; world.probe.capture();
+  }).catch((e) => console.warn('[tut] replicas', e));
   feet = first.stand.clone(); walker.position.copyFrom(feet.add(V(0, EYE, 0))); walker.setTarget(first.at);
   let stepAcc = 0;
   scene.onBeforeRenderObservable.add(() => {
@@ -340,10 +353,16 @@ async function start() {
     check();
   });
   await Promise.race([scene.whenReadyAsync(), new Promise((r) => setTimeout(r, 4000))]);
-  if (share() < 1) {
-    const rest = () => { const k = share(); ui.hint.textContent = k < 1 ? `Loading the tomb's surfaces: ${Math.round(100 * k)}%` : 'Drag to look · WASD to walk'; if (k < 1) setTimeout(rest, 400); };
-    setTimeout(rest, 0);
-  }
+  // The surfaces and then the objects keep coming in while you are on the steps: say how far along they are.
+  let objectsIn = false;
+  world.replicas.then(() => { objectsIn = true; }, () => { objectsIn = true; });
+  const rest = () => {
+    const k = share();
+    ui.hint.textContent = k < 1 ? `Loading the tomb's surfaces: ${Math.round(100 * k)}%`
+      : !objectsIn ? `Bringing in the Antechamber's objects: ${Math.round(100 * replicaShare())}%` : 'Drag to look · WASD to walk';
+    if (k < 1 || !objectsIn) setTimeout(rest, 400);
+  };
+  setTimeout(rest, 0);
   continueInVr(rig, ui.vr);
   const q = new URLSearchParams(location.search);
   if (q.has('debug')) window.tutDebug = { labels, world, walker, go, turn, setStage, engine, scene, breach, peek, lookIn, reveal, get stage() { return stage; } };
