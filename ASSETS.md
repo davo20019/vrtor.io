@@ -42,6 +42,7 @@ overview.
 | Tutankhamun's tomb | [apps/tut/public/CREDITS.md](apps/tut/public/CREDITS.md) |
 | The first Ninth | [apps/nine/public/CREDITS.md](apps/nine/public/CREDITS.md) |
 | The storm on the Sea of Galilee | [apps/galilee/public/CREDITS.md](apps/galilee/public/CREDITS.md) |
+| Jerusalem, the last week | [apps/jerusalem/public/CREDITS.md](apps/jerusalem/public/CREDITS.md) |
 | Cybertruck | `apps/cyb/public/models/cybertruck.json`, `apps/cyb/public/bigsur/bigsur.json` |
 
 ## By licence

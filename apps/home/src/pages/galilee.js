@@ -47,7 +47,7 @@ export default {
   teaches: ['The Gospels', 'Sea of Galilee', 'Biblical archaeology', 'Ancient boatbuilding'],
   resourceType: 'Interactive VR experience',
   about: { '@type': 'LakeBodyOfWater', name: 'Sea of Galilee', sameAs: 'https://en.wikipedia.org/wiki/Sea_of_Galilee' },
-  related: ['cena', 'pomp', 'sistine'],
+  related: ['jerusalem', 'cena', 'pomp'],
   sources: [
     { label: 'Steffy, "The boat: a preliminary study of its construction", \'Atiqot 19 (1990)', url: 'https://www.jstor.org/journal/atiqotenglser' },
     { label: 'Sea of Galilee Boat', url: 'https://en.wikipedia.org/wiki/Sea_of_Galilee_Boat' },

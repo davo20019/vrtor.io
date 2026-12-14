@@ -56,6 +56,7 @@ export const ROOMS = [
   { code: 'tut', name: 'Tutankhamun\'s tomb', group: 'gone' },
   { code: 'nine', name: 'The first Ninth', group: 'gone' },
   { code: 'galilee', name: 'Sea of Galilee storm', group: 'gone' },
+  { code: 'jerusalem', name: 'Jerusalem, last week', group: 'gone' },
   { code: 'jump', name: 'Parachute', group: 'risky' },
   { code: 'soar', name: 'Fly like a bird', group: 'risky' },
   { code: 'cyb', name: 'Cybertruck', group: 'risky' },
