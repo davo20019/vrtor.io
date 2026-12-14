@@ -11,9 +11,9 @@ export default {
   heroAlt: 'Tenochtitlan in VRtor: a white city of flat-roofed houses and canals on its island, willows at its edge, the causeway running in across the lake and mountains beyond',
   shots: [
     { file: 'causeway', alt: 'A wooden bridge on the causeway, Spanish horsemen ahead, people lining both sides and dugout canoes on the lake, the city low on the horizon', caption: 'A bridge on the causeway: the beams could be lifted to cut the city off' },
-    { file: 'meeting', alt: 'A street in Tenochtitlan: Moctezuma under a canopy of green feathers, lords in two lines along the walls, Cortés and Malintzin in front of him', caption: 'Huitzillan: Moctezuma comes out to meet Cortés' },
+    { file: 'meeting', alt: 'A street in Tenochtitlan with a canal alongside: Spanish horsemen halted on both sides, people watching from the roofs, and ahead Moctezuma under a canopy of green feathers with lords in two lines', caption: 'Huitzillan: Moctezuma comes out to meet Cortés' },
     { file: 'templo', alt: 'The Templo Mayor: a white stepped pyramid with two stairs side by side and two shrines on top, one blue and white, one red', caption: 'The Templo Mayor, with Tlaloc\'s shrine and Huitzilopochtli\'s' },
-    { file: 'top', alt: 'The view south from the top of Tlatelolco\'s temple: the market full of people and stalls, the city beyond and the Templo Mayor in the distance', caption: 'From Tlatelolco\'s temple, over the market to the Templo Mayor' },
+    { file: 'top', alt: 'The view south from the top of Tlatelolco\'s temple: the market crowded with people under coloured awnings, arcades round it, the city beyond and the Templo Mayor in the distance', caption: 'From Tlatelolco\'s temple, over the market to the Templo Mayor' },
   ],
   do: [
     { title: 'Walk the causeway', text: 'The causeway from Iztapalapa runs straight across the lake, wide enough for eight horsemen abreast, Cortés wrote. Walk it with the column, as the morning brightens.' },
