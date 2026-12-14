@@ -3,30 +3,30 @@
   "file": "jesus__asleep_stern.glb",
   "figure": "jesus",
   "pose": "asleep_stern",
-  "triangles": 7801,
-  "lo_triangles": 1416,
+  "triangles": 7456,
+  "lo_triangles": 1417,
   "hands": [
    [
-    0.523,
-    -0.274,
-    0.282
+    0.328,
+    -0.285,
+    0.454
    ],
    [
-    0.058,
-    0.001,
-    0.345
+    -0.028,
+    0.034,
+    0.308
    ]
   ],
   "floor": 0.0,
-  "height": 0.588,
+  "height": 0.617,
   "extras": {}
  },
  {
   "file": "jesus__calm_storm.glb",
   "figure": "jesus",
   "pose": "calm_storm",
-  "triangles": 7465,
-  "lo_triangles": 1416,
+  "triangles": 7420,
+  "lo_triangles": 1417,
   "hands": [
    [
     0.239,
@@ -34,42 +34,42 @@
     -0.041
    ],
    [
-    -0.326,
-    1.261,
-    0.34
+    -0.375,
+    1.077,
+    0.423
    ]
   ],
   "floor": 0.0,
-  "height": 1.726,
+  "height": 1.667,
   "extras": {}
  },
  {
   "file": "man1__cower.glb",
   "figure": "man1",
   "pose": "cower",
-  "triangles": 7754,
-  "lo_triangles": 1417,
+  "triangles": 6873,
+  "lo_triangles": 1416,
   "hands": [
    [
-    -0.081,
-    0.405,
-    -0.302
+    -0.107,
+    0.502,
+    0.16
    ],
    [
-    -0.224,
-    0.405,
-    -0.302
+    -0.343,
+    0.502,
+    0.16
    ]
   ],
   "floor": 0.0,
-  "height": 0.906,
+  "height": 1.073,
   "extras": {}
  },
  {
   "file": "man1__grip_gunwale.glb",
   "figure": "man1",
   "pose": "grip_gunwale",
-  "triangles": 7753,
+  "triangles": 6971,
   "lo_triangles": 1417,
   "hands": [
    [
@@ -83,28 +83,28 @@
     0.305
    ]
   ],
-  "floor": -0.439,
-  "height": 1.35,
+  "floor": -0.44,
+  "height": 1.334,
   "extras": {
-   "surfaceHeight": 0.439
+   "surfaceHeight": 0.44
   }
  },
  {
   "file": "man1__haul_sail.glb",
   "figure": "man1",
   "pose": "haul_sail",
-  "triangles": 7825,
-  "lo_triangles": 1424,
+  "triangles": 7153,
+  "lo_triangles": 1427,
   "hands": [
    [
-    0.218,
+    0.216,
     1.43,
-    0.097
+    0.1
    ],
    [
-    -0.274,
+    -0.276,
     1.32,
-    0.265
+    0.268
    ]
   ],
   "floor": 0.0,
@@ -115,8 +115,8 @@
   "file": "man1__row.glb",
   "figure": "man1",
   "pose": "row",
-  "triangles": 7828,
-  "lo_triangles": 1424,
+  "triangles": 7237,
+  "lo_triangles": 1426,
   "animation": {
    "name": "row",
    "frames": 60,
@@ -134,8 +134,8 @@
   "file": "man1__sit_thwart.glb",
   "figure": "man1",
   "pose": "sit_thwart",
-  "triangles": 7752,
-  "lo_triangles": 1417,
+  "triangles": 6936,
+  "lo_triangles": 1416,
   "hands": [
    [
     0.225,
@@ -148,50 +148,50 @@
     0.335
    ]
   ],
-  "floor": -0.388,
-  "height": 1.32,
+  "floor": -0.431,
+  "height": 1.355,
   "extras": {
-   "surfaceHeight": 0.388
+   "surfaceHeight": 0.431
   }
  },
  {
   "file": "man1__stand.glb",
   "figure": "man1",
   "pose": "stand",
-  "triangles": 7750,
-  "lo_triangles": 1416,
+  "triangles": 6899,
+  "lo_triangles": 1417,
   "hands": [
    [
     0.252,
     0.364,
-    -0.065
+    -0.058
    ],
    [
     -0.252,
     0.364,
-    -0.065
+    -0.058
    ]
   ],
   "floor": 0.0,
-  "height": 1.695,
+  "height": 1.687,
   "extras": {}
  },
  {
   "file": "man2__helmsman.glb",
   "figure": "man2",
   "pose": "helmsman",
-  "triangles": 7819,
-  "lo_triangles": 1425,
+  "triangles": 7110,
+  "lo_triangles": 1428,
   "hands": [
    [
     0.044,
     0.636,
-    0.234
+    0.237
    ],
    [
     -0.372,
     0.586,
-    0.211
+    0.214
    ]
   ],
   "floor": 0.0,
@@ -202,18 +202,18 @@
   "file": "man2__kneel.glb",
   "figure": "man2",
   "pose": "kneel",
-  "triangles": 7819,
+  "triangles": 6870,
   "lo_triangles": 1416,
   "hands": [
    [
     0.058,
     0.395,
-    0.603
+    0.604
    ],
    [
     -0.058,
     0.395,
-    0.603
+    0.604
    ]
   ],
   "floor": 0.0,
@@ -224,8 +224,8 @@
   "file": "man2__sit_thwart.glb",
   "figure": "man2",
   "pose": "sit_thwart",
-  "triangles": 7824,
-  "lo_triangles": 1416,
+  "triangles": 6801,
+  "lo_triangles": 1417,
   "hands": [
    [
     0.22,
@@ -248,18 +248,18 @@
   "file": "man2__stand.glb",
   "figure": "man2",
   "pose": "stand",
-  "triangles": 7820,
-  "lo_triangles": 1417,
+  "triangles": 6902,
+  "lo_triangles": 1418,
   "hands": [
    [
     0.246,
     0.355,
-    -0.063
+    -0.058
    ],
    [
     -0.246,
     0.355,
-    -0.063
+    -0.058
    ]
   ],
   "floor": 0.0,
@@ -270,8 +270,8 @@
   "file": "man4__bail.glb",
   "figure": "man4",
   "pose": "bail",
-  "triangles": 7830,
-  "lo_triangles": 1425,
+  "triangles": 7232,
+  "lo_triangles": 1424,
   "hands": [
    [
     0.194,
@@ -294,30 +294,30 @@
   "file": "man4__cower.glb",
   "figure": "man4",
   "pose": "cower",
-  "triangles": 7751,
-  "lo_triangles": 1417,
+  "triangles": 6863,
+  "lo_triangles": 1416,
   "hands": [
    [
-    -0.209,
-    0.41,
-    0.027
+    -0.067,
+    0.505,
+    0.081
    ],
    [
-    -0.353,
-    0.41,
-    0.027
+    -0.305,
+    0.505,
+    0.081
    ]
   ],
   "floor": 0.0,
-  "height": 0.914,
+  "height": 1.088,
   "extras": {}
  },
  {
   "file": "man5__row.glb",
   "figure": "man5",
   "pose": "row",
-  "triangles": 7832,
-  "lo_triangles": 1424,
+  "triangles": 7174,
+  "lo_triangles": 1426,
   "animation": {
    "name": "row",
    "frames": 60,
@@ -335,8 +335,8 @@
   "file": "man5__sit_thwart.glb",
   "figure": "man5",
   "pose": "sit_thwart",
-  "triangles": 7779,
-  "lo_triangles": 1416,
+  "triangles": 6855,
+  "lo_triangles": 1417,
   "hands": [
    [
     0.221,
@@ -349,28 +349,28 @@
     0.329
    ]
   ],
-  "floor": -0.433,
-  "height": 1.336,
+  "floor": -0.42,
+  "height": 1.323,
   "extras": {
-   "surfaceHeight": 0.433
+   "surfaceHeight": 0.42
   }
  },
  {
   "file": "man6__stand.glb",
   "figure": "man6",
   "pose": "stand",
-  "triangles": 7820,
-  "lo_triangles": 1417,
+  "triangles": 6927,
+  "lo_triangles": 1420,
   "hands": [
    [
     0.244,
     0.353,
-    -0.063
+    -0.057
    ],
    [
     -0.244,
     0.353,
-    -0.063
+    -0.057
    ]
   ],
   "floor": 0.0,
@@ -381,18 +381,18 @@
   "file": "man7__stand.glb",
   "figure": "man7",
   "pose": "stand",
-  "triangles": 7809,
-  "lo_triangles": 1417,
+  "triangles": 6839,
+  "lo_triangles": 1420,
   "hands": [
    [
     0.258,
     0.372,
-    -0.066
+    -0.06
    ],
    [
     -0.258,
     0.372,
-    -0.066
+    -0.06
    ]
   ],
   "floor": 0.0,
@@ -403,18 +403,18 @@
   "file": "man8__kneel.glb",
   "figure": "man8",
   "pose": "kneel",
-  "triangles": 7823,
-  "lo_triangles": 1416,
+  "triangles": 6948,
+  "lo_triangles": 1415,
   "hands": [
    [
     0.057,
     0.387,
-    0.592
+    0.593
    ],
    [
     -0.057,
     0.387,
-    0.592
+    0.593
    ]
   ],
   "floor": 0.0,
