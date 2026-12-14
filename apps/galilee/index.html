@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-XH9FQG8X8F"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+
+    gtag('config', 'G-XH9FQG8X8F');
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>The storm on the Sea of Galilee · VRtor</title>
+  <meta name="description" content="Cross the Sea of Galilee at dusk in a boat of Jesus' time, rebuilt from the one found at Ginosar, through the storm to the great calm of Mark 4:35-41. Free in your VR headset's browser." />
+  <link rel="canonical" href="https://vrtor.io/galilee/" />
+  <meta name="theme-color" content="#101b22" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta property="og:title" content="The storm on the Sea of Galilee · VRtor" />
+  <meta property="og:description" content="Jesus calms the storm, in a first-century Galilee boat on the lake. Free educational VR." />
+  <meta property="og:url" content="https://vrtor.io/galilee/" />
+</head>
+<body>
+  <canvas id="scene" tabindex="0" aria-label="The Sea of Galilee in 3D"></canvas>
+  <header class="top"><a class="brand" href="/">VRtor<span>Galilee</span></a><span class="place">SEA OF GALILEE, ABOUT AD 30</span></header>
+  <div class="loading" role="status"><p>Going down to the lake…</p><p class="loading-pct">0%</p><button class="btn" data-retry hidden>Try again</button></div>
+  <section class="card" aria-live="polite" hidden><button class="card-close" type="button" aria-label="Close card">×</button><p class="card-kicker"></p><h1 class="card-title"></h1><p class="card-body"></p><p class="card-fact"></p><div class="card-actions"></div></section>
+  <div class="verse" aria-live="polite"><p class="verse-text"></p><p class="verse-ref"></p></div>
+  <button class="vr-cta" type="button" data-enter-vr hidden><span class="vr-cta-text"><strong>Enter VR</strong><small>Get into the boat</small></span></button>
+  <nav class="bar" aria-label="Experience controls"><button class="btn" type="button" data-learn disabled>Learn</button><div class="presence-controls"></div><p class="hint" hidden>Drag to look · WASD to walk</p><button class="btn" type="button" data-sound aria-pressed="true" hidden>Sound</button></nav>
+  <nav class="walk-pad" aria-label="Walking controls"><button class="btn" data-move="w" aria-label="Walk forward">↑</button><button class="btn" data-move="a" aria-label="Walk left">←</button><button class="btn" data-move="s" aria-label="Walk backward">↓</button><button class="btn" data-move="d" aria-label="Walk right">→</button></nav>
+  <details class="credits"><summary>About this experience</summary>
+    <p>The boat is the Galilee boat found at Ginosar in 1986, rebuilt from J. Richard Steffy's lines of the hull and the reports of the Israel Antiquities Authority: cedar planks edge-joined with pegged tenons, oak frames, pitched inside and out. Its mast, sail, oars, steering oars and decks are not preserved; they follow the Migdal boat mosaic and boats of the same age.</p>
+    <p>The land is the Copernicus GLO-30 elevation model (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA), with modern buildings and orchards taken off and the lake raised to its first-century level, about 209.5 m below the sea. Towns are where excavations put them; their houses are a pattern, not a plan. The sun is where it stands on an April evening at this latitude; the year is not known.</p>
+    <p>Gospel text: World English Bible (public domain). Wood and cloth textures from ambientCG (CC0). Sounds are real recordings from freesound.org (CC0 and CC BY 4.0). Full list: <a href="CREDITS.md" target="_blank" rel="noopener">CREDITS.md</a>.</p>
+    <p>Jesus is shown from behind or covered, never with a face. This educational experience is free, without ads, subscriptions or paid-product promotion.</p>
+  </details>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
