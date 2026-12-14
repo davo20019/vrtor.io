@@ -8,7 +8,7 @@
 // November colour, green going to straw at the tips.
 import { Effect, Matrix, Mesh, Quaternion, Vector3, VertexData } from '@babylonjs/core';
 import { shaderMaterial } from './shade.js';
-import { ISLAND, PLACES, ROUTE_S, along, inside, seeded } from './geo.js';
+import { ISLAND, PLACES, ROUTE_S, along, grid, inside, seeded, ungrid } from './geo.js';
 import { WIDTH } from './causeway.js';
 
 Effect.ShadersStore.tenoPlumeVertexShader = `
@@ -97,9 +97,12 @@ function plumes(scene) {
     const x = (r() - 0.5) * 3600, z = (r() - 0.5) * 3800 + 600;
     if (inside(x, z, ISLAND)) fires.push([x, 4, z]);
   }
-  const wisps = fires.map(([fx, fy, fz]) => {
-    const H = fy > 10 ? 140 : 60 + r() * 50, S = [];
-    for (let i = 0; i <= 8; i++) { const t = i / 8; S.push([fx + t * t * H * 0.6, fy + t * H, fz + t * t * H * 0.2, 0.6 + t * t * (fy > 10 ? 26 : 16) + t * 3]); }
+  // Cooking fires in Tlatelolco's market, where food was sold ready to eat (Sahagún, Book 10; Díaz): low, thin smoke.
+  const [tu, tv] = ungrid(tx, tz);
+  for (let k = 0; k < 9; k++) { const [x, z] = grid(tu - 130 + r() * 260, tv - 110 - r() * 190); fires.push([x, 1.9, z, 'cook']); }
+  const wisps = fires.map(([fx, fy, fz, kind]) => {
+    const cook = kind === 'cook', H = cook ? 22 + r() * 16 : fy > 10 ? 140 : 60 + r() * 50, S = [];
+    for (let i = 0; i <= 8; i++) { const t = i / 8; S.push([fx + t * t * H * 0.6, fy + t * H, fz + t * t * H * 0.2, (cook ? 0.3 : 0.6) + t * t * (cook ? 7 : fy > 10 ? 26 : 16) + t * 3]); }
     return tube(S, 8);
   });
   const city = plumeMesh(scene, 'plume-fires', wisps, 0.16);

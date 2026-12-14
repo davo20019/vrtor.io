@@ -177,6 +177,8 @@ export class Builder {
   /** A sloped stair flight as a ramp with the steps' edge lines left to the texture of light: `n` real steps. */
   stairs(cx, cz, y0, y1, width, run, n, hex, { riser = hex } = {}) {
     // Local: climbs towards -z (from z = cz + run/2 at y0 to z = cz - run/2 at y1).
+    // A builder marked `lite` (for seeing from far off) lays a ramp of the same colour instead.
+    if (this.lite) { this.poly([[cx + width / 2, y0, cz + run / 2], [cx - width / 2, y0, cz + run / 2], [cx - width / 2, y1, cz - run / 2], [cx + width / 2, y1, cz - run / 2]], hex, 0.9); return this; }
     const h = (y1 - y0) / n, t = run / n;
     for (let k = 0; k < n; k++) {
       const z = cz + run / 2 - k * t, y = y0 + k * h;

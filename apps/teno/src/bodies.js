@@ -8,8 +8,23 @@ import { fetchBuffer, fetchImage } from './net.js';
 
 const BASE = import.meta.env.BASE_URL;
 /** Where each level of detail stops (m from the eye). */
-export const LOD_AT = [10, 34, 260, Infinity];
+export const LOD_AT = [4, 11, 28, 75, Infinity];
 const CULL = 1600;
+/**
+ * Where the eye looks, flat on the ground: people more than `cos` off it (and more than 3 m away) are not drawn. The
+ * margin is wide enough for the head to turn `TURN` before the crowds are laid again (`dirty`).
+ */
+export const view = { fx: 0, fz: 1, cos: -2, dirty: false, at: null };
+const TURN = 0.3;
+export function setView(fx, fz) {
+  const h = Math.hypot(fx, fz);
+  // Looking almost straight up or down: draw everyone.
+  if (h < 0.35) { if (view.cos > -2) { view.cos = -2; view.dirty = true; } return; }
+  fx /= h; fz /= h;
+  if (view.cos < -1 || !view.at || view.at[0] * fx + view.at[1] * fz < Math.cos(TURN)) { view.at = [fx, fz]; view.fx = fx; view.fz = fz; view.dirty = true; }
+  // The Quest's field is about 110 degrees across both eyes; half of it, the turn allowed, and a margin.
+  view.cos = Math.cos((55 + TURN * 57.3 + 10) * Math.PI / 180);
+}
 
 Effect.ShadersStore.tenoBodyVertexShader = `
 precision highp float;
@@ -206,12 +221,19 @@ export class BodyCrowd {
    * One person at (x, y, z) facing yaw; cloth colour tint [r, g, b] (linear) and skin tone; doing clip ('walk', 'idle'
    * or 'paddle') at `pace` times its own speed, from `phase` (0..1) into it.
    */
-  add(x, y, z, yaw, tint, { clip = 'idle', pace = 1, phase = 0, tone = 1, scale = 1, lod = null } = {}) {
+  add(x, y, z, yaw, tint, { clip = 'idle', pace = 1, phase = 0, tone = 1, scale = 1, lod = null, maxD = Infinity } = {}) {
     const e = light.eye;
     const d = Math.hypot(x - e.x, y - e.y, z - e.z) * this.far;
+    // (Past maxD, cards stand in for them: cards.js.)
+    if (d > maxD) return;
     // Past about 1.6 km a person is less than a pixel tall, in the headset as on a screen.
     if (d > CULL && lod === null) return;
-    const L = lod ?? (d < LOD_AT[0] ? 0 : d < LOD_AT[1] ? 1 : d < LOD_AT[2] ? 2 : 3);
+    if (d > 3 && lod === null && view.cos > -1) {
+      const dx = x - e.x, dz = z - e.z, h = Math.hypot(dx, dz);
+      if ((dx * view.fx + dz * view.fz) / h < view.cos) return;
+    }
+    let L = lod ?? 0;
+    if (lod === null) while (L < LOD_AT.length - 1 && d >= LOD_AT[L]) L++;
     const lv = this.levels[Math.min(L, this.levels.length - 1)];
     if (lv.count >= this.n) return;
     const k = lv.count++;

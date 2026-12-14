@@ -93,7 +93,7 @@ CLIPS = {
     'paddle': dict(file='79_95', loop=(100, 260), after=100, fade=6, head_keep=0.4),
 }
 FPS = 30
-LODS = [1.0, 0.32, 0.075, 0.028]
+LODS = [1.0, 0.3, 0.12, 0.05, 0.022]
 
 # --- Atlas: 2048 x 1024. Skin on the left half; hair, eyes, brows and cloth swatches on the right. ---
 AW, AH = 2048, 1024
@@ -809,8 +809,8 @@ def build_type(name, spec, vats):
     for k, r in enumerate(LODS):
         o = decimated(obj, r)
         V, I = arrays(o, rig, scale)
-        if k < 2:
-            hv, hi = arrays(decimated(hob, 0.6 if k == 0 else 0.3), rig, scale)
+        if k < 3:
+            hv, hi = arrays(decimated(hob, (0.6, 0.3, 0.1)[k]), rig, scale)
             I += [i + len(V) for i in hi]; V += hv
         lods.append((V, I))
     # Motion, once per body: every clip its types use, back to back in one texture of skinning matrices.

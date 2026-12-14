@@ -9,7 +9,7 @@
 import { Mesh, MeshBuilder, Matrix, Quaternion, Vector3 } from '@babylonjs/core';
 import { Builder } from './builder.js';
 import { solidMaterial } from './shade.js';
-import { GRID_TURN, ISLAND, PLACES, ROUTE, ROUTE_S, along, grid, inside, seeded, ungrid, xz } from './geo.js';
+import { GRID_TURN, ISLAND, PLACES, ROUTE, ROUTE_S, along, grid, inside, project, seeded, ungrid, xz } from './geo.js';
 import { PALACES, PRECINCT, templo } from './templo.js';
 import { temple, WIDTH } from './causeway.js';
 import { hull } from './people.js';
@@ -21,9 +21,37 @@ const GROUND = 0.9;
  */
 export const TLATELOLCO = { k: 0.85, y0: 1.5, rect: [-170, -320, 170, 160] };          // the city's blocks over the water
 const CHUNK = 420;
-const LOD_NEAR = 380, LOD_MID = 1500;
+const LOD_NEAR = 320, LOD_MID = 1500;
 // From the causeway's middle to the middle of the houses that front it.
 const FRONT = WIDTH / 2 + 3 + 12;
+// The main streets were "half land and half water" (Cortés): a canal runs beside the causeway on its east side, from
+// the city's edge past the meeting place, between stone copings. Offsets from the causeway's middle, and its run.
+export const SC = { o0: WIDTH / 2 + 2, o1: WIDTH / 2 + 10, s0: ROUTE_S[4] + 30, s1: ROUTE_S[5] + 140 };
+const FRONT_C = SC.o1 + 2.5 + 12;
+/** Where (x, z) is against the canal: distance along the route and signed offset from the causeway's middle. */
+function canalAt(x, z) {
+  const { s } = project(x, z), p = along(s);
+  return { s, o: (x - p.x) * p.dz - (z - p.z) * p.dx };
+}
+const inCanal = ({ s, o }) => s > SC.s0 && s < SC.s1 && o > SC.o0 && o < SC.o1;
+/** Builder.floor in the grid's frame, with the canal cut out of it (cells halved down to 1.5 m along its edges). */
+function floorCut(g, u0, v0, u1, v1, y, hex, step) {
+  const [cx, cz] = grid((u0 + u1) / 2, (v0 + v1) / 2);
+  const far = project(cx, cz);
+  if (far.d > Math.hypot(u1 - u0, v1 - v0) / 2 + SC.o1 + 5 || far.s < SC.s0 - 300 || far.s > SC.s1 + 300) { g.floor(u0, v0, u1, v1, y, hex, step); return; }
+  const cell = (a, b, c, d) => {
+    const k = [[a, c], [b, c], [b, d], [a, d]].map(([u, v]) => canalAt(...grid(u, v)));
+    const os = k.map((q) => q.o), ss = k.map((q) => q.s);
+    const away = Math.max(...os) < SC.o0 || Math.min(...os) > SC.o1 || Math.max(...ss) < SC.s0 || Math.min(...ss) > SC.s1;
+    if (away) { g.poly([[a, y, c], [b, y, c], [b, y, d], [a, y, d]], hex, 1); return; }
+    if (k.every(inCanal)) return;
+    if (b - a <= 1.6) { if (!inCanal(canalAt(...grid((a + b) / 2, (c + d) / 2)))) g.poly([[a, y, c], [b, y, c], [b, y, d], [a, y, d]], hex, 1); return; }
+    const m = (a + b) / 2, n = (c + d) / 2;
+    cell(a, m, c, n); cell(m, b, c, n); cell(a, m, n, d); cell(m, b, n, d);
+  };
+  const nx = Math.max(1, Math.ceil((u1 - u0) / step)), nz = Math.max(1, Math.ceil((v1 - v0) / step));
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) cell(u0 + ((u1 - u0) * i) / nx, u0 + ((u1 - u0) * (i + 1)) / nx, v0 + ((v1 - v0) * j) / nz, v0 + ((v1 - v0) * (j + 1)) / nz);
+}
 
 /** Distance from [x, z] to the polyline `line`. */
 function distLine(x, z, line) {
@@ -50,7 +78,12 @@ const CLUTTER = ['#9a5a3a', '#8a4f33', '#b07a4a', '#c9a24a', '#6e5638', '#5f6a3a
 /** A doorway on the +z face of a wall ending at z = fz: dark opening, wooden lintel, sometimes a mat hung across. */
 function doorway(b, rnd, x, fz, y0, h = 2.0, w = 1.1) {
   b.box(x, fz + 0.01, y0, y0 + h, w, 0.02, DOOR, { noTop: true, faces: [0, 0, 1, 0], ao: [0.3, 0.45] });
+  // The walls are thick (adobe or stone, half a metre and more): plastered jambs stand out round the opening and a
+  // stone sill is set in it, so the doorway reads as a hole through the wall, dark inside.
+  for (const sx of [-1, 1]) b.box(x + sx * (w / 2 + 0.14), fz + 0.17, y0, y0 + h, 0.28, 0.34, '#ddd5c5', { ao: [0.55, 0.95] });
+  b.box(x, fz + 0.2, y0 - 0.02, y0 + 0.08, w + 0.2, 0.4, '#a0978a', { ao: [0.6, 0.9] });
   b.box(x, fz + 0.06, y0 + h, y0 + h + 0.22, w + 0.7, 0.14, WOOD, { ao: [0.7, 0.9] });
+  b.box(x, fz + 0.22, y0 + h, y0 + h + 0.12, w + 0.5, 0.3, WOOD, { ao: [0.55, 0.85] });
   if (rnd() < 0.45) b.box(x, fz + 0.04, y0 + h * (0.35 + rnd() * 0.3), y0 + h, w * 0.96, 0.03, MAT, { noTop: true, faces: [0, 0, 1, 0], ao: [0.75, 0.95] });
 }
 
@@ -155,7 +188,7 @@ function cityLots() {
           const [x, z] = grid(u, vv);
           if (!inside(x, z, island)) continue;
           if (inPrecinct(u, vv, 22) || inPalace(u, vv) || inTlatelolco(u, vv)) continue;
-          if (distLine(x, z, routeIn) < FRONT + LD + 4) continue;
+          if (distLine(x, z, routeIn) < FRONT_C + LD / 2 + 4) continue;
           const edge = distEdge(x, z, island);
           const chin = edge < 260;
           if (chin && rnd() < 0.5) { lots.push({ x, z, u, v: vv, chin: true }); continue; }
@@ -171,13 +204,13 @@ function cityLots() {
   // The houses that front the causeway where it runs on as the city's main street: a continuous row each side, doors
   // onto the street, a strip of packed earth between them and the causeway's stone edge.
   for (let s = ROUTE_S[4] + 40; s < ROUTE_S[6] - 20; s += LW + 1.2) for (const side of [-1, 1]) {
-    const p = along(s), o = side * FRONT;
+    const p = along(s), canal = side > 0 && s > SC.s0 - 10 && s < SC.s1 + 10, o = side * (canal ? FRONT_C : FRONT);
     const x = p.x + p.dz * o, z = p.z - p.dx * o;
     const [u, v] = ungrid(x, z);
     if (!inside(x, z, island) || inPrecinct(u, v, 22) || inPalace(u, v)) continue;
     if (rnd() < 0.06) continue;
     const r = rnd(), kind = r < 0.25 ? 0 : r < 0.45 ? 1 : r < 0.8 ? 2 : 3;
-    lots.push({ x, z, u, v, yaw: Math.atan2(-p.dz * side, p.dx * side), w: LW - rnd() * 2, d: LD - rnd() * 3, kind, y: GROUND, seed: (rnd() * 1e9) | 0 });
+    lots.push({ x, z, u, v, s, side, front: true, yaw: Math.atan2(-p.dz * side, p.dx * side), w: LW - rnd() * 2, d: LD - rnd() * 3, kind, y: GROUND, seed: (rnd() * 1e9) | 0 });
   }
   return lots;
 }
@@ -228,13 +261,17 @@ export function buildCity(scene, land) {
   const t = new Builder();
   const rnd = seeded(77);
   const placed = [];
+  // In chunks of their own: whole near, without their stairs and crests far off.
+  const tchunks = new Map();
   for (const l of all) {
     if (rnd() > 0.02) continue;
     if (placed.some(([x, z]) => Math.hypot(x - l.x, z - l.z) < (l.town ? 260 : 330))) continue;
     placed.push([l.x, l.z]);
-    t.push(l.x, l.y, l.z, l.yaw);
-    temple(t, 0, 0, 13 + rnd() * 10, 4 + ((rnd() * 4) | 0), 0, { h: 1.9 + rnd() * 0.6 });
-    t.pop();
+    const k = `${Math.floor(l.x / 1500)},${Math.floor(l.z / 1500)}`;
+    if (!tchunks.has(k)) tchunks.set(k, [new Builder(), new Builder()]);
+    const [tn, tf] = tchunks.get(k);
+    const w = 13 + rnd() * 10, tiers = 4 + ((rnd() * 4) | 0), h = 1.9 + rnd() * 0.6;
+    for (const [b, lite] of [[tn, false], [tf, true]]) { b.push(l.x, l.y, l.z, l.yaw); temple(b, 0, 0, w, tiers, 0, { h, lite }); b.pop(); }
     l.temple = true;
   }
   const houses = all.filter((l) => !l.temple);
@@ -261,7 +298,7 @@ export function buildCity(scene, land) {
       }
     }
   }
-  const meshes = [];
+  const meshes = [], front = [];
   for (const k of moored.keys()) if (!chunks.has(k)) chunks.set(k, []);
   for (const [k, list] of chunks) {
     const near = new Builder(), mid = new Builder(), far = new Builder();
@@ -274,6 +311,7 @@ export function buildCity(scene, land) {
       near.push(l.x, l.y, l.z, l.yaw);
       if (l.platform !== null && l.platform !== undefined) near.box(0, 0, l.platform - 1.6 - l.y, 0, l.w + 3, l.d + 3, '#8a7d68', { ao: [0.6, 0.9], top: '#9d8f78' });
       const { wall, roof, h } = house(near, rnd, l.w, l.d, l.kind);
+      if (l.front) front.push({ x: l.x, z: l.z, yaw: l.yaw, s: l.s, side: l.side, w: l.w, d: l.d, roof: l.y + 0.3 + h - 0.3 + (l.kind === 3 ? 0.6 : 0), y: l.y + 0.3 });
       near.pop();
       mid.push(l.x, l.y, l.z, l.yaw);
       if (l.platform !== null && l.platform !== undefined) mid.box(0, 0, l.platform - 1.6 - l.y, 0, l.w + 3, l.d + 3, '#8a7d68', { ao: [0.6, 0.9], top: '#9d8f78', faces: [1, 1, 1, 1] });
@@ -283,6 +321,11 @@ export function buildCity(scene, land) {
       else if (l.kind === 1) { blk(0, l.d / 2 - 3.5, l.w * 0.92, 7); blk(-l.w / 2 + 3.5, -1.5, 7, l.d - 9.2); }
       else { blk(0, l.d / 2 - 3, l.w, 6, l.kind === 3 ? h + 0.9 : h); blk(0, -l.d / 2 + 3, l.w, 6); blk(-l.w / 2 + 3, 0, 6, l.d - 12); blk(l.w / 2 - 3, 0, 6, l.d - 12); }
       mid.box(0, l.d / 2 + 0.01, 0.3, 2.3, 1.2, 0.02, DOOR, { noTop: true, faces: [0, 0, 1, 0], ao: [0.3, 0.45] });
+      // What breaks up the roofs seen from a height: a tree in the patio, a lord's roof garden, maize or chillies
+      // laid out to dry, pots.
+      if (l.kind === 2 && rnd() < 0.55) mid.cylinder(0, 0, 1.2, 4.5 + rnd() * 2.5, 1.6 + rnd(), 0.3, 6, rnd() < 0.5 ? '#4f5f34' : '#5d6b3a', { ao: [0.6, 1] });
+      if (l.kind === 3) mid.box(0, l.d / 2 - 3.5, h + 3.4, h + 3.8, l.w * 0.5, 3, '#4c5a32', { ao: [0.7, 1] });
+      if (rnd() < 0.35) mid.box((rnd() - 0.5) * l.w * 0.5, l.d / 2 - 3.5, h + 0.02, h + 0.08, 2.2, 1.6, rnd() < 0.6 ? '#c9a24a' : '#a43a2a', { ao: [0.8, 1] });
       mid.pop();
       // Far: every other compound, a little larger, so the white mass of the city holds together.
       if (n % 2 === 0) {
@@ -298,7 +341,7 @@ export function buildCity(scene, land) {
   }
 
   // The ground: each block of Tenochtitlan a raised platform between canals; chinampas at the edges.
-  const g = new Builder();
+  const gch = new Map();
   for (const l of lots) {
     if (!l.block) continue;
     // Clip roughly to the island: keep the block if its middle or most of its corners are on it.
@@ -308,44 +351,130 @@ export function buildCity(scene, land) {
     if (on < 2 && !inside(mx, mz, ISLAND)) continue;
     const chin = distEdge(mx, mz, ISLAND) < 300 && on < 4;
     if (chin) continue;
+    const k = key(mx, mz);
+    if (!gch.has(k)) gch.set(k, [new Builder(), new Builder()]);
+    const [g, gf] = gch.get(k);
     g.push(0, 0, 0, GRID_TURN);
-    g.floor(l.u0, l.v0, l.u1, l.v1, GROUND, '#a08c6e', 24);
+    floorCut(g, l.u0, l.v0, l.u1, l.v1, GROUND, '#a08c6e', 24);
     // Stone-faced sides down into the canal.
     g.box((l.u0 + l.u1) / 2, (l.v0 + l.v1) / 2, -1.6, GROUND, l.u1 - l.u0, l.v1 - l.v0, '#6f6656', { noTop: true, ao: [0.55, 0.85] });
     g.pop();
+    // Far off: the block in one piece.
+    gf.push(0, 0, 0, GRID_TURN);
+    gf.box((l.u0 + l.u1) / 2, (l.v0 + l.v1) / 2, -1.6, GROUND, l.u1 - l.u0, l.v1 - l.v0, '#6f6656', { top: '#a08c6e', ao: [0.55, 0.85] });
+    gf.pop();
   }
+  // The canal beside the street: dressed-stone copings each side, its ends walled, steps down to the water here and
+  // there, canoes tied up along it (some with goods). Drawn within 1.5 km.
+  // In 150 m pieces, each simpler past 120 m (long coping stones, plain hulls).
+  const pieces = new Map();
+  const piece = (s) => { const k = Math.floor((s - SC.s0) / 150); if (!pieces.has(k)) pieces.set(k, [new Builder(), new Builder()]); return pieces.get(k); };
+  {
+    const r = seeded(1519 * 3);
+    const STONE = ['#8f8676', '#9a9181', '#867d6d'];
+    for (let s = SC.s0; s < SC.s1; s += 2.4) {
+      const p = along(s + 1.2), yaw = Math.atan2(p.dx, p.dz), [cb, cf] = piece(s);
+      for (const o of [SC.o0, SC.o1]) {
+        const x = p.x + p.dz * o, z = p.z - p.dx * o;
+        cb.push(x, 0, z, yaw);
+        cb.box(0, 0, -1.6, GROUND + 0.12, 2.2, 2.42, STONE[(r() * 3) | 0], { ao: [0.45, 1], top: '#a39a8a' });
+        cb.pop();
+      }
+      if (Math.round((s - SC.s0) / 2.4) % 5 === 0) {
+        const q = along(Math.min(SC.s1 - 6, s + 6));
+        for (const o of [SC.o0, SC.o1]) { cf.push(q.x + q.dz * o, 0, q.z - q.dx * o, yaw); cf.box(0, 0, -1.6, GROUND + 0.12, 2.2, 12.05, STONE[1], { ao: [0.45, 1], top: '#a39a8a' }); cf.pop(); }
+      }
+      // Now and then a flight of steps down to the water, cut into the coping.
+      if (r() < 0.04) {
+        const o = r() < 0.5 ? SC.o0 + 1.1 : SC.o1 - 1.1, sd = o < (SC.o0 + SC.o1) / 2 ? 1 : -1;
+        cb.push(p.x + p.dz * o, 0, p.z - p.dx * o, yaw + (sd > 0 ? -Math.PI / 2 : Math.PI / 2));
+        cb.stairs(0, -0.9, 0.1, GROUND + 0.12, 1.4, 1.8, 5, '#9d9484', { riser: '#7f7667' });
+        cb.pop();
+      }
+    }
+    for (const s of [SC.s0, SC.s1]) {
+      const p = along(s), yaw = Math.atan2(p.dx, p.dz), o = (SC.o0 + SC.o1) / 2;
+      for (const b of piece(Math.min(s, SC.s1 - 1))) {
+        b.push(p.x + p.dz * o, 0, p.z - p.dx * o, yaw);
+        b.box(0, 0, -1.6, GROUND + 0.12, SC.o1 - SC.o0 + 2.2, 1.2, '#8f8676', { ao: [0.45, 1], top: '#a39a8a' });
+        b.pop();
+      }
+    }
+    for (let s = SC.s0 + 8; s < SC.s1 - 8; s += 6.6 + r() * 14) {
+      const side = r() < 0.5 ? 0 : 1, o = side ? SC.o1 - 1.55 : SC.o0 + 1.55, p = along(s), [cb, cf] = piece(s);
+      const yaw = Math.atan2(p.dx, p.dz) + (r() - 0.5) * 0.06, x = p.x + p.dz * o, z = p.z - p.dx * o;
+      cb.push(x, -0.12, z, yaw); hull(cb, r() < 0.5); cb.pop();
+      cf.push(x, -0.12, z, yaw); cf.box(0, 0, -0.1, 0.3, 0.66, 5.6, '#4a3826', { ao: [0.6, 0.9], top: '#2e231a' }); cf.pop();
+    }
+  }
+  const canal = [...pieces.values()].map(([n, f], i) => {
+    const m = n.build(scene, `street-canal-${i}`, mat);
+    m.addLODLevel(120, f.build(scene, `street-canal-${i}-far`, mat));
+    m.addLODLevel(1500, null);
+    return m;
+  });
   // The precinct sits on a block of its own.
-  const ground = g.build(scene, 'city-ground', groundMat);
+  const ground = [...gch.values()].map(([g, gf], i) => {
+    const m = g.build(scene, `city-ground-${i}`, groundMat);
+    m.addLODLevel(LOD_NEAR + 200, gf.build(scene, `city-ground-${i}-far`, groundMat));
+    return m;
+  });
 
   // Chinampas: long narrow beds between ditches, willows (ahuejotes) along their edges; a few houses among them.
   const chin = chinampas(scene, lots, land);
   // Tlatelolco's twin temple.
   const [tx, tz] = PLACES.tlatelolco;
   const { k: TK, y0: TY0, rect: [ra, rb, rc, rd] } = TLATELOLCO;
-  t.push(tx, 0, tz, GRID_TURN, TK);
-  t.floor(ra / TK, rb / TK, rc / TK, rd / TK, TY0 / TK, '#bdb5a5', 12);
-  templo(t, TY0 / TK);
-  t.pop();
+  const tl = new Builder();
+  tl.lite = true;
+  for (const b of [t, tl]) {
+    b.push(tx, 0, tz, GRID_TURN, TK);
+    b.floor(ra / TK, rb / TK, rc / TK, rd / TK, TY0 / TK, '#a99f8e', 12);
+    templo(b, TY0 / TK);
+    b.pop();
+  }
   // Tlatelolco's market south of its temple (Cortés: twice the size of Salamanca's square, more than 60,000 people a
   // day; Díaz: each kind of goods in its own place). Stalls under awnings of woven mats or cotton on poles, goods
   // laid out on mats on the ground, wider lanes between the trades.
-  const mk = new Builder();
-  market(mk, tx, tz);
+  // Each section near and far (past 220 m: no poles, no goods but the heap in front).
+  const mk = new Builder(), secs = new Map();
+  for (const lite of [false, true]) market(lite ? new Builder() : mk, (su, sv) => {
+    const k = `${su},${sv}`;
+    if (!secs.has(k)) { const f = new Builder(); f.lite = true; secs.set(k, [new Builder(), f]); }
+    return secs.get(k)[lite ? 1 : 0];
+  }, tx, tz);
   const templeMat = solidMaterial(scene, 'temples', { detail: true });
-  const temples = t.build(scene, 'calpolli-temples', templeMat);
+  const temples = t.build(scene, 'tlatelolco-temple', templeMat);
+  temples.addLODLevel(1500, tl.build(scene, 'tlatelolco-temple-far', templeMat));
+  const calpolli = [...tchunks.values()].map(([tn, tf], i) => {
+    const m = tn.build(scene, `calpolli-temples-${i}`, templeMat), f = tf.build(scene, `calpolli-temples-${i}-far`, templeMat);
+    m.addLODLevel(1500, f);
+    return m;
+  });
   // The stalls are small: past 1.8 km they are not drawn at all.
-  const stalls = mk.build(scene, 'market-stalls', templeMat);
+  const stalls = mk.build(scene, 'market-arcades', templeMat);
   stalls.addLODLevel(1800, null);
-  return { houses: meshes, ground, chinampas: chin, temples, stalls, count: houses.length };
+  const sections = [...secs.values()].map(([n, f], i) => {
+    const m = n.build(scene, `market-stalls-${i}`, templeMat);
+    m.addLODLevel(220, f.build(scene, `market-stalls-${i}-far`, templeMat));
+    m.addLODLevel(1800, null);
+    return m;
+  });
+  return { houses: meshes, front, ground, canal, chinampas: chin, temples, calpolli, stalls, sections, count: houses.length };
 }
 
 /** Chinampa beds round the island's edge and along the causeway's approach, with ahuejote willows. */
 function chinampas(scene, lots, land) {
-  const b = new Builder();
   const trees = [];
   const rnd = seeded(5);
+  // In chunks: each bed near, one block for a lot's beds far off.
+  const ch = new Map();
   for (const l of lots) {
     if (!l.chin) continue;
+    const key = `${Math.floor(l.x / 600)},${Math.floor(l.z / 600)}`;
+    if (!ch.has(key)) ch.set(key, [new Builder(), new Builder()]);
+    const [b, bf] = ch.get(key);
+    { const [x, z] = grid(l.u, l.v - 1); bf.push(x, 0, z, GRID_TURN); bf.box(0, 0, -0.4, 0.45, 21, 22, '#4e4130', { ao: [0.6, 0.85], top: '#636040' }); bf.pop(); }
     // Each lot of the edge becomes a few beds, 4 to 7 m wide, about 21 m long here (whole beds ran to 100 m).
     const n = 3;
     for (let k = 0; k < n; k++) {
@@ -359,16 +488,21 @@ function chinampas(scene, lots, land) {
     }
   }
   // Willows along the causeway's last kilometre too, where gardens came up to it.
-  const mesh = b.build(scene, 'chinampas', solidMaterial(scene, 'chinampas', { ground: true }));
-  return { mesh, trees: willows(scene, trees) };
+  const mat = solidMaterial(scene, 'chinampas', { ground: true });
+  const meshes = [...ch.values()].map(([b, bf], i) => {
+    const m = b.build(scene, `chinampas-${i}`, mat);
+    m.addLODLevel(1200, bf.build(scene, `chinampas-${i}-far`, mat));
+    return m;
+  });
+  return { meshes, trees: willows(scene, trees) };
 }
 
 /** Ahuejotes (Salix bonplandiana): tall, narrow, columnar willows, as thin instances. */
 function willows(scene, spots) {
   const b = new Builder();
-  b.cylinder(0, 0, 0, 2.5, 0.16, 0.12, 4, '#4a3f30', { noTop: true });
-  b.cylinder(0, 0, 1.8, 6.5, 0.9, 1.3, 6, '#3f4d2c', { noTop: true, ao: [0.6, 0.85] });
-  b.cylinder(0, 0, 6.5, 11, 1.3, 0.2, 6, '#4a5a33', { noTop: true, ao: [0.85, 1] });
+  b.cylinder(0, 0, 0, 2.5, 0.16, 0.12, 3, '#4a3f30', { noTop: true });
+  b.cylinder(0, 0, 1.8, 6.5, 0.9, 1.3, 5, '#3f4d2c', { noTop: true, ao: [0.6, 0.85] });
+  b.cylinder(0, 0, 6.5, 11, 1.3, 0.2, 5, '#4a5a33', { noTop: true, ao: [0.85, 1] });
   const m = b.build(scene, 'ahuejotes', solidMaterial(scene, 'ahuejotes', { instanced: true }));
   m.unfreezeWorldMatrix();
   const buf = new Float32Array(spots.length * 16), tint = new Float32Array(spots.length * 4).fill(1);
@@ -393,28 +527,58 @@ const TRADES = [
   ['#b8a070', '#a08860'], ['#efece6', '#dcd6ca'], ['#1e1e22', '#3a3a40'], ['#3a5a8a', '#b03a5a', '#d0a040', '#6a8a3a'],
   ['#6e5638', '#5a4630'], ['#e9e4d6', '#d8d0bc'], ['#8a7a4a', '#6a5a38'],
 ];
-const AWNING = ['#c2a774', '#b89a64', '#cdb586', '#e6dfcf', '#a88c5c', '#d6c49a'];
+// Mats of palm and tule in their natural colours, cotton cloth white or dyed (red with cochineal, blue with indigo,
+// yellow), some striped.
+const AWNING = ['#c2a774', '#b89a64', '#cdb586', '#e6dfcf', '#a88c5c', '#d6c49a', '#c9b07a', '#ede7da', '#b4513a', '#4a6a92', '#d4a84a', '#9c7a4a', '#e2d2b0', '#8f4a3a'];
 
-function market(t, tx, tz) {
-  const r = seeded(1112);
+/** The arcades into `arc`, and each trade's section of stalls into `section(su, sv)` (a builder, maybe `lite`). */
+function market(arc, section, tx, tz) {
+  let t = arc;
   const [tu, tv] = ungrid(tx, tz);
+  // Arcades round the square (Cortés: "all round it are porticoes"), on the west, south and east: a back wall with
+  // doorways into store rooms, a flat beamed roof on square piers, a painted band along the eave.
+  t.push(0, TLATELOLCO.y0, 0, GRID_TURN);
+  const D = 5.5, H = 3.8, P = 3.6, W0 = tu - 170, W1 = tu + 170, S0 = tv - 320, N1 = tv - 40;
+  const run = (u0, v0, u1, v1, inx, inz) => {
+    const L = Math.hypot(u1 - u0, v1 - v0), ex = (u1 - u0) / L, ez = (v1 - v0) / L, n = Math.round(L / P);
+    const cx = (u0 + u1) / 2, cz = (v0 + v1) / 2, along = Math.abs(ex) > 0.5;
+    const bw = along ? L : 0.7, bd = along ? 0.7 : L, rw = along ? L : D, rd = along ? D : L;
+    t.box(cx, cz, 0, H + 0.5, bw, bd, '#e4dccd', { ao: [0.6, 1] });
+    t.box(cx + inx * D / 2, cz + inz * D / 2, H, H + 0.45, rw, rd, '#ddd4c3', { ao: [0.55, 1] });
+    t.box(cx + inx * (D - 0.02), cz + inz * (D - 0.02), H, H + 0.45, along ? L : 0.08, along ? 0.08 : L, '#9b3b2d', { ao: [0.85, 1], noTop: true });
+    for (let k = 0; k <= n; k++) {
+      const u = u0 + ex * k * P + inx * (D - 0.4), v = v0 + ez * k * P + inz * (D - 0.4);
+      t.box(u, v, 0, H, 0.6, 0.6, '#e8e1d3', { ao: [0.5, 1] });
+      if (k < n && k % 2 === 0) t.box(u0 + ex * (k + 0.5) * P + inx * 0.37, v0 + ez * (k + 0.5) * P + inz * 0.37, 0, 2.2, along ? 1.3 : 0.02, along ? 0.02 : 1.3, '#1f1a15', { noTop: true, ao: [0.3, 0.4] });
+    }
+  };
+  run(W0, S0, W1, S0, 0, 1);
+  run(W0, S0 + 0.35, W0, N1, 1, 0);
+  run(W1, S0 + 0.35, W1, N1, -1, 0);
+  t.pop();
   // Lanes of stalls in sections, one trade to a section, 6 x 5 sections.
   for (let su = 0; su < 6; su++) for (let sv = 0; sv < 5; sv++) {
+    t = section(su, sv);
     const trade = TRADES[(su * 5 + sv * 7) % TRADES.length];
-    const u0 = tu - 140 + su * 47, v0 = tv - 112 - sv * 44;
+    const u0 = tu - 140 + su * 47, v0 = tv - 104 - sv * 44;
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      // (One generator a stall, so the near and far versions agree.)
+      const r = seeded(1112 + su * 977 + sv * 131 + i * 17 + j * 3);
       if (r() < 0.12) continue;
       const u = u0 + i * 10 + (r() - 0.5) * 1.5, v = v0 - j * 9.5 + (r() - 0.5) * 1.5;
       const [x, z] = grid(u, v);
       const w = 2.6 + r() * 1.6, d = 2.2 + r() * 1.2, h = 1.9 + r() * 0.5, tilt = (r() - 0.5) * 0.3;
       t.push(x, 1.5, z, GRID_TURN + (r() < 0.5 ? 0 : Math.PI) + (r() - 0.5) * 0.12);
       // Poles and the awning, sloping a little to shed rain.
-      for (const [px, pz] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) t.box(px, pz, 0, h + (pz > 0 ? 0.25 : 0), 0.08, 0.08, '#5a4632', { ao: [0.7, 1] });
+      if (!t.lite) for (const [px, pz] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) t.box(px, pz, 0, h + (pz > 0 ? 0.25 : 0), 0.08, 0.08, '#5a4632', { ao: [0.7, 1] });
       const aw = AWNING[(r() * AWNING.length) | 0];
       t.poly([[-w / 2 - 0.2, h + 0.27, d / 2 + 0.2], [w / 2 + 0.2, h + 0.27, d / 2 + 0.2], [w / 2 + 0.2, h - 0.02 + tilt * 0.3, -d / 2 - 0.2], [-w / 2 - 0.2, h - 0.02 + tilt * 0.3, -d / 2 - 0.2]].reverse(), aw, 1);
       t.poly([[-w / 2 - 0.2, h + 0.27, d / 2 + 0.2], [w / 2 + 0.2, h + 0.27, d / 2 + 0.2], [w / 2 + 0.2, h - 0.02 + tilt * 0.3, -d / 2 - 0.2], [-w / 2 - 0.2, h - 0.02 + tilt * 0.3, -d / 2 - 0.2]], aw, 0.6);
       // A mat on the ground, goods in heaps, baskets and pots on it.
+      if (t.lite) { t.cylinder(0, d / 2 + 0.7, 0.02, 0.4, 0.7, 0.12, 5, trade[0], { ao: [0.7, 1] }); t.pop(); continue; }
       t.box(0, 0.2, 0, 0.02, w * 0.9, d * 0.7, '#b39a68', { ao: [0.9, 1] });
+      // A heap set out in front, where buyers see it first.
+      if (r() < 0.7) t.cylinder((r() - 0.5) * w * 0.4, d / 2 + 0.7, 0.02, 0.32 + r() * 0.2, 0.55 + r() * 0.3, 0.12, 8, trade[(r() * trade.length) | 0], { ao: [0.7, 1] });
       const n = 3 + ((r() * 5) | 0);
       for (let k = 0; k < n; k++) {
         const gx = (r() - 0.5) * w * 0.75, gz = 0.2 + (r() - 0.5) * d * 0.5, c = trade[(r() * trade.length) | 0], q = r();

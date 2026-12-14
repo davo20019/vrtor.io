@@ -182,6 +182,21 @@ void main() {
     c = mix(c, srgb(vec3(0.62, 0.6, 0.56)), pebble * 0.5);
     // Ruts of feet and scattered stones at the sides, dust drifted to the edges.
     c *= 1.0 - 0.08 * smoothstep(3.0, 4.4, ao) * mid;
+    // Mottling at the scale of a few metres, so the road doesn't read as one flat colour from a distance.
+    c *= 1.0 + (fbm(q * 0.11 + 5.0) - 0.5) * 0.28;
+    if (vUv.x > ${ROUTE_S[4].toFixed(1)}) {
+      // In the city the street was laid with lime stucco, patched and worn through to the earth; swept, with dust
+      // banked where the broom stops; damp where water was thrown down to lay the dust.
+      float st = smoothstep(0.47, 0.53, fbm(q * vec2(0.06, 0.11) + 13.0));
+      float crack = (1.0 - smoothstep(0.0, 0.015, abs(vnoise(q * 1.3 + 2.0) - 0.5))) * st * fine * smoothstep(0.55, 0.75, vnoise(q * 0.4 + 9.0));
+      vec3 stucco = srgb(vec3(0.8, 0.77, 0.7)) * (1.0 + (vnoise(q * 3.0) - 0.5) * 0.12 * fine);
+      c = mix(c, stucco * (1.0 - crack * 0.22), st * 0.85);
+      float dust = smoothstep(0.55, 0.8, vnoise(q * vec2(0.5, 0.25) + 31.0)) * (1.0 - st * 0.6);
+      c = mix(c, srgb(vec3(0.6, 0.53, 0.42)), dust * 0.35);
+      float damp = smoothstep(0.74, 0.8, fbm(q * 0.09 + 41.0));
+      c = mix(c, c * vec3(0.62, 0.62, 0.64), damp * 0.8);
+      wet = max(wet, damp * 0.6);
+    }
   } else if (ao < ${(WIDTH / 2 + 0.02).toFixed(2)}) {
     // Dressed stone kerb: blocks about 0.9 m long.
     float id = floor(s / 0.9), j = fract(s / 0.9);
@@ -228,11 +243,14 @@ function surface(scene, pts, section, cuts) {
   const across = [];
   for (let j = 0; j < section.length - 1; j++) across.push([section[j], section[j + 1]]);
   for (const [a, z] of spans) {
-    const n = Math.max(1, Math.ceil((z - a) / 4));
+    // The route is straight between its points, and the shader works the surface out per pixel from (s, offset), so
+    // 25 m steps lose nothing; the route's own corners are kept exactly.
+    const n = Math.max(1, Math.ceil((z - a) / 25));
+    const ss = [...new Set([...Array.from({ length: n + 1 }, (_, k) => a + ((z - a) * k) / n), ...S.filter((v) => v > a && v < z)])].sort((p, q) => p - q);
     for (const [[o0, y0], [o1, y1]] of across) {
       const base = pos.length / 3;
-      for (let k = 0; k <= n; k++) {
-        const s = a + ((z - a) * k) / n, p = along(s);
+      for (let k = 0; k < ss.length; k++) {
+        const s = ss[k], p = along(s);
         // The face's normal: across (dz, -dx) and up, tilted by the section's slope.
         const ox = p.dz, oz = -p.dx, d = Math.hypot(o1 - o0, y1 - y0);
         const nx = (-(y1 - y0) / d) * ox, ny = (o1 - o0) / d, nz = (-(y1 - y0) / d) * oz;
@@ -294,7 +312,7 @@ function xoloc(b) {
 }
 
 /** A small stepped temple with a shrine on top, base w x w, `tiers` high, facing local +z turned by yaw. Exported for the city. */
-export function temple(b, x, z, w, tiers, yaw = 0, { stucco = '#e6dfd0', shrine = '#e9e2d4', band = '#8c3a2c', h = 1.25 } = {}) {
+export function temple(b, x, z, w, tiers, yaw = 0, { stucco = '#e6dfd0', shrine = '#e9e2d4', band = '#8c3a2c', h = 1.25, lite = false } = {}) {
   b.push(x, 0, z, yaw);
   let s = w;
   for (let k = 0; k < tiers; k++) {
@@ -304,7 +322,9 @@ export function temple(b, x, z, w, tiers, yaw = 0, { stucco = '#e6dfd0', shrine 
   const top = tiers * h;
   // A stair up the front (+z), the alfardas beside it.
   const run = Math.min(top * 0.9, w * 0.55), sw = w * 0.32;
-  b.stairs(0, w / 2 - run / 2 + 0.3, 0, top, sw, run, Math.max(4, Math.round(top / 0.3)), '#d8d0bf', { riser: '#c9c0ae' });
+  // (Far off, the stair is a ramp of the same colour: its steps are under a pixel.)
+  if (lite) b.poly([[sw / 2, 0, w / 2 + 0.3], [-sw / 2, 0, w / 2 + 0.3], [-sw / 2, top, w / 2 + 0.3 - run], [sw / 2, top, w / 2 + 0.3 - run]], '#d4ccbb', 0.9);
+  else b.stairs(0, w / 2 - run / 2 + 0.3, 0, top, sw, run, Math.max(4, Math.round(top / 0.3)), '#d8d0bf', { riser: '#c9c0ae' });
   // The shrine: walls, a band of paint, a flat roof and a crest.
   const sz = s * 0.7, cz = -s * 0.12, fz = cz + sz * 0.4;
   b.box(0, cz, top, top + 2.8, sz, sz * 0.8, shrine, { ao: [0.66, 1] });
@@ -314,7 +334,7 @@ export function temple(b, x, z, w, tiers, yaw = 0, { stucco = '#e6dfd0', shrine 
   b.box(0, cz, top + 2.4, top + 2.8, sz + 0.06, sz * 0.8 + 0.06, band, { ao: [0.85, 1], noTop: true });
   b.box(0, cz, top + 2.8, top + 3.05, sz + 0.4, sz * 0.8 + 0.4, '#ddd5c4', { ao: [0.8, 1] });
   b.tier(0, cz - 0.2, top + 3.05, top + 4.2, sz * 0.8, sz * 0.45, sz * 0.75, sz * 0.4, band, { ao: [0.85, 1], top: '#e2dacb' });
-  const m = Math.max(3, Math.round(sz * 0.8 / 0.9));
+  const m = lite ? 0 : Math.max(3, Math.round(sz * 0.8 / 0.9));
   for (let k = 0; k < m; k++) {
     const mx = -sz * 0.38 + (sz * 0.76 * (k + 0.5)) / m;
     b.box(mx, cz - 0.2 + sz * 0.2, top + 4.2, top + 4.5, 0.55, 0.22, '#ece6da', { ao: [0.9, 1] });
@@ -326,7 +346,7 @@ export function temple(b, x, z, w, tiers, yaw = 0, { stucco = '#e6dfd0', shrine 
 
 /** Stakes along the causeway's sides where you are: a few hundred, moved along as you walk. */
 function palisade(scene) {
-  const base = MeshBuilder.CreateCylinder('stake', { height: 2.4, diameterTop: 0.13, diameterBottom: 0.16, tessellation: 5 }, scene);
+  const base = MeshBuilder.CreateCylinder('stake', { height: 2.4, diameterTop: 0.13, diameterBottom: 0.16, tessellation: 4, cap: Mesh.CAP_END }, scene);
   const cols = [];
   const pos = base.getVerticesData('position');
   for (let k = 0; k < pos.length / 3; k++) { const top = pos[k * 3 + 1] > 0; cols.push(...(top ? [0.18, 0.13, 0.09, 1] : [0.08, 0.07, 0.05, 0.6])); }

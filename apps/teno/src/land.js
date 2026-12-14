@@ -61,7 +61,7 @@ function sampler(info, h) {
  * The ground as chunks of grid, each its own mesh so the ones behind you aren't drawn. Triangles wholly under the
  * water are left out (the water is opaque); `skip(x, z)` leaves out triangles another grid draws.
  */
-function grid(scene, name, info, h, levelAt, skip, chunks = 8, image = null) {
+function grid(scene, name, info, h, levelAt, skip, chunks = 8, image = null, dy = 0) {
   const n = info.n, N = n + 1, cell = info.size / n;
   const at = (i, j) => h[j * N + i];
   const nrm = (i, j) => {
@@ -77,33 +77,60 @@ function grid(scene, name, info, h, levelAt, skip, chunks = 8, image = null) {
   mat.setVector4('uvMap', new Vector4(info.x0, info.z0, 1 / info.size, 1 / info.size));
   const meshes = [];
   const per = Math.ceil(n / chunks);
-  for (let cj = 0; cj < chunks; cj++) for (let ci = 0; ci < chunks; ci++) {
+  // One chunk at `step` cells to a triangle pair; coarser ones get a skirt hanging down round their edge, so no gap
+  // opens where they meet a finer neighbour.
+  const chunk = (ci, cj, step) => {
     const i0 = ci * per, j0 = cj * per, i1 = Math.min(n, i0 + per), j1 = Math.min(n, j0 + per);
     const pos = [], nor = [], ind = [], map = new Map();
-    const vert = (i, j) => {
-      const k = j * N + i;
+    const vert = (i, j, drop = 0) => {
+      const k = (j * N + i) * 2 + (drop ? 1 : 0);
       let v = map.get(k);
       if (v === undefined) {
         v = pos.length / 3; map.set(k, v);
-        pos.push(info.x0 + i * cell, at(i, j), info.z0 + j * cell); nor.push(...nrm(i, j));
+        pos.push(info.x0 + i * cell, at(i, j) + dy - drop, info.z0 + j * cell); nor.push(...nrm(i, j));
       }
       return v;
     };
-    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
-      const x = info.x0 + (i + 0.5) * cell, z = info.z0 + (j + 0.5) * cell;
+    const kept = new Set();
+    for (let j = j0; j < j1; j += step) for (let i = i0; i < i1; i += step) {
+      const ib = Math.min(i1, i + step), jb = Math.min(j1, j + step);
+      const x = info.x0 + ((i + ib) / 2) * cell, z = info.z0 + ((j + jb) / 2) * cell;
       if (skip?.(x, z)) continue;
       const lv = levelAt(x, z);
       const wet = (a, b) => at(a, b) < lv - 0.25;
-      if (wet(i, j) && wet(i + 1, j) && wet(i, j + 1) && wet(i + 1, j + 1)) continue;
-      const a = vert(i, j), b = vert(i + 1, j), c = vert(i + 1, j + 1), d = vert(i, j + 1);
+      if (wet(i, j) && wet(ib, j) && wet(i, jb) && wet(ib, jb)) continue;
+      const a = vert(i, j), b = vert(ib, j), c = vert(ib, jb), d = vert(i, jb);
       // Counter-clockwise seen from above (Babylon's front, left-handed).
       ind.push(a, b, c, a, c, d);
+      kept.add(`${i},${j}`);
     }
-    if (!ind.length) continue;
-    const m = new Mesh(`land-${name}-${ci}-${cj}`, scene), vd = new VertexData();
+    if (step > 1) {
+      const S = 40 * step;
+      for (let j = j0; j < j1; j += step) for (let i = i0; i < i1; i += step) {
+        if (!kept.has(`${i},${j}`)) continue;
+        const ib = Math.min(i1, i + step), jb = Math.min(j1, j + step);
+        const edge = (p, q) => { const a = vert(...p), b = vert(...q), c = vert(...q, S), d = vert(...p, S); ind.push(a, d, c, a, c, b, a, b, c, a, c, d); };
+        if (j === j0) edge([i, j], [ib, j]);
+        if (jb === j1) edge([i, jb], [ib, jb]);
+        if (i === i0) edge([i, j], [i, jb]);
+        if (ib === i1) edge([ib, j], [ib, jb]);
+      }
+    }
+    if (!ind.length) return null;
+    const m = new Mesh(`land-${name}-${ci}-${cj}${step > 1 ? `-s${step}` : ''}`, scene), vd = new VertexData();
     Object.assign(vd, { positions: pos, normals: nor, indices: ind }); vd.applyToMesh(m);
     m.material = mat; m.isPickable = false; m.renderingGroupId = 1; m.freezeWorldMatrix();
     m.alwaysSelectAsActiveMesh = false;
+    return m;
+  };
+  const span = per * cell;
+  for (let cj = 0; cj < chunks; cj++) for (let ci = 0; ci < chunks; ci++) {
+    const m = chunk(ci, cj, 1);
+    if (!m) continue;
+    // Farther than a chunk and a half: every other node; farther than three: every fourth.
+    const m2 = chunk(ci, cj, 2), m4 = chunk(ci, cj, 4);
+    if (m2) m.addLODLevel(span * 1.5, m2);
+    if (m4) m.addLODLevel(span * 3, m4);
     meshes.push(m);
   }
   return meshes;
@@ -138,10 +165,9 @@ export async function buildLand(scene, track) {
   const ground = [
     ...grid(scene, 'near', info.near, near, levelAt, null, 8, nearImg),
     // The far grid's edge overlaps the near one by a cell, under it, so no seam shows.
-    ...grid(scene, 'far', info.far, far, levelAt, (x, z) => inNear(x, z), 8, farImg),
+    ...grid(scene, 'far', info.far, far, levelAt, (x, z) => inNear(x, z), 8, farImg, -0.4),
   ];
-  // Where the near grid ends, its edge sits a hair above the far one's.
-  for (const m of ground) if (m.name.startsWith('land-far')) m.position.y = -0.4;
+  // (Where the near grid ends, its edge sits a hair above the far one's: the far one is laid 0.4 m lower.)
   const water = buildWater(scene, info, LEVELS);
   const sky = buildSky(scene);
   return { info, heightAt, levelAt, lakeAt, ground, water, sky, levels: LEVELS };
@@ -236,9 +262,9 @@ void main() {
 }`;
 
 function buildWater(scene, info, LEVELS) {
-  const pos = [], ind = [], SEG = 160;
+  const pos = [], ind = [], SEG = 72;
   const rings = [0];
-  for (let r = 0.5; r < 90000; r *= 1.085) rings.push(r);
+  for (let r = 0.5; r < 90000; r *= 1.13) rings.push(r);
   rings.forEach((r) => { for (let k = 0; k < SEG; k++) { const a = (2 * Math.PI * k) / SEG; pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); } });
   for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < SEG; k++) {
     const a = i * SEG + k, b = i * SEG + ((k + 1) % SEG), c = (i + 1) * SEG + ((k + 1) % SEG), d = (i + 1) * SEG + k;

@@ -8,7 +8,7 @@ import { BRIDGES, TOP as CAUSEWAY, WIDTH, buildCauseways } from './causeway.js';
 import { PLAZA, PRECINCT, buildPrecinct } from './templo.js';
 import { TLATELOLCO, buildCity } from './city.js';
 import { buildMarket, buildMeeting, buildPeople } from './people.js';
-import { loadBodies } from './bodies.js';
+import { loadBodies, setView, view } from './bodies.js';
 import { buildScenery } from './scenery.js';
 import { SunShadows } from './shadow.js';
 import { GRID_TURN, ISLAND, PLACES, ROUTE_S, along, inside, project, ungrid } from './geo.js';
@@ -104,7 +104,7 @@ export async function buildWorld(engine, onBytes) {
   const precinct = buildPrecinct(scene);
   const city = buildCity(scene, land);
   const scenery = buildScenery(scene);
-  const sun = new SunShadows(scene, () => [...city.houses, precinct.mesh, city.temples, city.stalls, causeways.mesh, causeways.stakes, meeting?.props]);
+  const sun = new SunShadows(scene, () => [...city.houses, precinct.mesh, city.temples, ...city.calpolli, city.stalls, ...city.sections, ...city.canal, causeways.mesh, causeways.stakes, meeting?.props]);
   let people = null, meeting = null, market = null;
   const floors = [causeways.walk, floorMeshes(scene)];
 
@@ -126,7 +126,7 @@ export async function buildWorld(engine, onBytes) {
     // On the fort's north wall, beside the gate, over the merlons: the city across the last two kilometres of water.
     xolocTop: (() => { const p = along(ROUTE_S[3] + 20 + 26), o = 6.5; return { stand: V(p.x + p.dz * o, CAUSEWAY + 3.4, p.z - p.dx * o), at: V(0, 30, 300) }; })(),
     edge: at(ROUTE_S[4] - 48),
-    meeting: (() => { const p = along(MEET - 6.5), q = along(MEET + 2.2); return { stand: V(p.x - p.dz * 2.6, CAUSEWAY, p.z + p.dx * 2.6), at: V(q.x, CAUSEWAY + 1.3, q.z) }; })(),
+    meeting: (() => { const p = along(MEET - 19), q = along(MEET + 2.2); return { stand: V(p.x - p.dz * 0.8, CAUSEWAY, p.z + p.dx * 0.8), at: V(q.x, CAUSEWAY + 1.1, q.z) }; })(),
     top,
     templo,
   };
@@ -138,6 +138,8 @@ export async function buildWorld(engine, onBytes) {
     const cam = scene.activeCamera;
     if (!cam) return;
     const e = cam.globalPosition;
+    const f = cam.getDirection(Vector3.Forward());
+    setView(f.x, f.z);
     sun.update(e);
     updateLight(e);
     scenery.update(e);
@@ -145,10 +147,14 @@ export async function buildWorld(engine, onBytes) {
     if (!people) return;
     const near = (x, z, r) => Math.hypot(e.x - x, e.z - z) < r;
     market.standing.setEnabled(near(TLX, TLZ, 1600));
+    market.mass?.setEnabled(market.standing.on);
     meeting.standing.setEnabled(near(meeting.centre[0], meeting.centre[1], 1500));
     if (market.standing.on) market.standing.update(e, light.time);
     if (meeting.standing.on) meeting.standing.update(e);
   });
+
+  // The crowds have been laid for this view.
+  scene.onAfterRenderObservable.add(() => { view.dirty = false; });
 
   const world = {
     scene, land, causeways, precinct, city, people, meeting, market, floors, spots,
@@ -158,7 +164,7 @@ export async function buildWorld(engine, onBytes) {
     async loadPeople(onPeopleBytes) {
       const bodies = await loadBodies(scene, onPeopleBytes);
       world.people = people = buildPeople(scene, bodies);
-      world.meeting = meeting = buildMeeting(scene, people, bodies, MEET);
+      world.meeting = meeting = buildMeeting(scene, people, bodies, MEET, city.front);
       world.market = market = buildMarket(scene, people, bodies, PLACES.tlatelolco);
       return people;
     },

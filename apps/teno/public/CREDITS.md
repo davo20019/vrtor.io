@@ -19,14 +19,18 @@ The houses follow the descriptions of flat-roofed, whitewashed adobe and stone h
 parapets and roof gardens (Cortés, Second Letter; the Anonymous Conqueror; Díaz); the palaces' courts and colonnades the
 same; the shrines' stepped merlons and painted friezes the Templo Mayor excavations and the Florentine Codex; the
 market's sections by trade Díaz (ch. 92) and Cortés. The lords at the meeting are barefoot and Moctezuma alone shod
-(Cortés); their gold ear spools and lip plugs after the Codex Mendoza and Sahagún, Book 8.
+(Cortés); their gold ear spools and lip plugs after the Codex Mendoza and Sahagún, Book 8. The canal beside the street
+into the city follows Cortés, who describes the main streets as half earth and half canal; the people watching from roofs and canoes
+the Florentine Codex, Book 12, and Cortés; the arcades round Tlatelolco's market Cortés, its cooked food
+and fires Sahagún, Book 10. Cortés's sixty thousand people a day is his estimate; about twenty thousand are drawn.
 
 Made here, from nothing: the houses and their plans, the canal grid, the calpolli temples' places, the towns round
 the lake, the chinampas and willows, the bridges' places along the causeway, the fort at Xoloc, the dike's height,
 Tlatelolco's temple (drawn as a smaller twin of Tenochtitlan's: its last stage's size is not known), the market's stalls and the goods on them, the palaces' plans,
 the colours of the shrines (after the codices: Tlaloc's blue and white, Huitzilopochtli's red and white), the people's
 clothes and arms (after the Florentine Codex, the Codex Mendoza, the Lienzo de Tlaxcala and Anawalt's *Indian Clothing
-Before Cortés*), the canoes, reeds, smoke, mist and the volcanoes' snowline. The people are not portraits.
+Before Cortés*), the canoes, reeds, smoke, mist and the volcanoes' snowline, the street canal's width and coping, the
+far crowds' painted cards and the numbers of people. The people are not portraits.
 
 ## Sound (`sound/*`)
 

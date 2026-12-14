@@ -31,19 +31,33 @@ export const PALACES = { moctezuma: [40, -275, 190, 170, 2], axayacatl: [-300, -
 const STUCCO = '#e9e3d5', STAIR = '#dcd5c5', RISER = '#cbc3b1', ALFARDA = '#e2dbcb', FLOOR = '#bdb5a5';
 
 export function buildPrecinct(scene) {
-  const b = new Builder(), g = new Builder();
+  const g = new Builder();
+  const full = new Builder(), lite = new Builder();
+  // Far off (past 1.5 km) the same buildings without their steps and merlons, which are then under a pixel.
+  lite.lite = true;
+  for (const b of [full, lite]) buildings(b, g, b === full);
+  const mat = solidMaterial(scene, 'precinct', { detail: true });
+  const mesh = full.build(scene, 'precinct', mat);
+  mesh.addLODLevel(1500, lite.build(scene, 'precinct-far', mat));
+  const floor = g.build(scene, 'precinct-floor', solidMaterial(scene, 'precinct-floor', { ground: true, detail: true }));
+  return { mesh, floor };
+}
+
+function buildings(b, g, withFloor) {
   b.push(0, 0, 0, GRID_TURN);
-  g.push(0, 0, 0, GRID_TURN);
+  if (withFloor) g.push(0, 0, 0, GRID_TURN);
   // The plaza floor (on its own, drawn with exact depth) and the wall round it, with four gates.
   const { u0, u1, v0, v1 } = PRECINCT;
-  g.floor(u0, v0, u1, v1, PLAZA, FLOOR, 8);
-  g.box((u0 + u1) / 2, (v0 + v1) / 2, -1.5, PLAZA, u1 - u0, v1 - v0, '#a99f8c', { noTop: true, ao: [0.7, 0.9] });
+  if (withFloor) {
+    g.floor(u0, v0, u1, v1, PLAZA, FLOOR, 8);
+    g.box((u0 + u1) / 2, (v0 + v1) / 2, -1.5, PLAZA, u1 - u0, v1 - v0, '#a99f8c', { noTop: true, ao: [0.7, 0.9] });
+  }
   const WH = PLAZA + 2.6, T = 1.6;
   const wall = (x0, z0, x1, z1) => {
     const L = Math.hypot(x1 - x0, z1 - z0), along = Math.abs(x1 - x0) > Math.abs(z1 - z0);
     b.box((x0 + x1) / 2, (z0 + z1) / 2, PLAZA - 0.1, WH, along ? L : T, along ? T : L, '#e4ddcd', { ao: [0.75, 1] });
     // Stepped merlons along the top.
-    for (let s = 1; s < L; s += 2.2) {
+    for (let s = 1; s < (b.lite ? 0 : L); s += 2.2) {
       const x = along ? Math.min(x0, x1) + s : x0, z = along ? z0 : Math.min(z0, z1) + s;
       b.box(x, z, WH, WH + 0.7, along ? 1.1 : T, along ? T : 1.1, '#e4ddcd', { ao: [0.9, 1] });
     }
@@ -73,15 +87,11 @@ export function buildPrecinct(scene) {
   for (const [u, v, w, t, y] of [[-205, -120, 16, 4, 0], [-205, 130, 18, 5, 0], [70, 140, 14, 4, Math.PI], [80, -130, 15, 4, Math.PI], [-95, -140, 12, 3, Math.PI / 2], [-95, 145, 12, 3, -Math.PI / 2]]) {
     b.push(u, PLAZA, v, y - Math.PI / 2); temple(b, 0, 0, w, t, 0, { h: 1.5 }); b.pop();
   }
-  b.pop(); g.pop();
+  b.pop(); if (withFloor) g.pop();
   // Moctezuma's palace (the Casas Nuevas, under the Palacio Nacional): two storeys round courtyards.
   palace(b, ...PALACES.moctezuma);
   // Axayacatl's palace (under the Monte de Piedad), where the Spaniards were lodged.
   palace(b, ...PALACES.axayacatl);
-  const mat = solidMaterial(scene, 'precinct', { detail: true });
-  const mesh = b.build(scene, 'precinct', mat);
-  const floor = g.build(scene, 'precinct-floor', solidMaterial(scene, 'precinct-floor', { ground: true, detail: true }));
-  return { mesh, floor };
 }
 
 /** The Huei Teocalli in the current frame (x city-east, z city-north): in its own, x north, z west (the front). */
@@ -276,6 +286,7 @@ function palace(b, u, v, w, d, storeys) {
     for (const [rx, rz, rw, rd] of [[cx, z0 + P / 2, pw, P], [cx, z1 - P / 2, pw, P], [x0 + P / 2, cz, P, pd - 2 * P], [x1 - P / 2, cz, P, pd - 2 * P]]) {
       b.box(rx, rz, ph, ph + 0.45, rw, rd, '#e2dacb', { ao: [0.6, 1] });
     }
+    if (b.lite) continue;
     for (let x = x0 + P; x <= x1 - P + 0.01; x += P) for (const z of [z0 + P, z1 - P]) b.box(x, z, 0, ph, 0.55, 0.55, col, { ao: [0.55, 1] });
     for (let z = z0 + 2 * P; z <= z1 - 2 * P + 0.01; z += P) for (const x of [x0 + P, x1 - P]) b.box(x, z, 0, ph, 0.55, 0.55, col, { ao: [0.55, 1] });
     // The painted band under the portico's eave.

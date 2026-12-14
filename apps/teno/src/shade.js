@@ -249,9 +249,16 @@ vec3 detail(vec3 a, vec3 n, float ao) {
     c *= 1.0 - 0.13 * streak * lum - 0.22 * foot;
     c = mix(c, c * vec3(0.93, 0.88, 0.8), foot * 0.6);
   } else {
-    // Floors: swept dust and wear, darker in the joints of the stucco.
+    // Floors: swept dust and wear, darker in the joints of the stucco; patches of lime and of bare earth some metres
+    // across, so the ground holds texture at a distance; damp patches.
     float wear = dn(q * 0.25 + 11.0);
     c = mix(c, c * vec3(0.96, 0.93, 0.87), smoothstep(0.4, 0.8, wear) * 0.5);
+    float lime = smoothstep(0.5, 0.58, dn(q * 0.07 + 5.0) * 0.65 + dn(q * 0.23) * 0.35);
+    c = mix(c, c * vec3(1.12, 1.1, 1.06), lime * 0.6 * mid);
+    float earth = smoothstep(0.6, 0.7, dn(q * 0.05 + 17.0));
+    c = mix(c, c * vec3(0.84, 0.8, 0.74), earth * 0.6);
+    float damp = smoothstep(0.8, 0.86, dn(q * 0.11 + 29.0) * 0.7 + dn(q * 0.6 + 3.0) * 0.3) * mid;
+    c = mix(c, c * vec3(0.74, 0.74, 0.76), damp * 0.5);
   }
   return c;
 }

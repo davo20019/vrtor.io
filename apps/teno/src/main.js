@@ -52,7 +52,7 @@ const PAGES = [
   },
   {
     at: 'top', title: 'Four days later, from Tlatelolco',
-    body: 'Four days after they arrived, Moctezuma took Cortés and his captains up the great temple of Tlatelolco, the twin city to the north, and showed them everything. Below is the market, which Cortés said was twice the size of the square of Salamanca. To the south rises the Huei Teocalli, the Templo Mayor, with the shrines of Tlaloc and Huitzilopochtli.',
+    body: 'Four days after they arrived, Moctezuma took Cortés and his captains up the great temple of Tlatelolco, the twin city to the north, and showed them everything. Below is the market, which Cortés said was twice the size of the square of Salamanca, with more than sixty thousand people buying and selling every day. That is his estimate, not a count; about twenty thousand are drawn here. To the south rises the Huei Teocalli, the Templo Mayor, with the shrines of Tlaloc and Huitzilopochtli.',
     quote: 'We saw in those cities Cues and oratories like towers and fortresses and all gleaming white, and it was a wonderful thing to behold.',
     source: 'Díaz, ch. 92 (tr. Maudslay)',
   },

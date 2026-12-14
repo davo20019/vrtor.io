@@ -14,8 +14,11 @@
 import { Effect, Mesh, VertexData } from '@babylonjs/core';
 import { Builder } from './builder.js';
 import { FAR, light, shaderMaterial, solidMaterial } from './shade.js';
+import { view } from './bodies.js';
 import { along, grid, ROUTE_S, seeded, ungrid } from './geo.js';
 import { BRIDGES, TOP, WIDTH } from './causeway.js';
+import { SC } from './city.js';
+import { crowdCards } from './cards.js';
 
 // --- Canoe hulls: dugouts of one trunk, about 6 m (Durán; the Florentine Codex), as thin instances. ---
 Effect.ShadersStore.tenoHullVertexShader = `
@@ -297,7 +300,7 @@ export function buildPeople(scene, bodies) {
     for (const k of ['man', 'woman', 'lord']) crowds[k]?.begin();
     hulls.near.begin();
     for (const w of watchers) {
-      if (w.canoe) { hulls.near.add(w.x, w.y, w.z, w.yaw); continue; }
+      if (w.canoe) { if (Math.hypot(w.x - eye.x, w.z - eye.z) < 90) hulls.near.add(w.x, w.y, w.z, w.yaw); continue; }
       crowds[w.kind]?.add(w.x, w.y, w.z, w.yaw, w.tint, { clip: 'idle', phase: w.phase, tone: w.tone, pace: 0.8 + w.phase * 0.4 });
       if (!w.water && Math.abs(w.x - eye.x) + Math.abs(w.z - eye.z) < 120) shadows.add(w.x, w.y, w.z, 1.6, 0.22, shadows.room(w.o, w.dx, w.dz));
     }
@@ -309,8 +312,11 @@ export function buildPeople(scene, bodies) {
     for (const k of KINDS) crowds[k]?.begin();
     const moving = speed > 0.2;
     const put = (c, ds, o, tint, ph, tn = 1) => {
-      const ss = s + ds;
+      // The horsemen ahead of you halt behind Cortés when he gets down to meet Moctezuma, closing up as they stop.
+      const ss = ds > 0 ? Math.min(s + ds, ROUTE_S[5] - 9 - (52.6 - ds) * 0.6) : s + ds;
       if (ss < 0 || ss > ROUTE_S[5] - 3 || !crowds[c]) return;
+      // (and draw aside towards the edges of the street when they do)
+      if (ds > 0 && ss < s + ds - 0.5) o = Math.sign(o) * 3.4 + (o - Math.sign(o) * 1.6) * 0.5;
       const p = along(ss);
       const yaw = Math.atan2(p.dx, p.dz);
       const x = p.x + p.dz * o, z = p.z - p.dx * o;
@@ -345,17 +351,19 @@ export function buildPeople(scene, bodies) {
 
   function layBoats(dt, eye, levelAt) {
     hulls.far.begin(); hulls.cargo.begin();
+    // The watchers' canoes beyond 90 m, in the simple hull (the near ones are laid with the watchers).
+    for (const w of watchers) if (w.canoe && Math.hypot(w.x - eye.x, w.z - eye.z) >= 90) hulls.far.add(w.x, w.y, w.z, w.yaw);
     for (const b of boats) {
       b.h += b.turn * dt * 60;
       b.x += Math.sin(b.h) * b.v * dt; b.z += Math.cos(b.h) * b.v * dt;
       const lv = levelAt(b.x, b.z);
       if (Math.hypot(b.x + 400, b.z + 3500) > 10500) { b.h += Math.PI; b.x += Math.sin(b.h) * 2; b.z += Math.cos(b.h) * 2; }
       const d = Math.hypot(b.x - eye.x, b.z - eye.z);
-      if (d > 4500) continue;
-      if (d < 300) (b.cargo ? hulls.cargo : hulls.near).add(b.x, lv - 0.05, b.z, b.h);
+      if (d > 2500) continue;
+      if (d < 90) (b.cargo ? hulls.cargo : hulls.near).add(b.x, lv - 0.05, b.z, b.h);
       else hulls.far.add(b.x, lv - 0.05, b.z, b.h);
       // The paddler standing at the stern, with a long paddle (the codices show both paddling and poling).
-      if (d < 2500) {
+      if (d < 800) {
         const fx = Math.sin(b.h), fz = Math.cos(b.h);
         crowds.paddler?.add(b.x - fx * (L_CANOE / 2 - 0.9), lv + 0.15, b.z - fz * (L_CANOE / 2 - 0.9), b.h, b.tint, { clip: 'paddle', phase: b.phase, tone: b.tone, pace: 0.8 + b.v * 0.25 });
       }
@@ -375,7 +383,7 @@ export function buildPeople(scene, bodies) {
       if (s !== null && Math.abs(s - lastCrowdS) > 12) layCrowd(s, land.levelAt);
       if (s !== null) layColumn(s, speed);
       // The crowd's levels of detail follow the eye; redraw when it has moved.
-      if (s !== null && (!lastEye || Math.hypot(eye.x - lastEye.x, eye.y - lastEye.y, eye.z - lastEye.z) > 1.5 || lastCrowdS !== this._drawnFor)) {
+      if (s !== null && (!lastEye || view.dirty || Math.hypot(eye.x - lastEye.x, eye.y - lastEye.y, eye.z - lastEye.z) > 1.5 || lastCrowdS !== this._drawnFor)) {
         lastEye = eye.clone(); this._drawnFor = lastCrowdS;
         drawCrowd(eye);
         for (const k of ['man', 'woman', 'lord']) crowds[k]?.end();
@@ -400,7 +408,7 @@ class Standing {
   /** People in place; those with `move` {dx, dz, len, speed} walk to and fro along a lane `len` m long. */
   constructor(list) { this.list = list; this.at = null; this.on = true; this.moving = list.some((p) => p.move); }
   update(eye, t = 0) {
-    if (!this.moving && this.at && Math.hypot(eye.x - this.at.x, eye.y - this.at.y, eye.z - this.at.z) < 2) return;
+    if (!this.moving && !view.dirty && this.at && Math.hypot(eye.x - this.at.x, eye.y - this.at.y, eye.z - this.at.z) < 2) return;
     this.at = eye.clone();
     const used = new Set(this.list.map((p) => p.crowd));
     for (const c of used) c.begin();
@@ -427,7 +435,7 @@ class Standing {
  * rest "in two processions, very close to the walls of the street" (Cortés); Cortés facing him with Malintzin.
  * `at` is the distance along the route where they meet.
  */
-export function buildMeeting(scene, people, bodies, at) {
+export function buildMeeting(scene, people, bodies, at, front = []) {
   const one = (name, kind, n = 1) => bodies.crowd(name, kind, n);
   const moct = one('moctezuma', 'moctezuma'), cortes = one('cortes', 'cortes'), malin = one('malintzin', 'woman'), lords = one('meeting-lords', 'lord', 240);
   const p0 = along(at);
@@ -455,6 +463,40 @@ export function buildMeeting(scene, people, bodies, at) {
       const [x, z] = P(d, o), toward = Math.atan2(mx - x, mz - z);
       put(lords, d, o, toward + (r() - 0.5) * 0.9 * Math.min(1, ds / 20), LORDLY[(r() * 8) | 0], { pace: 0.6 + r() * 0.8 });
     }
+  }
+  // The city watching: on the roofs and at the doors of the houses along the street, and in canoes on the canal
+  // ("the roofs and the canoes on the lake were full of people": the Florentine Codex, Book 12; Cortés).
+  const folk = { man: one('meeting-men', 'man', 260), woman: one('meeting-women', 'woman', 200) };
+  const watcher = (x, y, z, look, spread = 0.7) => {
+    const man = r() < 0.55;
+    list.push({ crowd: man ? folk.man : folk.woman, x, y, z, yaw: look + (r() - 0.5) * spread, tint: (man ? MAGUEY : HUIPIL)[(r() * 5) | 0], opts: { clip: 'idle', phase: r(), tone: tone(r), pace: 0.6 + r() * 0.8 } });
+  };
+  const [mx0, mz0] = P(2, 0);
+  for (const f of front) {
+    if (f.s < at - 170 || f.s > at + 70) continue;
+    const fx2 = Math.sin(f.yaw), fz2 = Math.cos(f.yaw), rx2 = fz2, rz2 = -fx2;
+    const L = (lx, lz) => [f.x + rx2 * lx + fx2 * lz, f.z + rz2 * lx + fz2 * lz];
+    // On the roof, behind the parapet over the street.
+    for (let k = (3 + r() * 7) | 0; k > 0; k--) {
+      const [x, z] = L((r() - 0.5) * f.w * 0.8, f.d / 2 - 0.9 - r() * 1.5);
+      watcher(x, f.roof, z, Math.atan2(mx0 - x, mz0 - z));
+    }
+    // At the door and along the wall.
+    for (let k = (r() * 4) | 0; k > 0; k--) {
+      const [x, z] = L((r() - 0.5) * f.w * 0.8, f.d / 2 + 0.5 + r() * 0.8);
+      watcher(x, f.y, z, Math.atan2(mx0 - x, mz0 - z));
+    }
+  }
+  // Canoes drawn up on the canal near the meeting, people standing in them to see.
+  const boats = new Builder();
+  for (let ds = -150; ds < 60; ds += 7 + r() * 10) {
+    if (Math.abs(ds) < 8) continue;
+    const s = at + ds, p = along(s), o = SC.o0 + 2.6 + r() * (SC.o1 - SC.o0 - 5.2), yaw = Math.atan2(p.dx, p.dz) + (r() - 0.5) * 0.25;
+    if (s < SC.s0 + 10 || s > SC.s1 - 10) continue;
+    const x = p.x + p.dz * o, z = p.z - p.dx * o;
+    boats.push(x, -0.12, z, yaw); hull(boats, false); boats.pop();
+    const fx2 = Math.sin(yaw), fz2 = Math.cos(yaw);
+    for (const a of [-1.6, 0.2, 1.7]) if (r() < 0.85) watcher(x + fx2 * a, 0.18, z + fz2 * a, Math.atan2(mx0 - x, mz0 - z), 1.0);
   }
   const standing = new Standing(list);
   // The canopy: green feathers worked with gold and silver, with pearls and chalchihuites hanging from it (Díaz),
@@ -518,7 +560,10 @@ export function buildMeeting(scene, people, bodies, at) {
     b.pop();
   }
   const props = b.build(scene, 'meeting', people.solid);
-  return { moct, cortes, malin, lords, props, standing, list, centre: P(1.5, 0) };
+  const canoes = boats.build(scene, 'meeting-canoes', solidMaterial(scene, 'meeting-canoes', { detail: true }));
+  canoes.addLODLevel(1500, null);
+  props.addLODLevel(1800, null);
+  return { moct, cortes, malin, lords, folk, props, canoes, standing, list, centre: P(1.5, 0) };
 }
 
 /** Tlatelolco's market, as seen four days later: buyers and sellers among the stalls (Cortés: 60,000 a day). */
@@ -526,28 +571,44 @@ export function buildMarket(scene, people, bodies, [tx, tz]) {
   const men = bodies.crowd('market-men', 'man', 900), women = bodies.crowd('market-women', 'woman', 700);
   const r = seeded(60000);
   const [tu, tv] = ungrid(tx, tz);
-  const list = [];
+  const list = [], cards = [];
   const g0 = grid(0, 0), g1 = grid(1, 0), g2 = grid(0, 1);
   const du = [g1[0] - g0[0], g1[1] - g0[1]], dv = [g2[0] - g0[0], g2[1] - g0[1]];
+  const NEAR = 60;
   const person = (u, v, yaw, move) => {
     const [x, z] = grid(u, v), man = r() < 0.55;
     list.push({ crowd: man ? men : women, x, y: 1.5, z, yaw, tint: (man ? MAGUEY : HUIPIL)[(r() * 5) | 0], move,
-      opts: { clip: move ? 'walk' : 'idle', phase: r(), tone: tone(r), pace: move ? move.speed / 1.02 : 0.7 + r() * 0.6 } });
+      opts: { clip: move ? 'walk' : 'idle', phase: r(), tone: tone(r), pace: move ? move.speed / 1.02 : 0.7 + r() * 0.6, maxD: NEAR + 14 } });
   };
+  const card = (u, v, w) => { const [x, z] = grid(u, v); cards.push([x, 1.5, z, w]); };
   // Sellers at their stalls, buyers stopping in front of them (the stalls are laid out in city.js's market()).
   for (let su = 0; su < 6; su++) for (let sv = 0; sv < 5; sv++) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-    const u = tu - 140 + su * 47 + i * 10, v = tv - 112 - sv * 44 - j * 9.5;
+    const u = tu - 140 + su * 47 + i * 10, v = tv - 104 - sv * 44 - j * 9.5;
     if (r() < 0.8) person(u + (r() - 0.5) * 1.5, v + 0.3, r() * 6.28);
     for (let k = (r() * 3) | 0; k > 0; k--) person(u + (r() - 0.5) * 3, v + 2.2 + r() * 1.2, Math.atan2(-dv[0], -dv[1]) + (r() - 0.5) * 1.2);
+    // Seen from further off: the crowd in the lane in front of the stall, two or three deep.
+    card(u + (r() - 0.5) * 2, v + 3 + r() * 1.5, 4 + r() * 3);
+    if (r() < 0.6) card(u + 5 + (r() - 0.5) * 2, v + 1 + r() * 3, 3 + r() * 3);
   }
   // People walking the lanes between the stalls, both ways.
   for (let k = 0; k < 520; k++) {
     const alongU = r() < 0.5;
-    const u = alongU ? tu - 140 + r() * 270 : tu - 140 + ((r() * 27) | 0) * 10 + 5, v = alongU ? tv - 107 - ((r() * 22) | 0) * 9.5 - 4.7 : tv - 110 - r() * 200;
+    const u = alongU ? tu - 140 + r() * 270 : tu - 140 + ((r() * 27) | 0) * 10 + 5, v = alongU ? tv - 99 - ((r() * 22) | 0) * 9.5 - 4.7 : tv - 102 - r() * 200;
     const dir = alongU ? du : dv;
     person(u + (r() - 0.5) * 1.2, v + (r() - 0.5) * 1.2, 0, { dx: dir[0], dz: dir[1], len: 20 + r() * 40, speed: 0.9 + r() * 0.5 });
   }
-  return { men, women, standing: new Standing(list) };
+  // The lanes themselves, thick with people, and the open plaza round the stalls thinner (in cards only).
+  for (let k = 0; k < 400; k++) {
+    const alongU = r() < 0.5;
+    card(alongU ? tu - 145 + r() * 280 : tu - 140 + ((r() * 27) | 0) * 10 + 5 + (r() - 0.5) * 2, alongU ? tv - 99 - ((r() * 22) | 0) * 9.5 - 4.7 + (r() - 0.5) * 2 : tv - 100 - r() * 212, 3 + r() * 5);
+  }
+  // Along the arcades round the square, people at the store rooms' doors and in the shade.
+  for (let u = tu - 160; u < tu + 160; u += 3 + r() * 6) card(u, tv - 312 + r() * 2, 2 + r() * 4);
+  for (const side of [-1, 1]) for (let v = tv - 305; v < tv - 50; v += 3 + r() * 6) card(tu + side * (162 - r() * 2), v, 2 + r() * 4);
+  const mass = crowdCards(scene, 'market-crowd', cards, NEAR);
+  // About 0.6 m a person along each card, two ranks deep.
+  const count = Math.round(cards.reduce((a, c) => a + c[3], 0) * 3.2) + list.length;
+  return { men, women, standing: new Standing(list), mass, count };
 }
 
 export { lin, LORDLY, MAGUEY, hull };
