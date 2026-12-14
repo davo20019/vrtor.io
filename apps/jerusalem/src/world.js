@@ -2,7 +2,7 @@
 // Golgotha and the tomb outside them, the Mount of Olives across the Kidron, and the sky of each moment of that week.
 import {
   Color3, DirectionalLight, DynamicTexture, HemisphericLight, ImageProcessingConfiguration, Matrix, Mesh, MeshBuilder, Quaternion,
-  PointLight, RenderTargetTexture, Scene, SceneLoader, ShadowGenerator, SpotLight, StandardMaterial, Texture, Vector3,
+  FresnelParameters, PointLight, ReflectionProbe, RenderTargetTexture, Scene, SceneLoader, ShadowGenerator, SpotLight, StandardMaterial, Texture, Vector3,
 } from '@babylonjs/core';
 import { Builder } from './builder.js';
 import { loadGround, buildTerrain } from './ground.js';
@@ -41,6 +41,7 @@ export async function buildWorld(engine, onProgress) {
   const mats = createMaterials(scene);
   const grid = createWalkGrid(ground.at);
   const casters = [];
+  let lateCaster = (m) => casters.push(m);      // for models that load later: into the list until the shadow map is made
   const b = new Builder();
   const temple = buildTemple(b, scene, mats, grid, ground.at, { shadows: casters });
   onProgress?.(0.4);
@@ -52,9 +53,11 @@ export async function buildWorld(engine, onProgress) {
   const rocks = await loadRocks(scene);
   const olives = buildOlives(b, scene, mats, grid, ground.at, {
     shadows: casters, rocks, city: inset(city.ring, -12), keepOut: [golgotha.keepOut, upper.keepOut, city.inside],
-    clear: [[gx + 6, gz + 4, 5], ...[10, 14, 18].map((d) => [gx + 2 + d, gz + 4.6, 3.5]), [gx + 24, gz + 9, 6.5], [gx + 29, gz + 5.5, 4], [gx + 33, gz + 8, 3.5]], extra: golgotha.oliveSpots,
+    clear: [[gx + 6, gz + 4, 5], ...[10, 14, 18].map((d) => [gx + 2 + d, gz + 4.6, 3.5]), [gx + 24, gz + 9, 6.5], [gx + 29, gz + 5.5, 4], [gx + 33, gz + 8, 3.5]], extra: golgotha.oliveSpots, garden: golgotha.garden,
   });
-  const meshes = b.build(scene, mats, { shadows: casters });
+  const meshes = b.build(scene, { ...mats, courses: mats.temple }, { shadows: casters });
+  // The Sanctuary's coursing in relief: 5 cm bosses, under a pixel beyond 260 m, where they would only shimmer.
+  for (const m of meshes) if (m.name.startsWith('courses|')) m.addLODLevel(260, null);
   // Inside the tomb: no sky. At dawn the light comes in low through the door (est. as a soft warm cone); otherwise dark.
   const tombIn = meshes.filter((m) => m.material === mats.tombIn);
   for (const l of [key, hemi]) l.excludedMeshes.push(...tombIn);
@@ -89,14 +92,73 @@ export async function buildWorld(engine, onProgress) {
     for (const l of [doorLight, sunIn, bounce]) l.includedOnlyMeshes = [...l.includedOnlyMeshes, ch];
     return byName;
   });
+  // Outside: the quarry face the tomb is cut into, its forecourt and the rolling stone (assets-src/jerusalem/scarp.py).
+  SceneLoader.ImportMeshAsync('', `${import.meta.env.BASE_URL}models/`, 'scarp.glb', scene).then((res) => {
+    const root = res.meshes.find((m) => m.name === '__root__');
+    root.position.set(tO[0], tFloor, tO[1]);
+    for (const m of res.meshes) {
+      if (m === root || !m.getTotalVertices()) continue;
+      m.isPickable = false; m.receiveShadows = true;
+      m.material = m.material?.name === 'weathered' ? mats.scarp : mats.dressed;
+      m.computeWorldMatrix(true); m.freezeWorldMatrix(); m.doNotSyncBoundingInfo = true;
+      m.addLODLevel(900, null);
+      lateCaster(m);
+    }
+  });
   golgotha.tomb.light = (more) => {
-    doorLight.intensity = more ? 0.55 : 0; sunIn.intensity = more ? 2.2 : 0; bounce.intensity = more ? 0.035 : 0;
+    // Other times, only what the evening sky gives through the low door: the first metre of floor and the jambs dimly
+    // seen from the forecourt, the back of the chamber lost (not a black hole cut in the rock).
+    doorLight.intensity = more ? 0.55 : 0.16; sunIn.intensity = more ? 2.2 : 0; bounce.intensity = more ? 0.035 : 0.012;
     doorLight.includedOnlyMeshes = sunIn.includedOnlyMeshes = bounce.includedOnlyMeshes = [...tombIn, ...(more ?? [])];
     for (const l of [key, hemi]) { l.excludedMeshes = l.excludedMeshes.filter((m) => !m.metadata?.inTomb); for (const m of more ?? []) { m.metadata = { ...(m.metadata ?? {}), inTomb: true }; l.excludedMeshes.push(m); } }
   };
+  let refreshPool = null;
+  const templeFront = T(110, 0);   // in the Court of the Priests, before the porch
+  // The pools' water: clear spring water (the Gihon's, brought by Hezekiah's tunnel), so the steps show under it looking
+  // down and it mirrors the sky and the steps looking across. The mirror is a cube picture taken from over the Pool
+  // of Siloam once each time the moment changes (not every frame), the ripples a small moving normal map.
+  {
+    const [sx, sz] = city.siloam.reduce(([a, c], [x, z]) => [a + x / city.siloam.length, c + z / city.siloam.length], [0, 0]);
+    const probe = new ReflectionProbe('pool-mirror', 512, scene);
+    probe.position = V(sx, 633.2, sz); probe.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+    probe.renderList.push(heavens.mesh, ...meshes.filter((m) => m.material !== mats.water && m.getBoundingInfo().boundingBox.minimumWorld.x < sx + 400));
+    const N = 256, ripples = new DynamicTexture('ripples', { width: N, height: N }, scene, true), g = ripples.getContext(), img = g.createImageData(N, N);
+    const h = (x, y) => { let v = 0; for (const [a, b, f, ph] of [[1, 0, 3, 0], [0.6, 0.8, 5, 1.3], [-0.7, 0.71, 7, 2.1], [0.3, -0.95, 11, 0.4], [-0.9, -0.44, 13, 3.3]]) v += Math.sin((x * a + y * b) * f * 2 * Math.PI / N + ph) / f; return v; };
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const dx = h(x + 1, y) - h(x - 1, y), dy = h(x, y + 1) - h(x, y - 1), l = Math.hypot(dx * 6, dy * 6, 1), i = (y * N + x) * 4;
+      img.data[i] = 128 + (-dx * 6 / l) * 127; img.data[i + 1] = 128 + (-dy * 6 / l) * 127; img.data[i + 2] = 128 + (1 / l) * 127; img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0); ripples.update(false); ripples.uScale = ripples.vScale = 1 / 1.6; ripples.level = 0.6;
+    const wm = mats.water;
+    Object.assign(wm, { alpha: 0, diffuseColor: Color3.FromHexString('#06120f'), emissiveColor: Color3.Black(), specularColor: Color3.FromHexString('#8a877c'), specularPower: 240 });
+    wm.bumpTexture = ripples; wm.reflectionTexture = probe.cubeTexture;
+    // (The picture is already toned by the materials it was drawn with, and the water's own shader tones it again: half.)
+    probe.cubeTexture.level = 0.85;
+    // Corrected for where things stand round the pool (a box about the valley's size), so the houses up the slope are
+    // mirrored below them across the water, not wherever the direction from the pool's middle would put them.
+    probe.cubeTexture.boundingBoxPosition = V(sx, 655, sz + 60); probe.cubeTexture.boundingBoxSize = V(320, 90, 360);
+    // Looking straight down it hardly hides what is under it; toward the far side it becomes the sky and the steps (the
+    // opacity is all the Fresnel term, which StandardMaterial adds to alpha: its term is (cos of the angle)^power, weighting
+    // the right colour face-on and the left colour at grazing; a power under 1 keeps it near water's own curve).
+    wm.opacityFresnelParameters = Object.assign(new FresnelParameters(), { leftColor: new Color3(0.95, 0.95, 0.95), rightColor: new Color3(0.08, 0.08, 0.08), power: 0.35, bias: 0.0 });
+    wm.reflectionFresnelParameters = Object.assign(new FresnelParameters(), { leftColor: new Color3(0.95, 0.95, 0.95), rightColor: new Color3(0.03, 0.03, 0.03), power: 0.35, bias: 0.0 });
+    wm.backFaceCulling = true;
+    scene.onBeforeRenderObservable.add(() => { const t = performance.now() / 1000; ripples.uOffset = t * 0.011; ripples.vOffset = t * 0.007; });
+    // Gold is metal: what it shows is the sky and the courts round it, tinted gold (beaten gold reflects some 0.9 of red
+    // light, 0.75 of green and 0.35 of blue), its sheets' hammering breaking the picture up. A small cube picture taken in
+    // front of the Sanctuary, at the same moments as the pool's.
+    const gp = new ReflectionProbe('gold-mirror', 128, scene), [gx0, gz0] = templeFront;
+    gp.position = V(gx0, 772, gz0); gp.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+    gp.renderList.push(heavens.mesh, ...meshes.filter((m) => m.material !== mats.gold && m.material !== mats.water && Vector3.Distance(m.getBoundingInfo().boundingBox.centerWorld, gp.position) < 700));
+    const gm = mats.gold;
+    gm.reflectionTexture = gp.cubeTexture; gp.cubeTexture.level = 0.75;
+    gm.reflectionFresnelParameters = Object.assign(new FresnelParameters(), { leftColor: new Color3(1.0, 0.78, 0.42), rightColor: new Color3(0.85, 0.6, 0.26), power: 2, bias: 0 });
+    gm.diffuseColor = new Color3(0.36, 0.3, 0.22);
+    refreshPool = () => { probe.cubeTexture.resetRefreshCounter(); gp.cubeTexture.resetRefreshCounter(); };
+  }
   // Holes in the land where the pools go down into it.
   const pools = [inset(city.siloam, -0.6), ...city.bethesdaPools.map((p) => inset(p, -0.3))];
-  const terrain = buildTerrain(scene, ground, { holes: (x, z) => pools.some((r) => insideRing(x, z, r)), cap: golgotha.tomb.cap });
+  const terrain = buildTerrain(scene, ground, { holes: (x, z) => pools.some((r) => insideRing(x, z, r)), cuts: [golgotha.tomb.cut] });
   onProgress?.(0.7);
 
   // The warning stelae on the soreg, with the Greek cut in and once painted red (as on the 1935 copy).
@@ -156,11 +218,13 @@ export async function buildWorld(engine, onProgress) {
     centre.copyFrom(eye); key.position = eye.subtract(key.direction.scale(200)); map.resetRefreshCounter();
   });
   const addCaster = (m) => { map.renderList.push(m); map.resetRefreshCounter(); };
+  lateCaster = addCaster;
 
   /** The light of moment `k` (a key of sky.json). Exposure is set here only, never per frame. */
   function setTime(k) {
     const s = sky.stops[k];
     const look = heavens.set(s);
+    refreshPool?.();
     const sunAlt = s.sun[0], moonAlt = s.moon[0], night = sunAlt < -4;
     const byMoon = night && moonAlt > 3;
     const from = byMoon ? dirOf(s.moon) : dirOf([Math.max(sunAlt, 2), s.sun[1]]);
@@ -181,7 +245,7 @@ export async function buildWorld(engine, onProgress) {
       ip.exposure = 1.25;
     }
     // Gold reflects the sky: a soft gold where the sun doesn't reach, all but nothing at night.
-    mats.gold.emissiveColor = night ? new Color3(0.006, 0.005, 0.004) : new Color3(0.15, 0.115, 0.06).scale(sunAlt > 0 ? 1 : 0.4);
+    mats.gold.emissiveColor = night ? new Color3(0.006, 0.005, 0.004) : new Color3(0.07, 0.05, 0.02).scale(sunAlt > 0 ? 1 : 0.4);
     key.specular = key.diffuse.scale(night ? 0.3 : 1);   // the glint on gold, marble and water
     ip.colorCurvesEnabled = true; ip.colorCurves.globalSaturation = night && k !== 'upper' ? -62 : 0;   // indoors the lamps keep their colour
     // The key light keeps its shadows on even when dark: switching them off recompiles every material, and while the
@@ -211,7 +275,7 @@ export async function buildWorld(engine, onProgress) {
   }
   onProgress?.(0.85);
   return {
-    scene, sky, setTime, walk, at, grid, ground: ground.at, floorAt: at, addCaster, temple, golgotha, upper, city, olives, rocks,
+    scene, sky, setTime, walk, at, grid, ground: ground.at, floorAt: at, addCaster, mats, temple, golgotha, upper, city, olives, rocks,
     siloam: city.siloam, captions, ready: [...meshes, ...terrain.meshes], meshes, terrain,
     floors: () => grid.floors(scene),
   };

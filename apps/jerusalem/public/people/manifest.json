@@ -20,22 +20,6 @@
    "file": "boy__palm_raised",
    "lift": 0.0
   },
-  "burial__bier": {
-   "file": "burial__bier",
-   "lift": 0.0
-  },
-  "burial__body": {
-   "file": "burial__body",
-   "lift": 0.0
-  },
-  "burial__cloths": {
-   "file": "burial__cloths",
-   "lift": 0.0
-  },
-  "burial__headcloth": {
-   "file": "burial__headcloth",
-   "lift": 0.0
-  },
   "colt__stand": {
    "file": "colt__stand",
    "lift": 0.0
@@ -169,6 +153,10 @@
    "file": "man1__stand",
    "lift": 0.0
   },
+  "man1__sit": {
+   "file": "man1__sit_thwart",
+   "lift": 0.431
+  },
   "man2__stand": {
    "file": "man2__stand",
    "lift": 0.0
@@ -196,6 +184,10 @@
   "man2__pray": {
    "file": "man2__kneel",
    "lift": 0.0
+  },
+  "man2__sit": {
+   "file": "man2__sit_thwart",
+   "lift": 0.431
   },
   "man2__sleep": {
    "file": "man2__asleep_tree",
@@ -276,6 +268,10 @@
   "man5__branch": {
    "file": "man5__stand",
    "lift": 0.0
+  },
+  "man5__sit": {
+   "file": "man5__sit_thwart",
+   "lift": 0.42
   },
   "man5__lie": {
    "file": "man5__asleep_lying",

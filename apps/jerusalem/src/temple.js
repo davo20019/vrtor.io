@@ -8,6 +8,7 @@
 import { Color3, DynamicTexture, Matrix, MeshBuilder, StandardMaterial, Texture, Vector3 } from '@babylonjs/core';
 import { C, LEVEL, PLATFORM, T, TYAW, AX, AN, PLACES } from './site.js';
 import { prism, thickWall, flight, rect, columns, ccw, inset } from './shapes.js';
+import { seeded } from './builder.js';
 
 const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -480,14 +481,55 @@ function buildInner(b, scene, mats, grid, shadows) {
       }
       prism(b, 'gold', TR(u0, u1, v0, v1), top - 0.05, top + 0.12, { tile: 2 });
     }
+    // The stone's coursing in relief: each block's face a boss standing 5 cm proud within a drafted margin (as on the
+    // Herodian stones of the Temple Mount's walls), courses 5 cubits high and blocks 12 to 30 cubits long, set in a
+    // bond (War 5.224 gives stones of 45 x 5 x 6 cubits; lengths here est.). Drawn as their own mesh ('courses', the
+    // same white stone), gone from 260 m off where the margins would be under a pixel; there the wall is plain.
+    {
+      const cr = seeded(19), M = 0.2, D = 0.05;
+      const course = (u0, v0, u1, v1, y0, y1, n, skip = () => false) => {   // a wall face from (u0,v0) to (u1,v1), normal n = [nu, nv]
+        const Lc = Math.hypot(u1 - u0, v1 - v0), H = 5 * C;
+        for (let j = 0, y = y0; y < y1 - 0.5; j++, y += H) {
+          const h = Math.min(H, y1 - y);
+          for (let a = (j % 2 ? -cr() * 10 : 0); a < Lc;) {
+            const len = 12 + cr() * 18, a0 = Math.max(0, a), a1 = Math.min(Lc, a + len); a += len;
+            if ((a1 - a0) * C < 2 * M + 0.4 || h < 2 * M + 0.3) continue;
+            const t = (a0 + a1) / 2 / Lc, uc = u0 + (u1 - u0) * t, vc = v0 + (v1 - v0) * t;
+            if (skip(uc, vc, y + h / 2)) continue;
+            const [px, pz] = T(uc + n[0] * D / 2 / C, vc + n[1] * D / 2 / C), along = (a1 - a0) * C - 2 * M;
+            if (n[0]) b.box('courses', px, y + h / 2, pz, D, h - 2 * M, along, TYAW, { tile: 6 });
+            else b.box('courses', px, y + h / 2, pz, along, h - 2 * M, D, TYAW, { tile: 6 });
+          }
+        }
+      };
+      const yTop = top - 3 * C;
+      // The porch front, where it is stone: the shoulders, outside the gold and the pilasters.
+      const gilt = (u, v, y) => Math.abs(v) < 24.9 || Math.abs(Math.abs(v) - 35) < 1.8;
+      course(73, -50, 73, 50, floor, yTop, [1, 0], (u, v, y) => gilt(u, v, y));
+      course(73, -50, 73, 50, S0 - 0.2, floor, [1, 0], (u, v) => Math.abs(v) < 31);   // the foundation either side of the steps
+      for (const sd of [-1, 1]) {
+        course(51, sd * 50, 73, sd * 50, S0 - 0.2, yTop, [0, sd]);                         // the porch's ends
+        course(-27, sd * 35, 51, sd * 35, S0 - 0.2, yTop, [0, sd]);                        // the house's sides
+        course(51, sd * 35, 51, sd * 50, S0 - 0.2, yTop, [-1, 0]);                          // the shoulders' backs
+      }
+      course(-27, -35, -27, 35, S0 - 0.2, yTop, [-1, 0]);                                  // the back
+    }
     // Inside the porch: the Hekhal's doorway, 10 x 20 cubits (Middot 4:1), gilded doors folded back, the golden vine
     // above it (Middot 3:8; War 5.210), and the veil hung before it (War 5.212-214).
     for (const sd of [-1, 1]) { const [gx, gz] = T(57.15, sd * 7.5); b.box('gold', gx, floor + 10 * C, gz, 0.3, 20 * C, 5 * C, TYAW, { tile: 2 }); }
     const [dx, dz] = T(57.02, 0);
     b.box('dark', dx, floor + 10 * C, dz, 0.04, 20 * C, 10 * C, TYAW, { top: false });
+    // The golden vine over the doorway, trained along its beam (Middot 3:8), "clusters of grapes hanging from it as tall
+    // as a man" (War 5.210): a stem winding along a gilt beam, its shoots and leaves, and grape clusters 1.6 m long.
     const [vx, vz] = T(57.3, 0);
-    b.box('gold', vx, floor + 22 * C, vz, 0.3, 2 * C, 18 * C, TYAW, { tile: 1 });
-    for (let k = 0; k < 14; k++) { const [gx, gz] = T(57.6, -8 + k * 1.2); b.box('gold', gx, floor + 21.2 * C - (k % 3) * 0.12, gz, 0.4, 0.5, 0.45, TYAW, { tile: 1 }); }
+    b.box('gold', vx, floor + 23.6 * C, vz, 0.3, 0.6 * C, 22 * C, TYAW, { tile: 1 });
+    const vr = seeded(77);
+    for (let k = 0; k < 44; k++) {
+      const v = -11 + k * 0.5, yv = floor + 22.6 * C + Math.sin(k * 0.55) * 0.45, [gx, gz] = T(57.75, v);
+      b.box('gold', gx, yv, gz, 0.3, 0.3, 0.5 * C + 0.05, TYAW, { tile: 1 });                          // the stem
+      if (k % 2 === 0) { const [lx, lz] = T(57.9 + vr() * 0.3, v + (vr() - 0.5) * 0.6); b.box('gold', lx, yv + (vr() - 0.3) * 0.9, lz, 0.08, 0.55, 0.6, TYAW + (vr() - 0.5) * 0.8, { tile: 1 }); }
+      if (k % 5 === 2) { const [cx, cz] = T(57.95, v); b.cylinder('gold', cx, yv - 1.75, cz, 0.05, 0.36, 1.6, { seg: 8 }); b.cylinder('gold', cx, yv - 0.2, cz, 0.36, 0.12, 0.25, { seg: 8 }); }
+    }
   }
   {
     const sp = MeshBuilder.CreateCylinder('spikes', { diameterTop: 0.008, diameterBottom: 0.09, height: C, tessellation: 4 }, scene);

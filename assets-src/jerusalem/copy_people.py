@@ -20,11 +20,13 @@ DST = REPO / 'apps' / 'jerusalem' / 'public' / 'people'
 # are left out: the scene draws every figure as one static mesh with one instance per person.
 POSES = {
     'stand': ['stand'], 'walk': ['stand'], 'watch': ['watch', 'stand'], 'wave': ['palm_raised', 'stand'],
-    'branch': ['palm_raised', 'stand'], 'kneel': ['kneel'], 'pray': ['pray', 'kneel'], 'sit': ['sit'],
+    'branch': ['palm_raised', 'stand'], 'kneel': ['kneel'], 'pray': ['pray', 'kneel'], 'sit': ['sit', 'sit_thwart'],
     'sell': ['money_changer'], 'sleep': ['asleep_tree'], 'lie': ['asleep_lying'], 'recline': ['recline'],
     'carry': ['carry_front'], 'carry_back': ['carry_back'], 'ride': ['on_donkey'], 'spread': ['spread_mantle'],
-    'graze': ['graze'], 'bier': ['bier'], 'body': ['body'], 'cloths': ['cloths'], 'headcloth': ['headcloth'],
+    'graze': ['graze'],
 }
+# The bier and the burial cloths are drawn from this place's own models (bier.py, tomb.py), not the pipeline's.
+SKIP = {'burial'}
 
 
 def main():
@@ -32,7 +34,7 @@ def main():
         sys.exit(f'no people built yet at {SRC}')
     built = {e['file'][:-4]: e for e in json.loads((SRC / 'manifest.json').read_text())['files'] if 'animation' not in e}
     # Every figure, the grown donkey too: Jesus rides it (Matt 21:7), the riding pose built as its pair.
-    figures = sorted({b.split('__')[0] for b in built})
+    figures = sorted({b.split('__')[0] for b in built} - SKIP)
     DST.mkdir(parents=True, exist_ok=True)
     for old in DST.glob('*.glb'):
         old.unlink()

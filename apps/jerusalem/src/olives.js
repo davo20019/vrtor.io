@@ -16,7 +16,7 @@ const lineDist = (p, pts) => { let d = Infinity; for (let k = 0; k + 1 < pts.len
 /** Gethsemane: the grove at the foot of the Mount of Olives, by the Church of All Nations today. */
 export const GETHSEMANE = { grove: PLACES.allNations, press: PLACES.grotto };
 
-export function buildOlives(b, scene, mats, grid, ground, { shadows, rocks: scans, city, keepOut = [], clear = [], extra = [] }) {
+export function buildOlives(b, scene, mats, grid, ground, { shadows, rocks: scans, city, keepOut = [], clear = [], extra = [], garden = null }) {
   const cleared = (x, z) => clear.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r);
   // ---------------------------------------------------------------- the road
   const road = OLIVES_ROAD;
@@ -105,8 +105,14 @@ export function buildOlives(b, scene, mats, grid, ground, { shadows, rocks: scan
       tufts.push([x, ground(x, z) - 0.03, z, 0.6 + rd() * 0.7, rd() * 6.28]);
     }
   }
+  // The tomb's garden (golgotha.js): its own stones and grass.
+  if (garden) {
+    for (const [x, z, s, big] of garden.rocks) rocks.push([x, ground(x, z) - (big ? 0.2 : 0.08) * s, z, s, rd() * 6.28, big ? 0.6 + rd() * 0.5 : 0.8 + rd() * 0.5, big]);
+    for (const [x, z] of garden.tufts) tufts.push([x, ground(x, z) - 0.03, z, 0.6 + rd() * 0.7, rd() * 6.28]);
+  }
   // Split by place, and gone from 400 m off (the grass and stones are too small to see from there).
-  const byPlace = (list) => [list.filter(([x, , z]) => Math.hypot(x - fx, z - fz) < 200), list.filter(([x, , z]) => Math.hypot(x - fx, z - fz) >= 200)];
+  const gat = garden?.at ?? [1e9, 1e9], inGarden = ([x, , z]) => Math.hypot(x - gat[0], z - gat[1]) < 60;
+  const byPlace = (list) => [list.filter((r) => inGarden(r)), list.filter((r) => !inGarden(r) && Math.hypot(r[0] - fx, r[2] - fz) < 200), list.filter((r) => !inGarden(r) && Math.hypot(r[0] - fx, r[2] - fz) >= 200)];
   // The outcrops are the rounded scan (A), the loose stones mostly the flat one (B).
   const rockTint = (i) => { const t = 0.88 + ((i * 131) % 24) / 100; return [t * 1.02, t * 1.01, t * 0.97]; };
   for (const part of byPlace(rocks)) for (const [scan, pick] of [[scans.A, (r, i) => r[6] || i % 3 === 0], [scans.B, (r, i) => !r[6] && i % 3 !== 0]]) {

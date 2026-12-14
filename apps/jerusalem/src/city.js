@@ -124,7 +124,8 @@ export function buildCity(b, scene, mats, grid, ground, { shadows, keepOut = [] 
       if (k < 14) { const r = [...ccw(inset(siloam, o))].reverse(); for (let i = 0; i < r.length; i++) { const [ax, az] = r[i], [bx, bz] = r[(i + 1) % r.length]; b.wall('ashlar', ax, az, bx, bz, y - rise, y - rise, y, y, { tile: 3, cb: col }); } }
       b.floor('paving', k < 14 ? [ccw(ring), [...ccw(inset(siloam, o))].reverse()] : [ccw(ring)], y, { tile: 3, col: [sh * 0.8, sh * 0.76, sh * 0.66, 1] });
     }
-    b.floor('water', [inset(siloam, 4.0)], 631.4);
+    // The water est. 0.1 m over the third flight's first step, the landing above it dry (its edge where people wash).
+    b.floor('water', [inset(siloam, 4.0)], 631.78);
     // Where the land round the pool is higher than its rim, a retaining wall holds it back.
     { const r = [...ccw(inset(siloam, -0.6))].reverse();
       for (let i = 0; i < r.length; i++) {
@@ -292,11 +293,26 @@ export function buildCity(b, scene, mats, grid, ground, { shadows, keepOut = [] 
     const col = [...tone, 1], near = detailAt(x, z);
     const c = Math.cos(yaw), s = Math.sin(yaw), P = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
     // A door and small windows high in the wall, on one long face (est. which).
+    // Close to the Pool of Siloam (where the stop looks up the slope at them) the doorway has its dressed jambs and
+    // lintel and a wooden door, the windows their lintels and sills, and the roof beams' ends show under the parapet
+    // (est. after the excavated houses of the City of David and Hirschfeld 1995).
+    const fine = Math.hypot(x - PLACES.siloamNW[0], z - PLACES.siloamNW[1]) < 150;
+    const dressed = [1.12, 1.07, 0.96, 1];
     const openings = (top, front, hw) => {
       if (!near) return;
-      const f = rnd() < 0.5 ? 1 : -1, [dx, dz] = P(0, f * (front + 0.03)), g0 = ground(dx, dz);
-      pane(dx, Math.max(g0, gmin) + 0.95, dz, 0.9, 1.9, 0.05, yaw);
-      for (let k = 0; k < 2 + (top - gmin > 5 ? 1 : 0); k++) { const [wx, wz] = P((k - 1) * hw * 0.6 + 0.8, f * (front + 0.03)); pane(wx, top - 1.3, wz, 0.4, 0.55, 0.05, yaw); }
+      const f = rnd() < 0.5 ? 1 : -1, [dx, dz] = P(0, f * (front + 0.03)), g0 = Math.max(ground(dx, dz), gmin);
+      if (fine) {
+        const leaf = (count * 7) % 10 < 6;     // (not from rnd(), so the city beyond is laid out as before)
+        if (leaf) b.box('wood', ...P(0, f * (front + 0.01)).flatMap((v, i) => (i ? [g0 + 0.95, v] : [v])), 0.92, 1.9, 0.06, yaw, { col: [0.5, 0.4, 0.3, 1] });
+        else pane(dx, g0 + 0.95, dz, 0.9, 1.9, 0.05, yaw);
+        for (const sgn of [-1, 1]) { const [jx, jz] = P(sgn * 0.57, f * (front + 0.04)); b.box('ashlar', jx, g0 + 1.02, jz, 0.24, 2.04, 0.12, yaw, { col: dressed }); }
+        { const [lx, lz] = P(0, f * (front + 0.05)); b.box('ashlar', lx, g0 + 2.16, lz, 1.5, 0.3, 0.14, yaw, { col: dressed }); }
+      } else pane(dx, g0 + 0.95, dz, 0.9, 1.9, 0.05, yaw);
+      for (let k = 0; k < 2 + (top - gmin > 5 ? 1 : 0); k++) {
+        const [wx, wz] = P((k - 1) * hw * 0.6 + 0.8, f * (front + 0.03)); pane(wx, top - 1.3, wz, 0.4, 0.55, 0.05, yaw);
+        if (fine) { const [ox, oz] = P((k - 1) * hw * 0.6 + 0.8, f * (front + 0.05)); b.box('ashlar', ox, top - 0.95, oz, 0.72, 0.15, 0.12, yaw, { col: dressed }); b.box('ashlar', ox, top - 1.62, oz, 0.6, 0.08, 0.14, yaw, { col: dressed }); }
+      }
+      if (fine) for (const sgn of [-1, 1]) for (let bx = -hw + 0.5; bx < hw - 0.3; bx += 0.75) { const [ex, ez] = P(bx, sgn * (front + 0.1)); b.box('wood', ex, top - 0.22, ez, 0.16, 0.16, 0.22, yaw, { col: [0.36, 0.28, 0.2, 1] }); }
     };
     if (lower && near && rnd() < 0.6) {
       // A courtyard house: the rooms across the back, a walled yard in front with its door, and stone stairs up the

@@ -1,6 +1,6 @@
 // The seven moments of the week, each at its own hour (sky.json): where you stand, who is there, what lies about, and
 // the words of the gospels for it (World English Bible, public domain).
-import { Color3, Matrix, Mesh, MeshBuilder, Quaternion, StandardMaterial, Vector3, VertexData } from '@babylonjs/core';
+import { Color3, Matrix, Mesh, MeshBuilder, Quaternion, SceneLoader, StandardMaterial, Vector3, VertexData } from '@babylonjs/core';
 import { OLIVES_ROAD, PILGRIM_ROAD, PLACES, PLATFORM, LEVEL, C, T, TYAW } from './site.js';
 import { CROWD } from './people.js';
 import { seeded } from './builder.js';
@@ -217,7 +217,17 @@ export function buildStops(scene, w) {
     // On the pool's south steps, looking north across the water to where the road starts its climb to the Temple.
     { const mid = (a, c) => [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2];
       const sMid = mid(PLACES.siloamSE, PLACES.siloamSW), nMid = mid(PLACES.siloamNW, PLACES.siloamNE), d = [nMid[0] - sMid[0], nMid[1] - sMid[1]], L = Math.hypot(...d);
-      spots.siloam = { stand: [sMid[0] + (d[0] / L) * 2.2, sMid[1] + (d[1] / L) * 2.2], look: [q.x, q.z, 4] }; }
+      spots.siloam = { stand: [sMid[0] + (d[0] / L) * 2.2, sMid[1] + (d[1] / L) * 2.2], look: [q.x, q.z, 4] };
+      // Near you on the south steps: some sitting on the steps, some kneeling at the water's edge to wash (John 9:7),
+      // two standing in it, one coming down. Heights are the steps' (city.js: 15 steps of 0.233 m from 634.0, a 1.6 m
+      // landing after every fifth; the water est. at 631.78).
+      const ux = d[0] / L, uz = d[1] / L, side = [PLACES.siloamSE[0] - PLACES.siloamSW[0], PLACES.siloamSE[1] - PLACES.siloamSW[1]], SL = Math.hypot(...side), vx = side[0] / SL, vz = side[1] / SL;
+      const stepY = (o) => { let at = 0; for (let k = 0; k < 15; k++) { const next = at + (k % 5 === 4 ? 1.6 : 0.42); if (o < next) return 634.0 - k * (3.5 / 15); at = next; } return 634.0 - 14 * (3.5 / 15); };
+      const yawN = yawTo(ux, uz), put = (fig, pose, o, l, yaw = yawN + (rnd() - 0.5) * 0.5, feet = o) => list.push({ fig, pose, x: sMid[0] + ux * o + vx * l, y: stepY(feet), z: sMid[1] + uz * o + vz * l, yaw });
+      put('man2', 'sit', 0.95, -4.5, yawN, 1.8); put('woman3', 'watch', 1.3, 6.2); put('man5', 'sit', 3.5, 9.5, yawN - 0.2, 4.3); put('man1', 'sit', 0.95, 3.0, yawN + 0.15, 1.8);
+      put('man5', 'kneel', 6.0, -2.5); put('woman1', 'kneel', 6.1, 3.8); put('woman2', 'kneel', 6.0, 5.4);
+      put('man3', 'stand', 6.85, -6.5); put('man6', 'stand', 7.1, 1.2, yawN + 2.6);
+      put('woman4', 'walk', 1.5, -9.5, yawN + 0.3); }
     void ring; props.siloam = finish(b); people.siloam = list;
   }
 
@@ -281,14 +291,31 @@ export function buildStops(scene, w) {
     const dx = t.door[0] + 6 - g.x, dz = t.door[1] - g.z, L = len([dx, dz]), ux = dx / L, uz = dz / L;
     const m = [g.x + ux * L * 0.55, g.z + uz * L * 0.55], yaw = yawTo(ux, uz), y = at(...m);
     // The body on a bier with two poles (2.7 m), one bearer at each end between the poles; Nicodemus and a helper beside.
-    list.push({ fig: 'burial', pose: 'bier', x: m[0], y: y + BIER_Y, z: m[1], yaw, lift: 0 });
+    // The bier and the body on it, wound in a sheet draped by a cloth simulation and bound (assets-src/jerusalem/bier.py),
+    // its poles where the bearers' carry poses hold them (the people pipeline's bier).
+    SceneLoader.ImportMeshAsync('', `${import.meta.env.BASE_URL}models/`, 'bier.glb', scene).then((res) => {
+      for (const o of res.meshes.filter((q) => q.getTotalVertices() > 0)) {
+        o.setParent(null); o.bakeCurrentTransformIntoVertices(); o.isPickable = false; o.receiveShadows = true;
+        o.material = o.name.startsWith('shroud') ? shroudMat : w.mats?.wood ?? o.material;
+        o.position.set(m[0], y + BIER_Y, m[1]); o.rotation.y = yaw;
+        o.computeWorldMatrix(true); o.freezeWorldMatrix(); o.setEnabled(false); props.burial.push(o); w.addCaster?.(o);
+      }
+      w.onBier?.(props.burial);
+    });
+    const shroudMat = mat('#ddd3bb'); shroudMat.diffuseColor = new Color3(1.12, 1.08, 1.0); shroudMat.specularColor = new Color3(0.03, 0.03, 0.025); shroudMat.specularPower = 8; shroudMat.backFaceCulling = false;
     for (const [f, fig, pose] of [[1.45, 'man3', 'carry'], [-1.45, 'man8', 'carry_back']]) { const x = m[0] + ux * f, z = m[1] + uz * f; list.push({ fig, pose, x, y: at(x, z), z, yaw }); }
     for (const [f, s, fig] of [[0.2, 0.95, 'man6'], [-0.5, -0.95, 'man2']]) { const x = m[0] + ux * f + uz * s, z = m[1] + uz * f - ux * s; list.push({ fig, pose: 'walk', x, y: at(x, z), z, yaw }); }
     // Mary Magdalene and the other Mary, watching from a little way off where the tomb is (Mark 15:47; Matt 27:61).
     for (const [fig, ox, oz] of [['woman1', -2.5, 7.5], ['woman2', -1.4, 8.3]]) { const x = m[0] + ox, z = m[1] + oz; list.push({ fig, pose: 'watch', x, y: at(x, z), z, yaw: yawTo(t.door[0] - x, t.door[1] - z) }); }
-    // The spices: two jars and a basket by the door.
-    const jar = mat('#9a5a3a');
-    for (const [a, c] of [[1.8, 1.3], [2.2, 1.0]]) { const j = b.add(MeshBuilder.CreateCylinder('jar', { diameterTop: 0.18, diameterBottom: 0.22, height: 0.5, tessellation: 12 }, scene), jar); j.position.set(t.door[0] + a, t.floor + 0.25, t.door[1] + c); }
+    // The spices, myrrh and aloes, "about a hundred pounds" (John 19:39): three storage jars of the kind found in
+    // Herodian Jerusalem (ovoid, a short neck with a thickened rim, a rounded base; est. 0.5 m tall) standing in the
+    // forecourt, terracotta fired pinkish-buff.
+    const jar = mat('#b07a58'); jar.specularColor = new Color3(0.06, 0.05, 0.04);
+    const prof = [[0, 0], [0.05, 0.005], [0.1, 0.03], [0.135, 0.09], [0.15, 0.18], [0.145, 0.27], [0.12, 0.35], [0.075, 0.4], [0.05, 0.43], [0.048, 0.47], [0.058, 0.48], [0.06, 0.5], [0.044, 0.5], [0.04, 0.46]].map(([r, h]) => new Vector3(r, h, 0));
+    for (const [a, c, k, tilt] of [[1.7, 1.25, 1, 0], [2.05, 0.95, 0.9, 0.04], [1.95, 1.55, 0.8, -0.05]]) {
+      const j = b.add(MeshBuilder.CreateLathe('jar', { shape: prof, tessellation: 16, cap: Mesh.NO_CAP, sideOrientation: Mesh.DOUBLESIDE }, scene), jar);
+      j.scaling.setAll(k); j.position.set(t.door[0] + a, t.floor, t.door[1] + c); j.rotation.z = tilt;
+    }
     // From the path below the rock: the bearers coming toward the tomb, the women beyond, the tomb's door to the left.
     { const sx = m[0] + ux * -2.5 + uz * 4.5, sz = m[1] + uz * -2.5 - ux * 4.5; spots.burial = { stand: [sx, sz], look: [m[0] * 0.7 + t.door[0] * 0.3, m[1] * 0.7 + t.door[1] * 0.3, -0.9] }; }
 

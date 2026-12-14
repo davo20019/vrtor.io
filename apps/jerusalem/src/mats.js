@@ -129,6 +129,13 @@ export function createMaterials(scene) {
     // only by what comes in at the door (world.js leaves it out of the sky light).
     const ti = hewn('hewn', 1024, 29); ti.uScale = ti.vScale = 1 / 1.5;
     const bn = new Texture(`${BASE}tex/rock_normal.jpg`, scene); bn.uScale = bn.vScale = 1 / 1.2; bn.level = 0.7;
+    // Outside it, what the tomb's cutters dressed (the forecourt, the door's surround, the stone) in the same hewn
+    // texture in daylight, and the old quarry face weathered grey (scarp.py's vertex colours over the rock scan).
+    mat('dressed', { diffuseTexture: ti, bumpTexture: bn, specularColor: Color3.Black(), diffuseColor: new Color3(1.04, 1.0, 0.94) });
+    const rt = new Texture(`${BASE}tex/rock_albedo.jpg`, scene), rn = new Texture(`${BASE}tex/rock_normal.jpg`, scene);
+    for (const t of [rt, rn]) { t.uScale = t.vScale = 1 / 2.2; t.anisotropicFilteringLevel = 8; }
+    rn.level = 0.9;
+    mat('scarp', { diffuseTexture: rt, bumpTexture: rn, specularColor: Color3.Black(), diffuseColor: new Color3(1.12, 1.1, 1.06) });
     mat('tombIn', { diffuseTexture: ti, bumpTexture: bn, specularColor: Color3.Black(), emissiveColor: new Color3(0.012, 0.011, 0.01) });
   }
   // Gold sheathing: sheets hammered out by hand (est. 1.5 by 1 m, the size a goldsmith beats), nailed edge to edge over

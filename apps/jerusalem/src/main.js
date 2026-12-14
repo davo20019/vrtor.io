@@ -98,6 +98,7 @@ async function start() {
     for (const m of list) m.setEnabled(true);
     world.golgotha.tomb.light([...people.meshes(), ...(stops.props.dawn ?? [])]);
   };
+  world.onBier = (list) => { if (now === 'burial') for (const m of list) m.setEnabled(true); };
   walker = new UniversalCamera('walk', V(0, 760, 0), scene);
   Object.assign(walker, { minZ: 0.05, maxZ: 70000, angularSensibility: 2200, inertia: 0, keysUp: [], keysDown: [], keysLeft: [], keysRight: [] });
   scene.activeCamera = walker; walker.attachControl($('#scene'), true);

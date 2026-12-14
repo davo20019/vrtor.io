@@ -148,11 +148,11 @@ export function columns(scene, name, spots, { d, h, material, seg = 12, capital 
   else { band(h - cap, r * 0.88, h - 0.12 * d, r * 1.2); block(h - 0.12 * d, h, r * 1.3); }
   // Normals of the bands: recompute smooth (the flare needs tilted ones).
   const n2 = []; VertexData.ComputeNormals(p, idx, n2);
-  // In runs of 80 (the spots come along the rows), so the runs out of view are not drawn.
+  // In runs of 200 (the spots come along the rows), so the runs out of view are not drawn (longer runs, fewer draws).
   const meshes = [], q = Quaternion.Identity();
-  for (let s0 = 0; s0 < spots.length; s0 += 80) {
-    const part = spots.slice(s0, s0 + 80);
-    const m = new Mesh(spots.length > 80 ? `${name}-${s0 / 80}` : name, scene), vd = new VertexData();
+  for (let s0 = 0; s0 < spots.length; s0 += 200) {
+    const part = spots.slice(s0, s0 + 200);
+    const m = new Mesh(spots.length > 200 ? `${name}-${s0 / 200}` : name, scene), vd = new VertexData();
     Object.assign(vd, { positions: p, indices: idx, normals: n2, uvs: uv }); vd.applyToMesh(m);
     m.material = material; m.isPickable = false; m.receiveShadows = true;
     const M = new Float32Array(part.length * 16);

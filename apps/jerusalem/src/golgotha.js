@@ -46,73 +46,28 @@ export function buildGolgotha(b, scene, mats, grid, ground) {
   // The chamber's middle is the Edicule's; the forecourt and the door are east of it.
   const [ex, ez] = PLACES.edicule, [w, d] = TOMB.size, H = TOMB.height, [dw, dh] = TOMB.door;
   const O = [ex + w / 2 + 0.6, ez];        // the middle of the doorway on the outer face
-  const floor = ground(O[0] + 5, O[1]) + 0.15, rockTop = floor + 4.2;
+  const floor = ground(O[0] + 5, O[1]) + 0.15;
   const R = (x0, x1, z0, z1) => ccw([[O[0] + x0, O[1] + z0], [O[0] + x1, O[1] + z0], [O[0] + x1, O[1] + z1], [O[0] + x0, O[1] + z1]]);
-  const low = (x, z) => Math.min(floor, ground(x, z)) - 1.5;
-  const rockUp = (x, z) => Math.max(rockTop, ground(x, z) + 0.5);
-  // The quarry face: rock either side of the forecourt, and behind and over the chamber, all of it hewn ('quarry':
-  // the claw and chisel marks of the Herodian quarries). North of the chamber the rock reaches back far enough to hold
-  // the arcosolium.
-  const fx = 3.4, fz = 1.75, cw = w / 2, [bl, bd, bh] = TOMB.bench, ah = TOMB.arch, back = cw + bd + 0.3;
-  prism(b, 'quarry', R(-18, fx, -22, -fz), low, (x, z) => rockUp(x, z) - Math.abs(z - O[1]) * 0.04, { tile: 3, seg: 4 });
-  prism(b, 'quarry', R(-18, -w - 0.6, fz, 22), low, (x, z) => rockUp(x, z) - Math.abs(z - O[1]) * 0.04, { tile: 3, seg: 4 });
-  prism(b, 'quarry', R(-w - 0.6, fx, back, 22), low, (x, z) => rockUp(x, z) - Math.abs(z - O[1]) * 0.04, { tile: 3, seg: 4 });
-  prism(b, 'quarry', R(0, fx, fz, back), low, rockTop, { tile: 3 });
-  prism(b, 'quarry', R(-w - 0.6, 0, -fz, -cw), low, rockTop, { tile: 3 });                                  // the chamber's south side
-  // The north side, cut round the arcosolium: the rock either end, under the bench (whose top it is) and above the arch.
-  const ax0 = -0.6 - 0.15 - bl, ax1 = -0.6 - 0.15, am = (ax0 + ax1) / 2, aw = (ax1 - ax0) / 2, bTop = floor + bh;
-  prism(b, 'quarry', R(-w - 0.6, ax0, cw, back), low, rockTop, { tile: 3 });
-  prism(b, 'quarry', R(ax1, 0, cw, back), low, rockTop, { tile: 3 });
-  prism(b, 'quarry', R(ax0, ax1, cw, cw + bd), low, bTop - 0.06, { tile: 2 });   // under the chamber's own surface
-  prism(b, 'quarry', R(ax0, ax1, cw + bd, back), low, rockTop, { tile: 3 });
-  prism(b, 'quarry', R(ax0, ax1, cw, cw + bd), bTop + ah + 0.2, rockTop, { tile: 3, top: false });
-  prism(b, 'quarry', R(-18, -w - 0.6, -fz, fz), low, (x, z) => Math.max(rockTop, rockUp(x, z) - 0.3), { tile: 3 });                                    // behind the chamber
-  prism(b, 'quarry', R(-w - 0.6, 0, -cw, cw), floor + H, rockTop, { tile: 3 });                                    // over it
-  // The front wall, 0.6 m of rock, with the low door.
-  prism(b, 'quarry', R(-0.6, 0, -cw, -dw / 2), floor - 0.2, floor + H, { tile: 3, top: false });
-  prism(b, 'quarry', R(-0.6, 0, dw / 2, cw), floor - 0.2, floor + H, { tile: 3, top: false });
-  prism(b, 'quarry', R(-0.6, 0, -dw / 2, dw / 2), floor + dh, floor + H, { tile: 3, top: false });
-  b.floor('quarry', [R(-0.6, 0, -dw / 2, dw / 2)], floor + dh, { tile: 3, down: true });
-  b.floor('quarry', [R(-0.6, 0, -dw / 2, dw / 2)], floor, { tile: 3 });
-  // Inside, the chamber's own surface, cut from the one rock with no joints (models/tomb.glb, assets-src/jerusalem/tomb.py),
-  // is loaded by world.js; it sits 2 to 4 cm inside the faces above, lit only by what comes in at the door.
-  // Floors: the chamber, the forecourt; in front of the door, the channel the stone runs in, 0.5 m wide and 0.12 deep,
-  // with a low kerb on its outer side where the stone stands rolled back (Kloner 1999: the tombs of Herod's family and
-  // the "Tomb of the Kings" have the same).
-  b.floor('quarry', [R(-w - 0.6, -0.6, -cw, cw)], floor, { tile: 3 });
-  prism(b, 'quarry', R(0.5, fx, -fz, fz), low, floor, { tile: 3 });
-  prism(b, 'quarry', R(0, 0.5, -fz, fz), low, floor - 0.12, { tile: 2 });
-  prism(b, 'quarry', R(0.5, 0.72, -fz, -dw / 2 - 0.25), floor, floor + 0.42, { tile: 2 });
-  // Steps cut in the quarry face either side, the benches left where blocks were taken out (as in the quarry under the
-  // church, Corbo 1981-82; est. heights).
-  for (const s of [-1, 1]) for (let k = 1; k <= 2; k++) {
-    const zr = s > 0 ? [2.4, 22] : [-22, -2.4];
-    prism(b, 'quarry', R(fx + (k - 1) * 1.1, fx + k * 1.1, ...zr), low, (x, z) => Math.max(ground(x, z) + 0.2, rockUp(x, z) - Math.abs(z - O[1]) * 0.04 - k * 1.35), { tile: 3, seg: 4 });
-  }
-  // Steps down from the forecourt to the garden (est.).
-  const gy = ground(O[0] + fx + 2, O[1]);
-  if (floor - gy > 0.25) {
-    const n = Math.ceil((floor - gy) / 0.2);
-    for (let k = 0; k < n; k++) prism(b, 'quarry', R(fx + k * 0.35, fx + (k + 1) * 0.35, -1.2, 1.2), low, floor - ((k + 1) * (floor - gy)) / (n + 1), { tile: 3 });
-  }
-  // The rolling stone, rolled back to the south in its channel.
+  // The quarry's west face with the tomb cut into it, the forecourt, the channel and the rolling stone are one model
+  // hewn and weathered in Blender (assets-src/jerusalem/scarp.py, models/scarp.glb), loaded by world.js; inside it the
+  // chamber (tomb.py, models/tomb.glb). Here: where one can walk, and the cut in the land for the forecourt and chamber.
+  const fx = 3.4, fz = 1.75, cw = w / 2, [bl, bd, bh] = TOMB.bench;
+  const ax0 = -0.6 - 0.15 - bl, ax1 = -0.6 - 0.15;
+  const gm = ground(O[0] + 3.7, O[1]) - 0.02, s1 = gm / 2 + floor / 2;   // the garden at the forecourt's mouth; the step
   const stone = { x: O[0] + 0.25, y: floor - 0.12 + TOMB.stone, z: O[1] - dw / 2 - TOMB.stone - 0.02 };
-  disc(b, 'quarry', stone.x, stone.y, stone.z, TOMB.stone, 0.28);
-
-  // Walking: the forecourt, the doorway, the chamber; the bench and the stone are solid.
-  grid.paint([R(-w - 0.5, fx + 0.2, -cw + 0.1, cw - 0.1), R(0, fx + 0.2, -fz + 0.15, fz - 0.15)], floor, 5);
-  grid.block([R(-0.6, 0, -cw, -dw / 2 + 0.05), R(-0.6, 0, dw / 2 - 0.05, cw)]);
+  // Walking: the chamber, the doorway, the forecourt and the two steps up out of it; the bench, the stone, the kerb and
+  // the rock either side are solid. The face stands at fx (wandering a little away from the forecourt), its benches
+  // 2.2 m in front of it from 2.4 m either side out to 13 m, then it turns back west.
+  grid.block([R(-19, fx + 2.3, fz, 13.5), R(-19, fx + 2.3, -13.5, -fz), R(-19, fx - 0.4, -17, 17)]);
+  grid.paint([R(-w - 0.5, -0.6, -cw + 0.1, cw - 0.1), R(-0.6, fx + 0.6, -dw / 2 + 0.08, dw / 2 - 0.08), R(0, fx + 0.6, -fz + 0.15, fz - 0.15), R(3.15, fx + 0.6, -2.3, 2.3)],
+    (x) => (x < O[0] + 2.75 ? floor : x < O[0] + 3.15 ? s1 : gm), 5);
+  grid.block([R(0.5, 0.72, -fz, -dw / 2 - 0.25)]);
   grid.blockDisc(stone.x, stone.z, 0.4);
-  grid.block([R(-18, fx, fz, 22), R(-18, fx, -22, -fz), R(-18, -w - 0.6, -fz, fz), R(0.5, 0.72, -fz, -dw / 2 - 0.25), R(fx, fx + 2.2, 2.4, 22), R(fx, fx + 2.2, -22, -2.4)]);
-  if (floor - gy > 0.25) {
-    const n = Math.ceil((floor - gy) / 0.2), L = (n + 0.5) * 0.35;
-    grid.paint([R(fx, fx + L, -1.1, 1.1)], (x) => { const k = Math.min(n, Math.floor((x - O[0] - fx) / 0.35) + 1); return floor - (k * (floor - gy)) / (n + 1); }, 5);
-  }
 
   // ---------------------------------------------------------------- the garden
   // Small terraced plots with dry-stone edges between the rock and the tomb (layout est.), olive trees and vines.
   const plots = [];
-  for (const [px, pz, a, c] of [[gx - 14, gz + 14, 9, 7], [gx - 15, gz - 2, 8, 9], [gx - 8, gz + 26, 10, 7], [gx - 26, gz - 10, 9, 8]]) {
+  for (const [px, pz, a, c] of [[gx - 12, gz + 16.7, 7, 6], [gx - 10, gz - 2, 8, 9], [gx - 8, gz + 26, 10, 7], [gx - 26, gz - 10, 9, 8]]) {
     const r = rect(px, pz, a, c, 0.1);
     if (r.some(([x, z]) => Math.hypot(x - O[0], z - O[1]) < 6)) continue;
     for (let k = 0; k < 4; k++) {
@@ -131,26 +86,30 @@ export function buildGolgotha(b, scene, mats, grid, ground) {
       b.cylinder('wood', x, ground(x, z), z, 0.06, 0.04, 0.8 + rnd() * 0.3, { seg: 5 });
     }
   }
-  const oliveSpots = [[gx - 20, gz + 4], [gx - 6, gz + 18], [gx - 30, gz + 18], [gx - 22, gz - 18]];
+  // Olive trees in the garden in front of the face (cultivation found there, Stasolla 2025; places est.).
+  const oliveSpots = [[gx - 12.1, gz + 6.7], [gx - 6, gz + 18], [gx - 9.6, gz + 23.2], [gx - 22, gz - 18], [gx - 4.5, gz + 1.5]];
+  // The garden's ground: stones fallen from the face at its foot and loose in the soil, grass and spring flowers;
+  // none on the way from the rock to the tomb, in the plots or the forecourt.
+  const bearers = [[gx, gz], [O[0] + 6, O[1]]];
+  const onPath = (x, z) => { const [[ax, az], [bx, bz]] = bearers, dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * t, z - az - dz * t) < 2.4; };
+  const free = (x, z) => !onPath(x, z) && !plots.some((r) => inside(x, z, r)) && Math.hypot(x - gx, z - gz) > 7.5 && !(Math.abs(z - O[1]) < 2.6 && x < O[0] + 9) && !oliveSpots.some(([a, c]) => Math.hypot(x - a, z - c) < 1.2);
+  const garden = { at: [O[0] + 8, O[1]], rocks: [], tufts: [] };
+  for (let k = 0; k < 70; k++) {
+    // At the foot of the benches: blocks and spalls fallen from the face, some half buried.
+    const zt = (rnd() < 0.5 ? -1 : 1) * (2.8 + rnd() * 9.5), x = O[0] + fx + 2.3 + rnd() ** 2 * 2.5, z = O[1] + zt;
+    if (free(x, z)) garden.rocks.push([x, z, 0.25 + rnd() ** 2 * (rnd() < 0.2 ? 1.6 : 0.6), rnd() < 0.25]);
+  }
+  for (let k = 0; k < 60; k++) {
+    const x = O[0] + 6 + rnd() * 24, z = O[1] + (rnd() - 0.5) * 40;
+    if (free(x, z)) garden.rocks.push([x, z, 0.2 + rnd() ** 2 * 0.7, rnd() < 0.1]);
+  }
+  for (let k = 0; k < 420; k++) {   // grass in clumps, thinner than a lawn (and fewer thin blades to shimmer)
+    const x = O[0] + fx + 2.2 + rnd() * 26, z = O[1] + (rnd() - 0.5) * 44;
+    if (!plots.some((r) => inside(x, z, r)) && !(Math.abs(z - O[1]) < 1.6 && x < O[0] + 7) && Math.hypot(x - gx, z - gz) > 6.8) garden.tufts.push([x, z]);
+  }
   return {
-    tomb: { O, floor, door: [O[0], O[1]], cap: (x, z) => (x > O[0] - 17 && x < O[0] + fx + 1 && Math.abs(z - O[1]) < 16 ? floor - 1.4 : Infinity), inside: [O[0] - 0.6 - w / 2, O[1]], benchTop: floor + bh, bench: { x0: O[0] + ax0, x1: O[0] + ax1, z: O[1] + cw + bd / 2 }, stone },
-    rock: { x: gx, z: gz, summit, posts }, oliveSpots, plots,
+    tomb: { O, floor, door: [O[0], O[1]], cut: [O[0] - w - 0.8, O[0] + fx + 0.55, O[1] - 2.45, O[1] + 2.45], inside: [O[0] - 0.6 - w / 2, O[1]], benchTop: floor + bh, bench: { x0: O[0] + ax0, x1: O[0] + ax1, z: O[1] + cw + bd / 2 }, stone },
+    rock: { x: gx, z: gz, summit, posts }, oliveSpots, plots, garden,
     keepOut: (x, z) => Math.hypot(x - gx, z - gz) < 10 || (x > O[0] - 20 && x < O[0] + 12 && Math.abs(z - O[1]) < 24) || plots.some((r) => inside(x, z, r)),
   };
-}
-
-/** An upright stone disc facing east and west (its axis along x), `t` thick. */
-function disc(b, key, cx, cy, cz, r, t) {
-  const N = 28, ring = (x) => Array.from({ length: N }, (_, k) => { const a = (k / N) * Math.PI * 2; return [x, cy + Math.cos(a) * r, cz + Math.sin(a) * r]; });
-  const front = ring(cx + t / 2), back = ring(cx - t / 2);
-  // Each face both ways round (one of them is inside the stone and never seen), so its winding can't hide it.
-  for (const face of [front, back]) for (const sign of [1, -1]) {
-    const pos = [[face[0][0], cy, cz], ...face], idx = [];
-    for (let k = 0; k < N; k++) sign > 0 ? idx.push(0, 1 + k, 1 + ((k + 1) % N)) : idx.push(0, 1 + ((k + 1) % N), 1 + k);
-    b.raw(key, pos, idx, { uv: pos.map(([, y, z]) => [z / 1.5, y / 1.5]) });
-  }
-  for (let k = 0; k < N; k++) {
-    const j = (k + 1) % N;
-    b.quad(key, front[k], front[j], back[j], back[k], [[0, 0], [0.1, 0], [0.1, 0.2], [0, 0.2]]);
-  }
 }

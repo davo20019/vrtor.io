@@ -62,17 +62,21 @@ class SplatPlugin extends MaterialPluginBase {
           vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(splatHash(i), splatHash(i + vec2(1, 0)), f.x), mix(splatHash(i + vec2(0, 1)), splatHash(i + vec2(1, 1)), f.x), f.y);
         }
-        vec3 splatRead(sampler2D t, vec2 uv) {
+        vec3 splatRead(sampler2D t, vec2 uv, float far) {
           vec2 dx = dFdx(uv), dy = dFdy(uv); float lx = length(dx), ly = length(dy);
           // Widen the short side to at least a third of the long one.
           if (lx < ly) dx *= max(1.0, ly / 3.0 / max(lx, 1e-6)); else dy *= max(1.0, lx / 3.0 / max(ly, 1e-6));
-          return textureGrad(t, uv, dx, dy).rgb;
+          // Far off, where a tile of the scan is a pixel or two, the filtering still leaves a beat between the tiles and
+          // the pixels (a faint grid in views over the hills): there the scan gives way to its own mean colour (its
+          // last mip), and the patchwork and the colour map carry the ground.
+          return mix(textureGrad(t, uv, dx, dy).rgb, textureLod(t, uv, 12.0).rgb, far);
         }`,
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
         #ifdef SPLAT
         {
           vec2 w = vPositionW.xz;
-          vec3 g = splatRead(splatGrass, w / 3.1), so = splatRead(splatSoil, w / 4.3), ro = splatRead(splatRock, w / 5.7);
+          float far = smoothstep(220.0, 520.0, length(vPositionW - vEyePosition.xyz));
+          vec3 g = splatRead(splatGrass, w / 3.1, far), so = splatRead(splatSoil, w / 4.3, far), ro = splatRead(splatRock, w / 5.7, far);
           so *= vec3(1.04, 0.92, 0.84);                                     // terra rossa
           ro *= vec3(0.78, 0.78, 0.8);                                     // weathered grey, not fresh-cut
           g *= vec3(0.76, 1.02, 1.1);                                      // the scan is dry summer grass: March is greener
@@ -94,7 +98,7 @@ class SplatPlugin extends MaterialPluginBase {
   }
 }
 
-export function buildTerrain(scene, ground, { holes = () => false, cap = () => Infinity } = {}) {
+export function buildTerrain(scene, ground, { holes = () => false, cap = () => Infinity, cuts = [] } = {}) {
   const { near: info } = ground, [cx, cz] = info.centre, E = info.extent, x0 = cx - E / 2, z0 = cz - E / 2;
   const tex = new Texture(`${BASE}site/near.jpg`, scene, false, true);
   tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE; tex.anisotropicFilteringLevel = 8;
@@ -110,7 +114,7 @@ export function buildTerrain(scene, ground, { holes = () => false, cap = () => I
   const maps = { grass: scan('grass_albedo.jpg'), soil: scan('soil_albedo.jpg'), rock: scan('rock_albedo.jpg') };
   for (const m of [mat, plain]) new SplatPlugin(m, maps);
   mat.detailMap.texture = detail; mat.detailMap.isEnabled = true; mat.detailMap.diffuseBlendLevel = 0.4; mat.detailMap.bumpLevel = 0.5;
-  const meshes = [];
+  const meshes = [], patches = [];
   const CH = 450, n = Math.round(E / CH);
   const chunk = (i, j, res) => {
     const ax = x0 + i * CH, az = z0 + j * CH, k = Math.round(CH / res), p = [], uv = [], idx = [];
@@ -121,10 +125,31 @@ export function buildTerrain(scene, ground, { holes = () => false, cap = () => I
     for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) {
       const q = b * (k + 1) + a, mx = ax + ((a + 0.5) * CH) / k, mz = az + ((b + 0.5) * CH) / k;
       if (res < 10 && holes(mx, mz)) continue;
+      // A cell a cut ([x0, x1, z0, z1]: ground something else is cut into, the tomb's forecourt) reaches into is drawn
+      // again finer below, on the same planes, without the cut.
+      if (res < 10 && cuts.some(([a0, a1, c0, c1]) => mx + CH / k / 2 > a0 && mx - CH / k / 2 < a1 && mz + CH / k / 2 > c0 && mz - CH / k / 2 < c1)) {
+        const h = (a, b) => p[(b * (k + 1) + a) * 3 + 1];
+        patches.push({ x: mx - CH / k / 2, z: mz - CH / k / 2, s: CH / k, h: [h(a, b), h(a + 1, b), h(a, b + 1), h(a + 1, b + 1)] });
+        continue;
+      }
       idx.push(q, q + 1, q + k + 1, q + 1, q + k + 2, q + k + 1);
     }
-    const m = new Mesh(`land-${i}-${j}-${res}`, scene), vd = new VertexData(), nor = [];
-    VertexData.ComputeNormals(p, idx, nor);
+    // A skirt hanging from the chunk's four edges, so where it meets a chunk drawn coarser (or the far land) no crack
+    // opens between them to let the sky through.
+    const ring = [];
+    for (let a = 0; a < k; a++) ring.push(a);
+    for (let b = 0; b < k; b++) ring.push(b * (k + 1) + k);
+    for (let a = k; a > 0; a--) ring.push(k * (k + 1) + a);
+    for (let b = k; b > 0; b--) ring.push(b * (k + 1));
+    const nor = [];
+    VertexData.ComputeNormals(p, idx, nor);             // the land's own, before the skirt
+    const drop = res * 0.6 + 3, s0 = p.length / 3;
+    for (const q of ring) { p.push(p[q * 3], p[q * 3 + 1] - drop, p[q * 3 + 2]); uv.push(uv[q * 2], uv[q * 2 + 1]); nor.push(nor[q * 3], nor[q * 3 + 1], nor[q * 3 + 2]); }
+    for (let r = 0; r < ring.length; r++) {
+      const a = ring[r], b = ring[(r + 1) % ring.length], c = s0 + r, d = s0 + ((r + 1) % ring.length);
+      idx.push(a, b, d, a, d, c, a, d, b, a, c, d);
+    }
+    const m = new Mesh(`land-${i}-${j}-${res}`, scene), vd = new VertexData();
     Object.assign(vd, { positions: p, indices: idx, normals: nor, uvs: uv }); vd.applyToMesh(m);
     m.material = res < 10 ? mat : plain; m.isPickable = false; m.receiveShadows = res < 10; m.freezeWorldMatrix(); m.doNotSyncBoundingInfo = true;
     return m;
@@ -133,6 +158,33 @@ export function buildTerrain(scene, ground, { holes = () => false, cap = () => I
     // 8 m cells near (the model under them is 30 m), 24 m from 300 m off, 64 m from 800 m (to the chunk's centre).
     const m = chunk(i, j, 8), mid = chunk(i, j, 24), lo = chunk(i, j, 64);
     m.addLODLevel(300, mid); m.addLODLevel(800, lo);
+    meshes.push(m);
+  }
+
+  // The cut cells, half a metre fine, on their own two triangles' planes (so they meet the cells round them exactly),
+  // with what lies inside a cut left out.
+  if (patches.length) {
+    const p = [], uv = [], idx = [], F = 16;
+    for (const c of patches) {
+      const at = (u, v) => (u + v <= 1 ? c.h[0] + u * (c.h[1] - c.h[0]) + v * (c.h[2] - c.h[0]) : c.h[3] + (1 - u) * (c.h[2] - c.h[3]) + (1 - v) * (c.h[1] - c.h[3]));
+      const base = p.length / 3;
+      for (let b = 0; b <= F; b++) for (let a = 0; a <= F; a++) {
+        const x = c.x + (a * c.s) / F, z = c.z + (b * c.s) / F;
+        p.push(x, at(a / F, b / F), z); uv.push((x - x0) / E, (z - z0) / E);
+      }
+      for (let b = 0; b < F; b++) for (let a = 0; a < F; a++) {
+        const mx = c.x + ((a + 0.5) * c.s) / F, mz = c.z + ((b + 0.5) * c.s) / F;
+        if (cuts.some(([a0, a1, c0, c1]) => mx > a0 && mx < a1 && mz > c0 && mz < c1)) continue;
+        const q = base + b * (F + 1) + a;
+        // The same diagonal as the cell's (from its +x,-z corner to its -x,+z corner), so the planes are its own.
+        idx.push(q, q + 1, q + F + 1, q + 1, q + F + 2, q + F + 1);
+      }
+    }
+    const m = new Mesh('land-cut', scene), vd = new VertexData(), nor = [];
+    VertexData.ComputeNormals(p, idx, nor);
+    Object.assign(vd, { positions: p, indices: idx, normals: nor, uvs: uv }); vd.applyToMesh(m);
+    m.material = mat; m.isPickable = false; m.receiveShadows = true; m.freezeWorldMatrix(); m.doNotSyncBoundingInfo = true;
+    m.addLODLevel(300, null);
     meshes.push(m);
   }
 
