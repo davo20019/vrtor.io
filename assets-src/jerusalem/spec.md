@@ -58,10 +58,16 @@ Labels below: **measured** (a survey or excavation gives the number), **text** (
 - Gatehouses over 40 cubits (**text**), drawn 45 (**est.**). Nicanor gatehouse 50 cubits (**text**).
 - Altar 32 cubits square at the base (**text**, Middot 3:1); its placement across the axis **est.**
 - Sanctuary: 100 x 100 x 100 cubits with the porch (**text**, Middot 4:6-7), white stone (**text**, War 5.223),
-  the front plated with gold (**text**, War 5.208-222) drawn as gilt panels with gaps (panel size **est.**), the
-  opening 20 x 40 cubits without doors, five stepped lintels (Middot 3:7), the golden vine and the curtain, and gold
-  spikes along the roof (**text**, War 5.224; spacing **est.** 0.6 m).
-- At night: the altar's fire on its top (Lev. 6:13); lamplight only in house windows and doorways, never in the air.
+  the front plated with gold (**text**, War 5.208-222): the three middle bays round the doorway as great plate
+  fields between four pilasters, the shoulders left white (how far the gold ran **est.**, as in Avi-Yonah's model);
+  the plates are hand-beaten sheets about 1.5 x 1 m (**est.**) in the texture, not in geometry, so the front reads as
+  white stone with gold and not as a grid. Gold is dull in shade and glints in the sun, never lit from within. The
+  opening 20 x 40 cubits without doors (Middot 3:7), the porch behind it in shade, so it reads deep from far off;
+  five stepped lintels, the golden vine and the curtain inside, and gold spikes along the roof (**text**, War 5.224;
+  spacing **est.** 0.6 m) on a gilt coping that still reads where a spike is thinner than a pixel.
+- At night: the altar's fire on its top (Lev. 6:13), lighting the Sanctuary's front faintly from below; the
+  Levites' watch fires on the east wall (Middot 1:1: twenty-one posts round the Mount; the five on the east side,
+  places **est.**); lamplight only in house windows and doorways, never in the air.
 - Antonia: footprint **est.** 100 x 45 m (after Ritmeyer's 50 x 100 m); towers 50 and 70 cubits (**text**).
 
 ## City (`city.js`)
@@ -96,9 +102,15 @@ Labels below: **measured** (a survey or excavation gives the number), **text** (
   is hewn, with pick and claw-chisel marks (drawn here after photographs of the quarry); stepped benches in the
   quarry face either side (Corbo; heights **est.**). Forecourt steps and garden plots **est.** (olive and vine
   cultivation was found there, Stasolla 2025).
-- Inside there is no sky light: at dawn the light comes in at the door (the sun low in the east and what it throws
-  back), the rest dark. The linen lies flat where the body was, fallen in on itself, the face cloth folded apart
-  (John 20:5-7); sizes **est.**
+- The chamber is one hollow cut from the rock (`tomb.py`, `models/tomb.glb`): no block joints, its faces uneven by
+  pick work at two scales (45 and 11 cm), every arris rounded, the rock's colour varying with the mizzi's veins; the
+  arcosolium a half-ellipse cut back into the wall with a rounded back. Inside there is no sky light: at dawn the
+  light comes in at the low door as a patch on the floor (the sun about to clear the Mount of Olives, the sky bright
+  low over the forecourt) and what the floor throws back, the far corners dark.
+- The linen (John 20:5-7) lies where the body was, fallen in on itself: a sheet est. 2.0 x 0.9 m and five bands
+  (othonia, est. 6 cm x 0.7 m) draped by a cloth simulation (Blender, cotton) over a body-sized form that is then
+  taken away; the face cloth (est. 0.5 m square) folded in four and laid apart at the head end. Unbleached flax,
+  a little yellowed by the myrrh and aloes (John 19:39).
 
 ## Upper room (`upper.js`)
 
@@ -111,10 +123,20 @@ Labels below: **measured** (a survey or excavation gives the number), **text** (
 
 ## Mount of Olives and Gethsemane (`olives.js`, `nature.js`)
 
-- Olive trees: several twisted stems from one foot, limbs into open clumps of grey-green foliage with leaf cards
-  (after photographs of the Gethsemane trees and the Mount of Olives groves); far ones simpler. Date palms by the
-  road (John 12:13), about 9 m. Rocks, grass and spring flowers (anemone, chamomile, daisies) round the road and
-  the grove; dry-stone terrace walls along the slope's contours (**est.**).
+- Olive trees (after photographs of the Gethsemane trees and the Mount of Olives groves): a gnarled, fluted foot
+  from which two or three stems lean apart, split and twisting; limbs, branches and twigs out of them into open
+  clumps; the leaves (Olea europaea: lance-shaped, 4 to 9 cm by about 1 cm, opposite in pairs, dull grey-green above
+  and silver beneath) drawn on cards (`olive_leaves.py`), a third showing their undersides, cut out per sample so
+  they do not sparkle. From 170 m the twigs go and the sprays are fewer and larger; from 450 m, and for the far
+  groves, the tree is drawn on three crossed cards, which become soft grey-green dots in the distance.
+- The ground (`ground.js`): late March in the Judean hills. Photo scans (Poly Haven CC0) of short sparse grass,
+  terra rossa with its stones and grey limestone, laid by slope (rock from about 14 degrees, grass thinning as it
+  steepens) and by patches of 11 and 40 m, over the land's colour map; each scan read with its footprint widened so
+  it averages instead of crawling far off. Rocks: two scanned limestone-like rocks (Poly Haven boulder_01 and
+  rock_09, CC0; `rocks.py`), their colour turned to the hills' grey limestone, as loose stones, slabs and outcrops
+  up to 3.5 m. Date palms by the road (John 12:13), about 9 m. Spring flowers (anemone, chamomile, daisies) in
+  the grass; dry-stone terrace walls of field stone along the slope's contours round the road (**est.**), the
+  colour of the slope's stone, thinning out at the farmed ground's edge.
 - The grove: est. 40 trees on terraces. Jesus kneels at a rock (the bedrock kept in the Church of All Nations), the
   three asleep about 14 m behind him (**est.** for "a stone's throw", Luke 22:41), the visitor among them. The oil
   press cave about 20 m north (the Grotto of Gethsemane, Taylor 1995): its mouth, a crushing basin and press weights
@@ -128,6 +150,9 @@ Labels below: **measured** (a survey or excavation gives the number), **text** (
   angle **est.** 2.26 degrees: the wall's course and 9 m height are estimates). Then: moon altitude 2.0, azimuth
   98.1; sun -3.29; a small edge of the moon still in the umbra (magnitude about 0.06).
 - Other moments (Sunday afternoon, Monday morning, Thursday night, Sunday dawn): times **est.** from the gospel text.
+- Night (Gethsemane): full moonlight is some 400,000 times dimmer than the sun; drawn dim, cool and blue-grey with
+  soft shadows, its colour mostly taken out as rod vision takes it (the amount **est.**), while lamps and fires keep
+  theirs. The full moon has a soft aureole a few degrees across and drowns the faint stars.
 
 ## People (`people.js`, `copy_people.py`)
 
@@ -145,8 +170,14 @@ Labels below: **measured** (a survey or excavation gives the number), **text** (
 
 - Under about 500k triangles in view and 150 draws; nothing pickable; no 1-px lines; `rig.camera.maxZ` set (70 km,
   40 m inside the upper room so the city is not drawn there).
-- Measured headless (Chrome, Metal) at each stop's start view with its people loaded, 13 Dec 2026 (realism pass):
-  palm 497k / 147 draws, temple 496k / 89, Siloam 295k / 131, upper room 239k / 39, Gethsemane 299k / 131,
-  burial 142k / 32, dawn 102k / 32. How: column shafts and capitals drop to plain shafts past 80 m, olives to the
-  simple tree past 450 m, palms, rocks and grass go past 400 to 450 m, the far groves are one mesh per 1 km block,
-  house detail only near the city stops, and builder patches of 1 km. Not yet measured on a headset.
+- Measured headless (Chrome, Metal) at each stop's start view with its people loaded, 13 Dec 2026 (third pass):
+  palm 479k / 150 draws, temple 427k / 91, Siloam 245k / 128, upper room 233k / 39, Gethsemane 322k / 132,
+  burial 163k / 31, dawn 140k / 31. How: column shafts and capitals drop to plain shafts past 80 m; olives drawn
+  whole in 160 m cells (twigs and every spray to 170 m, fewer sprays to 450 m, then crossed cards); the far groves
+  on crossed cards, one mesh per 1 km block; scanned rocks of 120 and 80 triangles, gone past 260 m; palms and grass
+  gone past 400 to 450 m; terraces only round the Palm Sunday road; the tomb's chamber only within 60 m; house
+  detail only near the city stops, and builder patches of 1 km. Not yet measured on a headset.
+- Flicker (notes/flicker.md survey, every stop in four directions, Quest user agent): worst views palm west 2.24% to
+  1.14% (palm fronds as painted cards, leaf cut-outs read 1.5 mip levels softer) and the Royal Stoa 1.56% to 1.06%
+  (every material's textures read with the footprint widened, `widen.js`); all others under 1%. What is left is
+  triangle edges (the Sanctuary's front, the people) and the olive crowns' outlines.

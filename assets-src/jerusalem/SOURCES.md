@@ -10,7 +10,7 @@ Downloaded inputs stay out of the repository (raw files in a local notes folder)
 | JPL planetary ephemeris DE422 | https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de422.bsp | `sky_ephemeris.py` |
 | Hipparcos catalogue (bright stars) | https://heasarc.gsfc.nasa.gov/W3Browse/all/hipparcos.html | `sky_ephemeris.py` |
 | Poly Haven textures (2k JPG): rock_boulder_dry, stone_wall, rock_surface, rocky_terrain_02, dry_ground_rocks, bark_willow, old_planks_02, white_plaster_rough_01, sparse_grass | https://polyhaven.com/textures | `prepare_textures.py` |
-| ambientCG leaf set | https://ambientcg.com/ | `prepare_textures.py` |
+| Poly Haven models (1k glTF): boulder_01, rock_09 | https://polyhaven.com/models | `rocks.py` |
 | freesound recordings (ids in `prepare_sound.py` and `apps/jerusalem/public/CREDITS.md`) | https://freesound.org/s/{id}/ | `prepare_sound.py` |
 | The people, the colt, the bier and the burial cloths | the VRtor people pipeline's `out/` folder | `copy_people.py` |
 | World English Bible | https://worldenglish.bible/ | captions in `apps/jerusalem/src/stops.js` |

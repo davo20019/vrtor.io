@@ -1,7 +1,7 @@
 # Jerusalem, the last week (/jerusalem): sources
 
-Built by `assets-src/jerusalem/prepare_terrain.py`, `prepare_textures.py`, `sky_ephemeris.py`, `prepare_sound.py` and
-`copy_people.py`, and in `src/`. Accessed December 2026.
+Built by `assets-src/jerusalem/prepare_terrain.py`, `prepare_textures.py`, `sky_ephemeris.py`, `prepare_sound.py`,
+`rocks.py`, `olive_leaves.py`, `tomb.py` and `copy_people.py`, and in `src/`. Accessed December 2026.
 
 | What | Source | Licence |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Built by `assets-src/jerusalem/prepare_terrain.py`, `prepare_textures.py`, `sky_
 | Sun, moon, planets and the eclipse of 3 April AD 33 (`site/sky.json`) | JPL planetary ephemeris DE422 (NASA/JPL), computed with Skyfield | Public domain (US government work) |
 | Stars | Hipparcos catalogue (ESA 1997), via HEASARC | Free use with credit |
 | `tex/*` stone, rubble, plaster, rock, ground, soil, bark, wood (graded and redrawn here; the ashlar and paving patterns are drawn here) | Poly Haven: rock_boulder_dry, stone_wall, rock_surface, rocky_terrain_02, dry_ground_rocks, bark_willow, old_planks_02, white_plaster_rough_01, sparse_grass | CC0 |
-| `tex/leaf_albedo.png` olive leaf cards | ambientCG (LeafSet) | CC0 |
+| `models/rocks.glb`, `tex/rockA_*`, `tex/rockB_*` limestone rocks (decimated, their colour turned to the hills' limestone by `rocks.py`) | Poly Haven: boulder_01 (Rico Cilliers), rock_09 (Jenelle van Heerden) | CC0 |
 | The Bible passages on the cards | World English Bible | Public domain |
 | The warning on the Temple balustrade (Greek text) | The stone found by Clermont-Ganneau in 1871 (Istanbul Archaeology Museums) | Public domain text; lettering drawn here |
 | `people/*` the people, the colt, the sheep, the dove cages, the bier | Built in the VRtor people pipeline from Microsoft Rocketbox avatars (copied by `copy_people.py`) | MIT |
@@ -26,9 +26,10 @@ Dvira (Temple Mount Sifting Project) on the opus sectile floors; Nahman Avigad o
 wall paintings; Yizhar Hirschfeld on the courtyard house; Joan Taylor on the Gethsemane cave.
 
 Made here, from nothing: the houses of the Upper and Lower City, the palace's halls, the upper room and its painted
-walls, couches and lamps, the cedar coffers and the opus sectile pattern, the hewn-rock texture, the olive trees,
-date palms, rocks, grass and flowers, the gardens and terraces, the tables, scales, pens, lamps and mantles, the
-burial linen, and the plain stand-ins for poses the people pipeline has not built yet.
+walls, couches and lamps, the cedar coffers and the opus sectile pattern, the hewn-rock texture and the tomb's chamber
+(`models/tomb.glb`), the olive trees and their leaf sprays and far pictures (`tex/olive_leaf.png`, `tex/olive_far.png`),
+date palms, grass and flowers, the gilt plates' hammered texture, the gardens and terraces, the tables, scales, pens, lamps and mantles, the
+burial linen (a cloth simulation in Blender), and the plain stand-ins for poses the people pipeline has not built yet.
 
 ## Sound (`sound/*`)
 

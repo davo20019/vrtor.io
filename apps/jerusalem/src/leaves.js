@@ -19,7 +19,9 @@ class LeafPlugin extends MaterialPluginBase {
     return {
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
         #ifdef DIFFUSE
-        float leaf = texture2D(diffuseSampler, vDiffuseUV).a;
+        // The cut read 1.5 mip levels softer (flicker notes, dino LEAF_BLUR): alpha to coverage dithers any fractional
+        // alpha in a fixed screen pattern, so the edge must not jump from frame to frame as the head moves.
+        float leaf = texture2D(diffuseSampler, vDiffuseUV, 1.5).a;
         color.a = clamp((leaf - 0.4) / max(fwidth(leaf), 1e-3) + 0.5, 0.0, 1.0);
         #endif`,
     };

@@ -180,28 +180,41 @@ export function makeDatePalm(scene, seed = 5) {
   const trunk = fromArrays('palm-trunk', scene, p, idx, uv);
   const bm = new StandardMaterial('palm-trunk', scene); bm.diffuseTexture = new Texture(`${BASE}tex/bark_albedo.jpg`, scene); bm.diffuseColor = new Color3(0.9, 0.78, 0.6); bm.specularColor = Color3.Black();
   trunk.material = bm;
-  // The fronds: a midrib curving out and down, leaflets in pairs set in a V (they stand up from the rib), two-sided.
-  const fp = [], fi = [], fu = [], fc = [];
+  // The fronds: a midrib curving out and down, the leaflets in pairs set in a V (they stand up from the rib). Drawn as
+  // two cards a frond, one each side of the rib, the leaflets painted on them (a mipmapped picture, its cut-out per
+  // sample): as single quads they were thinner than a pixel past a few metres and sparkled.
+  const tex = new DynamicTexture('frond', { width: 512, height: 256 }, scene, true), g = tex.getContext(), r2 = rng(seed + 9);
+  g.clearRect(0, 0, 512, 256);
+  g.fillStyle = 'rgba(84,104,62,1)'; g.fillRect(0, 0, 512, 6);                          // the rib's edge
+  for (let k = 0; k < 64; k++) {
+    const u = 30 + k * 7.2 + r2() * 3, L = 256 * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, (u - 20) / 470)) ** 0.6), c = 0.85 + r2() * 0.3;
+    g.strokeStyle = `rgba(${Math.round(88 * c)},${Math.round(112 * c)},${Math.round(64 * c)},1)`; g.lineWidth = 3.5 + r2() * 1.5; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(u, 3); g.quadraticCurveTo(u + 16, L * 0.5, u + 30 + r2() * 8, Math.min(250, L)); g.stroke();
+  }
+  tex.hasAlpha = true; tex.update(true); tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE; tex.anisotropicFilteringLevel = 4;
+  const fp = [], fi = [], fu = [], fn = [];
   const top = [Math.sin(2) * 0.35, H, 0];
   for (let f = 0; f < 18; f++) {
-    const az = f * 2.4 + rnd() * 0.3, rise = f < 6 ? 0.9 : f < 14 ? 0.35 : -0.25, L = 3.6 + rnd() * 0.8, dead = f > 18;
+    const az = f * 2.4 + rnd() * 0.3, rise = f < 6 ? 0.9 : f < 14 ? 0.35 : -0.25, L = 3.6 + rnd() * 0.8;
     const dir = [Math.cos(az), Math.sin(az)];
     const at = (t) => { const out = t * L; return [top[0] + dir[0] * out * 0.95, top[1] + Math.sin(rise) * out - 0.55 * t * t * L * 0.5, top[2] + dir[1] * out * 0.95]; };
-    const side = [-dir[1], dir[0]];
-    const colr = dead ? [0.62, 0.52, 0.36] : [0.36 + rnd() * 0.05, 0.46, 0.27];
-    const quad = (a, b, c, d) => { const k = fp.length / 3; fp.push(...a, ...b, ...c, ...d); for (let q = 0; q < 4; q++) { fc.push(...colr, 1); fu.push(0, 0); } fi.push(k, k + 1, k + 2, k, k + 2, k + 3, k, k + 2, k + 1, k, k + 3, k + 2); };
-    for (let i = 0; i < 6; i++) { const a = at(i / 6), c = at((i + 1) / 6), w = 0.03; quad([a[0] + side[0] * w, a[1], a[2] + side[1] * w], [a[0] - side[0] * w, a[1], a[2] - side[1] * w], [c[0] - side[0] * w, c[1], c[2] - side[1] * w], [c[0] + side[0] * w, c[1], c[2] + side[1] * w]); }
-    for (let i = 0; i < 10; i++) {
-      const t = 0.18 + (0.8 * i) / 10, [x, y, z] = at(t), len = 0.75 * (1 - 0.6 * Math.abs(t - 0.45)), w = 0.05;
-      for (const s of [-1, 1]) {
-        const ex = x + side[0] * s * len * 0.85 + dir[0] * len * 0.3, ey = y + len * 0.35, ez = z + side[1] * s * len * 0.85 + dir[1] * len * 0.3;
-        quad([x, y - w, z], [x, y + w, z], [ex, ey + w * 0.4, ez], [ex, ey - w * 0.4, ez]);
+    const side = [-dir[1], dir[0]], N = 6;
+    for (const sd of [-1, 1]) {
+      const k0 = fp.length / 3;
+      for (let i = 0; i <= N; i++) {
+        const t = 0.1 + (0.9 * i) / N, [x, y, z] = at(t), len = 0.8 * (1 - 0.55 * Math.abs(t - 0.45));
+        // Rib, then the leaflets' tips: out to the side, a little forward, and up (the V).
+        fp.push(x, y, z, x + side[0] * sd * len * 0.85 + dir[0] * len * 0.3, y + len * 0.35, z + side[1] * sd * len * 0.85 + dir[1] * len * 0.3);
+        fu.push(i / N, 0, i / N, 1); fn.push(0, 1, 0, 0, 1, 0);
       }
+      for (let i = 0; i < N; i++) { const q = k0 + i * 2; fi.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
     }
   }
-  const crown = fromArrays('palm-crown', scene, fp, fi, fu, fc);
-  const cm = new StandardMaterial('palm-crown', scene); cm.specularColor = Color3.Black(); cm.backFaceCulling = false; cm.twoSidedLighting = true;
-  crown.material = cm;
+  const crown = new Mesh('palm-crown', scene), vd = new VertexData();
+  Object.assign(vd, { positions: fp, indices: fi, uvs: fu, normals: fn }); vd.applyToMesh(crown);
+  const cm = new StandardMaterial('palm-crown', scene);
+  cm.diffuseTexture = tex; cm.specularColor = Color3.Black(); cm.backFaceCulling = false; cm.alphaCutOff = 0.3;
+  crown.material = cm; crown.isPickable = false; crown.setEnabled(false); crown.metadata = { soft: true };
   return { trunk, crown };
 }
 

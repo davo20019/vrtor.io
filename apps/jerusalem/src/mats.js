@@ -1,6 +1,7 @@
 // Materials: photographed stone, plaster, ground and wood (Poly Haven, CC0, graded by
 // assets-src/jerusalem/prepare_textures.py), and a few plain ones (gold, bronze, the dark of a doorway).
 import { Color3, DynamicTexture, FresnelParameters, StandardMaterial, Texture } from '@babylonjs/core';
+import { widen } from './widen.js';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -174,5 +175,7 @@ export function createMaterials(scene) {
   // Doorways and windows are dark panels a few centimetres proud of their walls: pulled forward in depth so they
   // never shimmer through them far away.
   for (const k of ['dark', 'ember']) { made[k].zOffset = -2; made[k].zOffsetUnits = -4; }
+  // Floors, ceilings and walls far off: their textures read widened (widen.js) so tile edges and joints don't crawl.
+  for (const m of new Set(Object.values(made))) if (m.diffuseTexture) widen(m);
   return made;
 }
