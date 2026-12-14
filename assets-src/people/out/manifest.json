@@ -1,0 +1,2342 @@
+{
+ "units": "metres",
+ "up": "+Y",
+ "forward": "+Z (the figure faces +Z)",
+ "textures": "one material, one 1024 KTX2 texture (512 in .lo)",
+ "compression": "KHR_draco_mesh_compression, KHR_texture_basisu",
+ "origin": "standing: on the ground between the feet; seated: on the seat top (extras.surfaceHeight is the seat height above the feet); lying: on the surface under the body",
+ "files": [
+  {
+   "file": "boy__palm_raised.glb",
+   "lo": "boy__palm_raised.lo.glb",
+   "figure": "boy",
+   "pose": "palm_raised",
+   "triangles": 7788,
+   "lo_triangles": 1422,
+   "hands": [
+    [
+     0.183,
+     0.266,
+     -0.042
+    ],
+    [
+     -0.223,
+     1.054,
+     0.02
+    ]
+   ],
+   "floor": 0.0,
+   "height": 2.477,
+   "extras": {},
+   "bytes": 221792,
+   "lo_bytes": 79364,
+   "sex": "male",
+   "age": 8,
+   "height_m": 1.22,
+   "description": "boy about 8, knee-length cream tunic, no mantle; standing, a palm branch raised in the right hand"
+  },
+  {
+   "file": "boy__stand.glb",
+   "lo": "boy__stand.lo.glb",
+   "figure": "boy",
+   "pose": "stand",
+   "triangles": 7807,
+   "lo_triangles": 1423,
+   "hands": [
+    [
+     0.183,
+     0.266,
+     -0.042
+    ],
+    [
+     -0.183,
+     0.266,
+     -0.042
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.231,
+   "extras": {},
+   "bytes": 221644,
+   "lo_bytes": 79124,
+   "sex": "male",
+   "age": 8,
+   "height_m": 1.22,
+   "description": "boy about 8, knee-length cream tunic, no mantle; standing, arms at the sides"
+  },
+  {
+   "file": "boy__wave_branch.glb",
+   "lo": "boy__wave_branch.lo.glb",
+   "figure": "boy",
+   "pose": "wave_branch",
+   "triangles": 7788,
+   "lo_triangles": 1422,
+   "animation": {
+    "name": "wave_branch",
+    "frames": 40,
+    "fps": 30,
+    "seconds": 1.333,
+    "loop": true,
+    "base_pose": "palm_raised"
+   },
+   "extras": {
+    "skeleton": "Rocketbox Bip01"
+   },
+   "bytes": 333048,
+   "lo_bytes": 170332,
+   "sex": "male",
+   "age": 8,
+   "height_m": 1.22,
+   "description": "boy about 8, knee-length cream tunic, no mantle; waving a palm branch overhead"
+  },
+  {
+   "file": "burial__bier.glb",
+   "lo": "burial__bier.lo.glb",
+   "figure": "burial",
+   "pose": "bier",
+   "triangles": 7781,
+   "lo_triangles": 1427,
+   "height": 0.464,
+   "extras": {
+    "poleHeight": 0.392,
+    "poleSpacing": 0.62,
+    "poleLength": 2.7,
+    "note": "poles along glTF Z; the front carrier stands at +Z between the pole ends facing +Z, the back carrier at -Z facing +Z"
+   },
+   "bytes": 212864,
+   "lo_bytes": 71056,
+   "sex": null,
+   "age": null,
+   "description": "the wound body on a wooden bier with two carrying poles at the carriers' hand height"
+  },
+  {
+   "file": "burial__body.glb",
+   "lo": "burial__body.lo.glb",
+   "figure": "burial",
+   "pose": "body",
+   "triangles": 7780,
+   "lo_triangles": 1427,
+   "height": 0.365,
+   "extras": {
+    "length": 1.725,
+    "note": "lying on its back, head towards +Z, origin under the middle on the surface it lies on"
+   },
+   "bytes": 211020,
+   "lo_bytes": 69804,
+   "sex": null,
+   "age": null,
+   "description": "the body wound in a linen shroud bound with strips, lying on its back"
+  },
+  {
+   "file": "burial__cloths.glb",
+   "lo": "burial__cloths.lo.glb",
+   "figure": "burial",
+   "pose": "cloths",
+   "triangles": 7780,
+   "lo_triangles": 1428,
+   "height": 0.17,
+   "extras": {
+    "note": "lying on the burial bench, origin on the bench top under the middle; head end towards +Z"
+   },
+   "bytes": 217224,
+   "lo_bytes": 69536,
+   "sex": null,
+   "age": null,
+   "description": "the linen shroud and strips lying collapsed on the bench, the body gone"
+  },
+  {
+   "file": "burial__headcloth.glb",
+   "lo": "burial__headcloth.lo.glb",
+   "figure": "burial",
+   "pose": "headcloth",
+   "triangles": 118,
+   "lo_triangles": 118,
+   "height": 0.03,
+   "extras": {
+    "note": "rolled face cloth (John 20:7), origin under its middle"
+   },
+   "bytes": 188984,
+   "lo_bytes": 61816,
+   "sex": null,
+   "age": null,
+   "description": "the face cloth, rolled up, lying apart"
+  },
+  {
+   "file": "colt__stand.glb",
+   "lo": "colt__stand.lo.glb",
+   "figure": "colt",
+   "pose": "stand",
+   "triangles": 4045,
+   "lo_triangles": 1427,
+   "height": 1.175,
+   "extras": {
+    "seat": [
+     0.0,
+     1.221,
+     0.2
+    ],
+    "withers": 1.188,
+    "note": "seat is the top of the folded mantle, glTF x, y, z from the origin"
+   },
+   "bytes": 148320,
+   "lo_bytes": 62048,
+   "sex": null,
+   "age": "young",
+   "description": "young donkey (the colt of Mark 11:2), 0.86 m at the withers, folded mantle on its back"
+  },
+  {
+   "file": "donkey__stand.glb",
+   "lo": "donkey__stand.lo.glb",
+   "figure": "donkey",
+   "pose": "stand",
+   "triangles": 4045,
+   "lo_triangles": 1426,
+   "height": 1.506,
+   "extras": {
+    "seat": [
+     0.0,
+     1.16,
+     0.055
+    ],
+    "withers": 1.167,
+    "note": "seat is the top of the folded mantle, glTF x, y, z from the origin"
+   },
+   "bytes": 148296,
+   "lo_bytes": 61908,
+   "sex": null,
+   "age": "adult",
+   "description": "grey-dun donkey, about 1.1 m at the withers, a folded mantle over its back as the saddle"
+  },
+  {
+   "file": "dovecage__stand.glb",
+   "lo": "dovecage__stand.lo.glb",
+   "figure": "dovecage",
+   "pose": "stand",
+   "triangles": 2612,
+   "lo_triangles": 1428,
+   "height": 0.362,
+   "extras": {},
+   "bytes": 12048,
+   "lo_bytes": 9220,
+   "sex": null,
+   "age": null,
+   "description": "wicker cage with two doves, as sold in the Temple court"
+  },
+  {
+   "file": "girl__palm_raised.glb",
+   "lo": "girl__palm_raised.lo.glb",
+   "figure": "girl",
+   "pose": "palm_raised",
+   "triangles": 7815,
+   "lo_triangles": 1421,
+   "hands": [
+    [
+     0.157,
+     0.336,
+     -0.027
+    ],
+    [
+     -0.197,
+     1.115,
+     0.034
+    ]
+   ],
+   "floor": 0.0,
+   "height": 2.572,
+   "extras": {},
+   "bytes": 233064,
+   "lo_bytes": 81852,
+   "sex": "female",
+   "age": 9,
+   "height_m": 1.27,
+   "description": "girl about 9, hair uncovered, long oatmeal tunic; standing, a palm branch raised in the right hand"
+  },
+  {
+   "file": "girl__stand.glb",
+   "lo": "girl__stand.lo.glb",
+   "figure": "girl",
+   "pose": "stand",
+   "triangles": 7807,
+   "lo_triangles": 1422,
+   "hands": [
+    [
+     0.157,
+     0.336,
+     -0.027
+    ],
+    [
+     -0.157,
+     0.336,
+     -0.027
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.329,
+   "extras": {},
+   "bytes": 234612,
+   "lo_bytes": 82540,
+   "sex": "female",
+   "age": 9,
+   "height_m": 1.27,
+   "description": "girl about 9, hair uncovered, long oatmeal tunic; standing, arms at the sides"
+  },
+  {
+   "file": "jesus__asleep_stern.glb",
+   "lo": "jesus__asleep_stern.lo.glb",
+   "figure": "jesus",
+   "pose": "asleep_stern",
+   "triangles": 7801,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.523,
+     -0.274,
+     0.282
+    ],
+    [
+     0.058,
+     0.001,
+     0.345
+    ]
+   ],
+   "floor": 0.0,
+   "height": 0.588,
+   "extras": {},
+   "bytes": 238144,
+   "lo_bytes": 82348,
+   "sex": "male",
+   "age": 33,
+   "height_m": 1.66,
+   "description": "Jesus: seamless undyed tunic, undyed mantle with tassels drawn over the head; the face is never shown; asleep on his left side in the stern, head on the leather cushion, mantle over the head; face never shown (no head geometry, a dark featureless shadow in the hood)"
+  },
+  {
+   "file": "jesus__calm_storm.glb",
+   "lo": "jesus__calm_storm.lo.glb",
+   "figure": "jesus",
+   "pose": "calm_storm",
+   "triangles": 7465,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.239,
+     0.363,
+     -0.041
+    ],
+    [
+     -0.326,
+     1.261,
+     0.34
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.726,
+   "extras": {},
+   "bytes": 232676,
+   "lo_bytes": 81484,
+   "sex": "male",
+   "age": 33,
+   "height_m": 1.66,
+   "description": "Jesus: seamless undyed tunic, undyed mantle with tassels drawn over the head; the face is never shown; standing in the boat, right arm raised towards the wind; meant to be seen from behind or the side; face never shown (no head geometry, a dark featureless shadow in the hood)"
+  },
+  {
+   "file": "jesus__on_donkey.glb",
+   "lo": "jesus__on_donkey.lo.glb",
+   "figure": "jesus",
+   "pose": "on_donkey",
+   "triangles": 7750,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.239,
+     -0.171,
+     0.326
+    ],
+    [
+     -0.239,
+     -0.171,
+     0.326
+    ]
+   ],
+   "floor": -0.605,
+   "height": 1.559,
+   "extras": {
+    "surfaceHeight": 0.605
+   },
+   "bytes": 234696,
+   "lo_bytes": 81472,
+   "sex": "male",
+   "age": 33,
+   "height_m": 1.66,
+   "description": "Jesus: seamless undyed tunic, undyed mantle with tassels drawn over the head; the face is never shown; seated astride the donkey, hands forward low; face never shown (no head geometry, a dark featureless shadow in the hood)"
+  },
+  {
+   "file": "jesus__pray.glb",
+   "lo": "jesus__pray.lo.glb",
+   "figure": "jesus",
+   "pose": "pray",
+   "triangles": 7803,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.443,
+     1.074,
+     0.582
+    ],
+    [
+     -0.443,
+     1.074,
+     0.582
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.584,
+   "extras": {},
+   "bytes": 236704,
+   "lo_bytes": 81768,
+   "sex": "male",
+   "age": 33,
+   "height_m": 1.66,
+   "description": "Jesus: seamless undyed tunic, undyed mantle with tassels drawn over the head; the face is never shown; kneeling in prayer, both hands raised, palms up; face never shown (no head geometry, a dark featureless shadow in the hood)"
+  },
+  {
+   "file": "jesus__recline.glb",
+   "lo": "jesus__recline.lo.glb",
+   "figure": "jesus",
+   "pose": "recline",
+   "triangles": 7805,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.557,
+     -0.149,
+     0.248
+    ],
+    [
+     0.307,
+     0.13,
+     0.321
+    ]
+   ],
+   "floor": 0.0,
+   "height": 0.952,
+   "extras": {},
+   "bytes": 239608,
+   "lo_bytes": 82600,
+   "sex": "male",
+   "age": 33,
+   "height_m": 1.66,
+   "description": "Jesus: seamless undyed tunic, undyed mantle with tassels drawn over the head; the face is never shown; reclining at the meal on his left side, propped on the left elbow, head towards +X; face never shown (no head geometry, a dark featureless shadow in the hood)"
+  },
+  {
+   "file": "jesus__stand.glb",
+   "lo": "jesus__stand.lo.glb",
+   "figure": "jesus",
+   "pose": "stand",
+   "triangles": 7586,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.25,
+     0.362,
+     -0.065
+    ],
+    [
+     -0.25,
+     0.362,
+     -0.065
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.682,
+   "extras": {},
+   "bytes": 230800,
+   "lo_bytes": 80152,
+   "sex": "male",
+   "age": 33,
+   "height_m": 1.66,
+   "description": "Jesus: seamless undyed tunic, undyed mantle with tassels drawn over the head; the face is never shown; standing, arms at the sides; face never shown (no head geometry, a dark featureless shadow in the hood)"
+  },
+  {
+   "file": "jesus__walk.glb",
+   "lo": "jesus__walk.lo.glb",
+   "figure": "jesus",
+   "pose": "walk",
+   "triangles": 7586,
+   "lo_triangles": 1417,
+   "animation": {
+    "name": "walk",
+    "frames": 32,
+    "fps": 30,
+    "seconds": 1.067,
+    "loop": true,
+    "base_pose": "stand"
+   },
+   "extras": {
+    "skeleton": "Rocketbox Bip01"
+   },
+   "bytes": 350092,
+   "lo_bytes": 175872,
+   "sex": "male",
+   "age": 33,
+   "height_m": 1.66,
+   "description": "Jesus: seamless undyed tunic, undyed mantle with tassels drawn over the head; the face is never shown; walking in place, one stride cycle; face never shown (no head geometry, a dark featureless shadow in the hood)"
+  },
+  {
+   "file": "man1__cower.glb",
+   "lo": "man1__cower.lo.glb",
+   "figure": "man1",
+   "pose": "cower",
+   "triangles": 7754,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     -0.081,
+     0.405,
+     -0.302
+    ],
+    [
+     -0.224,
+     0.405,
+     -0.302
+    ]
+   ],
+   "floor": 0.0,
+   "height": 0.906,
+   "extras": {},
+   "bytes": 254396,
+   "lo_bytes": 87372,
+   "sex": "male",
+   "age": 35,
+   "height_m": 1.67,
+   "description": "man about 35, black hair and full short beard, cream tunic, fawn mantle; kneeling and hunched down in fear, arms over the head"
+  },
+  {
+   "file": "man1__grip_gunwale.glb",
+   "lo": "man1__grip_gunwale.lo.glb",
+   "figure": "man1",
+   "pose": "grip_gunwale",
+   "triangles": 7753,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.675,
+     -0.236,
+     0.114
+    ],
+    [
+     0.244,
+     0.01,
+     0.305
+    ]
+   ],
+   "floor": -0.439,
+   "height": 1.35,
+   "extras": {
+    "surfaceHeight": 0.439
+   },
+   "bytes": 254964,
+   "lo_bytes": 86704,
+   "sex": "male",
+   "age": 35,
+   "height_m": 1.67,
+   "description": "man about 35, black hair and full short beard, cream tunic, fawn mantle; seated, leaning and gripping the gunwale on his left with both hands"
+  },
+  {
+   "file": "man1__haul_sail.glb",
+   "lo": "man1__haul_sail.lo.glb",
+   "figure": "man1",
+   "pose": "haul_sail",
+   "triangles": 7825,
+   "lo_triangles": 1424,
+   "hands": [
+    [
+     0.218,
+     1.43,
+     0.097
+    ],
+    [
+     -0.274,
+     1.32,
+     0.265
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.954,
+   "extras": {},
+   "bytes": 226188,
+   "lo_bytes": 80212,
+   "sex": "male",
+   "age": 35,
+   "height_m": 1.67,
+   "description": "man about 35, black hair and full short beard, cream tunic, fawn mantle; standing, hauling on a halyard with both hands overhead; mantle off"
+  },
+  {
+   "file": "man1__row.glb",
+   "lo": "man1__row.lo.glb",
+   "figure": "man1",
+   "pose": "row",
+   "triangles": 7828,
+   "lo_triangles": 1424,
+   "animation": {
+    "name": "row",
+    "frames": 60,
+    "fps": 30,
+    "seconds": 2.0,
+    "loop": true,
+    "base_pose": "sit_work"
+   },
+   "extras": {
+    "skeleton": "Rocketbox Bip01",
+    "surfaceHeight": 0.379
+   },
+   "bytes": 355740,
+   "lo_bytes": 186108,
+   "sex": "male",
+   "age": 35,
+   "height_m": 1.67,
+   "description": "man about 35, black hair and full short beard, cream tunic, fawn mantle; rowing seated on a thwart, one stroke"
+  },
+  {
+   "file": "man1__sit_thwart.glb",
+   "lo": "man1__sit_thwart.lo.glb",
+   "figure": "man1",
+   "pose": "sit_thwart",
+   "triangles": 7752,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.225,
+     -0.182,
+     0.335
+    ],
+    [
+     -0.225,
+     -0.182,
+     0.335
+    ]
+   ],
+   "floor": -0.388,
+   "height": 1.32,
+   "extras": {
+    "surfaceHeight": 0.388
+   },
+   "bytes": 255476,
+   "lo_bytes": 87156,
+   "sex": "male",
+   "age": 35,
+   "height_m": 1.67,
+   "description": "man about 35, black hair and full short beard, cream tunic, fawn mantle; seated on a thwart, hands on the knees"
+  },
+  {
+   "file": "man1__stand.glb",
+   "lo": "man1__stand.lo.glb",
+   "figure": "man1",
+   "pose": "stand",
+   "triangles": 7750,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.252,
+     0.364,
+     -0.065
+    ],
+    [
+     -0.252,
+     0.364,
+     -0.065
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.695,
+   "extras": {},
+   "bytes": 251768,
+   "lo_bytes": 85764,
+   "sex": "male",
+   "age": 35,
+   "height_m": 1.67,
+   "description": "man about 35, black hair and full short beard, cream tunic, fawn mantle; standing, arms at the sides"
+  },
+  {
+   "file": "man1__walk.glb",
+   "lo": "man1__walk.lo.glb",
+   "figure": "man1",
+   "pose": "walk",
+   "triangles": 7750,
+   "lo_triangles": 1416,
+   "animation": {
+    "name": "walk",
+    "frames": 32,
+    "fps": 30,
+    "seconds": 1.067,
+    "loop": true,
+    "base_pose": "stand"
+   },
+   "extras": {
+    "skeleton": "Rocketbox Bip01"
+   },
+   "bytes": 371540,
+   "lo_bytes": 182324,
+   "sex": "male",
+   "age": 35,
+   "height_m": 1.67,
+   "description": "man about 35, black hair and full short beard, cream tunic, fawn mantle; walking in place, one stride cycle"
+  },
+  {
+   "file": "man2__asleep_tree.glb",
+   "lo": "man2__asleep_tree.lo.glb",
+   "figure": "man2",
+   "pose": "asleep_tree",
+   "triangles": 7821,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     -0.111,
+     0.074,
+     -0.228
+    ],
+    [
+     -0.458,
+     -0.049,
+     -0.291
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.093,
+   "extras": {},
+   "bytes": 259032,
+   "lo_bytes": 87456,
+   "sex": "male",
+   "age": 55,
+   "height_m": 1.63,
+   "description": "man about 55, grey hair and grey short beard, weathered, oatmeal tunic, brown mantle; asleep sitting on the ground, his back against a tree, head fallen to one side"
+  },
+  {
+   "file": "man2__helmsman.glb",
+   "lo": "man2__helmsman.lo.glb",
+   "figure": "man2",
+   "pose": "helmsman",
+   "triangles": 7819,
+   "lo_triangles": 1425,
+   "hands": [
+    [
+     0.044,
+     0.636,
+     0.234
+    ],
+    [
+     -0.372,
+     0.586,
+     0.211
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.639,
+   "extras": {},
+   "bytes": 231236,
+   "lo_bytes": 82296,
+   "sex": "male",
+   "age": 55,
+   "height_m": 1.63,
+   "description": "man about 55, grey hair and grey short beard, weathered, oatmeal tunic, brown mantle; standing at the stern, both hands on the steering oar loom at his right; mantle off"
+  },
+  {
+   "file": "man2__idle.glb",
+   "lo": "man2__idle.lo.glb",
+   "figure": "man2",
+   "pose": "idle",
+   "triangles": 7820,
+   "lo_triangles": 1417,
+   "animation": {
+    "name": "idle",
+    "frames": 120,
+    "fps": 30,
+    "seconds": 4.0,
+    "loop": true,
+    "base_pose": "stand"
+   },
+   "extras": {
+    "skeleton": "Rocketbox Bip01"
+   },
+   "bytes": 394960,
+   "lo_bytes": 203704,
+   "sex": "male",
+   "age": 55,
+   "height_m": 1.63,
+   "description": "man about 55, grey hair and grey short beard, weathered, oatmeal tunic, brown mantle; standing, shifting weight and looking about"
+  },
+  {
+   "file": "man2__kneel.glb",
+   "lo": "man2__kneel.lo.glb",
+   "figure": "man2",
+   "pose": "kneel",
+   "triangles": 7819,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.058,
+     0.395,
+     0.603
+    ],
+    [
+     -0.058,
+     0.395,
+     0.603
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.416,
+   "extras": {},
+   "bytes": 256368,
+   "lo_bytes": 86728,
+   "sex": "male",
+   "age": 55,
+   "height_m": 1.63,
+   "description": "man about 55, grey hair and grey short beard, weathered, oatmeal tunic, brown mantle; kneeling upright, hands together"
+  },
+  {
+   "file": "man2__sit_thwart.glb",
+   "lo": "man2__sit_thwart.lo.glb",
+   "figure": "man2",
+   "pose": "sit_thwart",
+   "triangles": 7824,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.22,
+     -0.178,
+     0.327
+    ],
+    [
+     -0.22,
+     -0.178,
+     0.327
+    ]
+   ],
+   "floor": -0.431,
+   "height": 1.32,
+   "extras": {
+    "surfaceHeight": 0.431
+   },
+   "bytes": 257604,
+   "lo_bytes": 87356,
+   "sex": "male",
+   "age": 55,
+   "height_m": 1.63,
+   "description": "man about 55, grey hair and grey short beard, weathered, oatmeal tunic, brown mantle; seated on a thwart, hands on the knees"
+  },
+  {
+   "file": "man2__stand.glb",
+   "lo": "man2__stand.lo.glb",
+   "figure": "man2",
+   "pose": "stand",
+   "triangles": 7820,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.246,
+     0.355,
+     -0.063
+    ],
+    [
+     -0.246,
+     0.355,
+     -0.063
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.634,
+   "extras": {},
+   "bytes": 253896,
+   "lo_bytes": 86084,
+   "sex": "male",
+   "age": 55,
+   "height_m": 1.63,
+   "description": "man about 55, grey hair and grey short beard, weathered, oatmeal tunic, brown mantle; standing, arms at the sides"
+  },
+  {
+   "file": "man3__carry_front.glb",
+   "lo": "man3__carry_front.lo.glb",
+   "figure": "man3",
+   "pose": "carry_front",
+   "triangles": 7784,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.306,
+     0.381,
+     -0.177
+    ],
+    [
+     -0.306,
+     0.381,
+     -0.177
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.704,
+   "extras": {},
+   "bytes": 254704,
+   "lo_bytes": 87144,
+   "sex": "male",
+   "age": 50,
+   "height_m": 1.7,
+   "description": "man about 50, greying beard, better-off: linen tunic, woad-blue mantle; walking ahead, carrying the bier by its poles behind him"
+  },
+  {
+   "file": "man3__money_changer.glb",
+   "lo": "man3__money_changer.lo.glb",
+   "figure": "man3",
+   "pose": "money_changer",
+   "triangles": 7809,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.193,
+     -0.043,
+     0.416
+    ],
+    [
+     -0.18,
+     -0.043,
+     0.412
+    ]
+   ],
+   "floor": -0.412,
+   "height": 1.338,
+   "extras": {
+    "surfaceHeight": 0.412
+   },
+   "bytes": 256620,
+   "lo_bytes": 87940,
+   "sex": "male",
+   "age": 50,
+   "height_m": 1.7,
+   "description": "man about 50, greying beard, better-off: linen tunic, woad-blue mantle; seated on a stool at his table, hands on the table top"
+  },
+  {
+   "file": "man3__recline.glb",
+   "lo": "man3__recline.lo.glb",
+   "figure": "man3",
+   "pose": "recline",
+   "triangles": 7782,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.509,
+     -0.185,
+     0.28
+    ],
+    [
+     0.253,
+     0.101,
+     0.355
+    ]
+   ],
+   "floor": 0.0,
+   "height": 0.918,
+   "extras": {},
+   "bytes": 255236,
+   "lo_bytes": 87120,
+   "sex": "male",
+   "age": 50,
+   "height_m": 1.7,
+   "description": "man about 50, greying beard, better-off: linen tunic, woad-blue mantle; reclining at the meal on his left side, propped on the left elbow, head towards +X"
+  },
+  {
+   "file": "man3__stand.glb",
+   "lo": "man3__stand.lo.glb",
+   "figure": "man3",
+   "pose": "stand",
+   "triangles": 7783,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.256,
+     0.37,
+     -0.066
+    ],
+    [
+     -0.256,
+     0.37,
+     -0.066
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.704,
+   "extras": {},
+   "bytes": 255232,
+   "lo_bytes": 86916,
+   "sex": "male",
+   "age": 50,
+   "height_m": 1.7,
+   "description": "man about 50, greying beard, better-off: linen tunic, woad-blue mantle; standing, arms at the sides"
+  },
+  {
+   "file": "man3__watch.glb",
+   "lo": "man3__watch.lo.glb",
+   "figure": "man3",
+   "pose": "watch",
+   "triangles": 7784,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.038,
+     0.638,
+     0.172
+    ],
+    [
+     -0.038,
+     0.638,
+     0.172
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.703,
+   "extras": {},
+   "bytes": 255184,
+   "lo_bytes": 87404,
+   "sex": "male",
+   "age": 50,
+   "height_m": 1.7,
+   "description": "man about 50, greying beard, better-off: linen tunic, woad-blue mantle; standing still, hands clasped in front, watching"
+  },
+  {
+   "file": "man4__bail.glb",
+   "lo": "man4__bail.lo.glb",
+   "figure": "man4",
+   "pose": "bail",
+   "triangles": 7830,
+   "lo_triangles": 1425,
+   "hands": [
+    [
+     0.194,
+     -0.219,
+     0.595
+    ],
+    [
+     -0.286,
+     -0.37,
+     0.529
+    ]
+   ],
+   "floor": -0.386,
+   "height": 1.102,
+   "extras": {
+    "surfaceHeight": 0.386
+   },
+   "bytes": 244232,
+   "lo_bytes": 85648,
+   "sex": "male",
+   "age": 25,
+   "height_m": 1.68,
+   "description": "man about 25, dark hair, short dark beard, cream tunic with blue stripes, oatmeal mantle; seated, scooping water with a bowl and throwing it over the side"
+  },
+  {
+   "file": "man4__bail_loop.glb",
+   "lo": "man4__bail_loop.lo.glb",
+   "figure": "man4",
+   "pose": "bail_loop",
+   "triangles": 7830,
+   "lo_triangles": 1424,
+   "animation": {
+    "name": "bail_loop",
+    "frames": 45,
+    "fps": 30,
+    "seconds": 1.5,
+    "loop": true,
+    "base_pose": "bail"
+   },
+   "extras": {
+    "skeleton": "Rocketbox Bip01",
+    "surfaceHeight": 0.376
+   },
+   "bytes": 364764,
+   "lo_bytes": 185836,
+   "sex": "male",
+   "age": 25,
+   "height_m": 1.68,
+   "description": "man about 25, dark hair, short dark beard, cream tunic with blue stripes, oatmeal mantle; seated, scooping water with a bowl and throwing it over the side, looping"
+  },
+  {
+   "file": "man4__cower.glb",
+   "lo": "man4__cower.lo.glb",
+   "figure": "man4",
+   "pose": "cower",
+   "triangles": 7751,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     -0.209,
+     0.41,
+     0.027
+    ],
+    [
+     -0.353,
+     0.41,
+     0.027
+    ]
+   ],
+   "floor": 0.0,
+   "height": 0.914,
+   "extras": {},
+   "bytes": 264584,
+   "lo_bytes": 90244,
+   "sex": "male",
+   "age": 25,
+   "height_m": 1.68,
+   "description": "man about 25, dark hair, short dark beard, cream tunic with blue stripes, oatmeal mantle; kneeling and hunched down in fear, arms over the head"
+  },
+  {
+   "file": "man4__idle.glb",
+   "lo": "man4__idle.lo.glb",
+   "figure": "man4",
+   "pose": "idle",
+   "triangles": 7753,
+   "lo_triangles": 1416,
+   "animation": {
+    "name": "idle",
+    "frames": 120,
+    "fps": 30,
+    "seconds": 4.0,
+    "loop": true,
+    "base_pose": "stand"
+   },
+   "extras": {
+    "skeleton": "Rocketbox Bip01"
+   },
+   "bytes": 402932,
+   "lo_bytes": 206516,
+   "sex": "male",
+   "age": 25,
+   "height_m": 1.68,
+   "description": "man about 25, dark hair, short dark beard, cream tunic with blue stripes, oatmeal mantle; standing, shifting weight and looking about"
+  },
+  {
+   "file": "man4__palm_raised.glb",
+   "lo": "man4__palm_raised.lo.glb",
+   "figure": "man4",
+   "pose": "palm_raised",
+   "triangles": 7829,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.253,
+     0.366,
+     -0.065
+    ],
+    [
+     -0.309,
+     1.458,
+     0.021
+    ]
+   ],
+   "floor": 0.0,
+   "height": 2.995,
+   "extras": {},
+   "bytes": 263784,
+   "lo_bytes": 88832,
+   "sex": "male",
+   "age": 25,
+   "height_m": 1.68,
+   "description": "man about 25, dark hair, short dark beard, cream tunic with blue stripes, oatmeal mantle; standing, a palm branch raised in the right hand"
+  },
+  {
+   "file": "man4__recline.glb",
+   "lo": "man4__recline.lo.glb",
+   "figure": "man4",
+   "pose": "recline",
+   "triangles": 7753,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.508,
+     -0.151,
+     0.272
+    ],
+    [
+     0.255,
+     0.131,
+     0.346
+    ]
+   ],
+   "floor": 0.0,
+   "height": 0.945,
+   "extras": {},
+   "bytes": 266872,
+   "lo_bytes": 90068,
+   "sex": "male",
+   "age": 25,
+   "height_m": 1.68,
+   "description": "man about 25, dark hair, short dark beard, cream tunic with blue stripes, oatmeal mantle; reclining at the meal on his left side, propped on the left elbow, head towards +X"
+  },
+  {
+   "file": "man4__stand.glb",
+   "lo": "man4__stand.lo.glb",
+   "figure": "man4",
+   "pose": "stand",
+   "triangles": 7753,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.253,
+     0.366,
+     -0.065
+    ],
+    [
+     -0.253,
+     0.366,
+     -0.065
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.698,
+   "extras": {},
+   "bytes": 264428,
+   "lo_bytes": 89464,
+   "sex": "male",
+   "age": 25,
+   "height_m": 1.68,
+   "description": "man about 25, dark hair, short dark beard, cream tunic with blue stripes, oatmeal mantle; standing, arms at the sides"
+  },
+  {
+   "file": "man5__asleep_lying.glb",
+   "lo": "man5__asleep_lying.lo.glb",
+   "figure": "man5",
+   "pose": "asleep_lying",
+   "triangles": 7774,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.277,
+     -0.175,
+     0.201
+    ],
+    [
+     -0.379,
+     -0.068,
+     0.135
+    ]
+   ],
+   "floor": 0.0,
+   "height": 0.429,
+   "extras": {},
+   "bytes": 258748,
+   "lo_bytes": 87196,
+   "sex": "male",
+   "age": 30,
+   "height_m": 1.64,
+   "description": "man about 30, short beard, fawn work tunic, grey mantle; asleep on his back on the ground, head towards +Y"
+  },
+  {
+   "file": "man5__grip_gunwale.glb",
+   "lo": "man5__grip_gunwale.lo.glb",
+   "figure": "man5",
+   "pose": "grip_gunwale",
+   "triangles": 7775,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.663,
+     -0.232,
+     0.112
+    ],
+    [
+     0.239,
+     0.01,
+     0.299
+    ]
+   ],
+   "floor": -0.433,
+   "height": 1.31,
+   "extras": {
+    "surfaceHeight": 0.433
+   },
+   "bytes": 261308,
+   "lo_bytes": 88092,
+   "sex": "male",
+   "age": 30,
+   "height_m": 1.64,
+   "description": "man about 30, short beard, fawn work tunic, grey mantle; seated, leaning and gripping the gunwale on his left with both hands"
+  },
+  {
+   "file": "man5__row.glb",
+   "lo": "man5__row.lo.glb",
+   "figure": "man5",
+   "pose": "row",
+   "triangles": 7832,
+   "lo_triangles": 1424,
+   "animation": {
+    "name": "row",
+    "frames": 60,
+    "fps": 30,
+    "seconds": 2.0,
+    "loop": true,
+    "base_pose": "sit_work"
+   },
+   "extras": {
+    "skeleton": "Rocketbox Bip01",
+    "surfaceHeight": 0.372
+   },
+   "bytes": 364804,
+   "lo_bytes": 187868,
+   "sex": "male",
+   "age": 30,
+   "height_m": 1.64,
+   "description": "man about 30, short beard, fawn work tunic, grey mantle; rowing seated on a thwart, one stroke"
+  },
+  {
+   "file": "man5__sit_thwart.glb",
+   "lo": "man5__sit_thwart.lo.glb",
+   "figure": "man5",
+   "pose": "sit_thwart",
+   "triangles": 7779,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.221,
+     -0.179,
+     0.329
+    ],
+    [
+     -0.221,
+     -0.179,
+     0.329
+    ]
+   ],
+   "floor": -0.433,
+   "height": 1.336,
+   "extras": {
+    "surfaceHeight": 0.433
+   },
+   "bytes": 261876,
+   "lo_bytes": 88024,
+   "sex": "male",
+   "age": 30,
+   "height_m": 1.64,
+   "description": "man about 30, short beard, fawn work tunic, grey mantle; seated on a thwart, hands on the knees"
+  },
+  {
+   "file": "man5__spread_mantle.glb",
+   "lo": "man5__spread_mantle.lo.glb",
+   "figure": "man5",
+   "pose": "spread_mantle",
+   "triangles": 7777,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.291,
+     0.253,
+     -1.855
+    ],
+    [
+     -0.298,
+     0.253,
+     -1.855
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.317,
+   "extras": {},
+   "bytes": 249068,
+   "lo_bytes": 85036,
+   "sex": "male",
+   "age": 30,
+   "height_m": 1.64,
+   "description": "man about 30, short beard, fawn work tunic, grey mantle; bent over, laying his mantle on the road"
+  },
+  {
+   "file": "man5__stand.glb",
+   "lo": "man5__stand.lo.glb",
+   "figure": "man5",
+   "pose": "stand",
+   "triangles": 7779,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.247,
+     0.357,
+     -0.064
+    ],
+    [
+     -0.247,
+     0.357,
+     -0.064
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.652,
+   "extras": {},
+   "bytes": 257636,
+   "lo_bytes": 86788,
+   "sex": "male",
+   "age": 30,
+   "height_m": 1.64,
+   "description": "man about 30, short beard, fawn work tunic, grey mantle; standing, arms at the sides"
+  },
+  {
+   "file": "man5__wave_branch.glb",
+   "lo": "man5__wave_branch.lo.glb",
+   "figure": "man5",
+   "pose": "wave_branch",
+   "triangles": 7832,
+   "lo_triangles": 1416,
+   "animation": {
+    "name": "wave_branch",
+    "frames": 40,
+    "fps": 30,
+    "seconds": 1.333,
+    "loop": true,
+    "base_pose": "palm_raised"
+   },
+   "extras": {
+    "skeleton": "Rocketbox Bip01"
+   },
+   "bytes": 371912,
+   "lo_bytes": 177940,
+   "sex": "male",
+   "age": 30,
+   "height_m": 1.64,
+   "description": "man about 30, short beard, fawn work tunic, grey mantle; waving a palm branch overhead"
+  },
+  {
+   "file": "man6__asleep_lying.glb",
+   "lo": "man6__asleep_lying.lo.glb",
+   "figure": "man6",
+   "pose": "asleep_lying",
+   "triangles": 7819,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.275,
+     -0.175,
+     0.195
+    ],
+    [
+     -0.373,
+     -0.069,
+     0.131
+    ]
+   ],
+   "floor": 0.0,
+   "height": 0.421,
+   "extras": {},
+   "bytes": 261612,
+   "lo_bytes": 88128,
+   "sex": "male",
+   "age": 50,
+   "height_m": 1.62,
+   "description": "man about 50, balding, grizzled beard, oatmeal tunic, dark brown mantle; asleep on his back on the ground, head towards +Y"
+  },
+  {
+   "file": "man6__cower.glb",
+   "lo": "man6__cower.lo.glb",
+   "figure": "man6",
+   "pose": "cower",
+   "triangles": 7819,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.064,
+     0.355,
+     0.603
+    ],
+    [
+     -0.075,
+     0.355,
+     0.603
+    ]
+   ],
+   "floor": 0.0,
+   "height": 0.84,
+   "extras": {},
+   "bytes": 259528,
+   "lo_bytes": 87224,
+   "sex": "male",
+   "age": 50,
+   "height_m": 1.62,
+   "description": "man about 50, balding, grizzled beard, oatmeal tunic, dark brown mantle; kneeling and hunched down in fear, arms over the head"
+  },
+  {
+   "file": "man6__kneel.glb",
+   "lo": "man6__kneel.lo.glb",
+   "figure": "man6",
+   "pose": "kneel",
+   "triangles": 7820,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.179,
+     0.41,
+     0.15
+    ],
+    [
+     0.063,
+     0.41,
+     0.15
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.434,
+   "extras": {},
+   "bytes": 262104,
+   "lo_bytes": 87832,
+   "sex": "male",
+   "age": 50,
+   "height_m": 1.62,
+   "description": "man about 50, balding, grizzled beard, oatmeal tunic, dark brown mantle; kneeling upright, hands together"
+  },
+  {
+   "file": "man6__money_changer.glb",
+   "lo": "man6__money_changer.lo.glb",
+   "figure": "man6",
+   "pose": "money_changer",
+   "triangles": 7824,
+   "lo_triangles": 1413,
+   "hands": [
+    [
+     0.184,
+     -0.041,
+     0.396
+    ],
+    [
+     -0.171,
+     -0.041,
+     0.393
+    ]
+   ],
+   "floor": -0.376,
+   "height": 1.265,
+   "extras": {
+    "surfaceHeight": 0.376
+   },
+   "bytes": 262976,
+   "lo_bytes": 87748,
+   "sex": "male",
+   "age": 50,
+   "height_m": 1.62,
+   "description": "man about 50, balding, grizzled beard, oatmeal tunic, dark brown mantle; seated on a stool at his table, hands on the table top"
+  },
+  {
+   "file": "man6__stand.glb",
+   "lo": "man6__stand.lo.glb",
+   "figure": "man6",
+   "pose": "stand",
+   "triangles": 7820,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.244,
+     0.353,
+     -0.063
+    ],
+    [
+     -0.244,
+     0.353,
+     -0.063
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.633,
+   "extras": {},
+   "bytes": 260572,
+   "lo_bytes": 87100,
+   "sex": "male",
+   "age": 50,
+   "height_m": 1.62,
+   "description": "man about 50, balding, grizzled beard, oatmeal tunic, dark brown mantle; standing, arms at the sides"
+  },
+  {
+   "file": "man7__asleep_tree.glb",
+   "lo": "man7__asleep_tree.lo.glb",
+   "figure": "man7",
+   "pose": "asleep_tree",
+   "triangles": 7812,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.314,
+     0.029,
+     -0.072
+    ],
+    [
+     -0.05,
+     -0.1,
+     -0.139
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.102,
+   "extras": {},
+   "bytes": 267668,
+   "lo_bytes": 90020,
+   "sex": "male",
+   "age": 28,
+   "height_m": 1.71,
+   "description": "man about 28, short dark beard, better-off: madder-red mantle; asleep sitting on the ground, his back against a tree, head fallen to one side"
+  },
+  {
+   "file": "man7__haul_sail.glb",
+   "lo": "man7__haul_sail.lo.glb",
+   "figure": "man7",
+   "pose": "haul_sail",
+   "triangles": 7824,
+   "lo_triangles": 1425,
+   "hands": [
+    [
+     0.223,
+     1.464,
+     0.099
+    ],
+    [
+     -0.281,
+     1.352,
+     0.271
+    ]
+   ],
+   "floor": 0.0,
+   "height": 2.0,
+   "extras": {},
+   "bytes": 236896,
+   "lo_bytes": 83512,
+   "sex": "male",
+   "age": 28,
+   "height_m": 1.71,
+   "description": "man about 28, short dark beard, better-off: madder-red mantle; standing, hauling on a halyard with both hands overhead; mantle off"
+  },
+  {
+   "file": "man7__palm_raised.glb",
+   "lo": "man7__palm_raised.lo.glb",
+   "figure": "man7",
+   "pose": "palm_raised",
+   "triangles": 7828,
+   "lo_triangles": 1415,
+   "hands": [
+    [
+     0.258,
+     0.372,
+     -0.066
+    ],
+    [
+     -0.314,
+     1.484,
+     0.022
+    ]
+   ],
+   "floor": 0.0,
+   "height": 3.029,
+   "extras": {},
+   "bytes": 262084,
+   "lo_bytes": 88044,
+   "sex": "male",
+   "age": 28,
+   "height_m": 1.71,
+   "description": "man about 28, short dark beard, better-off: madder-red mantle; standing, a palm branch raised in the right hand"
+  },
+  {
+   "file": "man7__recline.glb",
+   "lo": "man7__recline.lo.glb",
+   "figure": "man7",
+   "pose": "recline",
+   "triangles": 7810,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.516,
+     -0.185,
+     0.278
+    ],
+    [
+     0.258,
+     0.102,
+     0.353
+    ]
+   ],
+   "floor": 0.0,
+   "height": 0.924,
+   "extras": {},
+   "bytes": 263276,
+   "lo_bytes": 89048,
+   "sex": "male",
+   "age": 28,
+   "height_m": 1.71,
+   "description": "man about 28, short dark beard, better-off: madder-red mantle; reclining at the meal on his left side, propped on the left elbow, head towards +X"
+  },
+  {
+   "file": "man7__stand.glb",
+   "lo": "man7__stand.lo.glb",
+   "figure": "man7",
+   "pose": "stand",
+   "triangles": 7809,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.258,
+     0.372,
+     -0.066
+    ],
+    [
+     -0.258,
+     0.372,
+     -0.066
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.722,
+   "extras": {},
+   "bytes": 263280,
+   "lo_bytes": 88740,
+   "sex": "male",
+   "age": 28,
+   "height_m": 1.71,
+   "description": "man about 28, short dark beard, better-off: madder-red mantle; standing, arms at the sides"
+  },
+  {
+   "file": "man7__walk.glb",
+   "lo": "man7__walk.lo.glb",
+   "figure": "man7",
+   "pose": "walk",
+   "triangles": 7809,
+   "lo_triangles": 1417,
+   "animation": {
+    "name": "walk",
+    "frames": 32,
+    "fps": 30,
+    "seconds": 1.067,
+    "loop": true,
+    "base_pose": "stand"
+   },
+   "extras": {
+    "skeleton": "Rocketbox Bip01"
+   },
+   "bytes": 382740,
+   "lo_bytes": 185436,
+   "sex": "male",
+   "age": 28,
+   "height_m": 1.71,
+   "description": "man about 28, short dark beard, better-off: madder-red mantle; walking in place, one stride cycle"
+  },
+  {
+   "file": "man7__wave_branch.glb",
+   "lo": "man7__wave_branch.lo.glb",
+   "figure": "man7",
+   "pose": "wave_branch",
+   "triangles": 7828,
+   "lo_triangles": 1416,
+   "animation": {
+    "name": "wave_branch",
+    "frames": 40,
+    "fps": 30,
+    "seconds": 1.333,
+    "loop": true,
+    "base_pose": "palm_raised"
+   },
+   "extras": {
+    "skeleton": "Rocketbox Bip01"
+   },
+   "bytes": 377152,
+   "lo_bytes": 179812,
+   "sex": "male",
+   "age": 28,
+   "height_m": 1.71,
+   "description": "man about 28, short dark beard, better-off: madder-red mantle; waving a palm branch overhead"
+  },
+  {
+   "file": "man8__carry_back.glb",
+   "lo": "man8__carry_back.lo.glb",
+   "figure": "man8",
+   "pose": "carry_back",
+   "triangles": 7824,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.282,
+     0.404,
+     0.116
+    ],
+    [
+     -0.282,
+     0.404,
+     0.116
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.609,
+   "extras": {},
+   "bytes": 265396,
+   "lo_bytes": 88884,
+   "sex": "male",
+   "age": 65,
+   "height_m": 1.6,
+   "description": "man about 65, white hair and beard, wealthy: linen tunic, purple-dyed mantle (Joseph of Arimathea); walking behind, carrying the bier by its poles in front"
+  },
+  {
+   "file": "man8__kneel.glb",
+   "lo": "man8__kneel.lo.glb",
+   "figure": "man8",
+   "pose": "kneel",
+   "triangles": 7823,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.057,
+     0.387,
+     0.592
+    ],
+    [
+     -0.057,
+     0.387,
+     0.592
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.4,
+   "extras": {},
+   "bytes": 265824,
+   "lo_bytes": 89216,
+   "sex": "male",
+   "age": 65,
+   "height_m": 1.6,
+   "description": "man about 65, white hair and beard, wealthy: linen tunic, purple-dyed mantle (Joseph of Arimathea); kneeling upright, hands together"
+  },
+  {
+   "file": "man8__recline.glb",
+   "lo": "man8__recline.lo.glb",
+   "figure": "man8",
+   "pose": "recline",
+   "triangles": 7824,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.479,
+     -0.126,
+     0.258
+    ],
+    [
+     0.238,
+     0.143,
+     0.328
+    ]
+   ],
+   "floor": 0.0,
+   "height": 0.918,
+   "extras": {},
+   "bytes": 265568,
+   "lo_bytes": 89360,
+   "sex": "male",
+   "age": 65,
+   "height_m": 1.6,
+   "description": "man about 65, white hair and beard, wealthy: linen tunic, purple-dyed mantle (Joseph of Arimathea); reclining at the meal on his left side, propped on the left elbow, head towards +X"
+  },
+  {
+   "file": "man8__stand.glb",
+   "lo": "man8__stand.lo.glb",
+   "figure": "man8",
+   "pose": "stand",
+   "triangles": 7824,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.239,
+     0.349,
+     -0.064
+    ],
+    [
+     -0.243,
+     0.349,
+     -0.064
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.614,
+   "extras": {},
+   "bytes": 265608,
+   "lo_bytes": 88344,
+   "sex": "male",
+   "age": 65,
+   "height_m": 1.6,
+   "description": "man about 65, white hair and beard, wealthy: linen tunic, purple-dyed mantle (Joseph of Arimathea); standing, arms at the sides"
+  },
+  {
+   "file": "man8__watch.glb",
+   "lo": "man8__watch.lo.glb",
+   "figure": "man8",
+   "pose": "watch",
+   "triangles": 7823,
+   "lo_triangles": 1417,
+   "hands": [
+    [
+     0.036,
+     0.6,
+     0.161
+    ],
+    [
+     -0.036,
+     0.6,
+     0.161
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.61,
+   "extras": {},
+   "bytes": 265784,
+   "lo_bytes": 89064,
+   "sex": "male",
+   "age": 65,
+   "height_m": 1.6,
+   "description": "man about 65, white hair and beard, wealthy: linen tunic, purple-dyed mantle (Joseph of Arimathea); standing still, hands clasped in front, watching"
+  },
+  {
+   "file": "sheep__graze.glb",
+   "lo": "sheep__graze.lo.glb",
+   "figure": "sheep",
+   "pose": "graze",
+   "triangles": 2186,
+   "lo_triangles": 1428,
+   "height": 0.868,
+   "extras": {},
+   "bytes": 149968,
+   "lo_bytes": 64684,
+   "sex": null,
+   "age": "adult",
+   "description": "sheep, unwashed fleece"
+  },
+  {
+   "file": "sheep__stand.glb",
+   "lo": "sheep__stand.lo.glb",
+   "figure": "sheep",
+   "pose": "stand",
+   "triangles": 2186,
+   "lo_triangles": 1428,
+   "height": 1.035,
+   "extras": {},
+   "bytes": 150032,
+   "lo_bytes": 64736,
+   "sex": null,
+   "age": "adult",
+   "description": "sheep, unwashed fleece"
+  },
+  {
+   "file": "woman1__kneel.glb",
+   "lo": "woman1__kneel.lo.glb",
+   "figure": "woman1",
+   "pose": "kneel",
+   "triangles": 7824,
+   "lo_triangles": 1415,
+   "hands": [
+    [
+     -0.125,
+     0.626,
+     0.501
+    ],
+    [
+     -0.195,
+     0.626,
+     0.501
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.599,
+   "extras": {},
+   "bytes": 249448,
+   "lo_bytes": 83540,
+   "sex": "female",
+   "age": 45,
+   "height_m": 1.52,
+   "description": "woman about 45, linen head veil, brown tunic to the ankle, dark mantle over the head; kneeling upright, hands together"
+  },
+  {
+   "file": "woman1__stand.glb",
+   "lo": "woman1__stand.lo.glb",
+   "figure": "woman1",
+   "pose": "stand",
+   "triangles": 7826,
+   "lo_triangles": 1414,
+   "hands": [
+    [
+     0.221,
+     0.4,
+     0.352
+    ],
+    [
+     -0.177,
+     0.4,
+     0.352
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.598,
+   "extras": {},
+   "bytes": 244340,
+   "lo_bytes": 81828,
+   "sex": "female",
+   "age": 45,
+   "height_m": 1.52,
+   "description": "woman about 45, linen head veil, brown tunic to the ankle, dark mantle over the head; standing, arms at the sides"
+  },
+  {
+   "file": "woman1__watch.glb",
+   "lo": "woman1__watch.lo.glb",
+   "figure": "woman1",
+   "pose": "watch",
+   "triangles": 7827,
+   "lo_triangles": 1415,
+   "hands": [
+    [
+     0.029,
+     0.626,
+     0.515
+    ],
+    [
+     -0.003,
+     0.626,
+     0.515
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.597,
+   "extras": {},
+   "bytes": 247840,
+   "lo_bytes": 83428,
+   "sex": "female",
+   "age": 45,
+   "height_m": 1.52,
+   "description": "woman about 45, linen head veil, brown tunic to the ankle, dark mantle over the head; standing still, hands clasped in front, watching"
+  },
+  {
+   "file": "woman2__idle.glb",
+   "lo": "woman2__idle.lo.glb",
+   "figure": "woman2",
+   "pose": "idle",
+   "triangles": 7791,
+   "lo_triangles": 1430,
+   "animation": {
+    "name": "idle",
+    "frames": 120,
+    "fps": 30,
+    "seconds": 4.0,
+    "loop": true,
+    "base_pose": "stand"
+   },
+   "extras": {
+    "skeleton": "Rocketbox Bip01"
+   },
+   "bytes": 372068,
+   "lo_bytes": 196228,
+   "sex": "female",
+   "age": 30,
+   "height_m": 1.5,
+   "description": "woman about 30, better-off: woad-blue tunic and veil, cream mantle over the head; standing, shifting weight and looking about"
+  },
+  {
+   "file": "woman2__palm_raised.glb",
+   "lo": "woman2__palm_raised.lo.glb",
+   "figure": "woman2",
+   "pose": "palm_raised",
+   "triangles": 7821,
+   "lo_triangles": 1414,
+   "hands": [
+    [
+     0.208,
+     0.398,
+     0.386
+    ],
+    [
+     -0.23,
+     1.303,
+     0.457
+    ]
+   ],
+   "floor": 0.0,
+   "height": 2.824,
+   "extras": {},
+   "bytes": 235712,
+   "lo_bytes": 80520,
+   "sex": "female",
+   "age": 30,
+   "height_m": 1.5,
+   "description": "woman about 30, better-off: woad-blue tunic and veil, cream mantle over the head; standing, a palm branch raised in the right hand"
+  },
+  {
+   "file": "woman2__stand.glb",
+   "lo": "woman2__stand.lo.glb",
+   "figure": "woman2",
+   "pose": "stand",
+   "triangles": 7791,
+   "lo_triangles": 1419,
+   "hands": [
+    [
+     0.336,
+     0.396,
+     0.244
+    ],
+    [
+     -0.056,
+     0.396,
+     0.244
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.58,
+   "extras": {},
+   "bytes": 230664,
+   "lo_bytes": 80148,
+   "sex": "female",
+   "age": 30,
+   "height_m": 1.5,
+   "description": "woman about 30, better-off: woad-blue tunic and veil, cream mantle over the head; standing, arms at the sides"
+  },
+  {
+   "file": "woman2__walk.glb",
+   "lo": "woman2__walk.lo.glb",
+   "figure": "woman2",
+   "pose": "walk",
+   "triangles": 7791,
+   "lo_triangles": 1430,
+   "animation": {
+    "name": "walk",
+    "frames": 32,
+    "fps": 30,
+    "seconds": 1.067,
+    "loop": true,
+    "base_pose": "stand"
+   },
+   "extras": {
+    "skeleton": "Rocketbox Bip01"
+   },
+   "bytes": 352652,
+   "lo_bytes": 176228,
+   "sex": "female",
+   "age": 30,
+   "height_m": 1.5,
+   "description": "woman about 30, better-off: woad-blue tunic and veil, cream mantle over the head; walking in place, one stride cycle"
+  },
+  {
+   "file": "woman2__watch.glb",
+   "lo": "woman2__watch.lo.glb",
+   "figure": "woman2",
+   "pose": "watch",
+   "triangles": 7817,
+   "lo_triangles": 1435,
+   "hands": [
+    [
+     -0.02,
+     0.619,
+     0.621
+    ],
+    [
+     -0.052,
+     0.619,
+     0.621
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.579,
+   "extras": {},
+   "bytes": 235272,
+   "lo_bytes": 80916,
+   "sex": "female",
+   "age": 30,
+   "height_m": 1.5,
+   "description": "woman about 30, better-off: woad-blue tunic and veil, cream mantle over the head; standing still, hands clasped in front, watching"
+  },
+  {
+   "file": "woman3__kneel.glb",
+   "lo": "woman3__kneel.lo.glb",
+   "figure": "woman3",
+   "pose": "kneel",
+   "triangles": 7825,
+   "lo_triangles": 1414,
+   "hands": [
+    [
+     0.274,
+     0.616,
+     0.467
+    ],
+    [
+     0.205,
+     0.616,
+     0.467
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.558,
+   "extras": {},
+   "bytes": 254348,
+   "lo_bytes": 85556,
+   "sex": "female",
+   "age": 32,
+   "height_m": 1.49,
+   "description": "woman about 32, cream tunic, ochre mantle over the head; kneeling upright, hands together"
+  },
+  {
+   "file": "woman3__stand.glb",
+   "lo": "woman3__stand.lo.glb",
+   "figure": "woman3",
+   "pose": "stand",
+   "triangles": 7818,
+   "lo_triangles": 1415,
+   "hands": [
+    [
+     0.219,
+     0.394,
+     0.354
+    ],
+    [
+     -0.171,
+     0.394,
+     0.354
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.57,
+   "extras": {},
+   "bytes": 248488,
+   "lo_bytes": 84032,
+   "sex": "female",
+   "age": 32,
+   "height_m": 1.49,
+   "description": "woman about 32, cream tunic, ochre mantle over the head; standing, arms at the sides"
+  },
+  {
+   "file": "woman3__watch.glb",
+   "lo": "woman3__watch.lo.glb",
+   "figure": "woman3",
+   "pose": "watch",
+   "triangles": 7825,
+   "lo_triangles": 1414,
+   "hands": [
+    [
+     0.045,
+     0.615,
+     0.314
+    ],
+    [
+     0.013,
+     0.615,
+     0.314
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.566,
+   "extras": {},
+   "bytes": 253072,
+   "lo_bytes": 85376,
+   "sex": "female",
+   "age": 32,
+   "height_m": 1.49,
+   "description": "woman about 32, cream tunic, ochre mantle over the head; standing still, hands clasped in front, watching"
+  },
+  {
+   "file": "woman4__palm_raised.glb",
+   "lo": "woman4__palm_raised.lo.glb",
+   "figure": "woman4",
+   "pose": "palm_raised",
+   "triangles": 7825,
+   "lo_triangles": 1414,
+   "hands": [
+    [
+     -0.027,
+     0.399,
+     0.314
+    ],
+    [
+     -0.477,
+     1.329,
+     0.386
+    ]
+   ],
+   "floor": 0.0,
+   "height": 2.86,
+   "extras": {},
+   "bytes": 259000,
+   "lo_bytes": 86268,
+   "sex": "female",
+   "age": 20,
+   "height_m": 1.54,
+   "description": "young woman about 20, oatmeal tunic, fawn mantle over the head; standing, a palm branch raised in the right hand"
+  },
+  {
+   "file": "woman4__stand.glb",
+   "lo": "woman4__stand.lo.glb",
+   "figure": "woman4",
+   "pose": "stand",
+   "triangles": 7818,
+   "lo_triangles": 1416,
+   "hands": [
+    [
+     0.127,
+     0.405,
+     0.354
+    ],
+    [
+     -0.276,
+     0.405,
+     0.354
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.612,
+   "extras": {},
+   "bytes": 256584,
+   "lo_bytes": 85456,
+   "sex": "female",
+   "age": 20,
+   "height_m": 1.54,
+   "description": "young woman about 20, oatmeal tunic, fawn mantle over the head; standing, arms at the sides"
+  },
+  {
+   "file": "woman4__watch.glb",
+   "lo": "woman4__watch.lo.glb",
+   "figure": "woman4",
+   "pose": "watch",
+   "triangles": 7822,
+   "lo_triangles": 1414,
+   "hands": [
+    [
+     0.096,
+     0.633,
+     0.53
+    ],
+    [
+     0.063,
+     0.633,
+     0.53
+    ]
+   ],
+   "floor": 0.0,
+   "height": 1.614,
+   "extras": {},
+   "bytes": 261180,
+   "lo_bytes": 86688,
+   "sex": "female",
+   "age": 20,
+   "height_m": 1.54,
+   "description": "young woman about 20, oatmeal tunic, fawn mantle over the head; standing still, hands clasped in front, watching"
+  },
+  {
+   "file": "woman4__wave_branch.glb",
+   "lo": "woman4__wave_branch.lo.glb",
+   "figure": "woman4",
+   "pose": "wave_branch",
+   "triangles": 7825,
+   "lo_triangles": 1414,
+   "animation": {
+    "name": "wave_branch",
+    "frames": 40,
+    "fps": 30,
+    "seconds": 1.333,
+    "loop": true,
+    "base_pose": "palm_raised"
+   },
+   "extras": {
+    "skeleton": "Rocketbox Bip01"
+   },
+   "bytes": 372172,
+   "lo_bytes": 176292,
+   "sex": "female",
+   "age": 20,
+   "height_m": 1.54,
+   "description": "young woman about 20, oatmeal tunic, fawn mantle over the head; waving a palm branch overhead"
+  }
+ ]
+}
