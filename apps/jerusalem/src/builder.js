@@ -4,7 +4,7 @@ import { Mesh, VertexData } from '@babylonjs/core';
 import earcut from 'earcut';
 
 /** Side of the square patches the city is cut into for culling (m). */
-const PATCH = 400; // metres: big enough to keep draw calls low on a headset, small enough to cull
+const PATCH = 1000; // metres: big enough to keep draw calls low on a headset, small enough to cull
 
 export class Builder {
   constructor() { this.parts = new Map(); }

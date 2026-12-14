@@ -117,9 +117,12 @@ export function buildCity(b, scene, mats, grid, ground, { shadows, keepOut = [] 
     for (let k = 0; k < 15; k++) {
       const ring = inset(siloam, o), y = rim - k * rise;
       // Each step: its riser down from its tread, and the tread itself, a band round the next step in.
-      prism(b, 'paving', ring, 630.0, y, { tile: 2, sides: k > 0, top: false });
+      // Limestone ashlar, each course its own shade, worn pale on the treads (photographs of the excavated steps).
+      const sh = 0.86 + ((k * 37) % 10) / 70, col = [sh * 1.02, sh, sh * 0.9, 1];
       o += k % 5 === 4 ? 1.6 : 0.42;
-      b.floor('paving', k < 14 ? [ccw(ring), [...ccw(inset(siloam, o))].reverse()] : [ccw(ring)], y, { tile: 2 });
+      // The riser down from this tread to the next, facing into the pool.
+      if (k < 14) { const r = [...ccw(inset(siloam, o))].reverse(); for (let i = 0; i < r.length; i++) { const [ax, az] = r[i], [bx, bz] = r[(i + 1) % r.length]; b.wall('ashlar', ax, az, bx, bz, y - rise, y - rise, y, y, { tile: 3, cb: col }); } }
+      b.floor('paving', k < 14 ? [ccw(ring), [...ccw(inset(siloam, o))].reverse()] : [ccw(ring)], y, { tile: 3, col: [sh * 0.8, sh * 0.76, sh * 0.66, 1] });
     }
     b.floor('water', [inset(siloam, 4.0)], 631.4);
     // Where the land round the pool is higher than its rim, a retaining wall holds it back.
@@ -166,12 +169,17 @@ export function buildCity(b, scene, mats, grid, ground, { shadows, keepOut = [] 
       const y = heightAt(s);
       if (y - last >= 0.17 || s >= total - 0.25) { treads.push([from, s, last]); from = s; last = y; }
     }
-    for (const [s0, s1, y] of treads) {
-      const k = Math.max(1, S.findIndex((v) => v >= (s0 + s1) / 2));
+    for (const tr0 of treads) {
+      const [s0, s1, y] = tr0, k = Math.max(1, S.findIndex((v) => v >= (s0 + s1) / 2));
       const a = road[k - 1], c = road[k], d = unit(sub(c, a)), p0 = add(a, d, Math.max(0, s0 - S[k - 1])), p1 = add(a, d, Math.min(S[k] - S[k - 1], s1 - S[k - 1]));
       const n = [-d[1] * W / 2, d[0] * W / 2];
       const ring = ccw([add(p0, n, -1), add(p1, n, -1), add(p1, n), add(p0, n)]);
-      prism(b, 'paving', ring, (x, z) => Math.min(y - 0.25, ground(x, z) - 1), y, { tile: 8 });
+      prism(b, 'paving', ring, (x, z) => Math.min(y - 0.25, ground(x, z) - 1), y, { tile: 4, col: [0.95, 0.92, 0.84, 1] });
+      // Kerbs along both sides, and over the drain that runs under the street's middle, a cover slab with its slot
+      // every few treads (Reich and Shukron's drain; Szanton et al. 2019).
+      const yaw = Math.atan2(-d[1], d[0]), m = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2], L = len(sub(p1, p0));
+      for (const sd of [-1, 1]) { const q = add(m, n, sd * 0.95); b.box('ashlar', q[0], y + 0.08, q[1], L, 0.2, 0.4, yaw, { tile: 3 }); }
+      if (treads.indexOf(tr0) % 4 === 0) b.box('dark', m[0], y + 0.012, m[1], 0.5, 0.02, 0.18, yaw);
     }
     grid.band(road, W - 0.5, (x, z) => {
       let best = Infinity, sAt = 0;
@@ -250,6 +258,15 @@ export function buildCity(b, scene, mats, grid, ground, { shadows, keepOut = [] 
   const blocked = (x, z, r) => inside(x, z, platform) || inside(x, z, palace.ring) || lineDist([x, z], road) < 6 + r || lineDist([x, z], westStreet) < 10 + r
     || inside(x, z, inset(siloam, -10)) || wallLines.some(([a, c]) => segDist([x, z], a, c) < 7 + r) || towers.some(([[tx, tz]]) => Math.hypot(tx - x, tz - z) < 18)
     || keepOut.some((f) => f(x, z) || f(x - r, z - r) || f(x + r, z - r) || f(x - r, z + r) || f(x + r, z + r));
+  // A doorway or window: a dark pane on the wall's face, both sides (it is drawn 3 cm proud of the wall).
+  const pane = (x, y, z, w, h, _d, yaw) => {
+    const c = Math.cos(yaw) * w / 2, s = Math.sin(yaw) * w / 2, P = [[x - c, y - h / 2, z + s], [x + c, y - h / 2, z - s], [x + c, y + h / 2, z - s], [x - c, y + h / 2, z + s]];
+    b.quad('dark', P[0], P[1], P[2], P[3], [[0, 0], [1, 0], [1, 1], [0, 1]]); b.quad('dark', P[1], P[0], P[3], P[2], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  };
+  // Doors, windows and stairs only where a stop sees them close (within 300 m of these places).
+  // Doors, windows, parapets and yards near where the visitor stands (the stops in the city), and only the walls further off.
+  const DETAIL = [[...PLACES.siloamNW, 220], [...PLACES.cenacle, 160], [...PLACES.golgotha, 160]];
+  const detailAt = (x, z) => DETAIL.some(([px, pz, r]) => Math.hypot(px - x, pz - z) < r);
   let count = 0;
   const yawCity = -0.12;
   const cy = Math.cos(yawCity), sy = Math.sin(yawCity);
@@ -265,24 +282,56 @@ export function buildCity(b, scene, mats, grid, ground, { shadows, keepOut = [] 
     if (rnd() < (lower ? 0.1 : 0.12)) continue;      // yards, gardens, lanes
     const yaw = yawCity + (rnd() - 0.5) * 0.12, r = rect(x, z, w, d, yaw);
     const gs = r.map(([px, pz]) => ground(px, pz)), gmin = Math.min(...gs), gmax = Math.max(...gs);
-    if (gmax - gmin > 3.5) continue;                // too steep to build without a terrace
+    if (gmax - gmin > 6) continue;                  // too steep even for a house on its own terrace
     const storeys = lower ? (rnd() < 0.45 ? 2 : 1) : 2;
     const h = (lower ? 3.4 : 4.2) * storeys + (rnd() - 0.5) * 0.4;
     const key = lower ? 'rubble' : 'plaster';
-    if (lower || rnd() < 0.3) {
-      prism(b, key, r, gmin - 1.5, gmax + h, { tile: 3, topKey: 'roof' });
+    // Each house its own stone or lime-wash: fieldstone from grey to ochre, plaster from white to cream (est. from the
+    // excavated houses of the Lower City and the Herodian Quarter).
+    const tone = lower ? [[1.02, 0.98, 0.9], [0.92, 0.86, 0.76], [1.1, 1.0, 0.84], [0.86, 0.84, 0.8]][Math.floor(rnd() * 4)] : [[1.04, 1.02, 0.98], [1.04, 0.98, 0.88], [0.98, 0.95, 0.9]][Math.floor(rnd() * 3)];
+    const col = [...tone, 1], near = detailAt(x, z);
+    const c = Math.cos(yaw), s = Math.sin(yaw), P = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+    // A door and small windows high in the wall, on one long face (est. which).
+    const openings = (top, front, hw) => {
+      if (!near) return;
+      const f = rnd() < 0.5 ? 1 : -1, [dx, dz] = P(0, f * (front + 0.03)), g0 = ground(dx, dz);
+      pane(dx, Math.max(g0, gmin) + 0.95, dz, 0.9, 1.9, 0.05, yaw);
+      for (let k = 0; k < 2 + (top - gmin > 5 ? 1 : 0); k++) { const [wx, wz] = P((k - 1) * hw * 0.6 + 0.8, f * (front + 0.03)); pane(wx, top - 1.3, wz, 0.4, 0.55, 0.05, yaw); }
+    };
+    if (lower && near && rnd() < 0.6) {
+      // A courtyard house: the rooms across the back, a walled yard in front with its door, and stone stairs up the
+      // yard's side to the roof, where much of life went on (Hirschfeld 1995).
+      const dr = d * 0.55, rr = rect(...P(0, d / 2 - dr / 2), w, dr, yaw);
+      prism(b, key, rr, gmin - 1.5, gmax + h, { tile: 3, topKey: 'roof', col });
+      const pr = inset(rr, 0.3);
+      for (let k = 0; k < 4; k++) thickWall(b, key, [pr[k], pr[(k + 1) % 4]], 0.35, gmax + h, gmax + h + 0.8, { tile: 3, seg: 0 });
+      const y0 = -d / 2 + 0.2, yd = d / 2 - dr, wl = [P(-w / 2 + 0.2, yd), P(-w / 2 + 0.2, y0), P(w / 2 - 0.2, y0), P(w / 2 - 0.2, yd)];
+      thickWall(b, key, wl, 0.45, gmin - 0.5, gmax + 2.2, { tile: 3, seg: 0 });
+      b.floor('soil', [rect(...P(0, (y0 + yd) / 2), w - 0.8, yd - y0 - 0.2, yaw)], gmax + 0.05, { tile: 3 });
+      if (near) {
+        for (let k = 0; k < 7; k++) { const [sx, sz] = P(w / 2 - 0.9, yd - 0.4 - k * 0.42), sh = (k + 1) * (h / 7); b.box(key, sx, gmax + sh / 2, sz, 0.9, sh, 0.42, yaw, { col }); }
+        const [ox, oz] = P(-w / 4, y0 - 0.25); pane(ox, gmax + 0.95, oz, 0.9, 1.9, 0.05, yaw);
+        for (let k = 0; k < 2; k++) { const [wx, wz] = P((k - 0.5) * w * 0.4, yd - 0.03); pane(wx, gmax + h - 1.4, wz, 0.4, 0.55, 0.05, yaw); }
+      }
+    } else if (lower || rnd() < 0.3) {
+      prism(b, key, r, gmin - 1.5, gmax + h, { tile: 3, topKey: 'roof', col });
       // A parapet round the roof (Deut. 22:8), 0.8 m.
       const pr = inset(r, 0.3);
-      for (let k = 0; k < 4; k++) thickWall(b, key, [pr[k], pr[(k + 1) % 4]], 0.35, gmax + h, gmax + h + 0.8, { tile: 3, seg: 0 });
+      if (near) for (let k = 0; k < 4; k++) thickWall(b, key, [pr[k], pr[(k + 1) % 4]], 0.35, gmax + h, gmax + h + 0.8, { tile: 3, seg: 0 });
+      // Some with a room on the roof (the aliyah).
+      if (rnd() < 0.3) prism(b, key, rect(...P(w * 0.2, d * 0.15), w * 0.4, d * 0.45, yaw), gmax + h, gmax + h + 2.6, { tile: 3, topKey: 'roof', col });
+      openings(gmax + h, d / 2, w / 2);
     } else {
       // A mansion round its courtyard.
       const court = inset(r, Math.min(w, d) * 0.3);
-      prism(b, key, r, gmin - 1.5, gmax + h, { tile: 3, top: false });
+      prism(b, key, r, gmin - 1.5, gmax + h, { tile: 3, top: false, col });
+      openings(gmax + h, d / 2, w / 2);
       b.floor('roof', [r, [...court].reverse()], gmax + h, { tile: 3 });
       pit(b, 'plaster', court, gmax + h, gmax + 0.05, { tile: 3, floorKey: 'paving' });
     }
     grid.block([r]);
-    if (rnd() < 0.35) lights.push([x, gmax + 1.6 + (storeys - 1) * 3.6, z]);
+    // Lamplight in a window of the front wall, or in the doorway of a courtyard (not a light hung in the air).
+    if (rnd() < 0.35) { const [lx, lz] = P((rnd() - 0.5) * w * 0.5, -d / 2 - 0.08); lights.push([lx, gmax + Math.min(h - 1.0, 1.2 + (storeys - 1) * 3.6), lz, 0.7]); }
     count++;
   }
   out.houses = count;

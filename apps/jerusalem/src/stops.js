@@ -76,6 +76,8 @@ export function buildStops(scene, w) {
     return out;
   };
   const yawTo = (dx, dz) => Math.atan2(dx, dz);
+  const box = (b, m, x, y, z, w, h, d, yaw = 0) => { const o = b.add(MeshBuilder.CreateBox('p', { width: w, height: h, depth: d }, scene), m); o.rotation.y = yaw; o.position.set(x, y, z); return o; };
+  const cyl = (b, m, x, y0, z, r0, r1, h, seg = 8) => { const o = b.add(MeshBuilder.CreateCylinder('p', { diameterBottom: 2 * r0, diameterTop: 2 * r1, height: h, tessellation: seg }, scene), m); o.position.set(x, y0 + h / 2, z); return o; };
   // One material for things of many colours: the colour goes into the mesh, so they merge into one draw.
   const tint = (m, hex) => { const c = Color3.FromHexString(hex), n = m.getTotalVertices(), col = new Float32Array(n * 4); for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b, 1], i * 4); m.setVerticesData('color', col); };
   const pick = () => CROWD[Math.floor(rnd() * CROWD.length)];
@@ -89,11 +91,12 @@ export function buildStops(scene, w) {
     for (let s = 0; s < S[S.length - 1]; s += 2) { const p = pointAt(pts, S, s), d = len([p.x - PLACES.dominusFlevit[0], p.z - PLACES.dominusFlevit[1]]); if (d < best) { best = d; sJ = s; } }
     const J = pointAt(pts, S, sJ), list = [], b = bag();
     const yawJ = yawTo(J.dx, J.dz);
-    // The colt (Mark 11:2), a mantle folded over its back, Jesus sitting on it. The seat is the top of the folded
-    // mantle, 1.22 m over the ground and 0.2 m ahead of the colt's middle (from the people pipeline's manifest).
+    // The colt (Mark 11:2), a mantle folded over its back, Jesus sitting on it. The riding figure is built for the
+    // grown donkey, its origin on the ground under it, seat at 1.16 m and 0.055 m ahead (measured on the mesh: the
+    // manifest's floor of -0.605 is not where its origin is); the colt's seat is 1.221 m, 0.2 m ahead.
     const gJ = at(J.x, J.z);
     list.push({ fig: 'colt', pose: 'stand', x: J.x, y: gJ, z: J.z, yaw: yawJ });
-    list.push({ fig: 'jesus', pose: 'ride', x: J.x + Math.sin(yawJ) * 0.2, y: gJ + 1.221, z: J.z + Math.cos(yawJ) * 0.2, yaw: yawJ, lift: 0, jesus: true });
+    list.push({ fig: 'jesus', pose: 'ride', x: J.x + Math.sin(yawJ) * 0.145, y: gJ + 0.061, z: J.z + Math.cos(yawJ) * 0.145, yaw: yawJ, lift: 0, jesus: true });
     // Two laying their mantles on the road in front of him (Mark 11:8).
     for (const [s, o, fig] of [[4.5, -0.8, 'man5'], [7, 0.9, 'man5']]) { const p = pointAt(pts, S, sJ + s), x = p.x + p.dz * o, z = p.z - p.dx * o; list.push({ fig, pose: 'spread', x, y: at(x, z), z, yaw: yawTo(-p.dx, -p.dz) }); }
     // Mantles spread on the road in front, and cut branches.
@@ -133,7 +136,7 @@ export function buildStops(scene, w) {
     const d = [se[0] - sw[0], se[1] - sw[1]], L = len(d), u = [d[0] / L, d[1] / L], n = [-u[1], u[0]];   // n: north, into the court
     const P = (t, r) => [sw[0] + u[0] * t + n[0] * r, sw[1] + u[1] * t + n[1] * r];
     const y = LEVEL.court, yaw = Math.atan2(u[0], u[1]);
-    const wood = mat('#6a4a30'), coin = mat('#b89a5a', { spec: 0.4 }), wicker = mat('#a08850'), dove = mat('#d8d4cc');
+    const wood = mat('#6a4a30'), coin = mat('#b89a5a', { spec: 0.4 });
     // Money changers' tables (est.: about 1.2 x 0.6 m, 0.8 m high like the stone tables found in the Upper City), stools.
     const tables = [];
     for (let k = 0; k < 7; k++) tables.push(P(150 + k * 9, 20 + (k % 2) * 3.5));
@@ -142,8 +145,8 @@ export function buildStops(scene, w) {
       const top = b.add(MeshBuilder.CreateBox('table', { width: 1.25, height: 0.06, depth: 0.62 }, scene), wood);
       top.rotation.set(over ? Math.PI / 2.2 : 0, yaw, 0); top.position.set(x, y + (over ? 0.32 : 0.78), z);
       for (const [a, c] of [[-0.55, -0.25], [0.55, -0.25], [-0.55, 0.25], [0.55, 0.25]]) if (!over) { const lg = b.add(MeshBuilder.CreateBox('leg', { width: 0.06, height: 0.75, depth: 0.06 }, scene), wood); lg.rotation.y = yaw; lg.position.set(x + u[0] * a + n[0] * c, y + 0.375, z + u[1] * a + n[1] * c); }
-      for (let c = 0; c < (over ? 22 : 6); c++) {
-        const cx = x + (rnd() - 0.5) * (over ? 3 : 0.9), cz = z + (rnd() - 0.5) * (over ? 3 : 0.4);
+      for (let c = 0; c < (over ? 70 : 6); c++) {
+        const cx = x + (rnd() - 0.5) * (over ? 3.4 : 0.9), cz = z + (rnd() - 0.5) * (over ? 3 : 0.4);
         const s = b.add(MeshBuilder.CreateCylinder('coins', { diameter: 0.024, height: over ? 0.003 : 0.01 + rnd() * 0.04, tessellation: 8 }, scene), coin);
         s.position.set(cx, over ? y + 0.003 : y + 0.81 + 0.02, cz);
       }
@@ -153,20 +156,40 @@ export function buildStops(scene, w) {
       if (!over) list.push({ fig: ['man3', 'man6'][k % 2], pose: 'sell', x: x - n[0] * 0.72, y, z: z - n[1] * 0.72, yaw: Math.atan2(n[0], n[1]) });
       w.grid.blockDisc(x, z, 0.8, 8);
     });
-    // Dove sellers: wicker cages stacked by the columns, doves in them and on them.
+    // Dove sellers: wicker cages of doves stacked by the columns (the people workshop's cage, doves inside).
     for (let k = 0; k < 5; k++) {
       const [x, z] = P(158 + k * 11, 30.5);
-      for (let j = 0; j < 4; j++) { const cg = b.add(MeshBuilder.CreateBox('cage', { width: 0.6, height: 0.35, depth: 0.42 }, scene), wicker); cg.rotation.y = yaw + (rnd() - 0.5) * 0.2; cg.position.set(x + (j % 2) * 0.62 * u[0], y + 0.175 + Math.floor(j / 2) * 0.36, z + (j % 2) * 0.62 * u[1]); }
-      for (let j = 0; j < 5; j++) { const dv = b.add(MeshBuilder.CreateSphere('dove', { diameterX: 0.12, diameterY: 0.11, diameterZ: 0.22, segments: 6 }, scene), dove); dv.rotation.y = rnd() * 6; dv.position.set(x + (rnd() - 0.2) * 0.8, y + 0.78, z + (rnd() - 0.5) * 0.4); }
+      for (let j = 0; j < 2; j++) list.push({ fig: 'dovecage', pose: 'stand', x: x + u[0] * (j - 1) * 0.62, y, z: z + u[1] * (j - 1) * 0.62, yaw: yaw + (rnd() - 0.5) * 0.3 });
       if (k !== 2) list.push({ fig: k % 2 ? 'woman3' : 'man5', pose: 'stand', x: x - n[0] * 0.8, y, z: z - n[1] * 0.8, yaw: Math.atan2(n[0], n[1]) });
       w.grid.blockDisc(x + u[0] * 0.3, z + u[1] * 0.3, 0.8, 8);
     }
-    // Pilgrims.
+    const bronze = mat('#7a5530', { spec: 0.5 });
+    // Scales on the tables (a beam balance, as on coins and in the Mishnah's market rules), and coins in stacks.
+    tables.forEach(([x, z], k) => {
+      if (k === 3) return;
+      const ax = x + u[0] * 0.35, az = z + u[1] * 0.35;
+      box(b, bronze, ax, y + 0.81 + 0.17, az, 0.025, 0.34, 0.025, yaw);
+      box(b, bronze, ax, y + 0.81 + 0.33, az, 0.36, 0.015, 0.015, yaw);
+      for (const s of [-1, 1]) { const px = ax + u[0] * s * 0.17, pz = az + u[1] * s * 0.17; cyl(b, bronze, px, y + 0.81 + 0.08, pz, 0.06, 0.06, 0.012, 10); }
+      for (let c = 0; c < 5; c++) { const cx = x - u[0] * (0.15 + c * 0.07) + n[0] * 0.08, cz = z - u[1] * (0.15 + c * 0.07) + n[1] * 0.08; cyl(b, coin, cx, y + 0.81, cz, 0.013, 0.013, 0.015 + (c % 3) * 0.012, 8); }
+    });
+    // Sheep for the Passover in pens of hurdles along the colonnade (John 2:14), est. 6 x 4 m.
+    for (let k = 0; k < 3; k++) {
+      const [x0, z0] = P(186 + k * 12, 33);
+      for (const [a, c, L, rot] of [[0, -2, 6, 0], [0, 2, 6, 0], [-3, 0, 4, 1], [3, 0, 4, 1]]) {
+        const cx = x0 + u[0] * a + n[0] * c, cz = z0 + u[1] * a + n[1] * c;
+        for (const hy of [0.35, 0.75]) box(b, wood, cx, y + hy, cz, rot ? 0.06 : L, 0.07, rot ? L : 0.06, yaw);
+        for (let q = 0; q <= L; q += 1.5) { const px = cx + (rot ? n[0] : u[0]) * (q - L / 2), pz = cz + (rot ? n[1] : u[1]) * (q - L / 2); box(b, wood, px, y + 0.45, pz, 0.08, 0.9, 0.08, yaw); }
+      }
+      for (let q = 0; q < 6; q++) { const sx = x0 + u[0] * (rnd() - 0.5) * 5 + n[0] * (rnd() - 0.5) * 3, sz = z0 + u[1] * (rnd() - 0.5) * 5 + n[1] * (rnd() - 0.5) * 3; list.push({ fig: 'sheep', pose: rnd() < 0.4 ? 'graze' : 'stand', x: sx, y, z: sz, yaw: rnd() * 6.28 }); }
+      w.grid.blockDisc(x0, z0, 3.4, 8);
+    }
+    // Pilgrims, crowded the week before the feast: in the nave, along the tables and out in the court.
     const [vx0, vz0] = P(163.5, 16.6);
-    for (let k = 0; k < 70; k++) {
-      const t = 120 + rnd() * 120, r = 6 + rnd() * 58, [x, z] = P(t, r);
-      if (Math.hypot(x - vx0, z - vz0) < 3.5) continue;
-      list.push({ fig: pick(), pose: 'walk', x, y, z, yaw: rnd() * 6.28 });
+    for (let k = 0; k < 95; k++) {
+      const t = 125 + rnd() * 110, r = 3 + rnd() * (k < 70 ? 32 : 70), [x, z] = P(t, r);
+      if (Math.hypot(x - vx0, z - vz0) < 3.5 || tables.some(([a, c]) => Math.hypot(a - x, c - z) < 1.4)) continue;
+      list.push({ fig: pick(), pose: rnd() < 0.15 ? 'watch' : 'walk', x, y, z, yaw: rnd() * 6.28 });
     }
     const [vx, vz] = P(163.5, 16.6), [lx, lz] = P(196, 27);   // in the nave, between the rows
     spots.temple = { stand: [vx, vz], look: [lx, lz, 0] };
@@ -202,10 +225,12 @@ export function buildStops(scene, w) {
     const r = w.upper, list = [];
     // Jesus near the north end of the west couch, the beloved disciple at his breast (John 13:23).
     const order = ['man1', 'man4', 'jesus', 'man2', 'man3', 'man5', 'man6', 'man7', 'man1', 'man5', 'man3', 'man2', 'man6'];
+    // Each lies at a slant, chest to the table on the left elbow, the feet turned out away from it (the figure's legs
+    // run along its +x, so a turn of 0.55 rad sends them back off the couch's outer side).
     r.places.forEach((p, k) => {
       const fig = order[k] ?? 'man1';
       const jesus = fig === 'jesus';
-      list.push({ fig, pose: 'recline', x: p.x, y: p.y, z: p.z, yaw: p.yaw + (p.couch === 'west' ? 0 : 0.35 * (p.couch === 'north' ? 1 : -1)), jesus });
+      list.push({ fig, pose: 'recline', x: p.x, y: p.y, z: p.z, yaw: p.yaw + 0.55, jesus });
     });
     spots.upper = { stand: r.stand, look: [...r.look, -0.7], y: w.upper.floor };
     props.upper = []; people.upper = list;
@@ -217,12 +242,25 @@ export function buildStops(scene, w) {
     // Jesus a stone's throw (est. 25 m) down the slope from the three, facing the city across the valley.
     const jx = gx + 6, jz = gz + 4, yawJ = yawTo(-1, 0.1);
     list.push({ fig: 'jesus', pose: 'pray', x: jx, y: at(jx, jz), z: jz, yaw: yawJ, jesus: true });
-    for (const [fig, dx, dz, pose, yaw] of [['man2', 19, 3, 'sleep', 0.3], ['man5', 21, 6.5, 'lie', 2.1], ['man6', 18, 8.5, 'lie', -1.4]]) list.push({ fig, pose, x: jx + dx, y: at(jx + dx, jz + dz), z: jz + dz, yaw });
-    // Behind the three, a stone's throw from him (Luke 22:41), the city across the Kidron beyond.
-    { const sx = jx + 28, sz = jz + 4.5; spots.gethsemane = { stand: [sx, sz], look: [jx, jz, (at(jx, jz) - at(sx, sz)) * 0.6 - 0.6] }; }
-    // One asleep sitting with his back to a boulder.
-    { const b = bag(), r = b.add(MeshBuilder.CreateSphere('boulder', { diameterX: 0.9, diameterY: 0.7, diameterZ: 0.6, segments: 6 }, scene), mat('#8a8274'));
-      const x = jx + 19 - Math.sin(0.3) * 0.5, z = jz + 3 - Math.cos(0.3) * 0.5; r.rotation.y = 0.3; r.position.set(x, at(x, z) + 0.25, z);
+    // Peter, James and John asleep a stone's throw behind him (Mark 14:33-37; Luke 22:41), about 14 m.
+    for (const [fig, dx, dz, pose, yaw] of [['man2', 13, 2.5, 'sleep', 0.3], ['man5', 14.5, 5.5, 'lie', 2.1], ['man6', 12, 7, 'lie', -1.4]]) list.push({ fig, pose, x: jx + dx, y: at(jx + dx, jz + dz), z: jz + dz, yaw });
+    // The visitor among them, 17 m behind him, the city across the Kidron beyond.
+    { const sx = jx + 17, sz = jz + 3.5; spots.gethsemane = { stand: [sx, sz], look: [jx - 4, jz, (at(jx, jz) - at(sx, sz)) * 0.8 - 0.4] }; }
+    { const b = bag(), rock = mat('#9a9282'), dark = mat('#0c0b0a');
+      const boulder = (x, z, sx, sy, sz, ry) => { const r = b.add(MeshBuilder.CreateIcoSphere('boulder', { radius: 0.5, subdivisions: 2, flat: true }, scene), rock); r.scaling.set(sx, sy, sz); r.rotation.y = ry; r.position.set(x, at(x, z) + sy * 0.25, z); return r; };
+      // One asleep sitting with his back to a boulder.
+      boulder(jx + 13 - Math.sin(0.3) * 0.5, jz + 2.5 - Math.cos(0.3) * 0.5, 0.9, 0.7, 0.6, 0.3);
+      // The rock he kneels at, the bedrock the Church of All Nations keeps before its altar (est. size 1.6 x 0.8 m).
+      boulder(jx - 0.85, jz + 0.1, 1.7, 1.0, 1.1, 1.4);
+      // The oil press cave a little way north (the Grotto of Gethsemane, 17 x 9 m, a gat shemanim; Taylor 1995):
+      // a low limestone face with its dark mouth, the crushing basin and the stone weights of a beam press before it.
+      const [cx0, cz0] = [jx + 20, jz + 16], y0 = at(cx0, cz0);
+      for (let k = 0; k < 7; k++) boulder(cx0 + (k - 3) * 1.6, cz0 + 1.2 + (k % 2) * 0.4, 1.9, 2.6 + (k % 3) * 0.5, 1.6, k);
+      const mouth = b.add(MeshBuilder.CreatePlane('cave', { width: 2.2, height: 1.4 }, scene), dark); mouth.position.set(cx0, y0 + 0.7, cz0 + 0.35);
+      const basin = b.add(MeshBuilder.CreateCylinder('press', { diameter: 1.7, height: 0.55, tessellation: 18 }, scene), rock); basin.position.set(cx0 - 1.6, y0 + 0.27, cz0 - 2.2);
+      const crusher = b.add(MeshBuilder.CreateCylinder('press', { diameter: 0.9, height: 0.35, tessellation: 14 }, scene), rock); crusher.rotation.z = Math.PI / 2; crusher.position.set(cx0 - 1.6, y0 + 0.75, cz0 - 2.2);
+      for (const dx of [1.0, 1.7]) { const wt = b.add(MeshBuilder.CreateCylinder('press', { diameter: 0.55, height: 0.5, tessellation: 10 }, scene), rock); wt.position.set(cx0 + dx, y0 + 0.25, cz0 - 1.8); }
+      w.grid.blockDisc(jx - 0.85, jz + 0.1, 0.9, 8); w.grid.blockDisc(cx0 - 1.6, cz0 - 2.2, 1.0, 8);
       props.gethsemane = finish(b); }
     people.gethsemane = list;
   }
@@ -255,8 +293,30 @@ export function buildStops(scene, w) {
     // The linen cloths lying where the body lay, the head end at the bench's far end (-x), and the head cloth rolled up
     // in a place by itself (John 20:7).
     const { x0, x1, z } = t.bench;
-    const dawn = [{ fig: 'burial', pose: 'cloths', x: (x0 + x1) / 2 + 0.1, y: t.benchTop, z, yaw: -Math.PI / 2, lift: 0 },
-      { fig: 'burial', pose: 'headcloth', x: x0 + 0.2, y: t.benchTop, z: z + 0.12, yaw: 0.3, lift: 0 }];
+    // The linen lying flat where the body was, fallen in on itself (John 20:5-7), not unwound: a long sheet with the
+    // slight rise of where the shoulders and the feet were, creased lengthwise, edges draped to the bench; stained here
+    // and there with the myrrh and aloes (John 19:39). The face cloth apart at the head end, folded (est. sizes: the
+    // sheet about 1.9 x 0.6 m on the body, the cloth 0.5 m square folded in four).
+    const linen = mat('#e6dfcc'), napkin = mat('#ebe5d4'), dawn = [];
+    linen.diffuseColor = new Color3(1.25, 1.2, 1.1); napkin.diffuseColor = new Color3(1.25, 1.21, 1.12);
+    {
+      const L = 1.85, W = 0.62, NU = 46, NV = 14, p = [], ind = [], cols = [], cx = (x0 + x1) / 2 + 0.22, y0 = t.benchTop + 0.004;
+      for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) {
+        const u = i / NU, v = j / NV - 0.5, edge = Math.max(0, 1 - Math.pow(Math.abs(v) / 0.5, 6));
+        const outline = 0.035 * Math.exp(-Math.pow(v / 0.2, 2)) * (0.55 + 0.45 * Math.exp(-Math.pow((u - 0.72) / 0.12, 2)) + 0.4 * Math.exp(-Math.pow((u - 0.08) / 0.06, 2)));
+        const creases = 0.006 * Math.sin(v * 22 + Math.sin(u * 5) * 2) + 0.003 * Math.sin(u * 31 + v * 6);
+        const h = (0.012 + outline + creases) * edge;
+        p.push(cx + (u - 0.5) * L, y0 + Math.max(0, h), z + v * W * (1 + 0.04 * Math.sin(u * 17)));
+        const stain = Math.max(0, Math.sin(u * 23 + 1.3) * Math.sin(v * 17 + 0.4) - 0.6) * 1.2;
+        cols.push(1 - stain * 0.28, 1 - stain * 0.36, 1 - stain * 0.55, 1);
+      }
+      for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const a0 = i * (NV + 1) + j, a1 = a0 + NV + 1; ind.push(a0, a1, a0 + 1, a0 + 1, a1, a1 + 1); }
+      const sheet = new Mesh('linen', scene), vd = new VertexData(), n = [];
+      VertexData.ComputeNormals(p, ind, n); Object.assign(vd, { positions: p, indices: ind, normals: n, colors: cols }); vd.applyToMesh(sheet);
+      b.add(sheet, linen);
+      // The face cloth: folded in four, the layers' edges just out of line.
+      for (let k = 0; k < 4; k++) { const f = b.add(MeshBuilder.CreateBox('linen', { width: 0.25, height: 0.006, depth: 0.25 }, scene), napkin); f.rotation.y = 0.35 + k * 0.04; f.position.set(x0 + 0.2 + k * 0.006, t.benchTop + 0.004 + k * 0.006, z - 0.1 + k * 0.004); }
+    }
     // Inside, as Peter went in after stooping to look (John 20:5-7): the cloths on the bench, the door behind you.
     spots.dawn = { stand: [t.door[0] - 1.1, t.door[1] - 0.75], look: [(x0 + x1) / 2, z, -1.1], y: t.floor };
     props.dawn = finish(b); people.dawn = dawn;

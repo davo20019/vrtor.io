@@ -78,7 +78,7 @@ export function buildTemple(b, scene, mats, grid, ground, { shadows }) {
     // Roof slab with its ceiling.
     const ring = ccw([A1, B1, add(B1, n, depth + 0.6), add(A1, n, depth + 0.6)]);
     prism(b, 'ashlar', ring, PORT_TOP - 1.0, PORT_TOP, { tile: 6, topKey: 'roof' });
-    b.floor('wood', [ring], PORT_TOP - 1.0, { tile: 4, down: true });
+    b.floor('coffer', [ring], PORT_TOP - 1.0, { tile: 6, down: true });
     // Entablature on the inner row.
     const mid = add(lerp(A1, B1, 0.5), n, depth);
     b.box('marble', mid[0], PORT_TOP - 1.6, mid[1], L, 1.2, 1.3, yaw, { tile: 4, bottom: true });
@@ -123,7 +123,7 @@ export function buildTemple(b, scene, mats, grid, ground, { shadows }) {
     for (const [r0, r1] of [[0, STOA.aisle], [STOA.aisle + STOA.nave, SD + 0.8]]) {
       const ring = ccw([at(0, r0), at(L, r0), at(L, r1), at(0, r1)]);
       prism(b, 'ashlar', ring, y2, y2 + 0.8, { tile: 6, topKey: 'roof' });
-      b.floor('wood', [ring], y2, { tile: 3, down: true });
+      b.floor('coffer', [ring], y2, { tile: 6, down: true });
     }
     // The nave's clerestory walls with their windows, and its roof, 100 feet up.
     for (const r of [STOA.aisle, STOA.aisle + STOA.nave]) {
@@ -137,14 +137,17 @@ export function buildTemple(b, scene, mats, grid, ground, { shadows }) {
     }
     const nave = ccw([at(0, STOA.aisle - 0.6), at(L, STOA.aisle - 0.6), at(L, STOA.aisle + STOA.nave + 0.6), at(0, STOA.aisle + STOA.nave + 0.6)]);
     prism(b, 'ashlar', nave, y3, y3 + 1.0, { tile: 6, topKey: 'roof' });
-    b.floor('wood', [nave], y3, { tile: 3, down: true });
+    b.floor('coffer', [nave], y3, { tile: 6, down: true });
+    // The floor under the colonnades: opus sectile (est. for this hall; the tiles were found in the Temple Mount's
+    // fill, Snyder and Dvira 2016), 3 cm over the court's paving.
+    b.floor('sectile', [ccw([at(0, 0.8), at(L, 0.8), at(L, SD + 0.6), at(0, SD + 0.6)])], court + 0.03, { tile: 1.8 });
     // The east and west ends: walls up to the roofs.
     for (const t of [0.3, L - 0.3]) {
       thickWall(b, 'ashlar', [at(t, 0), at(t, STOA.aisle)], 0.9, court, y2, { tile: 12.84, seg: 0 });
       thickWall(b, 'ashlar', [at(t, STOA.aisle), at(t, STOA.aisle + STOA.nave)], 0.9, court, y3, { tile: 12.84, seg: 0 });
       thickWall(b, 'ashlar', [at(t, STOA.aisle + STOA.nave), at(t, SD)], 0.9, court, y2, { tile: 12.84, seg: 0 });
     }
-    columns(scene, 'stoa-cols', stoaSpots, { d: STOA.colD, h: STOA.colH, material: mats.marble, shadows });
+    columns(scene, 'stoa-cols', stoaSpots, { d: STOA.colD, h: STOA.colH, material: mats.marble, shadows, seg: 16 });
     columns(scene, 'stoa-upper', upperSpots, { d: 0.9, h: y2 - 1.0 - (court + STOA.colH + 1.4), material: mats.marble, shadows });
   }
 
@@ -429,11 +432,24 @@ function buildInner(b, scene, mats, grid, shadows) {
     const fy = floor + 40 * C;
     prism(b, 'temple', TR(51, 73, -50, -45), floor, top - 3 * C, { tile: 12.84, topKey: 'roof' });
     prism(b, 'temple', TR(51, 73, 45, 50), floor, top - 3 * C, { tile: 12.84, topKey: 'roof' });
-    // The porch's front wall, covered with plates of gold (War 5.207-208, 222).
-    prism(b, 'gold', TR(68, 73, -45, -10), floor, top - 3 * C, { tile: 3, topKey: 'roof' });
-    prism(b, 'gold', TR(68, 73, 10, 45), floor, top - 3 * C, { tile: 3, topKey: 'roof' });
-    prism(b, 'gold', TR(68, 73, -10, 10), fy, top - 3 * C, { tile: 3, topKey: 'roof' });
-    b.floor('gold', [TR(68, 73, -10, 10)], fy, { down: true });
+    // The porch's front wall: white stone (War 5.223) faced with plates of gold (War 5.207-208, 222), drawn as gilt
+    // panels with the stone showing between them (est.: how the plates were laid is not recorded).
+    prism(b, 'temple', TR(68, 73, -45, -10), floor, top - 3 * C, { tile: 12.84, topKey: 'roof' });
+    prism(b, 'temple', TR(68, 73, 10, 45), floor, top - 3 * C, { tile: 12.84, topKey: 'roof' });
+    prism(b, 'temple', TR(68, 73, -10, 10), fy, top - 3 * C, { tile: 12.84, topKey: 'roof' });
+    b.floor('temple', [TR(68, 73, -10, 10)], fy, { down: true, tile: 6 });
+    const face = (v, y, w, h, key = 'gold', out = 0.06) => { const [px, pz] = T(73 + out / C / 2, v); b.box(key, px, y, pz, out, h, w, TYAW, { tile: 2 }); };
+    const ph = 8, gap = 1.2;
+    for (let y0 = 3; y0 + ph < 97; y0 += ph + gap) for (let v0 = -45 + gap; v0 + ph < 45; v0 += ph + gap) {
+      if (v0 + ph > -11 && v0 < 11 && y0 < 46) continue;                         // the opening, its lintels and frame
+      face((v0 + ph / 2), floor + (y0 + ph / 2) * C, ph * C, ph * C);
+    }
+    // The opening, 20 cubits wide and 40 high, no doors (Middot 3:7; War 5.208), framed in gold; over it five beams,
+    // each a cubit longer at both ends than the one below (Middot 3:7).
+    for (const sd of [-1, 1]) face(sd * 10.75, floor + 20 * C, 1.5 * C, 40 * C, 'gold', 0.12);
+    for (let k = 0; k < 5; k++) face(0, fy + (k + 0.5) * C, (22 + 2 * k) * C, C * 0.95, 'gold', 0.2 + k * 0.04);
+    // A gilt cornice under the parapet.
+    face(0, top - 3.6 * C, 100 * C, 1.2 * C, 'gold', 0.3);
     prism(b, 'temple', TR(57, 68, -45, 45), top - 13 * C, top - 3 * C, { tile: 12.84, topKey: 'roof' });   // porch roof (est. 10 cubits thick)
     b.floor('dark', [TR(57, 68, -45, 45)], top - 13 * C, { down: true });
     blocks.push(TR(-27, 57, -35, 35), TR(51, 57, -45, 45), TR(51, 73, -50, -45), TR(51, 73, 45, 50), TR(68, 73, -50, -10), TR(68, 73, 10, 50));
@@ -441,7 +457,12 @@ function buildInner(b, scene, mats, grid, shadows) {
     prism(b, 'temple', TR(-27, 73, -50, 50), top - 3 * C, top - 3 * C + 0.01, { tile: 6, sides: false, topKey: 'roof' });
     for (const [u0, u1, v0, v1] of [[-27, 73, -50, -49], [-27, 73, 49, 50], [-27, -26, -50, 50], [72, 73, -50, 50]]) {
       prism(b, 'temple', TR(u0, u1, v0, v1), top - 3 * C, top, { tile: 3 });
-      prism(b, 'gold', TR(u0 + 0.1, u1 - 0.1, v0 + 0.1, v1 - 0.1), top, top + C * 0.6, { tile: 1 });
+      // The spikes: sharp gilt rods a cubit high along the top, set close (War 5.224), every 0.6 m (est.).
+      const L = Math.max(u1 - u0, v1 - v0) * C, n = Math.floor(L / 0.6);
+      for (let k = 0; k <= n; k++) {
+        const t = k / n, [sx, sz] = T(u1 - u0 > v1 - v0 ? u0 + (u1 - u0) * t : (u0 + u1) / 2, v1 - v0 > u1 - u0 ? v0 + (v1 - v0) * t : (v0 + v1) / 2);
+        b.cylinder('gold', sx, top, sz, 0.05, 0.004, C, { seg: 4 });
+      }
     }
     // Inside the porch: the Hekhal's doorway, 10 x 20 cubits (Middot 4:1), gilded doors folded back, the golden vine
     // above it (Middot 3:8; War 5.210), and the veil hung before it (War 5.212-214).

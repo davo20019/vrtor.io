@@ -31,8 +31,8 @@ def main():
     if not (SRC / 'manifest.json').exists():
         sys.exit(f'no people built yet at {SRC}')
     built = {e['file'][:-4]: e for e in json.loads((SRC / 'manifest.json').read_text())['files'] if 'animation' not in e}
-    # Only the figures the scenes use (not the grown donkey, the sheep or the dove cages).
-    figures = sorted({b.split('__')[0] for b in built} - {'donkey', 'sheep', 'dovecage'})
+    # Only the figures the scenes use (not the grown donkey).
+    figures = sorted({b.split('__')[0] for b in built} - {'donkey'})
     DST.mkdir(parents=True, exist_ok=True)
     for old in DST.glob('*.glb'):
         old.unlink()

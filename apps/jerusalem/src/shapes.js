@@ -1,6 +1,6 @@
 // Small shapes built on the Builder: solids from a plan, walls with a thickness, flights of steps, and columns as thin
 // instances (one mesh for each kind of column, however many there are).
-import { Color3, Matrix, Mesh, Quaternion, StandardMaterial, Vector3, VertexData } from '@babylonjs/core';
+import { Color3, Matrix, Mesh, MeshBuilder, Quaternion, StandardMaterial, Vector3, VertexData } from '@babylonjs/core';
 
 export const area = (ring) => { let s = 0; for (let i = 0; i < ring.length; i++) { const [a, b] = ring[i], [c, d] = ring[(i + 1) % ring.length]; s += a * d - c * b; } return s / 2; };
 export const ccw = (ring) => (area(ring) > 0 ? ring : [...ring].reverse());
@@ -98,11 +98,12 @@ export function rect(cx, cz, len, wid, yaw = 0) {
  * Columns as thin instances: one mesh per kind (`shaft` diameter d and height h, a base and a capital), placed at
  * `spots` [[x, y, z]...]. Corinthian capitals are drawn as a flared drum with an abacus, the shaft with an entasis.
  */
-export function columns(scene, name, spots, { d, h, material, seg = 10, capital = 'corinthian', shadows = null }) {
+export function columns(scene, name, spots, { d, h, material, seg = 12, capital = 'corinthian', shadows = null }) {
   const p = [], nrm = [], uv = [], idx = [];
-  const ring = (y, r, v) => { const k = p.length / 3; for (let j = 0; j <= seg; j++) { const a = (j / seg) * Math.PI * 2; p.push(Math.sin(a) * r, y, Math.cos(a) * r); nrm.push(Math.sin(a), 0, Math.cos(a)); uv.push(j / seg, v); } return k; };
-  const band = (y0, r0, y1, r1) => {
-    const a = ring(y0, r0, y0 / 3), c = ring(y1, r1, y1 / 3);
+  // A ring of the lathe; `lobes` > 0 swells it into leaves round the axis (the acanthus of a Corinthian capital).
+  const ring = (y, r, v, lobes = 0, ph = 0) => { const k = p.length / 3; for (let j = 0; j <= seg; j++) { const a = (j / seg) * Math.PI * 2, w = r * (1 + (lobes ? 0.34 * Math.max(0, Math.cos(a * lobes + ph)) ** 2 : 0)); p.push(Math.sin(a) * w, y, Math.cos(a) * w); nrm.push(Math.sin(a), 0, Math.cos(a)); uv.push(j / seg, v); } return k; };
+  const band = (y0, r0, y1, r1, l0 = 0, l1 = 0, ph = 0) => {
+    const a = ring(y0, r0, y0 / 3, l0, ph), c = ring(y1, r1, y1 / 3, l1, ph);
     for (let j = 0; j < seg; j++) idx.push(a + j, c + j, a + j + 1, a + j + 1, c + j, c + j + 1);
   };
   const block = (y0, y1, half) => {
@@ -127,7 +128,23 @@ export function columns(scene, name, spots, { d, h, material, seg = 10, capital 
   band(0.32 * d, r * 1.12, base, r);
   band(base, r, h * 0.35, r * 1.0);                      // shaft, with a slight entasis
   band(h * 0.35, r * 1.0, h - cap, r * 0.86);
-  if (capital === 'corinthian') { band(h - cap, r * 0.9, h - 0.18 * d, r * 1.32); block(h - 0.18 * d, h, r * 1.5); }
+  if (capital === 'corinthian') {
+    // The Corinthian capital (Josephus, Ant. 15.414): a bell wrapped in two rows of acanthus leaves curling out, the
+    // corner volutes under a square abacus with hollowed sides.
+    const c0 = h - cap, cb = cap - 0.18 * d;
+    band(c0, r * 0.9, c0 + 0.06 * d, r * 0.95);                                         // astragal
+    const lv = seg >= 16 ? 8 : 6;
+    band(c0 + 0.06 * d, r * 0.9, c0 + cb * 0.4, r * 1.0, 0, lv, 0);                      // lower leaves, tips curling out
+    band(c0 + cb * 0.4, r * 0.92, c0 + cb * 0.72, r * 1.02, 0, lv, Math.PI / lv);        // upper leaves, between them
+    band(c0 + cb * 0.72, r * 0.98, h - 0.18 * d, r * 1.12, 0, 4, Math.PI / 4);           // volutes out to the corners
+    block(h - 0.18 * d, h, r * 1.38);
+    // The four volutes, curling out under the abacus's corners.
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const cx = sx * r * 1.05, cz = sz * r * 1.05, e = r * 0.2, y0 = h - 0.18 * d - 0.3 * d, y1 = h - 0.18 * d, k = p.length / 3;
+      for (const [x, y, z] of [[cx - e, y0, cz - e], [cx + e, y0, cz - e], [cx + e, y0, cz + e], [cx - e, y0, cz + e], [cx - e * 1.3, y1, cz - e * 1.3], [cx + e * 1.3, y1, cz - e * 1.3], [cx + e * 1.3, y1, cz + e * 1.3], [cx - e * 1.3, y1, cz + e * 1.3]]) { p.push(x, y, z); nrm.push(sx * 0.7, 0, sz * 0.7); uv.push(0, 0); }
+      for (const [a0, a1] of [[0, 1], [1, 2], [2, 3], [3, 0]]) idx.push(k + a0, k + 4 + a0, k + a1, k + a1, k + 4 + a0, k + 4 + a1);
+    }
+  }
   else { band(h - cap, r * 0.88, h - 0.12 * d, r * 1.2); block(h - 0.12 * d, h, r * 1.3); }
   // Normals of the bands: recompute smooth (the flare needs tilted ones).
   const n2 = []; VertexData.ComputeNormals(p, idx, n2);
@@ -143,6 +160,11 @@ export function columns(scene, name, spots, { d, h, material, seg = 10, capital 
     m.thinInstanceSetBuffer('matrix', M, 16, true);
     m.thinInstanceRefreshBoundingInfo(false);
     m.freezeWorldMatrix();
+    // Far off, a six-sided shaft and its capital block (the run's middle is the distance measured).
+    const lo = MeshBuilder.CreateCylinder(`${m.name}-lo`, { height: h, diameterTop: d * 0.9, diameterBottom: d, tessellation: 6, cap: Mesh.NO_CAP }, scene);
+    lo.position.y = h / 2; lo.bakeCurrentTransformIntoVertices(); lo.material = material; lo.isPickable = false;
+    lo.thinInstanceSetBuffer('matrix', M.slice(), 16, true); lo.thinInstanceRefreshBoundingInfo(false); lo.freezeWorldMatrix();
+    m.addLODLevel(80, lo);
     shadows?.push(m);
     meshes.push(m);
   }

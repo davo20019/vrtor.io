@@ -56,6 +56,26 @@
    "file": "colt__stand",
    "lift": 0.0
   },
+  "dovecage__stand": {
+   "file": "dovecage__stand",
+   "lift": 0.0
+  },
+  "dovecage__walk": {
+   "file": "dovecage__stand",
+   "lift": 0.0
+  },
+  "dovecage__watch": {
+   "file": "dovecage__stand",
+   "lift": 0.0
+  },
+  "dovecage__wave": {
+   "file": "dovecage__stand",
+   "lift": 0.0
+  },
+  "dovecage__branch": {
+   "file": "dovecage__stand",
+   "lift": 0.0
+  },
   "girl__stand": {
    "file": "girl__stand",
    "lift": 0.0
@@ -342,6 +362,30 @@
   },
   "man8__carry_back": {
    "file": "man8__carry_back",
+   "lift": 0.0
+  },
+  "sheep__stand": {
+   "file": "sheep__stand",
+   "lift": 0.0
+  },
+  "sheep__walk": {
+   "file": "sheep__stand",
+   "lift": 0.0
+  },
+  "sheep__watch": {
+   "file": "sheep__stand",
+   "lift": 0.0
+  },
+  "sheep__wave": {
+   "file": "sheep__stand",
+   "lift": 0.0
+  },
+  "sheep__branch": {
+   "file": "sheep__stand",
+   "lift": 0.0
+  },
+  "sheep__graze": {
+   "file": "sheep__graze",
    "lift": 0.0
   },
   "woman1__stand": {

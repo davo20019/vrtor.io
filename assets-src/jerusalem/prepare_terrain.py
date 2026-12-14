@@ -231,10 +231,14 @@ def colour_maps(h33, gx, gz, far, E, N):
     gzz, gxx = np.gradient(H, zs[1] - zs[0], xs[1] - xs[0])
     slope = np.degrees(np.arctan(np.hypot(gxx, gzz)))
     n1 = fbm((S, S), [(40, 1.0), (12, 0.5), (4, 0.25)], 1); n2 = fbm((S, S), [(25, 1.0), (6, 0.4)], 2)
-    grass, dry, rock, soil, desert, town = (srgb(c) for c in [(104, 118, 66), (146, 140, 96), (176, 170, 152), (146, 104, 78), (192, 172, 136), (150, 138, 118)])
+    n3 = fbm((S, S), [(5, 1.0), (2, 0.5)], 3)
+    # Spring on the limestone hills (photographs of the Mount of Olives' east slope in March and April): short green
+    # grass going yellow on the shallow soil, terra rossa between, grey-white rock breaking through in ledges.
+    grass, dry, rock, soil, desert, town = (srgb(c) for c in [(108, 120, 70), (158, 150, 104), (188, 182, 164), (150, 98, 70), (192, 172, 136), (150, 138, 118)])
     # East of the Mount of Olives the rain falls away: paler and drier from about 1.5 km east of the summit.
     east = np.clip((X - 1500) / 1500, 0, 1) * np.clip((800 - H) / 60 + 0.5, 0, 1) * 0.7
-    rk = np.clip((slope - 14) / 16, 0, 1) * 0.8 + np.clip(n1 - 0.25, 0, 1) * 0.9
+    rk = np.clip((slope - 10) / 14, 0, 1) * 0.7 + np.clip(n1 - 0.15, 0, 1) * 1.0
+    rk = rk * (0.55 + 0.9 * np.clip(n3, 0, 1)) + np.clip(n3 - 0.72, 0, 1) * 2.0   # ledges and scattered stones
     sl = np.clip(n2 * 0.9 + 0.1, 0, 1) * 0.7
     col = grass[None, None] * np.ones((S, S, 1))
     col = col * (1 - sl[..., None] * 0.6) + soil * (sl[..., None] * 0.6)

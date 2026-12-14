@@ -109,8 +109,8 @@ export function createPeople(scene, { shadows }) {
   /** Show `list`: [{ fig, pose, x, y, z, yaw, jesus? }] (yaw 0 faces north, +z). Clears what was shown. */
   async function show(list, near = null) {
     const turn = ++showing;   // a newer call while the figures load wins
-    // In a crowd, the lighter figure for everyone more than 10 m from where the visitor stands.
-    const lo = (p) => list.length > 16 && !(near && Math.hypot(p.x - near[0], p.z - near[1]) < 10);
+    // In a crowd, the lighter figure for everyone more than 8 m from where the visitor stands.
+    const lo = (p) => list.length > 16 && !(near && Math.hypot(p.x - near[0], p.z - near[1]) < 8);
     for (const m of shown) m.dispose(false, false);
     shown = []; jesus = null;
     await ready;

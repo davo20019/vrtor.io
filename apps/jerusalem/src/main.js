@@ -70,7 +70,7 @@ function setMoment(k) {
   world.setTime(k);
   for (const [key, list] of Object.entries(stops.props)) for (const m of list) m.setEnabled(key === k);
   people.current = k;
-  people.show(stops.people[k] ?? [], stops.spots[k]?.stand).then(() => world.upper.light(k === 'upper' ? people.meshes() : []));
+  people.show(stops.people[k] ?? [], stops.spots[k]?.stand).then(() => { if (now !== k) return; world.upper.light(k === 'upper' ? people.meshes() : []); world.golgotha.tomb.light(k === 'dawn' ? [...people.meshes(), ...(stops.props.dawn ?? [])] : null); });
   ui.place.textContent = WHEN[k];
   audio.setMoment?.(k);
 }

@@ -2,7 +2,7 @@
 // Golgotha and the tomb outside them, the Mount of Olives across the Kidron, and the sky of each moment of that week.
 import {
   Color3, DirectionalLight, DynamicTexture, HemisphericLight, ImageProcessingConfiguration, Matrix, Mesh, MeshBuilder, Quaternion,
-  RenderTargetTexture, Scene, ShadowGenerator, StandardMaterial, Texture, Vector3,
+  PointLight, RenderTargetTexture, Scene, ShadowGenerator, SpotLight, StandardMaterial, Texture, Vector3,
 } from '@babylonjs/core';
 import { Builder } from './builder.js';
 import { loadGround, buildTerrain } from './ground.js';
@@ -53,6 +53,26 @@ export async function buildWorld(engine, onProgress) {
     clear: [[gx + 6, gz + 4, 5], ...[10, 14, 18].map((d) => [gx + 2 + d, gz + 4.6, 3.5]), [gx + 24, gz + 9, 6.5], [gx + 29, gz + 5.5, 4], [gx + 33, gz + 8, 3.5]], extra: golgotha.oliveSpots,
   });
   const meshes = b.build(scene, mats, { shadows: casters });
+  // Inside the tomb: no sky. At dawn the light comes in low through the door (est. as a soft warm cone); otherwise dark.
+  const tombIn = meshes.filter((m) => m.material === mats.tombIn);
+  for (const l of [key, hemi]) l.excludedMeshes.push(...tombIn);
+  const { O: tO, floor: tFloor } = golgotha.tomb;
+  // The sun just risen in the east (Mark 16:2), straight in at the door: a patch of light on the floor by the back wall,
+  // and what it throws back off the rock lighting the rest dimly.
+  const sunIn = new SpotLight('tomb-sun', V(tO[0] + 9, tFloor + 0.42 + 9 * 0.1, tO[1]), V(-1, -0.1, 0).normalize(), 0.1, 1, scene);
+  sunIn.diffuse = Color3.FromHexString('#ffcf96'); sunIn.specular = Color3.Black(); sunIn.range = 16; sunIn.intensity = 0;
+  // What the doorway lets in, falling off toward the back (a light just inside the door), and a little bounce.
+  const doorLight = new PointLight('tomb-door', V(tO[0] - 1.0, tFloor + 1.3, tO[1] + 0.4), scene);
+  doorLight.diffuse = Color3.FromHexString('#e6caa4'); doorLight.specular = Color3.Black(); doorLight.range = 4.5; doorLight.intensity = 0;
+  const bounce = new HemisphericLight('tomb-bounce', V(0.4, 1, 0), scene);
+  bounce.diffuse = Color3.FromHexString('#b89a78'); bounce.groundColor = Color3.FromHexString('#4a3a2c'); bounce.specular = Color3.Black(); bounce.intensity = 0;
+  bounce.includedOnlyMeshes = [...tombIn];
+  sunIn.includedOnlyMeshes = [...tombIn]; doorLight.includedOnlyMeshes = [...tombIn];
+  golgotha.tomb.light = (more) => {
+    doorLight.intensity = more ? 0.9 : 0; sunIn.intensity = more ? 14 : 0; bounce.intensity = more ? 0.1 : 0;
+    doorLight.includedOnlyMeshes = sunIn.includedOnlyMeshes = bounce.includedOnlyMeshes = [...tombIn, ...(more ?? [])];
+    for (const l of [key, hemi]) { l.excludedMeshes = l.excludedMeshes.filter((m) => !m.metadata?.inTomb); for (const m of more ?? []) { m.metadata = { ...(m.metadata ?? {}), inTomb: true }; l.excludedMeshes.push(m); } }
+  };
   // Holes in the land where the pools go down into it.
   const pools = [inset(city.siloam, -0.6), ...city.bethesdaPools.map((p) => inset(p, -0.3))];
   const terrain = buildTerrain(scene, ground, { holes: (x, z) => pools.some((r) => insideRing(x, z, r)), cap: golgotha.tomb.cap });
@@ -90,7 +110,7 @@ export async function buildWorld(engine, onProgress) {
   glow.material = glowMat; glow.isPickable = false; glow.billboardMode = Mesh.BILLBOARDMODE_ALL;
   {
     const M = [], lights = [...city.lights, ...altarFire(temple)];
-    for (const [x, y, z, s = 3] of lights) M.push(...Matrix.Compose(V(s, s, s), Quaternion.Identity(), V(x, y + 0.6, z)).asArray());
+    for (const [x, y, z, s = 1.3] of lights) M.push(...Matrix.Compose(V(s, s, s), Quaternion.Identity(), V(x, y, z)).asArray());
     glow.thinInstanceSetBuffer('matrix', new Float32Array(M), 16, true);
     glow.thinInstanceRefreshBoundingInfo(false);
     glow.alwaysSelectAsActiveMesh = true;
@@ -125,7 +145,7 @@ export async function buildWorld(engine, onProgress) {
       const warm = Math.max(0, Math.min(1, (sunAlt - 2) / 25));
       // The sun below the horizon: twilight only, no sunlight and no shadows.
       key.intensity = sunAlt > 0 ? 0.6 + 1.7 * Math.min(1, sunAlt / 25) : 0.0;
-      key.diffuse = Color3.Lerp(Color3.FromHexString('#ffb070'), Color3.FromHexString('#fff0d6'), warm);
+      key.diffuse = Color3.Lerp(Color3.FromHexString('#ffb070'), Color3.FromHexString('#ffeacc'), warm);
       hemi.intensity = sunAlt > 0 ? 0.95 : 0.7; hemi.diffuse = Color3.Lerp(look.horizon, Color3.FromHexString('#d6e2f0'), 0.5);
       hemi.groundColor = Color3.FromHexString('#8a7560').scale(sunAlt > 0 ? 1 : 0.6);
       ip.exposure = sunAlt > 0 ? 1.1 : 1.5;
@@ -136,7 +156,10 @@ export async function buildWorld(engine, onProgress) {
     }
     key.specular = Color3.Black();
     key.shadowEnabled = key.intensity > 0;
-    scene.fogDensity = night ? 0.00005 : 0.00009;
+    // A dusty spring afternoon: the haze thickens toward the horizon and takes the colour of the dust (est. from
+    // photographs over the Kidron in spring: the Herodium, 12 km off, is a pale outline).
+    scene.fogDensity = night ? 0.00005 : 0.00019;
+    if (!night) scene.fogColor = Color3.Lerp(look.horizon, Color3.FromHexString('#d9ccb0'), 0.45);
     glow.setEnabled(night);
     upper.setLit(night);
     map.resetRefreshCounter();
@@ -166,5 +189,6 @@ export async function buildWorld(engine, onProgress) {
 /** The altar's fire, which never went out (Lev. 6:13), and the court lit at night (est.). */
 function altarFire() {
   const y = LEVEL.priests + 9 * C;
-  return [[...T(107, 3.5), 5], [...T(115, 3.5), 4], [...T(221, 0), 6], [...T(100, 40), 4], [...T(60, -40), 4]].map(([x, z, s]) => [x, z === undefined ? 0 : y, z, s]);
+  // The fire on the altar, which was not to go out (Lev. 6:13; Mishnah Tamid 2), on its top only.
+  return [[...T(107, 3.5), 3.2], [...T(113, 1.5), 2.4]].map(([x, z, s]) => [x, y + 0.8, z, s]);
 }

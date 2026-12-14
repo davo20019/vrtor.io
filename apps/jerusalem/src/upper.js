@@ -3,7 +3,7 @@
 // Palatial Mansion in the Upper City (11 x 6.5 m, Avigad), its walls white stucco; the diners recline on their left
 // elbows on low couches spread with rugs round low tables, as John 13:23-25 describes; Herodian lamps burn olive oil.
 // Everything in it is a reconstruction of a room of the period, not of this room.
-import { Color3, Mesh, MeshBuilder, PointLight, StandardMaterial, Vector3 } from '@babylonjs/core';
+import { Color3, DynamicTexture, HemisphericLight, Mesh, MeshBuilder, PointLight, StandardMaterial, Texture, Vector3 } from '@babylonjs/core';
 import { PLACES } from './site.js';
 import { Builder } from './builder.js';
 import { prism, rect, ccw } from './shapes.js';
@@ -23,7 +23,9 @@ export function buildUpperRoom(scene, mats, grid, ground, { shadows }) {
   // Inside: the walls facing in, the floor, the ceiling of beams and boards.
   const ix = w / 2, iz = d / 2;
   const inner = [[-ix, -iz], [-ix, iz], [ix, iz], [ix, -iz]].map(([x, z]) => [cx + x, cz + z]);   // clockwise: faces in
-  for (let k = 0; k < 4; k++) { const [ax, az] = inner[k], [bx, bz] = inner[(k + 1) % 4]; b.wall('plaster', ax, az, bx, bz, floor, floor, ceil, ceil, { tile: 3 }); }
+  // The walls painted in panels, as in the Herodian Quarter's mansions (Avigad): a dark dado, red and yellow ochre
+  // panels imitating marble framed in fine lines, white above. One repeat is 4 m along; it fills the wall's height.
+  for (let k = 0; k < 4; k++) { const [ax, az] = inner[k], [bx, bz] = inner[(k + 1) % 4], L = Math.hypot(bx - ax, bz - az); b.quad('panels', [ax, floor, az], [bx, floor, bz], [bx, ceil, bz], [ax, ceil, az], [[0, 0], [L / 4, 0], [L / 4, 1], [0, 1]]); }
   b.floor('paving', [R(-ix, ix, -iz, iz)], floor + 0.01, { tile: 3 });
   b.floor('wood', [R(-ix, ix, -iz, iz)], ceil, { tile: 2, down: true });
   for (let k = -5; k <= 5; k++) b.box('wood', cx + k * 1.05, ceil - 0.12, cz, 0.18, 0.24, d, 0, { tile: 1, bottom: true });
@@ -50,10 +52,23 @@ export function buildUpperRoom(scene, mats, grid, ground, { shadows }) {
 
   // ---------------------------------------------------------------- furnishing
   // Three low couches in a U, 1.5 m deep and 0.35 m high, spread with rugs; the tables 0.35 m high in the middle.
-  const cloth = new StandardMaterial('rug', scene); cloth.diffuseColor = Color3.FromHexString('#8a3a2c'); cloth.specularColor = Color3.Black();
-  const couch = (x0, x1, z0, z1) => { prism(b, 'wood', R(x0, x1, z0, z1), floor, floor + 0.28, { tile: 1, top: false }); prism(b, 'rug', R(x0 + 0.03, x1 - 0.03, z0 + 0.03, z1 - 0.03), floor + 0.28, floor + 0.38, { tile: 1 }); };
+  const cloth = new StandardMaterial('rug', scene); cloth.diffuseColor = Color3.FromHexString('#7a5a44'); cloth.specularColor = Color3.Black();
+  // Each couch a wooden frame on turned legs with a straw-filled mattress under a wool cover and a bolster along the
+  // table side to lean on (est. after Roman and Judaean couches and Pesachim 10:1); reed mats on the floor before them.
+  const couch = (x0, x1, z0, z1) => {
+    const lx = x1 - x0, lz = z1 - z0;
+    for (const [a, c] of [[x0 + 0.08, z0 + 0.08], [x1 - 0.08, z0 + 0.08], [x1 - 0.08, z1 - 0.08], [x0 + 0.08, z1 - 0.08], [(x0 + x1) / 2, z0 + 0.08], [(x0 + x1) / 2, z1 - 0.08]]) b.cylinder('wood', cx + a, floor, cz + c, 0.05, 0.04, 0.22, { seg: 8 });
+    for (const [a, c, w2, d2] of [[(x0 + x1) / 2, z0 + 0.05, lx, 0.1], [(x0 + x1) / 2, z1 - 0.05, lx, 0.1], [x0 + 0.05, (z0 + z1) / 2, 0.1, lz], [x1 - 0.05, (z0 + z1) / 2, 0.1, lz]]) b.box('wood', cx + a, floor + 0.25, cz + c, w2, 0.08, d2, 0, { tile: 1 });
+    prism(b, 'rug', R(x0 + 0.04, x1 - 0.04, z0 + 0.04, z1 - 0.04), floor + 0.27, floor + 0.38, { tile: 1 });
+  };
   const C = { west: [-4.4, -2.9, -3.1, 3.1], north: [-2.9, 4.4, 1.6, 3.1], south: [-2.9, 4.4, -3.1, -1.6] };
   for (const c of Object.values(C)) couch(...c);
+  // Bolsters on the table side of each couch.
+  for (const [x0, x1, z0, z1, along] of [[-3.05, -3.05, -3.0, 3.0, 'z'], [-2.8, 4.3, 1.75, 1.75, 'x'], [-2.8, 4.3, -1.75, -1.75, 'x']]) {
+    const L = along === 'z' ? z1 - z0 : x1 - x0;
+    b.box('bolster', cx + (x0 + x1) / 2, floor + 0.47, cz + (z0 + z1) / 2, along === 'x' ? L : 0.2, 0.18, along === 'z' ? L : 0.2, 0, { tile: 1 });
+  }
+  b.floor('reed', [R(-ix + 0.3, -4.5, -3.2, 3.2), R(-4.4, 4.4, 3.2, iz - 0.3), R(-4.4, 4.4, -iz + 0.3, -3.2)], floor + 0.02, { tile: 1 });
   prism(b, 'wood', R(-2.6, 3.8, -1.15, 1.15), floor, floor + 0.36, { tile: 1 });
   // Walking: the floor round the couches; the couches and the table are not walked on.
   grid.paint([R(-ix + 0.3, ix - 0.3, -iz + 0.3, iz - 0.3)], floor + 0.01, 6);
@@ -61,7 +76,30 @@ export function buildUpperRoom(scene, mats, grid, ground, { shadows }) {
   grid.paint([R(ix - 0.3, ix + t + 1.4, 2.4, 3.4), R(ix + t, ix + t + 1.4, 2.2, 3.6)], floor, 6);
   grid.paint([R(ix + t, ix + t + 1.2, 2.2 - n * run, 2.2)], (x, z) => { const k = Math.min(n, Math.floor((cz + 2.2 - z) / run) + 1); return floor - (k * rise) / (n + 1); }, 6);
 
-  const meshes = b.build(scene, { ...mats, rug: cloth });
+  // The painted plaster, drawn here (colours from the Herodian Quarter's frescoes).
+  const panels = new StandardMaterial('panels', scene);
+  {
+    const t = new DynamicTexture('panels', { width: 1024, height: 512 }, scene, true), g = t.getContext();
+    let sd = 3; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    const marble = (x, y, w2, h2, base, vein) => { g.fillStyle = base; g.fillRect(x, y, w2, h2); g.strokeStyle = vein; g.lineWidth = 1.5; for (let k = 0; k < 9; k++) { g.beginPath(); let px = x + r() * w2, py = y + r() * h2; g.moveTo(px, py); for (let q = 0; q < 6; q++) { px += (r() - 0.4) * w2 * 0.25; py += (r() - 0.5) * h2 * 0.2; g.lineTo(Math.min(x + w2, Math.max(x, px)), Math.min(y + h2, Math.max(y, py))); } g.stroke(); } };
+    g.fillStyle = '#ece4d4'; g.fillRect(0, 0, 1024, 512);
+    // The dado, about the lowest quarter.
+    for (let k = 0; k < 4; k++) marble(k * 256 + 6, 392, 244, 114, k % 2 ? '#3a2420' : '#5a2a22', 'rgba(220,200,170,0.35)');
+    // The panels: tall red and yellow ochre fields with white and black frames.
+    for (let k = 0; k < 4; k++) {
+      const x = k * 256 + 14; marble(x, 150, 228, 232, k % 2 ? '#a0402c' : '#c8923e', 'rgba(250,235,210,0.4)');
+      g.strokeStyle = '#1e1a16'; g.lineWidth = 5; g.strokeRect(x + 8, 158, 212, 216); g.strokeStyle = '#f2ead8'; g.lineWidth = 2; g.strokeRect(x + 16, 166, 196, 200);
+    }
+    g.fillStyle = '#2a2420'; g.fillRect(0, 140, 1024, 8); g.fillRect(0, 384, 1024, 6);   // the bands between the zones
+    g.fillStyle = '#d8cdb6'; g.fillRect(0, 0, 1024, 30);                               // a moulded cornice
+    for (let k = 0; k < 4000; k++) { const v = 120 + r() * 100; g.fillStyle = `rgba(${v},${v - 10},${v - 25},0.05)`; g.fillRect(r() * 1024, r() * 512, 3 + r() * 10, 3 + r() * 10); }
+    t.update(true); t.wrapU = Texture.WRAP_ADDRESSMODE; t.anisotropicFilteringLevel = 8;
+    panels.diffuseTexture = t; panels.specularColor = Color3.Black();
+  }
+  const bolster = new StandardMaterial('bolster', scene); bolster.diffuseColor = Color3.FromHexString('#6a5a44'); bolster.specularColor = Color3.Black();
+  const reed = new StandardMaterial('reed', scene); reed.diffuseColor = Color3.FromHexString('#a08a5a'); reed.specularColor = Color3.Black();
+  reed.diffuseTexture = mats.wood.diffuseTexture;
+  const meshes = b.build(scene, { ...mats, rug: cloth, panels, bolster, reed });
   // Food and vessels on the table: flat loaves, a dish of the roast lamb, bowls of greens and haroset, cups,
   // a krater of mixed wine and chalkstone mugs (est. after Mishnah Pesachim 10 and Jerusalem finds).
   const props = [];
@@ -78,9 +116,12 @@ export function buildUpperRoom(scene, mats, grid, ground, { shadows }) {
   const flame = new StandardMaterial('flame', scene); Object.assign(flame, { disableLighting: true, emissiveColor: Color3.FromHexString('#ffb050'), diffuseColor: Color3.Black() });
   const lampSpots = [[-2.0, 0.36, -0.2], [0.9, 0.36, 0.3], [3.2, 0.36, -0.3], [-ix + 0.12, 1.7, -2.5], [-ix + 0.12, 1.7, 2.5], [0, 1.7, iz - 0.12], [0, 1.7, -iz + 0.12]];
   for (const [x, y, z] of lampSpots) {
-    put(MeshBuilder.CreateSphere('lamp', { diameterX: 0.11, diameterY: 0.05, diameterZ: 0.08, segments: 8 }, scene), clay, x, y + 0.025, z);
-    const f = MeshBuilder.CreateSphere('flame', { diameterX: 0.018, diameterY: 0.045, diameterZ: 0.018, segments: 6 }, scene);
-    put(f, flame, x + 0.07, y + 0.065, z);
+    // The Herodian lamp: a round wheel-made body about 7 cm across with a filling hole, and a long nozzle pared flat
+    // with a knife, splaying to the wick (Herodian "knife-pared" lamps, Jerusalem finds).
+    put(MeshBuilder.CreateCylinder('lamp', { diameterTop: 0.05, diameterBottom: 0.072, height: 0.032, tessellation: 12 }, scene), clay, x, y + 0.016, z);
+    const nz = MeshBuilder.CreateBox('lamp', { width: 0.06, height: 0.018, depth: 0.03 }, scene); put(nz, clay, x + 0.05, y + 0.014, z);
+    const f = MeshBuilder.CreateSphere('flame', { diameterX: 0.014, diameterY: 0.038, diameterZ: 0.014, segments: 6 }, scene);
+    put(f, flame, x + 0.082, y + 0.042, z);
   }
   const merged = [];
   const byMat = new Map(); for (const m of props) { if (!byMat.has(m.material)) byMat.set(m.material, []); byMat.get(m.material).push(m); }
@@ -89,17 +130,23 @@ export function buildUpperRoom(scene, mats, grid, ground, { shadows }) {
   // moon does not light the inside: the key light leaves these meshes out, so they keep within four lights.
   const lights = [[-1.2, 1.0, 0], [2.4, 1.0, 0], [-5.6, 1.7, -2.5]].map(([x, y, z], k) => {
     const l = new PointLight(`lamps-${k}`, new Vector3(cx + x, floor + y, cz + z), scene);
-    l.diffuse = Color3.FromHexString(k === 2 ? '#ff9e4a' : '#ffae5c'); l.specular = Color3.Black(); l.intensity = 0; l.range = k === 2 ? 8 : 9;
+    l.diffuse = Color3.FromHexString(k === 2 ? '#ff9a44' : '#ffa856'); l.specular = Color3.Black(); l.intensity = 0; l.range = k === 2 ? 5 : 6.5;
     return l;
   });
   const lit = [...meshes, ...merged];
   for (const l of lights) l.includedOnlyMeshes = lit;
-  const key = scene.getLightByName('key');
+  // No sky in here: the sky light leaves the room out, and a faint warm fill (the lamps' light off the walls) takes
+  // its place, so the corners go dark but not black.
+  const key = scene.getLightByName('key'), sky = scene.getLightByName('sky-light');
   if (key) key.excludedMeshes.push(...lit);
+  if (sky) sky.excludedMeshes.push(...lit);
+  const fill = new HemisphericLight('room-fill', new Vector3(0, 1, 0), scene);
+  fill.diffuse = Color3.FromHexString('#5a4030'); fill.groundColor = Color3.FromHexString('#2a1c14'); fill.specular = Color3.Black(); fill.intensity = 0;
+  fill.includedOnlyMeshes = lit;
   shadows?.push(...meshes);
   // Where the diners recline: for each, the point on the couch by the table and the way they face (to the table).
   const places = [];
-  for (let k = 0; k < 3; k++) places.push({ x: cx - 3.35, z: cz - 1.0 + k * 1.0, y: floor + 0.38, yaw: Math.PI / 2, couch: 'west', k });
+  for (let k = 0; k < 3; k++) places.push({ x: cx - 3.5, z: cz - 1.2 + k * 1.2, y: floor + 0.38, yaw: Math.PI / 2, couch: 'west', k });
   for (let k = 0; k < 5; k++) places.push({ x: cx - 2.0 + k * 1.35, z: cz + 2.1, y: floor + 0.38, yaw: Math.PI, couch: 'north', k });
   for (let k = 0; k < 5; k++) places.push({ x: cx - 2.0 + k * 1.35, z: cz - 2.1, y: floor + 0.38, yaw: 0, couch: 'south', k });
   return {
@@ -108,11 +155,11 @@ export function buildUpperRoom(scene, mats, grid, ground, { shadows }) {
     keepOut: (x, z) => Math.abs(x - cx) < W + 6 && Math.abs(z - cz) < D + 4,
     /** Inside the room, where nothing outside can be seen (its door and windows are shut). */
     inside: (p) => Math.abs(p.x - cx) < W && Math.abs(p.z - cz) < D && p.y > floor && p.y < ceil + 0.5,
-    setLit(on) { for (const l of lights) l.intensity = on ? (l.name.endsWith('2') ? 0.6 : 1.0) : 0; },
+    setLit(on) { for (const l of lights) l.intensity = on ? (l.name.endsWith('2') ? 0.8 : 1.3) : 0; fill.intensity = on ? 0.22 : 0; },
     /** Let the lamps light these too (the people of the moment), and keep the moon off them. */
     light(more) {
-      for (const l of lights) l.includedOnlyMeshes = [...lit, ...more];
-      if (key) { key.excludedMeshes = key.excludedMeshes.filter((m) => lit.includes(m)); key.excludedMeshes.push(...more); }
+      for (const l of [...lights, fill]) l.includedOnlyMeshes = [...lit, ...more];
+      for (const o of [key, sky]) if (o) { o.excludedMeshes = o.excludedMeshes.filter((m) => !m.metadata?.inUpper); for (const m of more) { m.metadata = { ...(m.metadata ?? {}), inUpper: true }; o.excludedMeshes.push(m); } }
     },
   };
 }

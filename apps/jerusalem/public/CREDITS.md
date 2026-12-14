@@ -13,7 +13,7 @@ Built by `assets-src/jerusalem/prepare_terrain.py`, `prepare_textures.py`, `sky_
 | `tex/leaf_albedo.png` olive leaf cards | ambientCG (LeafSet) | CC0 |
 | The Bible passages on the cards | World English Bible | Public domain |
 | The warning on the Temple balustrade (Greek text) | The stone found by Clermont-Ganneau in 1871 (Istanbul Archaeology Museums) | Public domain text; lettering drawn here |
-| `people/*` the people, the colt, the bier, the burial cloths | Built in the VRtor people pipeline from Microsoft Rocketbox avatars (copied by `copy_people.py`) | MIT |
+| `people/*` the people, the colt, the sheep, the dove cages, the bier | Built in the VRtor people pipeline from Microsoft Rocketbox avatars (copied by `copy_people.py`) | MIT |
 | `draco/*` Draco mesh decoder | Google Draco | Apache 2.0 |
 | `ktx2/*` texture decoder | Babylon.js KTX2 decoder, Basis Universal transcoder (Binomial), Zstandard decoder (Meta); see `ktx2/README.md` | Apache 2.0; zstd BSD |
 
@@ -21,10 +21,14 @@ Measurements, not shipped files: Charles Warren and Claude Conder, *Survey of We
 the Mishnah, tractate *Middot*; Josephus, *Jewish War* 5 and *Antiquities* 15; Leen Ritmeyer, *The Quest* (2006);
 Benjamin Mazar and Eilat Mazar's Ophel excavations; Ronny Reich, Eli Shukron and Nahshon Szanton on the Pool of
 Siloam and the stepped street; Amos Kloner and Boaz Zissu on rolling-stone tombs; Shimon Gibson and Joan Taylor,
-and Virgilio Corbo, on the quarry under the Church of the Holy Sepulchre.
+and Virgilio Corbo, on the quarry under the Church of the Holy Sepulchre; Frankie Snyder and Gabriel Barkay with Zachi
+Dvira (Temple Mount Sifting Project) on the opus sectile floors; Nahman Avigad on the Herodian Quarter's houses and
+wall paintings; Yizhar Hirschfeld on the courtyard house; Joan Taylor on the Gethsemane cave.
 
-Made here, from nothing: the houses of the Upper and Lower City, the palace's halls, the upper room, the gardens,
-the tables, cages, lamps and mantles, and the plain stand-ins for poses the people pipeline has not built yet.
+Made here, from nothing: the houses of the Upper and Lower City, the palace's halls, the upper room and its painted
+walls, couches and lamps, the cedar coffers and the opus sectile pattern, the hewn-rock texture, the olive trees,
+date palms, rocks, grass and flowers, the gardens and terraces, the tables, scales, pens, lamps and mantles, the
+burial linen, and the plain stand-ins for poses the people pipeline has not built yet.
 
 ## Sound (`sound/*`)
 

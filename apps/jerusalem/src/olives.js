@@ -5,7 +5,7 @@ import { Color3, Matrix, Mesh, MeshBuilder, Quaternion, StandardMaterial, Textur
 import { OLIVES_ROAD, PLACES, PLATFORM } from './site.js';
 import { prism, rect, inside, inset, ccw } from './shapes.js';
 import { seeded } from './builder.js';
-import { softLeaves } from './leaves.js';
+import { instance, makeDatePalm, makeFarOlive, makeOlive, makeRock, makeTuft, terraces } from './nature.js';
 
 const BASE = import.meta.env.BASE_URL;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -57,28 +57,61 @@ export function buildOlives(b, scene, mats, grid, ground, { shadows, city, keepO
     grid.blockDisc(x, z, 0.6, 8);
   }
   for (const [x, z] of extra) { near.push([x, ground(x, z), z, 0.8 + rnd() * 0.3, rnd() * 6.28]); grid.blockDisc(x, z, 0.6, 8); }
-  const trunks = makeTrunk(scene, mats), crowns = makeCrown(scene), leaves = makeLeafy(scene);
-  const place = (mesh, list, crown = false) => {
-    const M = new Float32Array(list.length * 16), C = new Float32Array(list.length * 4);
-    list.forEach(([x, y, z, s, yaw], i) => {
-      Matrix.Compose(new Vector3(s, s * (crown ? 0.9 : 1), s), Quaternion.RotationAxis(Vector3.Up(), yaw), new Vector3(x, y - 0.1, z)).copyToArray(M, i * 16);
-      const t = 0.85 + ((i * 7919) % 100) / 400; C.set([t * 0.95, t, t * 0.9, 1], i * 4);
-    });
-    const m = mesh.clone(`${mesh.name}-${list.length}`); m.makeGeometryUnique();   // thin-instance buffers live on the geometry
-    m.thinInstanceSetBuffer('matrix', M, 16, true);
-    m.thinInstanceSetBuffer('color', C, 4, true);
-    m.thinInstanceRefreshBoundingInfo(false);
-    m.isPickable = false; m.freezeWorldMatrix(); m.setEnabled(true);
-    shadows?.push(m);
-    return m;
-  };
-  // The far groves in 1 km blocks, so the blocks behind the visitor are not drawn; a plain stem and one lump each.
-  const stem = makeStem(scene, trunks.material), lump = makeLump(scene, crowns.material), blocks = new Map();
+  // The slopes round the Palm Sunday road are seen close: those trees are drawn whole, with the grove's.
+  const [fx, fz] = PLACES.dominusFlevit, closeBy = (x, z) => Math.hypot(x - fx, z - fz) < 170;
+  for (let k = far.length - 1; k >= 0; k--) if (closeBy(far[k][0], far[k][2])) { const [t] = far.splice(k, 1); t[3] *= 1.1; near.push(t); grid.blockDisc(t[0], t[2], 0.6, 8); }
+  const tint = (i) => { const t = 0.88 + ((i * 7919) % 100) / 450; return [t * 0.97, t, t * 0.92]; };
+  const sink = (list) => list.map(([x, y, z, s, yaw]) => [x, y - 0.15, z, s, yaw]);
+  const olive = makeOlive(scene, mats), farOlive = makeFarOlive(scene);
+  // Two sets, the road's and the grove's, so each is drawn only where it is seen.
+  // (Three sets: the road's, the grove's and the garden's by the tomb; LOD goes by each set's middle, so they must not
+  // be spread across the valley.)
+  const inGrove = (x, z) => Math.hypot(x - gx, z - gz) < 60;
+  const byRoad = near.filter(([x, , z]) => closeBy(x, z)), byGrove = near.filter(([x, , z]) => !closeBy(x, z) && inGrove(x, z)), others = near.filter(([x, , z]) => !closeBy(x, z) && !inGrove(x, z));
+  for (const list of [byRoad, byGrove, others]) {
+    if (!list.length) continue;
+    const [t, c, l] = [olive.trunk, olive.crown, olive.leaves].map((m) => instance(m, sink(list), { tint }));
+    // From 450 m off the same trees as the far ones; the leaf cards go.
+    t.addLODLevel(450, instance(farOlive.stem, sink(list), { tint })); c.addLODLevel(450, instance(farOlive.crown, sink(list), { tint })); l.addLODLevel(450, null);
+    shadows?.push(t, c, l);
+  }
+  // The far groves in 1 km blocks, so the blocks behind the visitor are not drawn.
+  const blocks = new Map();
   for (const t of far) { const key = `${Math.floor(t[0] / 1000)},${Math.floor(t[2] / 1000)}`; (blocks.get(key) ?? blocks.set(key, []).get(key)).push(t); }
-  for (const list of blocks.values()) { place(stem, list); place(lump, list, true); }
-  stem.setEnabled(false); lump.setEnabled(false);
-  place(trunks, near); place(leaves, near, true);
-  for (const m of [trunks, crowns, leaves]) m.setEnabled(false);
+  for (const list of blocks.values()) shadows?.push(instance(farOlive.tree, sink(list), { tint }));
+
+  // ---------------------------------------------------------------- the hillside close up
+  // Date palms by the road (est.: a few, as in old photographs of Bethphage and the Kidron gardens).
+  const rd = seeded(44), palms = [], rocks = [], tufts = [];
+  for (let k = 0; palms.length < 9 && k < 400; k++) {
+    const a = rd() * 6.28, r = 20 + rd() * 140, x = fx + Math.cos(a) * r, z = fz + Math.sin(a) * r;
+    const d = lineDist([x, z], road);
+    if (d < 4 || d > 25 || keepOut.some((f) => f(x, z)) || near.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 5)) continue;
+    palms.push([x, ground(x, z) - 0.1, z, 0.85 + rd() * 0.3, rd() * 6.28]); grid.blockDisc(x, z, 0.5, 8);
+  }
+  const date = makeDatePalm(scene);
+  for (const m of [date.trunk, date.crown]) { const i = instance(m, palms); i.addLODLevel(450, null); shadows?.push(i); }
+  // Limestone through the grass, and the grass and flowers, round the road and in the grove.
+  for (const [ox, oz, R, nr, nt] of [[fx, fz, 150, 520, 3200], [gx, gz, 55, 160, 1100]]) {
+    for (let k = 0; k < nr; k++) {
+      const a = rd() * 6.28, r = Math.sqrt(rd()) * R, x = ox + Math.cos(a) * r, z = oz + Math.sin(a) * r;
+      if (lineDist([x, z], road) < 3.2 || keepOut.some((f) => f(x, z)) || cleared(x, z)) continue;
+      const s = 0.25 + rd() ** 3 * 1.4;
+      rocks.push([x, ground(x, z) - 0.12 * s, z, s, rd() * 6.28, 0.6 + rd() * 0.5]);
+    }
+    for (let k = 0; k < nt; k++) {
+      const a = rd() * 6.28, r = Math.sqrt(rd()) * R, x = ox + Math.cos(a) * r, z = oz + Math.sin(a) * r;
+      if (lineDist([x, z], road) < 2.6 || keepOut.some((f) => f(x, z))) continue;
+      tufts.push([x, ground(x, z) - 0.03, z, 0.6 + rd() * 0.7, rd() * 6.28]);
+    }
+  }
+  // Split by place, and gone from 400 m off (the grass and stones are too small to see from there).
+  const byPlace = (list) => [list.filter(([x, , z]) => Math.hypot(x - fx, z - fz) < 200), list.filter(([x, , z]) => Math.hypot(x - fx, z - fz) >= 200)];
+  for (const part of byPlace(rocks)) { if (!part.length) continue; const m = instance(makeRock(scene, mats), part, { tint: (i) => { const t = 0.9 + ((i * 131) % 20) / 100; return [t * 1.06, t * 1.04, t]; } }); m.addLODLevel(400, null); shadows?.push(m); }
+  const tuft = makeTuft(scene);
+  for (const part of byPlace(tufts)) { if (!part.length) continue; instance(tuft, part, { tint: (i) => { const t = 0.85 + ((i * 97) % 30) / 100; return [t, t, t * 0.95]; } }).addLODLevel(400, null); }
+  // Terraces of dry stone across the slopes (the hill was farmed in steps, as its old terraces still show).
+  terraces(b, ground, [fx, fz], 240, { step: 3.5, cell: 7, skip: (x, z) => lineDist([x, z], road) < 5 || inside(x, z, city) || keepOut.some((f) => f(x, z)) || Math.hypot(x - gx, z - gz) < 60 });
 
   // ---------------------------------------------------------------- Gethsemane's terraces and the oil press
   // Low dry-stone terrace walls across the slope (est.), and by the cave a beam press of the period: a crushing
@@ -107,73 +140,4 @@ export function buildOlives(b, scene, mats, grid, ground, { shadows, city, keepO
   for (const w of [0, 1, 2]) b.cylinder('rock', px - 4.2, pg + w * 0.35, pz - 3.8 - w * 0.02, 0.35, 0.35, 0.33, { seg: 12, top: true });
   for (const [x, z, r] of [[px - 4, pz - 3, 1.7], [px - 4, pz + 3, 1.4]]) grid.blockDisc(x, z, r);
   return { near, far };
-}
-
-/** A gnarled olive trunk: 1 unit is a tree of about 6 m (est., an old tree), bending as it rises. */
-function makeTrunk(scene, mats) {
-  const p = [], uv = [], idx = [], seg = 7, rings = [[0, 0.55, 0, 0], [0.9, 0.42, 0.15, 0.05], [1.8, 0.33, 0.1, -0.2], [2.5, 0.24, -0.15, -0.1]];
-  rings.forEach(([y, r, ox, oz], j) => { for (let k = 0; k <= seg; k++) { const a = (k / seg) * Math.PI * 2, w = r * (1 + 0.18 * Math.sin(a * 3 + j)); p.push(ox + Math.sin(a) * w, y, oz + Math.cos(a) * w); uv.push(k / seg, y / 1.5); } });
-  for (let j = 0; j + 1 < rings.length; j++) for (let k = 0; k < seg; k++) { const a = j * (seg + 1) + k, c = a + seg + 1; idx.push(a, c, a + 1, a + 1, c, c + 1); }
-  // Three limbs up into the crown.
-  const limb = (dx, dz) => { const k0 = p.length / 3; for (const [y, r, f] of [[2.3, 0.16, 0], [3.6, 0.08, 1]]) for (let k = 0; k <= 4; k++) { const a = (k / 4) * Math.PI * 2; p.push(-0.1 + dx * f + Math.sin(a) * r, y, -0.1 + dz * f + Math.cos(a) * r); uv.push(k / 4, y); } for (let k = 0; k < 4; k++) idx.push(k0 + k, k0 + 5 + k, k0 + k + 1, k0 + k + 1, k0 + 5 + k, k0 + 6 + k); };
-  limb(1.2, 0.3); limb(-0.9, 0.8); limb(0.1, -1.1);
-  const m = new Mesh('olive-trunk', scene), vd = new VertexData(), n = [];
-  VertexData.ComputeNormals(p, idx, n);
-  Object.assign(vd, { positions: p, indices: idx, normals: n, uvs: uv }); vd.applyToMesh(m);
-  const mat = new StandardMaterial('bark', scene);
-  mat.diffuseTexture = new Texture(`${BASE}tex/bark_albedo.jpg`, scene); mat.specularColor = Color3.Black();
-  m.material = mat; m.isPickable = false;
-  return m;
-}
-
-/** A trunk seen from afar: five sides, no caps. */
-function makeStem(scene, mat) {
-  const m = MeshBuilder.CreateCylinder('olive-stem', { height: 2.6, diameterTop: 0.4, diameterBottom: 0.9, tessellation: 5, cap: Mesh.NO_CAP }, scene);
-  m.position.y = 1.3; m.bakeCurrentTransformIntoVertices(); m.material = mat; m.isPickable = false;
-  return m;
-}
-
-/** A crown seen from afar: one flattened lump. */
-function makeLump(scene, mat) {
-  const m = MeshBuilder.CreateIcoSphere('olive-lump', { radius: 2.7, subdivisions: 1 }, scene);
-  m.scaling.set(1.1, 0.7, 1.0); m.position.set(0, 3.8, 0); m.bakeCurrentTransformIntoVertices(); m.material = mat; m.isPickable = false;
-  return m;
-}
-
-/** A crown seen from afar: a few lumps, silvery green (olive leaves are grey-green above, silver below). */
-function makeCrown(scene) {
-  const parts = [];
-  for (const [x, y, z, r] of [[0.2, 3.9, 0.1, 2.4], [-1.2, 3.5, 0.7, 1.8], [1.1, 3.7, -0.8, 1.8]]) {
-    const s = MeshBuilder.CreateIcoSphere('c', { radius: r, subdivisions: 1, flat: false }, scene);
-    s.scaling.y = 0.72; s.position.set(x, y, z); s.bakeCurrentTransformIntoVertices();
-    parts.push(s);
-  }
-  const m = Mesh.MergeMeshes(parts, true, true);
-  m.name = 'olive-crown';
-  const mat = new StandardMaterial('olive-crown', scene);
-  mat.diffuseColor = Color3.FromHexString('#68704e'); mat.specularColor = Color3.Black();
-  m.material = mat; m.isPickable = false;
-  return m;
-}
-
-/** A crown close up: crossed leaf cards round the same lumps, cut out softly (leaves.js). */
-function makeLeafy(scene) {
-  const vd = new VertexData(); Object.assign(vd, { positions: [], normals: [], uvs: [], indices: [] });
-  let seed = 4; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let k = 0; k < 26; k++) {
-    const cx = (r() - 0.5) * 4.2, cy = 3.0 + r() * 2.3, cz = (r() - 0.5) * 4.2, s = 0.9 + r() * 0.6;
-    for (let q = 0; q < 2; q++) {
-      const a = r() * Math.PI + q * Math.PI / 2, c = Math.cos(a), sn = Math.sin(a), n = vd.positions.length / 3;
-      for (const [x, y] of [[-1, -0.7], [1, -0.7], [1, 0.7], [-1, 0.7]]) { vd.positions.push(cx + x * c * s, cy + y * s, cz + x * sn * s); vd.normals.push((cx) * 0.3, 0.8, (cz) * 0.3); vd.uvs.push((x + 1) / 2, (y + 0.7) / 1.4); }
-      vd.indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
-    }
-  }
-  const m = new Mesh('olive-leaves', scene); vd.applyToMesh(m);
-  const t = new Texture(`${BASE}tex/leaf_albedo.png`, scene); t.hasAlpha = true; t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
-  const mat = new StandardMaterial('olive-leaves', scene);
-  mat.diffuseTexture = t; mat.diffuseColor = new Color3(0.82, 0.92, 0.8); mat.specularColor = Color3.Black(); mat.backFaceCulling = false; mat.alphaCutOff = 0.3;
-  mat.useAlphaFromDiffuseTexture = false;
-  m.material = mat; m.isPickable = false; m.alwaysSelectAsActiveMesh = true;
-  softLeaves(m);
-  return m;
 }

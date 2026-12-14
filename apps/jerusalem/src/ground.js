@@ -66,14 +66,14 @@ export function buildTerrain(scene, ground, { holes = () => false, cap = () => I
     return m;
   };
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    // 6 m cells near, 15 m from 450 m off, 45 m from 1100 m (to the chunk's centre).
-    const m = chunk(i, j, 6), mid = chunk(i, j, 15), lo = chunk(i, j, 45);
-    m.addLODLevel(450, mid); m.addLODLevel(1100, lo);
+    // 8 m cells near (the model under them is 30 m), 24 m from 300 m off, 64 m from 800 m (to the chunk's centre).
+    const m = chunk(i, j, 8), mid = chunk(i, j, 24), lo = chunk(i, j, 64);
+    m.addLODLevel(300, mid); m.addLODLevel(800, lo);
     meshes.push(m);
   }
 
   // Far land, with the near square left out.
-  const F = ground.far, FE = F.extent, FN = 241, fp = [], fuv = [], fi = [];
+  const F = ground.far, FE = F.extent, FN = 121, fp = [], fuv = [], fi = [];
   for (let b = 0; b < FN; b++) for (let a = 0; a < FN; a++) {
     const x = -FE / 2 + (a * FE) / (FN - 1), z = -FE / 2 + (b * FE) / (FN - 1);
     // Sink the far ground a little under the near where they meet, so the near always wins.

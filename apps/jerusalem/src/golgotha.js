@@ -9,7 +9,9 @@ import { PLACES } from './site.js';
 import { prism, rect, ccw, inside } from './shapes.js';
 import { seeded } from './builder.js';
 
-export const TOMB = { size: [2.8, 2.8], height: 2.0, door: [0.75, 1.25], stone: 0.7, bench: [2.4, 0.8, 0.6] };
+// The door low and narrow, about 0.7 x 0.88 m, so one stoops to look in (John 20:5; Kloner 1999 on the entrances of
+// rolling-stone tombs); the stone 1.4 m across; the bench in an arcosolium, an arched recess, along the north wall.
+export const TOMB = { size: [2.8, 2.8], height: 2.0, door: [0.7, 0.88], stone: 0.7, bench: [2.2, 0.75, 0.6], arch: 0.8 };
 
 export function buildGolgotha(b, scene, mats, grid, ground) {
   const rnd = seeded(33);
@@ -48,44 +50,90 @@ export function buildGolgotha(b, scene, mats, grid, ground) {
   const R = (x0, x1, z0, z1) => ccw([[O[0] + x0, O[1] + z0], [O[0] + x1, O[1] + z0], [O[0] + x1, O[1] + z1], [O[0] + x0, O[1] + z1]]);
   const low = (x, z) => Math.min(floor, ground(x, z)) - 1.5;
   const rockUp = (x, z) => Math.max(rockTop, ground(x, z) + 0.5);
-  // The quarry face: rock either side of the forecourt, and behind and over the chamber.
-  const fx = 3.4, fz = 1.75, cw = w / 2;
-  for (const s of [-1, 1]) {
-    prism(b, 'rock', R(-8, fx, s > 0 ? fz : -22, s > 0 ? 22 : -fz), low, (x, z) => rockUp(x, z) - Math.abs(z - O[1]) * 0.04, { tile: 3, seg: 4 });
-    prism(b, 'rock', R(-w - 0.6, 0, s > 0 ? cw : -fz, s > 0 ? fz : -cw), low, rockTop, { tile: 3 });   // the chamber's sides
-  }
-  prism(b, 'rock', R(-8, -w - 0.6 + 0.0, -fz, fz), low, rockTop, { tile: 3 });                                    // behind the chamber
-  prism(b, 'rock', R(-w - 0.6, 0, -cw, cw), floor + H, rockTop, { tile: 3 });                                    // over it
-  b.floor('rock', [R(-w - 0.6, 0, -cw, cw)], floor + H, { tile: 3, down: true });
+  // The quarry face: rock either side of the forecourt, and behind and over the chamber, all of it hewn ('quarry':
+  // the claw and chisel marks of the Herodian quarries). North of the chamber the rock reaches back far enough to hold
+  // the arcosolium.
+  const fx = 3.4, fz = 1.75, cw = w / 2, [bl, bd, bh] = TOMB.bench, ah = TOMB.arch, back = cw + bd + 0.3;
+  prism(b, 'quarry', R(-18, fx, -22, -fz), low, (x, z) => rockUp(x, z) - Math.abs(z - O[1]) * 0.04, { tile: 3, seg: 4 });
+  prism(b, 'quarry', R(-18, -w - 0.6, fz, 22), low, (x, z) => rockUp(x, z) - Math.abs(z - O[1]) * 0.04, { tile: 3, seg: 4 });
+  prism(b, 'quarry', R(-w - 0.6, fx, back, 22), low, (x, z) => rockUp(x, z) - Math.abs(z - O[1]) * 0.04, { tile: 3, seg: 4 });
+  prism(b, 'quarry', R(0, fx, fz, back), low, rockTop, { tile: 3 });
+  prism(b, 'quarry', R(-w - 0.6, 0, -fz, -cw), low, rockTop, { tile: 3 });                                  // the chamber's south side
+  // The north side, cut round the arcosolium: the rock either end, under the bench (whose top it is) and above the arch.
+  const ax0 = -0.6 - 0.15 - bl, ax1 = -0.6 - 0.15, am = (ax0 + ax1) / 2, aw = (ax1 - ax0) / 2, bTop = floor + bh;
+  prism(b, 'quarry', R(-w - 0.6, ax0, cw, back), low, rockTop, { tile: 3 });
+  prism(b, 'quarry', R(ax1, 0, cw, back), low, rockTop, { tile: 3 });
+  prism(b, 'quarry', R(ax0, ax1, cw, cw + bd), low, bTop, { tile: 2 });
+  prism(b, 'quarry', R(ax0, ax1, cw + bd, back), low, rockTop, { tile: 3 });
+  prism(b, 'quarry', R(ax0, ax1, cw, cw + bd), bTop + ah - 0.04, rockTop, { tile: 3, top: false });
+  prism(b, 'quarry', R(-18, -w - 0.6, -fz, fz), low, (x, z) => Math.max(rockTop, rockUp(x, z) - 0.3), { tile: 3 });                                    // behind the chamber
+  prism(b, 'quarry', R(-w - 0.6, 0, -cw, cw), floor + H, rockTop, { tile: 3 });                                    // over it
   // The front wall, 0.6 m of rock, with the low door.
-  prism(b, 'rock', R(-0.6, 0, -cw, -dw / 2), floor - 0.2, floor + H, { tile: 3, top: false });
-  prism(b, 'rock', R(-0.6, 0, dw / 2, cw), floor - 0.2, floor + H, { tile: 3, top: false });
-  prism(b, 'rock', R(-0.6, 0, -dw / 2, dw / 2), floor + dh, floor + H, { tile: 3, top: false });
-  b.floor('rock', [R(-0.6, 0, -dw / 2, dw / 2)], floor + dh, { tile: 3, down: true });
-  // Floors: the chamber, the doorway (a step down into the chamber is common; here level), the forecourt.
-  b.floor('rock', [R(-w - 0.6, 0, -cw, cw)], floor, { tile: 3 });
-  prism(b, 'rock', R(0, fx, -fz, fz), low, floor, { tile: 3 });
+  prism(b, 'quarry', R(-0.6, 0, -cw, -dw / 2), floor - 0.2, floor + H, { tile: 3, top: false });
+  prism(b, 'quarry', R(-0.6, 0, dw / 2, cw), floor - 0.2, floor + H, { tile: 3, top: false });
+  prism(b, 'quarry', R(-0.6, 0, -dw / 2, dw / 2), floor + dh, floor + H, { tile: 3, top: false });
+  b.floor('quarry', [R(-0.6, 0, -dw / 2, dw / 2)], floor + dh, { tile: 3, down: true });
+  b.floor('quarry', [R(-0.6, 0, -dw / 2, dw / 2)], floor, { tile: 3 });
+  // Inside, a skin of its own ('tombIn') 1 cm in from the rock: lit only by what comes in at the door.
+  {
+    const e = 0.01, X0 = O[0] - w - 0.6 + e, X1 = O[0] - 0.6 - e, Z0 = O[1] - cw + e, Z1 = O[1] + cw - e, y0 = floor + 0.005, y1 = floor + H - e;
+    // Each face both ways (the back one is against the rock and never seen), so no winding can hide it.
+    const wall = (ax, az, bx, bz, ya, yb) => { b.wall('tombIn', ax, az, bx, bz, ya, ya, yb, yb, { tile: 2 }); b.wall('tombIn', bx, bz, ax, az, ya, ya, yb, yb, { tile: 2 }); };
+    // Quads both ways too, the second pushed 1.5 cm back by `off` so the two never fight.
+    const quad = (p, q, r, t, uv, off) => { b.quad('tombIn', p, q, r, t, uv); const o = (v) => off(v); b.quad('tombIn', o(t), o(r), o(q), o(p), [...uv].reverse()); };
+    b.floor('tombIn', [ccw([[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]])], y0, { tile: 2 });
+    b.floor('tombIn', [ccw([[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]])], y1, { tile: 2, down: true });
+    wall(X0, Z1, X0, Z0, y0, y1);                                                   // the back (west), facing east
+    wall(X0, Z0, X1, Z0, y0, y1);                                                   // south, facing north
+    // The inside of the front wall, with the door.
+    const dz0 = O[1] - dw / 2, dz1 = O[1] + dw / 2;
+    wall(X1, Z0, X1, dz0, y0, y1); wall(X1, dz1, X1, Z1, y0, y1); wall(X1, dz0, X1, dz1, floor + dh, y1);
+    // North: the wall either side of the recess, its bench front, and over the arch; the arch's face in steps.
+    const xa = O[0] + ax0, xb = O[0] + ax1;
+    wall(X1, Z1, xb, Z1, y0, y1); wall(xa, Z1, X0, Z1, y0, y1);
+    wall(xb, Z1, xa, Z1, y0, bTop);
+    wall(xb, Z1, xa, Z1, bTop + ah, y1);
+    const N = 14, arc = Array.from({ length: N + 1 }, (_, k) => { const a = (k / N) * Math.PI; return [O[0] + am + Math.cos(a) * aw, bTop - 0.03 + Math.sin(a) * (ah + 0.03)]; });
+    const out = ([x, y, z]) => [O[0] + am + (x - O[0] - am) * 1.015, bTop + (y - bTop) * 1.02, z], back = (v) => v;
+    for (let k = 0; k < N; k++) {
+      const [xp, yp] = arc[k], [xq, yq] = arc[k + 1];
+      quad([xp, yp, Z1], [xq, yq, Z1], [xq, bTop + ah, Z1], [xp, bTop + ah, Z1], [[0, 0], [0.1, 0], [0.1, 0.1], [0, 0.1]], back);   // the spandrels
+      // The vault, from the wall's face back into the rock, and its back wall.
+      const zb = O[1] + cw + bd;
+      quad([xq, yq, Z1], [xp, yp, Z1], [xp, yp, zb + 0.02], [xq, yq, zb + 0.02], [[0, 0], [0.4, 0], [0.4, 0.3], [0, 0.3]], out);
+      b.raw('tombIn', [[O[0] + am, bTop, zb - e], [xp, yp, zb - e], [xq, yq, zb - e]], [0, 2, 1], { uv: [[0, 0], [0.5, 0.5], [0.6, 0.5]] });
+      b.raw('tombIn', [[O[0] + am, bTop, zb - e], [xp, yp, zb - e], [xq, yq, zb - e]], [0, 1, 2], { uv: [[0, 0], [0.5, 0.5], [0.6, 0.5]] });
+    }
+    b.floor('tombIn', [ccw([[xa - 0.02, Z1], [xb + 0.02, Z1], [xb + 0.02, O[1] + cw + bd], [xa - 0.02, O[1] + cw + bd]])], bTop + 0.005, { tile: 1 });
+  }
+  // Floors: the chamber, the forecourt; in front of the door, the channel the stone runs in, 0.5 m wide and 0.12 deep,
+  // with a low kerb on its outer side where the stone stands rolled back (Kloner 1999: the tombs of Herod's family and
+  // the "Tomb of the Kings" have the same).
+  b.floor('quarry', [R(-w - 0.6, -0.6, -cw, cw)], floor, { tile: 3 });
+  prism(b, 'quarry', R(0.5, fx, -fz, fz), low, floor, { tile: 3 });
+  prism(b, 'quarry', R(0, 0.5, -fz, fz), low, floor - 0.12, { tile: 2 });
+  prism(b, 'quarry', R(0.5, 0.72, -fz, -dw / 2 - 0.25), floor, floor + 0.42, { tile: 2 });
+  // Steps cut in the quarry face either side, the benches left where blocks were taken out (as in the quarry under the
+  // church, Corbo 1981-82; est. heights).
+  for (const s of [-1, 1]) for (let k = 1; k <= 2; k++) {
+    const zr = s > 0 ? [2.4, 22] : [-22, -2.4];
+    prism(b, 'quarry', R(fx + (k - 1) * 1.1, fx + k * 1.1, ...zr), low, (x, z) => Math.max(ground(x, z) + 0.2, rockUp(x, z) - Math.abs(z - O[1]) * 0.04 - k * 1.35), { tile: 3, seg: 4 });
+  }
   // Steps down from the forecourt to the garden (est.).
   const gy = ground(O[0] + fx + 2, O[1]);
   if (floor - gy > 0.25) {
     const n = Math.ceil((floor - gy) / 0.2);
-    for (let k = 0; k < n; k++) prism(b, 'rock', R(fx + k * 0.35, fx + (k + 1) * 0.35, -1.2, 1.2), low, floor - ((k + 1) * (floor - gy)) / (n + 1), { tile: 3 });
+    for (let k = 0; k < n; k++) prism(b, 'quarry', R(fx + k * 0.35, fx + (k + 1) * 0.35, -1.2, 1.2), low, floor - ((k + 1) * (floor - gy)) / (n + 1), { tile: 3 });
   }
-  // The bench along the north wall, 2.4 x 0.8 m, 0.6 m high (Biddle's 2 m bench in a chamber of this size).
-  const [bl, bd, bh] = TOMB.bench;
-  prism(b, 'rock', R(-0.6 - 0.2 - bl, -0.8, cw - bd, cw), floor, floor + bh, { tile: 2 });
-  // The rolling stone, rolled back to the south in its channel in front of the door.
-  const stone = { x: O[0] + 0.28, y: floor + TOMB.stone, z: O[1] - 1.05 };
-  disc(b, 'rock', stone.x, stone.y, stone.z, TOMB.stone, 0.3);
-  // The channel: a shallow groove along the face.
-  prism(b, 'rock', R(0.05, 0.55, -fz, fz), floor - 0.15, floor - 0.02, { tile: 2 });
+  // The rolling stone, rolled back to the south in its channel.
+  const stone = { x: O[0] + 0.25, y: floor - 0.12 + TOMB.stone, z: O[1] - dw / 2 - TOMB.stone - 0.02 };
+  disc(b, 'quarry', stone.x, stone.y, stone.z, TOMB.stone, 0.28);
 
   // Walking: the forecourt, the doorway, the chamber; the bench and the stone are solid.
   grid.paint([R(-w - 0.5, fx + 0.2, -cw + 0.1, cw - 0.1), R(0, fx + 0.2, -fz + 0.15, fz - 0.15)], floor, 5);
   grid.block([R(-0.6, 0, -cw, -dw / 2 + 0.05), R(-0.6, 0, dw / 2 - 0.05, cw)]);
-  grid.block([R(-0.6 - 0.2 - bl, -0.8, cw - bd, cw)]);
   grid.blockDisc(stone.x, stone.z, 0.4);
-  grid.block([R(-8, fx, fz, 22), R(-8, fx, -22, -fz), R(-8, -w - 0.6, -fz, fz)]);
+  grid.block([R(-18, fx, fz, 22), R(-18, fx, -22, -fz), R(-18, -w - 0.6, -fz, fz), R(0.5, 0.72, -fz, -dw / 2 - 0.25), R(fx, fx + 2.2, 2.4, 22), R(fx, fx + 2.2, -22, -2.4)]);
   if (floor - gy > 0.25) {
     const n = Math.ceil((floor - gy) / 0.2), L = (n + 0.5) * 0.35;
     grid.paint([R(fx, fx + L, -1.1, 1.1)], (x) => { const k = Math.min(n, Math.floor((x - O[0] - fx) / 0.35) + 1); return floor - (k * (floor - gy)) / (n + 1); }, 5);
@@ -115,9 +163,9 @@ export function buildGolgotha(b, scene, mats, grid, ground) {
   }
   const oliveSpots = [[gx - 20, gz + 4], [gx - 6, gz + 18], [gx - 30, gz + 18], [gx - 22, gz - 18]];
   return {
-    tomb: { O, floor, door: [O[0], O[1]], cap: (x, z) => (x > O[0] - 7 && x < O[0] + fx + 1 && Math.abs(z - O[1]) < 7 ? floor - 1.4 : Infinity), inside: [O[0] - 0.6 - w / 2, O[1]], benchTop: floor + bh, bench: { x0: O[0] - 0.8 - bl, x1: O[0] - 0.8, z: O[1] + cw - bd / 2 }, stone },
+    tomb: { O, floor, door: [O[0], O[1]], cap: (x, z) => (x > O[0] - 17 && x < O[0] + fx + 1 && Math.abs(z - O[1]) < 16 ? floor - 1.4 : Infinity), inside: [O[0] - 0.6 - w / 2, O[1]], benchTop: floor + bh, bench: { x0: O[0] + ax0, x1: O[0] + ax1, z: O[1] + cw + bd / 2 }, stone },
     rock: { x: gx, z: gz, summit, posts }, oliveSpots, plots,
-    keepOut: (x, z) => Math.hypot(x - gx, z - gz) < 10 || (Math.abs(x - O[0]) < 12 && Math.abs(z - O[1]) < 24) || plots.some((r) => inside(x, z, r)),
+    keepOut: (x, z) => Math.hypot(x - gx, z - gz) < 10 || (x > O[0] - 20 && x < O[0] + 12 && Math.abs(z - O[1]) < 24) || plots.some((r) => inside(x, z, r)),
   };
 }
 
