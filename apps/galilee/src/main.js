@@ -260,13 +260,13 @@ function frame(dt) {
   // spray off the crests in the storm, blown over the boat
   // a steady drift of spindrift, and sheets of spray when a sea strikes the quarter or the bow plunges
   const plunge = Math.max(0, -boat.state.pitchV - 0.12), slam = Math.abs(boat.state.rollV) > 0.22;
-  spray.drift.emitRate = level.storm > 0.35 ? 120 * level.storm : 0;
+  spray.drift.emitRate = level.storm > 0.35 ? 700 * level.storm : 0;
   if (level.storm > 0.5 && (plunge > 0.05 || slam) && sea.time - lastSheet > 1.3) {
     lastSheet = sea.time;
     const at = plunge > 0.05 ? spray.bowAt : boat.state.rollV > 0 ? spray.portAt : spray.stbdAt;
-    spray.sheet.emitter = at;
-    spray.sheet.manualEmitCount = Math.round(300 + 300 * level.storm);
-    audio.hit(0.6 * level.storm, at === spray.portAt ? 0.6 : at === spray.stbdAt ? -0.6 : 0);
+    spray.throwFrom(at);
+    spray.sheet.manualEmitCount = Math.round(250 + 250 * level.storm);
+    audio.hit(0.6 * level.storm, at.sd * -0.6);
   }
   // words at their moments
   const cap = s.captions[shown];
@@ -305,39 +305,57 @@ const kitInner = (u, h) => {
 const ceilAt = (u) => { const c = hull.ceiling; let y = c[0][1]; for (const [uu, h] of c) if (uu <= u) y = h; return y; };
 
 /**
- * Spray: soft, round, at least several pixels wide (flicker rule: nothing finer than a pixel). A steady drift of
- * spindrift blown along the wind, and sheets thrown up where a sea strikes, carried forward over the boat by the
- * easterly (the boat runs before it).
+ * Spray: soft, at least several pixels wide (flicker rule: nothing finer than a pixel), streaked along its flight.
+ * Spindrift torn off the crests round the boat, skimming within a metre of the water with the wind; and sheets
+ * thrown up where a sea strikes the quarter or the bow plunges, low over the gunwale and falling back within a second
+ * or so. The easterly is over the stern (she runs before it), so everything is carried forward, toward the bow.
  */
 function makeSpray() {
-  const t = new DynamicTexture('spray', { width: 128, height: 128 }, scene, true);
-  const g = t.getContext(), grd = g.createRadialGradient(64, 64, 4, 64, 64, 62);
-  grd.addColorStop(0, 'rgba(255,255,255,0.75)'); grd.addColorStop(0.45, 'rgba(255,255,255,0.35)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd; g.fillRect(0, 0, 128, 128); t.update(); t.hasAlpha = true;
+  const t = new DynamicTexture('spray', { width: 64, height: 64 }, scene, true);
+  const g = t.getContext(), grd = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+  grd.addColorStop(0, 'rgba(255,255,255,0.8)'); grd.addColorStop(0.5, 'rgba(255,255,255,0.3)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 64, 64); t.update(); t.hasAlpha = true;
   const node = (x, y, z) => { const n = new TransformNode('spray-at', scene); n.parent = boat.body; n.position.set(x, y, z); return n; };
+  const R = Math.random;
   const common = (ps) => {
     ps.particleTexture = t;
-    ps.gravity = V(0, -7.5, 0);
-    ps.color1 = new Color4(0.85, 0.87, 0.85, 0.42); ps.color2 = new Color4(0.72, 0.76, 0.74, 0.28); ps.colorDead = new Color4(0.7, 0.72, 0.7, 0);
+    ps.gravity = V(0, -9.8, 0);
+    ps.color1 = new Color4(0.86, 0.88, 0.86, 0.5); ps.color2 = new Color4(0.74, 0.78, 0.76, 0.35); ps.colorDead = new Color4(0.7, 0.72, 0.7, 0);
     ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    ps.billboardMode = ParticleSystem.BILLBOARDMODE_STRETCHED;   // drawn out along the flight: streaks
+    ps.minScaleX = 1; ps.maxScaleX = 1; ps.minScaleY = 2.2; ps.maxScaleY = 3.5;
     ps.isLocal = false;
     ps.start();
   };
-  const drift = new ParticleSystem('spindrift', 700, scene);
-  drift.emitter = node(0, 1.2, -4.6);
-  drift.minEmitBox = V(-2.2, -0.6, -0.6); drift.maxEmitBox = V(2.2, 0.3, 0.6);
-  drift.direction1 = V(-0.8, 1.0, 5.5); drift.direction2 = V(0.8, 2.2, 9.5);
-  drift.minSize = 0.05; drift.maxSize = 0.14; drift.minLifeTime = 0.6; drift.maxLifeTime = 1.4;
+  // spindrift: off the sea round the boat (not inside her), a metre or less above the water, flying with the wind
+  const drift = new ParticleSystem('spindrift', 900, scene);
+  drift.emitter = node(0, 0, 0);
+  drift.startPositionFunction = (m, out) => {
+    const sd = R() < 0.5 ? -1 : 1, x = sd * (1.6 + R() * 7), z = -9 + R() * 18, y = 0.25 + R() * 0.35;
+    Vector3.TransformCoordinatesFromFloatsToRef(x, y, z, m, out);
+  };
+  drift.startDirectionFunction = (m, out) => Vector3.TransformNormalFromFloatsToRef((R() - 0.5) * 1.2, 0.4 + R() * 1.0, 6 + R() * 4, m, out);
+  drift.minSize = 0.035; drift.maxSize = 0.09; drift.minLifeTime = 0.35; drift.maxLifeTime = 0.8;
   drift.emitRate = 0;
   common(drift);
+  // a sheet: thrown from where the sea strikes, up to about a metre over the gunwale, some of it across the boat
   const sheet = new ParticleSystem('spray-sheet', 1400, scene);
-  sheet.minEmitBox = V(-0.5, -0.2, -0.4); sheet.maxEmitBox = V(0.5, 0.3, 0.4);
-  sheet.direction1 = V(-1.6, 2.8, 2.5); sheet.direction2 = V(1.6, 5.5, 7.5);
-  sheet.minSize = 0.05; sheet.maxSize = 0.16; sheet.minLifeTime = 0.5; sheet.maxLifeTime = 1.1;
-  sheet.minEmitPower = 1.1; sheet.maxEmitPower = 1.8;
+  let side = 0;
+  sheet.startPositionFunction = (m, out) => {
+    const x = side ? side * (1.05 + R() * 0.25) : (R() - 0.5) * 0.6, z = side ? (R() - 0.5) * 1.6 : (R() - 0.5) * 0.5;
+    Vector3.TransformCoordinatesFromFloatsToRef(x, 0.85 + R() * 0.2, z, m, out);
+  };
+  sheet.startDirectionFunction = (m, out) => {
+    const up = 2.2 + R() * 2.2;
+    const x = side ? side * (-1.4 + R() * 2.4) : (R() - 0.5) * 4.5;
+    Vector3.TransformNormalFromFloatsToRef(x, up, 2.5 + R() * 4, m, out);
+  };
+  sheet.minSize = 0.03; sheet.maxSize = 0.08; sheet.minLifeTime = 0.6; sheet.maxLifeTime = 1.1;
   sheet.emitRate = 0;
   common(sheet);
-  return { drift, sheet, bowAt: node(0, 1.0, 4.2), portAt: node(-1.1, 1.1, -2.8), stbdAt: node(1.1, 1.1, -2.8) };
+  const at = (n, sd) => ({ n, sd });
+  const places = { bowAt: at(node(0, 0, 4.0), 0), portAt: at(node(0, 0, -2.6), -1), stbdAt: at(node(0, 0, -2.6), 1) };
+  return { drift, sheet, ...places, throwFrom(p) { side = p.sd; sheet.emitter = p.n; } };
 }
 
 async function start() {

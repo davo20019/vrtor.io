@@ -178,7 +178,9 @@ export function createLake(scene, { air, sea, root, mask, shadow, box, hull }) {
         float cosv = max(dot(-vd, nv), 0.0);
         float fres = 0.02 + 0.98 * pow(1.0 - cosv, 5.0);
         // ripples too small to see still tilt the surface: far off, less of the sky comes back
-        fres *= (0.68 + 0.32 * k2) * (1.0 - 0.35 * uFoam);
+        // (only where there are ripples to lose: a glassy lake keeps all of its mirror)
+        float k2f = 1.0 - smoothstep(0.08, 0.45, fw);
+        fres *= (1.0 - 0.32 * uRough * (1.0 - k2f)) * (1.0 - 0.35 * uFoam);
         vec3 rd = reflect(vd, nv); rd.y = abs(rd.y);
         vec3 sky = cloudsOver(rd, skyColor(rd));
         // the hills round the lake, mirrored: their skyline seen from here (setSkyline), edge kept a pixel soft
@@ -187,9 +189,11 @@ export function createLake(scene, { air, sea, root, mask, shadow, box, hull }) {
         float tanR = rd.y / max(length(rd.xz), 1e-3), tanE = sk.r * 0.25;
         float edge = fwidth(tanR) * 1.5 + 0.002;
         float hill = (1.0 - smoothstep(tanE - edge, tanE + edge, tanR)) * sk.a;
-        vec3 hd = normalize(vec3(rd.x, tanE * length(rd.xz), rd.z));
+        // low in the mirror the shore hills (near, dark), deeper down the far ridges (hazier), as they stand above it
+        float tq = clamp(tanR / max(tanE, 1e-4), 0.0, 1.0);
+        vec3 hd = normalize(vec3(rd.x, tanR * length(rd.xz), rd.z));
         vec3 hillC = vec3(0.05, 0.055, 0.04) * (uAmb * 1.3 + uSunCol * 0.3 * max(uSunDir.y + 0.05, 0.0));
-        sky = mix(sky, airOver(hillC, hd, sk.g * 40000.0), hill);
+        sky = mix(sky, airOver(hillC, hd, mix(sk.b, sk.g, tq) * 32000.0), hill);
         float sh = (uv.x > 0.0) ? texture2D(uShadow, uv).r : 1.0;
         // water body: olive green (spring bloom), lit from above and by the sky
         vec3 body = vec3(0.026, 0.046, 0.034) * (uAmb * 2.2 + uSunCol * max(uSunDir.y, 0.0) * sh * 0.6);
@@ -251,7 +255,7 @@ export function createLake(scene, { air, sea, root, mask, shadow, box, hull }) {
     e.setVector3('uEye', air.eye);
     e.setFloat4('uBox', box.x0, box.x1, box.z0, box.z1);
     const wind = Math.max(sea.storm, sea.breeze * 0.5);
-    e.setFloat('uRough', 0.03 + 0.97 * wind);
+    e.setFloat('uRough', 0.004 + 0.996 * wind);   // glassy when there is no wind: a mirror
     e.setFloat('uFoam', Math.max(0, sea.storm - 0.25) / 0.75);
     e.setFloat('uSpread', TEXTURE_SPREAD ?? 1);
     const from = deg((sea.storm > sea.breeze * 0.4 ? sea.stormFrom : sea.breezeFrom) + 180);
@@ -269,16 +273,26 @@ export function createLake(scene, { air, sea, root, mask, shadow, box, hull }) {
     setBoats(list) { boats = list; },
     /** The skyline round lake-frame x, z for the hills' reflection: per direction, how high the hills stand. */
     setSkyline(site, x0, z0) {
+      // per direction: the skyline's height (tan), how far its summit is, and how far the shore is; then smoothed
+      // round the circle so that no direction jumps from its neighbour (a jump showed as a light band in the mirror)
+      const tan = new Float32Array(SKY_N), far = new Float32Array(SKY_N), near = new Float32Array(SKY_N);
       for (let i = 0; i < SKY_N; i++) {
         const az = (i / SKY_N - 0.5) * 2 * Math.PI, dx = Math.sin(az), dz = Math.cos(az);
-        let best = 0, bd = 0;
+        let best = 0, bd = 0, shore = 0;
         for (let r = 60; r < 32000; r = r * 1.025 + 15) {
           const h = site.at(x0 + dx * r, z0 + dz * r);
           if (!Number.isFinite(h)) continue;
+          if (!shore && h > 1) shore = r;
           const t = (h - (r * r) / 12.74e6) / r;
           if (t > best) { best = t; bd = r; }
         }
-        skyData.set([Math.min(255, Math.round(best * 4 * 255)), Math.round((bd / 40000) * 255), 0, best > 0.002 ? 255 : 0], i * 4);
+        tan[i] = best; far[i] = bd || 20000; near[i] = shore || far[i];
+      }
+      const K = [1, 4, 6, 4, 1], sm = (a, i) => K.reduce((s, k, j) => s + k * a[(i + j - 2 + SKY_N) % SKY_N], 0) / 16;
+      for (let i = 0; i < SKY_N; i++) {
+        const t = sm(tan, i);
+        skyData.set([Math.min(255, Math.round(t * 4 * 255)), Math.round((Math.min(sm(far, i), 39999) / 40000) * 255),
+          Math.round((Math.min(sm(near, i), 39999) / 40000) * 255), Math.round(255 * Math.min(1, t / 0.004))], i * 4);
       }
       skyline.update(skyData);
     },

@@ -149,8 +149,12 @@ export function createBoat(scene, kit, root, { name = 'boat', full = true } = {}
       [yend(1), side(1, 1.3)], [yend(-1), side(-1, 1.3)],                                   // braces
       [V(0.07, mh - 0.1, mz), V(0.07, (mh + 1.0) / 2, mz), V(0.07, 1.0, mz)],                  // halyard down the mast
     ];
-    // sheets: taut when the sail is set; brailed up, they are cast off and coiled, so not drawn
-    if (sailState.folds < 0.5) for (const k of [-1, 1]) out.push([onSail(k < 0 ? 0 : 1, 1), side(k, 2.7)]);
+    // sheets: taut when the sail is set; brailed up, they are cast off and coiled, so drawn as nothing (zero length).
+    // Every line keeps its point count: createSoftLines' update() needs the same layout each frame.
+    for (const k of [-1, 1]) {
+      const a = onSail(k < 0 ? 0 : 1, 1);
+      out.push([a, sailState.folds < 0.5 ? side(k, 2.7) : a.clone()]);
+    }
     for (const s of BRAILS) out.push([onSail(s, 0), onSail(s, 0.33), onSail(s, 0.66), onSail(s, 1)]);
     return out;
   };
