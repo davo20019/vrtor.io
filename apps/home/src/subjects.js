@@ -25,6 +25,8 @@ const POMP = { name: 'Pompeii', code: 'pomp', service: 'POMP' };
 const TENO = { name: 'Tenochtitlan', code: 'teno', service: 'TENO' };
 // Tutankhamun's tomb, KV62, opened in November 1922: the steps, the sealed doors, the Antechamber (apps/tut).
 const TUT = { name: 'Tutankhamun\'s tomb', code: 'tut', service: 'TUT' };
+// The premiere of Beethoven's Ninth Symphony, Kärntnertortheater, Vienna, 7 May 1824 (apps/nine).
+const NINE = { name: 'The first Ninth', code: 'nine', service: 'NINE' };
 // A full-size Cybertruck to walk around and sit in, built with the building-3d-replicas skill (apps/cyb).
 const CYB = { name: 'Cybertruck', code: 'cyb', service: 'CYB' };
 // The second-generation Roadster revealed on 15 October 2026, built the same way from the reveal photos (apps/rds).
@@ -237,6 +239,12 @@ export const SUBJECTS = {
   tutankhamun: TUT,
   'king-tut': TUT,
   kv62: TUT,
+  nine: NINE,
+  beethoven: NINE,
+  ninth: NINE,
+  'ninth-symphony': NINE,
+  'ode-to-joy': NINE,
+  'beethoven-9': NINE,
 
   soar: SOAR,
   bird: SOAR,

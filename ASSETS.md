@@ -40,6 +40,7 @@ overview.
 | Pompeii | [apps/pomp/public/CREDITS.md](apps/pomp/public/CREDITS.md) |
 | Tenochtitlan | [apps/teno/public/CREDITS.md](apps/teno/public/CREDITS.md) |
 | Tutankhamun's tomb | [apps/tut/public/CREDITS.md](apps/tut/public/CREDITS.md) |
+| The first Ninth | [apps/nine/public/CREDITS.md](apps/nine/public/CREDITS.md) |
 | Cybertruck | `apps/cyb/public/models/cybertruck.json`, `apps/cyb/public/bigsur/bigsur.json` |
 
 ## By licence
@@ -49,7 +50,7 @@ Smithsonian CC0 scans (Apollo 11 command module Columbia, 1903 Wright Flyer); NA
 (Perseverance, the Space Station, Moon, Earth, the planets, the Milky Way); Poly Haven and ambientCG textures; MakeHuman system assets (Tenochtitlan's people); USGS terrain and NAIP imagery; Mapzen
 terrain tiles; the Mona Lisa (C2RMF scan) and the Coronation of Napoleon (photograph), both
 public-domain paintings; the Starry Night, Scream, Last Supper, Great Wave, Vermeer, Bosch, Goya and Bayeux Tapestry photographs and most of the Sistine Chapel's, the paintings
-and prints round them, and the Bearded Slave (a cast's scan, Statens Museum for Kunst); the US National Park Service orca recording; Carter and Mace's The Tomb of Tut.ankh.Amen, vol. I (1923), quoted in Tutankhamun's tomb.
+and prints round them, and the Bearded Slave (a cast's scan, Statens Museum for Kunst); the US National Park Service orca recording; Carter and Mace's The Tomb of Tut.ankh.Amen, vol. I (1923), quoted in Tutankhamun's tomb. The 1923 Deutsche Grammophon recording of Beethoven's Ninth (Seidler-Winkler) and Contant and de Filippi's plates of the Kärntnertortheater (1860), in The first Ninth.
 
 **MIT**: Microsoft Rocketbox avatars and animations.
 
@@ -61,7 +62,7 @@ from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-019621
 alongside).
 
 **CC BY 4.0**: reuse with attribution.
-The Terracotta Army's armoured body (th1ng) and face (pixelmitherer), both scans from Sketchfab; HHMI Janelia's OpenOrganelle scan of a macrophage (the cell); BodyParts3D (human body, heart, the head in the Sound Lab); the Rodero et al. average-heart CT; the real heart (Human Organ Atlas, donor LADAF-2021-17, doi:10.15151/ESRF-DC-1634390196); Ministerio de Cultura Perú's Pompeii's sounds: recordings on freesound.org by Metzik, lefthandwinnie, YleArkisto, dobroide, MichiJung, klankbeeld, leonseptavaux, Garuda1982 and Artninja (CC BY 4.0) and GuntherDorksen (CC BY 3.0), listed in apps/pomp/public/CREDITS.md. Tenochtitlan's sounds: recordings on freesound.org by Benboncan, imagefilm.berlin, dobroide and YleArkisto (CC BY 4.0), listed in apps/teno/public/CREDITS.md. Tenochtitlan's horses: "The horse" by Carlos Villalba (Sketchfab), listed in apps/teno/public/CREDITS.md.
+The Terracotta Army's armoured body (th1ng) and face (pixelmitherer), both scans from Sketchfab; HHMI Janelia's OpenOrganelle scan of a macrophage (the cell); BodyParts3D (human body, heart, the head in the Sound Lab); the Rodero et al. average-heart CT; the real heart (Human Organ Atlas, donor LADAF-2021-17, doi:10.15151/ESRF-DC-1634390196); Ministerio de Cultura Perú's Pompeii's sounds: recordings on freesound.org by Metzik, lefthandwinnie, YleArkisto, dobroide, MichiJung, klankbeeld, leonseptavaux, Garuda1982 and Artninja (CC BY 4.0) and GuntherDorksen (CC BY 3.0), listed in apps/pomp/public/CREDITS.md. Tenochtitlan's sounds: recordings on freesound.org by Benboncan, imagefilm.berlin, dobroide and YleArkisto (CC BY 4.0), listed in apps/teno/public/CREDITS.md. Tenochtitlan's horses: "The horse" by Carlos Villalba (Sketchfab), listed in apps/teno/public/CREDITS.md. The first Ninth's house sounds: recordings on freesound.org by joedeshon, andrew1280, kevp888, Garuda1982, iainmccurdy, reinsamba, Jormarp and InspectorJ (CC BY 4.0) and driet (CC BY 3.0), listed in apps/nine/public/CREDITS.md.
 Machu Picchu model; the Taj Mahal's cenotaph photograph (Wellcome Collection); "EC135" by NG; the Cafe-Misti and
 Keynote hall venues; Solar System Scope's Saturn, Venus, Neptune and cloud maps; Sentinel-2 cloudless 2016 imagery by EOX.
 MBARI's scans of the Octopus Garden, a whale fall and its robot (deep sea); the Colossi of Memnon scan by INSIGHT (total eclipse); DESI Data Release 1, Cosmicflows-4, the

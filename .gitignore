@@ -42,3 +42,7 @@ assets-src/*/fit/**/*.jpeg
 assets-src/pomp/raw/
 # Tenochtitlan: downloaded inputs (DEM tiles, sound) stay local
 assets-src/teno/raw/
+# Ninth Symphony: downloaded inputs and intermediate work stay local
+assets-src/nine/**/raw/
+assets-src/nine/**/work/
+assets-src/nine/**/review/
