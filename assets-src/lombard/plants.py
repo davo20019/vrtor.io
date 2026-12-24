@@ -68,7 +68,7 @@ def twigs(rng, P, N, F, n, size, col):
 
 def crown(m, rng, P, N, r, col, size, near):
     """Leaves standing off the crown's body, so its outline and surface are leaves and never a smooth ball."""
-    n = int((300 if near else 90) * r * r * (.13 / size) ** 1.5 * (1 if near else 1.4)); n = min(n, 5200 if near else 1100); i = rng.integers(len(P), size=n); j = rng.integers(len(P), size=n); k = np.linalg.norm(P[i] - P[j], axis=1) < r * .7; j = np.where(k, j, i); t = rng.random((n, 1)) * .6; C = P[i] * (1 - t) + P[j] * t; o = N[i] * (1 - t) + N[j] * t; o /= np.linalg.norm(o, axis=1)[:, None] + 1e-6
+    n = int((300 if near else 90) * r * r * (.13 / size) ** 1.5 * (1 if near else 1.4)); n = min(int(n * .6), 3000 if near else 650); i = rng.integers(len(P), size=n); j = rng.integers(len(P), size=n); k = np.linalg.norm(P[i] - P[j], axis=1) < r * .7; j = np.where(k, j, i); t = rng.random((n, 1)) * .6; C = P[i] * (1 - t) + P[j] * t; o = N[i] * (1 - t) + N[j] * t; o /= np.linalg.norm(o, axis=1)[:, None] + 1e-6
     C = C + o * rng.uniform(-.02, 1.1, (n, 1)) * size + rnd(rng, n) * size * .5; D = o * .7 + rnd(rng, n) * .75 + [0, -.2, 0]; D /= np.linalg.norm(D, axis=1)[:, None]; y = np.clip((C[:, 1] - P[:, 1].min()) / (np.ptp(P[:, 1]) + .1), 0, 1)
     leaf(m, 'leaf', C, D, o + rnd(rng, n) * .35, rng.uniform(.8, 1.25, n) * size, rng.uniform(.55, .8, n) * size, tint(rng, n, col) * (.62 + .5 * y)[:, None])
 

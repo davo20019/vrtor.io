@@ -3,8 +3,8 @@ import numpy as np, mapbox_earcut as earcut
 from shapely.geometry import Polygon, box
 from shapely.prepared import prep
 
-PATCH = 40.0
-BIG = dict(landfar=12000.0, citytree=500.0, land=2400.0, city=600.0, cityroof=600.0, plain=2400.0, wire=400.0, roof=80.0)
+PATCH = 100.0
+BIG = dict(landfar=40000.0, citytree=1200.0, land=2400.0, city=1200.0, cityroof=1200.0, plain=2400.0, wire=400.0, roof=80.0)
 
 def cross2(a, b): return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
 

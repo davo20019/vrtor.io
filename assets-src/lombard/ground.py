@@ -74,7 +74,7 @@ def build(D, m, buildings):
             y0, y1 = h(*a0), h(*a1); d = np.hypot(*(a1 - a0)); m.quad('concrete', (a1[0], y1 - .15, a1[1]), (a0[0], y0 - .15, a0[1]), (a0[0], y0 + .15, a0[1]), (a1[0], y1 + .15, a1[1]), ((0, 0), (d, 0), (d, .3), (0, .3)), (.64, .61, .57))
     beds = block.difference(unary_union([paved, side, kk])).buffer(-.001); m.floor('soil', beds.difference(B.buffer(-.4)), lambda x, z: h(x, z) + .03, 1.0, col=(.30, .24, .18))
     # Banks end in a skirt, so a steep edge above a drive or steps never opens onto the air behind it.
-    m.floor('bank', block.difference(B.buffer(-.4)), lambda x, z: h(x, z) - .40, 2.0, col=(.30, .24, .18))  # earth under it all, for any seam between kerb and bed
+    m.floor('bank', block.difference(B.buffer(-.4)), lambda x, z: h(x, z) - .40, 4.0, col=(.30, .24, .18))  # earth under it all, for any seam between kerb and bed
     inner = beds.buffer(-.10)
     for q in getattr(inner, 'geoms', [inner]):
         for r in (q.exterior, *q.interiors) if q.geom_type == 'Polygon' else ():

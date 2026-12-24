@@ -105,7 +105,7 @@ void main() {
   a *= x * x * GAIN;
 #endif
 #ifdef BED
-  a = mix(a, vec3(0.10, 0.165, 0.040), smoothstep(3.0, 14.0, d) * 0.9);
+  a = mix(a, vec3(0.10, 0.165, 0.040), smoothstep(4.0, 24.0, d) * 0.65);
 #endif
 #ifdef GROUND
   vec3 b = texture2D(baked, vec2((vP.x + 100.0) / 200.0, 1.0 - (48.0 - vP.z) / 96.0)).rgb; if (abs(vP.x) < 99.5 && abs(vP.z) < 47.5) { s = b.r; o = b.g; }
@@ -132,12 +132,12 @@ void main() {
 #endif
 #ifdef LEAF
   // Past a few metres leaves and florets are finer than the headset's pixels: they take the bed's own colour and light.
-  float calm = smoothstep(3.0, 16.0, d); n = normalize(mix(n, vec3(n.x * 0.3, 1.0, n.z * 0.3), calm * CALM));
+  float calm = smoothstep(6.0, 34.0, d); n = normalize(mix(n, vec3(n.x * 0.3, 1.0, n.z * 0.3), calm * CALM));
   #ifdef BUSH
-  a = mix(a, vec3(0.115, 0.195, 0.042), calm * 0.82);
+  a = mix(a, vec3(0.115, 0.195, 0.042), calm * 0.55);
   #endif
   #ifdef BLOOM
-  a = mix(a, vec3(0.36, 0.33, 0.25), calm * 0.62);
+  a = mix(a, vec3(0.36, 0.33, 0.25), calm * 0.35);
   #endif
   float back = max(dot(-n, sunDir), 0.0); vec3 sunny = vec3(3.3, 2.95, 2.45) * s * (max(dot(n, sunDir), 0.0) * 0.85 + 0.12) + vec3(1.5, 1.9, 0.6) * s * back * 0.55;
 #else
