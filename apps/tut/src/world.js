@@ -2,9 +2,9 @@
 // their own rooms (includedOnlyMeshes), so the sky never leaks through rock: the Antechamber is lit only by what
 // comes through the hole or what is carried in.
 import {
-  Color3, Color4, DirectionalLight, HemisphericLight, ImageProcessingConfiguration, Mesh, MeshBuilder, PointLight, Scene,
-  ShadowGenerator, StandardMaterial, VertexBuffer, VertexData,
+  Color3, Color4, DirectionalLight, HemisphericLight, ImageProcessingConfiguration, Mesh, MeshBuilder, PBRMaterial, PointLight, Scene, ShadowGenerator, StandardMaterial, Texture, VertexBuffer, VertexData,
 } from '@babylonjs/core';
+import { boulder, dice, scatter, stonesUrl } from '@vrtor/nature';
 import { V, fbm } from './geo.js';
 import { buildTomb } from './tomb.js';
 import { buildFurniture } from './furniture.js';
@@ -13,7 +13,7 @@ import { createCandle, createDust, createLamps, createRoomLight, createTorch } f
 import { buildFloors } from './walk.js';
 import { createRoomProbe, loadReplicas } from './replicas.js';
 import { valley } from './valley.js';
-import { AXIS_Z, BLOCK13, BREACH, GATE_B, GROUND, ROOM, SUN } from './plan.js';
+import { AXIS_Z, BLOCK13, BREACH, GATE_B, GROUND, ROOM, STAIR, SUN } from './plan.js';
 
 export async function buildWorld(engine) {
   const scene = new Scene(engine);
@@ -27,11 +27,12 @@ export async function buildWorld(engine) {
   const tomb = buildTomb(scene, mats);
   const furniture = buildFurniture(scene, mats);
   const land = buildValley(scene, mats);
+  const stones = strewStones(scene);
   const sky = buildSky(scene);
 
   // ---- Who is lit by what.
   const t = tomb.meshes;
-  const outside = [t.rockOut, t.step, t.stepRepaired, tomb.ground, tomb.block4, tomb.lintel4, land].filter(Boolean);
+  const outside = [t.rockOut, t.step, t.stepRepaired, tomb.ground, tomb.block4, tomb.lintel4, land, ...stones].filter(Boolean);
   const passage = [t.passRock, t.jamb, tomb.grille, ...tomb.fill, tomb.block13.meshes[0], tomb.lintel4, tomb.block4, t.step, t.stepRepaired, t.rockOut].filter(Boolean);
   const room = [t.rock, t.plaster, tomb.door28, tomb.lintel, ...tomb.annexe, ...furniture.meshes, tomb.block13.meshes[1], tomb.block13.meshes[2]].filter(Boolean);
 
@@ -127,6 +128,22 @@ function buildSky(scene) {
   }
   mesh.setVerticesData(VertexBuffer.ColorKind, col);
   return mesh;
+}
+
+/** Limestone knocked from the cliffs and thrown out of three thousand years of digging: chips everywhere, boulders by the slopes. */
+function strewStones(scene) {
+  const roll = dice(1922), lists = [[], []], S = { x: 20, z: 4.3 };
+  while (lists[0].length + lists[1].length < 2600) {
+    const r = 3 + 75 * roll() ** 1.5, a = roll() * Math.PI * 2, x = S.x + Math.cos(a) * r, z = S.z + Math.sin(a) * r, h = valley(x, z);
+    if (x > STAIR.x0 - 1.5 && x < STAIR.x1 + 4 && Math.abs(z - AXIS_Z) < 1.9) continue;      // the stair and where you stand
+    const slope = Math.min(1, h / 4), big = roll();
+    if (roll() > 0.45 + slope + 0.5 * fbm(x * 0.12, 0, z * 0.12, 2)) continue;
+    const size = big < 0.94 ? 0.05 + 0.2 * roll() ** 2 : 0.3 + roll() * (0.4 + slope), l = 0.78 + roll() * 0.4;
+    lists[roll() < 0.5 ? 0 : 1].push({ x, y: GROUND + h - size * 0.22, z, size, turn: roll() * 6.3, stretch: 0.6 + roll() * 0.6, tint: [l, l * 0.97, l * 0.92] });
+  }
+  const m = new PBRMaterial('stones', scene), t = new Texture(stonesUrl, scene);
+  Object.assign(m, { albedoTexture: t, albedoColor: Color3.FromHexString('#d8c4a2').toLinearSpace().scale(4.6), roughness: 1, metallic: 0, environmentIntensity: 0 });
+  return lists.map((list, i) => { const b = boulder(scene, i); b.material = m; b.isPickable = false; return scatter(b, list); });
 }
 
 function buildValley(scene, mats) {

@@ -4,6 +4,7 @@
 // with thick, twisted, often split and hollow trunks and a dense grey-green crown, silver underneath; grass short and
 // patchy on thin terra rossa; red anemones, yellow crown daisies and white chamomile in it.
 import { Color3, DynamicTexture, Matrix, Mesh, MeshBuilder, Quaternion, SceneLoader, StandardMaterial, Texture, Vector3, VertexData } from '@babylonjs/core';
+import { flowersUrl, palmUrl, tuft } from '@vrtor/nature';
 import { softLeaves } from './leaves.js';
 
 const BASE = import.meta.env.BASE_URL;
@@ -183,15 +184,7 @@ export function makeDatePalm(scene, seed = 5) {
   // The fronds: a midrib curving out and down, the leaflets in pairs set in a V (they stand up from the rib). Drawn as
   // two cards a frond, one each side of the rib, the leaflets painted on them (a mipmapped picture, its cut-out per
   // sample): as single quads they were thinner than a pixel past a few metres and sparkled.
-  const tex = new DynamicTexture('frond', { width: 512, height: 256 }, scene, true), g = tex.getContext(), r2 = rng(seed + 9);
-  g.clearRect(0, 0, 512, 256);
-  g.fillStyle = 'rgba(84,104,62,1)'; g.fillRect(0, 0, 512, 6);                          // the rib's edge
-  for (let k = 0; k < 64; k++) {
-    const u = 30 + k * 7.2 + r2() * 3, L = 256 * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, (u - 20) / 470)) ** 0.6), c = 0.85 + r2() * 0.3;
-    g.strokeStyle = `rgba(${Math.round(88 * c)},${Math.round(112 * c)},${Math.round(64 * c)},1)`; g.lineWidth = 3.5 + r2() * 1.5; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(u, 3); g.quadraticCurveTo(u + 16, L * 0.5, u + 30 + r2() * 8, Math.min(250, L)); g.stroke();
-  }
-  tex.hasAlpha = true; tex.update(true); tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE; tex.anisotropicFilteringLevel = 4;
+  const tex = new Texture(palmUrl, scene); tex.hasAlpha = true; tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE; tex.anisotropicFilteringLevel = 4;
   const fp = [], fi = [], fu = [], fn = [];
   const top = [Math.sin(2) * 0.35, H, 0];
   for (let f = 0; f < 18; f++) {
@@ -243,29 +236,12 @@ export function loadRocks(scene) {
   });
 }
 
-/** Tufts of spring grass with flowers: two crossed cards on a texture drawn here (blades, anemones, daisies). */
+/** Tufts of spring grass with crown anemones, chamomile and daisies among it (packages/nature), about 0.45 m high. */
 export function makeTuft(scene) {
-  const t = new DynamicTexture('tuft', { width: 256, height: 128 }, scene, true);
-  const g = t.getContext(), r = rng(21);
-  g.clearRect(0, 0, 256, 128);
-  for (let k = 0; k < 120; k++) {
-    const x = 10 + r() * 236, h = 40 + r() * 80, lean = (r() - 0.5) * 30, c = 70 + r() * 50;
-    g.strokeStyle = `rgba(${c + 20},${c + 50},${c - 20},1)`; g.lineWidth = 2 + r() * 2;
-    g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x + lean * 0.3, 128 - h * 0.6, x + lean, 128 - h); g.stroke();
-  }
-  // Red anemones, yellow crown daisies, white chamomile: a few heads per tuft.
-  for (const [colr, n, rad] of [['#c8202a', 4, 6], ['#e8c020', 5, 5], ['#f4f0e4', 6, 4], ['#8a4ab0', 2, 4]]) {
-    for (let k = 0; k < n; k++) { const x = 20 + r() * 216, y = 20 + r() * 50; g.fillStyle = colr; g.beginPath(); g.arc(x, y, rad, 0, 6.3); g.fill(); g.fillStyle = '#3a2a10'; g.beginPath(); g.arc(x, y, rad * 0.3, 0, 6.3); g.fill(); }
-  }
-  t.hasAlpha = true; t.update(true); t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
-  const p = [], idx = [], uv = [], n = [];
-  for (const a of [0, Math.PI / 2]) {
-    const c = Math.cos(a) * 0.5, s = Math.sin(a) * 0.5, k = p.length / 3;
-    p.push(-c, 0, -s, c, 0, s, c, 0.45, s, -c, 0.45, -s); uv.push(0, 0, 1, 0, 1, 1, 0, 1); n.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
-    idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
-  }
-  const m = new Mesh('tuft', scene), vd = new VertexData(); Object.assign(vd, { positions: p, indices: idx, uvs: uv, normals: n }); vd.applyToMesh(m);
-  const mat = new StandardMaterial('tuft', scene); mat.diffuseTexture = t; mat.specularColor = Color3.Black(); mat.backFaceCulling = false; mat.alphaCutOff = 0.3;
+  const m = tuft(scene, { seed: 3, blades: 3 }), t = new Texture(flowersUrl, scene);
+  m.scaling.set(0.8, 0.5, 0.8); m.bakeCurrentTransformIntoVertices();
+  t.hasAlpha = true; t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE; t.anisotropicFilteringLevel = 4;
+  const mat = new StandardMaterial('tuft', scene); mat.diffuseTexture = t; mat.diffuseColor = new Color3(0.86, 0.84, 0.74); mat.specularColor = Color3.Black(); mat.backFaceCulling = false; mat.alphaCutOff = 0.3;
   m.material = mat; m.isPickable = false; m.setEnabled(false); m.metadata = { soft: true };
   return m;
 }

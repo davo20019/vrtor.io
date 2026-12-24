@@ -79,7 +79,7 @@ class SplatPlugin extends MaterialPluginBase {
           vec3 g = splatRead(splatGrass, w / 3.1, far), so = splatRead(splatSoil, w / 4.3, far), ro = splatRead(splatRock, w / 5.7, far);
           so *= vec3(1.04, 0.92, 0.84);                                     // terra rossa
           ro *= vec3(0.78, 0.78, 0.8);                                     // weathered grey, not fresh-cut
-          g *= vec3(0.76, 1.02, 1.1);                                      // the scan is dry summer grass: March is greener
+          g *= vec3(0.76, 1.02, 1.1); g = mix(vec3(dot(g, vec3(0.3, 0.55, 0.15))), g, 0.62) * vec3(1.06, 1.0, 0.92);                                      // the scan is dry summer grass: March is greener
           // Patches: value noise at 40 m and 11 m (smooth, far coarser than a pixel, so it never sparkles).
           float n1 = splatNoise(w / 40.0), n2 = splatNoise(w / 11.0 + 7.3), n = n1 * 0.65 + n2 * 0.35;
           float slope = length(normalize(vNormalW).xz);                    // sine of the slope

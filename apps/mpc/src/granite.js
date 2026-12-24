@@ -197,6 +197,8 @@ export class GraniteMaterial extends MaterialPluginBase {
         groundColor=${vec(SITE_GAIN[ground])}*siteLinear(groundColor);
         vec3 groundNormal=normalize(normalW*max(groundBump.z,.2)+vec3(1.0,0.0,0.0)*groundBump.x+vec3(0.0,0.0,1.0)*groundBump.y);
         #ifdef SITE_LAWN
+        // The scan's green is far stronger than grass is in this light.
+        groundColor=mix(vec3(dot(groundColor,vec3(.3,.6,.1))),groundColor,.5)*vec3(.86,.84,.72);
         // Mown lawn varies in tone across a terrace; worn and fresh patches at two scales.
         groundColor*=mix(.82,1.12,texture2D(graniteGrainSampler,groundAt*.035).r)*mix(.92,1.06,texture2D(graniteGrainSampler,groundAt*.21+.5).r);
         // Across a terrace, the grass is greener where it holds water and yellower where it dries: patches a few

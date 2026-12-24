@@ -42,3 +42,5 @@ Carter's journal for 26 November 1922 (Griffith Institute, Oxford, TAA i.2.1) is
   of Callender's lamps on 27 November are not recorded and are estimated.
 - The Valley round the steps is a simple stand-in, not a survey.
 - Nobody was photographed on 26 November 1922. The people present are here only as their recorded words.
+
+Trees, grass, ground, stones, floors and weathering shared with other places: `packages/nature/CREDITS.md` (Poly Haven and ambientCG, CC0).

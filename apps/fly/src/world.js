@@ -19,6 +19,7 @@ import {
   Vector3,
   VertexBuffer,
 } from '@babylonjs/core';
+import { dice, grassUrl, plantMaterial, scatter, tuft, wearLeaves } from '@vrtor/nature';
 
 const SAND = `${import.meta.env.BASE_URL}textures/`;
 const SKY_TOP = Color3.FromHexString('#8fb0cf');
@@ -81,6 +82,7 @@ export function buildWorld(scene) {
 
   const ground = terrain(scene);
   ground.receiveShadows = true;
+  duneGrass(scene);
   const rail = launchRail(scene);
   rail.receiveShadows = true;
   camp(scene);
@@ -221,4 +223,19 @@ function camp(scene) {
   };
   shed('hangar', -12, -34, 13.4, 4.9, 2.4);
   shed('living-shed', 6, -38, 7.6, 4.9, 2.5);
+}
+
+/** Beach grass, dead and pale in December, in clumps on the rises away from the camp and the rail. */
+function duneGrass(scene) {
+  const roll = dice(1903), lists = [[], [], []];
+  for (let i = 0; i < 40000 && lists[0].length + lists[1].length + lists[2].length < 2400; i++) {
+    const r = 26 + 190 * roll() ** 1.3, a = roll() * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (Math.abs(x) < 9 && z > -20 && z < 280) continue;                               // the flights' way
+    if (Math.sin(x * 0.07 + 1) * Math.sin(z * 0.061 + 2) + 0.5 * Math.sin(x * 0.19 - z * 0.13) < 0.15 + roll() * 0.9) continue;
+    const l = 0.75 + roll() * 0.4;
+    lists[i % 3].push({ x, y: heightAt(x, z) - 0.04, z, size: 0.7 + roll() * 0.6, stretch: 0.6 + roll() * 0.35, turn: roll() * 6.3, tint: [l * 1.9, l * 1.6, l * 2.1] });
+  }
+  const t = new Texture(grassUrl, scene); t.hasAlpha = true; t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
+  const m = plantMaterial(scene); m.diffuseTexture = t;
+  lists.forEach((list, i) => { const g = tuft(scene, { seed: i + 1, blades: 3 }); g.isPickable = false; wearLeaves(g, m); scatter(g, list); });
 }

@@ -8,7 +8,8 @@
 // How high it stood over the water, and where each bridge was, nobody wrote down: 1.4 m, and a bridge about every
 // 1.2 km, are reconstructions. Built of stakes, stone and packed earth; wooden beams over each gap, which the
 // Mexica could lift away.
-import { Effect, Matrix, Mesh, MeshBuilder, Quaternion, Vector3, VertexData } from '@babylonjs/core';
+import { Effect, Matrix, Mesh, MeshBuilder, Quaternion, Texture, Vector3, VertexData } from '@babylonjs/core';
+import { earthUrl } from '@vrtor/nature';
 import { Builder } from './builder.js';
 import { FAR, shaderMaterial, solidMaterial } from './shade.js';
 import { along, PLACES, ROUTE, ROUTE_S, xz } from './geo.js';
@@ -154,6 +155,8 @@ varying vec3 vPos;
 varying vec3 vNormal;
 varying vec2 vUv;
 varying float vDepth;
+uniform sampler2D uEarth;
+vec3 photo(vec2 uv) { vec3 c = texture2D(uEarth, uv, 0.5).rgb; return c * c * (0.7 + 0.3 * c) * 4.0; }
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -180,6 +183,9 @@ void main() {
     c = mix(srgb(vec3(0.55, 0.5, 0.42)), srgb(vec3(0.68, 0.63, 0.54)), n * 0.8 + worn * 0.25);
     c *= 1.0 + grit * 0.22;
     c = mix(c, srgb(vec3(0.62, 0.6, 0.56)), pebble * 0.5);
+    // The earth itself, photographed: grit, cracks and small stones, at two sizes so that it doesn't repeat.
+    vec3 e = photo(vUv / 2.3) * mix(vec3(1.0), photo(mat2(0.8, -0.6, 0.6, 0.8) * vUv / 9.1), 0.7);
+    c *= mix(vec3(dot(e, vec3(0.333))), e, 0.5);
     // Ruts of feet and scattered stones at the sides, dust drifted to the edges.
     c *= 1.0 - 0.08 * smoothstep(3.0, 4.4, ao) * mid;
     // Mottling at the scale of a few metres, so the road doesn't read as one flat colour from a distance.
@@ -281,7 +287,8 @@ function surface(scene, pts, section, cuts) {
   }
   const m = new Mesh('causeway-road', scene), vd = new VertexData();
   Object.assign(vd, { positions: pos, normals: nor, uvs: uv, indices: ind }); vd.applyToMesh(m);
-  const mat = shaderMaterial(scene, 'causeway-road', { vertex: 'tenoRoad', fragment: 'tenoRoad' }, { attributes: ['position', 'normal', 'uv'] });
+  const mat = shaderMaterial(scene, 'causeway-road', { vertex: 'tenoRoad', fragment: 'tenoRoad' }, { attributes: ['position', 'normal', 'uv'], samplers: ['uEarth'] });
+  const earth = new Texture(earthUrl, scene); earth.anisotropicFilteringLevel = 8; mat.setTexture('uEarth', earth);
   mat.backFaceCulling = false;
   m.material = mat; m.isPickable = false; m.renderingGroupId = 1; m.freezeWorldMatrix();
   return m;

@@ -5,6 +5,8 @@ import {
   Color3, MaterialDefines, MaterialPluginBase, Matrix, Mesh, Quaternion, StandardMaterial, Texture, Vector3, VertexData,
 } from '@babylonjs/core';
 import atlas from './plants.webp?url';
+import stoneData from './stones.json';
+import stonePicture from './stones.webp?url';
 
 const CELL = { cluster: 0, loose: 1, frond: 2, dense: 3, denseFrond: 4, bark: 5 };
 /** A cell's corner of the texture, a little in from its edge: small mipmaps mix neighbours. */
@@ -229,3 +231,24 @@ export { default as plantsUrl } from './plants.webp?url';
 export { default as turfUrl } from './turf.webp?url';
 export { default as earthUrl } from './earth.webp?url';
 export { default as grassUrl } from './grass.webp?url';
+/** One of the two scanned boulders, about 1 m across with its foot at 0, for thin instances (`scatter`). */
+export function boulder(scene, which = 0) {
+  const s = which % 2 ? stoneData.rockB : stoneData.rockA, m = new Mesh('boulder', scene), v = new VertexData();
+  Object.assign(v, { positions: s.p, normals: s.n, uvs: s.u, indices: s.i });
+  v.applyToMesh(m);
+  return m;
+}
+
+/** The boulders' material in a place's own stone. */
+export function stoneMaterial(scene, colour = '#8c8378') {
+  const m = new StandardMaterial('stones', scene), t = new Texture(stonePicture, scene);
+  t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE; t.level = 2;      // its middle grey is the stone's own colour
+  m.diffuseTexture = t; m.diffuseColor = Color3.FromHexString(colour); m.specularColor = Color3.Black();
+  return m;
+}
+
+export { weather } from './weather.js';
+export { default as earthNormalUrl } from './earth_n.webp?url';
+export { default as flowersUrl } from './flowers.webp?url';
+export { default as palmUrl } from './palm.webp?url';
+export { default as parquetUrl } from './parquet.webp?url';

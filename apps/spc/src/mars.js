@@ -21,12 +21,13 @@ import {
   Vector3,
   VertexBuffer,
 } from '@babylonjs/core';
+import { boulder, dice, earthNormalUrl, layGround, scatter, stoneMaterial, weather } from '@vrtor/nature';
 
 const A = '/assets/space/';
-const SKY_TOP = Color3.FromHexString('#c49a76');
-const SKY_HORIZON = Color3.FromHexString('#e8c39b');
+const SKY_TOP = Color3.FromHexString('#b89c80');
+const SKY_HORIZON = Color3.FromHexString('#e6cfb0');
 const SKY_BELOW = Color3.FromHexString('#8a5a3c');
-const FOG = Color3.FromHexString('#d9b08a');
+const FOG = Color3.FromHexString('#dcc4a4');
 /** Flat, even ground within this radius of the rover, so walking and teleporting there is easy. */
 const FLAT_RADIUS = 9;
 
@@ -99,8 +100,8 @@ function skyDome(scene) {
   const dome = MeshBuilder.CreateSphere('sky', { diameter: 800, segments: 24, sideOrientation: Mesh.BACKSIDE }, scene);
   const tex = new DynamicTexture('sky', { width: 4, height: 256 }, scene, false);
   const ctx = tex.getContext();
-  // A sphere's v runs from the bottom (0) to the top (1); the canvas is drawn top-down.
-  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  // The dome is seen from inside with the canvas's foot at the zenith.
+  const g = ctx.createLinearGradient(0, 256, 0, 0);
   g.addColorStop(0, SKY_TOP.toHexString());
   g.addColorStop(0.32, SKY_TOP.toHexString());
   g.addColorStop(0.5, SKY_HORIZON.toHexString());
@@ -155,17 +156,14 @@ function terrain(scene) {
   // Plain (non-PBR) shading for the sand: it fills most of every frame, so it must be cheap
   // for the headset to keep its eye buffer large; matte sand looks the same either way.
   const mat = new StandardMaterial('sand', scene);
-  const tex = (file) => {
-    const t = new Texture(A + 'ground/' + file, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
-    t.uScale = t.vScale = 70;
-    return t;
-  };
-  mat.diffuseTexture = tex('aerial_sand_diff_1k.jpg');
-  // The lights are set for physically based materials, which divide by π (and add sky light): scale to match.
-  mat.diffuseColor = Color3.FromHexString('#f08a58').scale(1.45 / Math.PI);
-  mat.bumpTexture = tex('aerial_sand_nor_1k.jpg');
-  mat.bumpTexture.level = 0.8;
-  mat.invertNormalMapY = true;
+  // Jezero's floor as the rover's cameras see it: dull tan dust over darker, coarser grains. (It was a picture of a beach,
+  // truck tracks and all, dyed orange.) The relief lies on the same grid as layGround's picture of the earth.
+  const SIZE = 1.8, relief = new Texture(earthNormalUrl, scene), k = 0.8 / SIZE;
+  relief.uScale = relief.vScale = size * k; relief.uOffset = relief.vOffset = (-size / 2) * k; relief.level = 0.9;
+  mat.bumpTexture = relief;
+  mat.diffuseColor = new Color3(1, 1, 1).scale(1.45 / Math.PI);
+  layGround(mat, { amount: 1.6, bare: '#a9835f', size: SIZE, strength: 0.8 });
+  weather(mat, { stains: 0.5, runs: 0, grain: 0, stain: '#b59c86' });
   mat.specularColor = Color3.Black();
   ground.material = mat;
   ground.freezeWorldMatrix();
@@ -189,7 +187,7 @@ async function scatterRocks(scene) {
       m.bakeCurrentTransformIntoVertices();
       m.refreshBoundingInfo();
       const mat = m.material;
-      if (mat) mat.albedoColor = Color3.FromHexString('#b07050');
+      if (mat) { mat.albedoColor = name === 'rock_07' ? new Color3(1.5, 1.6, 1.55) : new Color3(0.95, 0.70, 0.52); mat.metallic = 0; mat.roughness = 1; mat.metallicTexture = null; }
       m.isPickable = false;
       m.setEnabled(false);
       sources.push(m);
@@ -216,6 +214,18 @@ async function scatterRocks(scene) {
     inst.freezeWorldMatrix();
     instances.push(inst);
   }
+  // Loose stones between the boulders: Jezero's floor is strewn with them, thickest in drifts.
+  const roll = dice(77), lists = [[], []];
+  while (lists[0].length + lists[1].length < 2600) {
+    const dist = 2.2 + 48 * roll() ** 1.6, ang = roll() * Math.PI * 2, x = Math.cos(ang) * dist, z = Math.sin(ang) * dist;
+    if (roll() > 0.45 + 0.55 * Math.sin(x * 0.31 + 2) * Math.sin(z * 0.27)) continue;
+    const size = (0.03 + 0.16 * roll() ** 3) * (dist < 7 ? 0.6 : 1 + dist * 0.02), l = 0.7 + roll() * 0.5;
+    lists[roll() < 0.5 ? 0 : 1].push({ x, y: heightAt(x, z) - size * 0.2, z, size, turn: roll() * 6.3, tint: [l, l * (0.95 + roll() * 0.08), l * (0.9 + roll() * 0.12)] });
+  }
+  const stone = stoneMaterial(scene, '#6e5644');
+  stone.diffuseColor.scaleInPlace(1.45 / Math.PI);
+  stone.ambientColor = new Color3(0.7, 0.62, 0.55);                    // the sky's light on their shaded sides
+  lists.forEach((list, i) => { const m = boulder(scene, i); m.material = stone; m.isPickable = false; scatter(m, list); });
   sources.forEach((m) => m.setEnabled(true));
   // The source meshes themselves sit far underground.
   sources.forEach((m) => (m.position.y = -50));

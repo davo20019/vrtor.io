@@ -18,7 +18,7 @@ export async function createGrass(scene,enabled,excluded=()=>false){
   material.backFaceCulling=false;material.twoSidedLighting=true;
   const positions=[],normals=[],colors=[],indices=[];
   // The lawn's rendered albedo (photo scan times its gain, granite.js), standing blades catch less sun than the lawn, so they are lighter, more so at the tip.
-  const lawn=new Color3(.173,.183,.0155),root=lawn.scale(.9),tip=lawn.scale(1.6);
+  const lawn=new Color3(.144,.145,.064),root=lawn.scale(.9),tip=lawn.scale(1.6);
   for(let blade=0;blade<3;blade++){
     const angle=blade*Math.PI/3,dx=Math.cos(angle),dz=Math.sin(angle),base=positions.length/3;
     positions.push(-dx*.012,0,-dz*.012,dx*.012,0,dz*.012,dx*.012+.018,.085,dz*.003,-dx*.003+.018,.085,-dz*.003);

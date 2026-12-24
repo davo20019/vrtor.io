@@ -58,3 +58,5 @@ Recordings from freesound.org (numbers are freesound.org/s/<n>), cut, filtered, 
 
 Great-tailed grackles were brought to the city from the Gulf coast in Ahuitzotl's reign, 1486 to 1502 (Sahagún,
 Book 11; Haemig 2012). No music, drums or conch shells are heard: none is recorded for that morning.
+
+Trees, grass, ground, stones, floors and weathering shared with other places: `packages/nature/CREDITS.md` (Poly Haven and ambientCG, CC0).

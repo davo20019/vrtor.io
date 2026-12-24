@@ -44,3 +44,5 @@ mixed here (`assets-src/pomp/prepare_sound.py`).
 | Steps | Kinoton 546827, ragamuffin 118985, kyles 637555 (CC0); Artninja 742971 (CC BY 4.0) | as listed |
 | Doors | dobroide 696191, Garuda1982 652321 (CC BY 4.0); Denis Chapon 191814 (CC0) | as listed |
 The Forum's statues stand in for lost ones: none of these models comes from Pompeii.
+
+Trees, grass, ground, stones, floors and weathering shared with other places: `packages/nature/CREDITS.md` (Poly Haven and ambientCG, CC0).

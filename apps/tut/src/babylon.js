@@ -48,3 +48,7 @@ import '@babylonjs/core/Animations/index.js';
 import '@babylonjs/core/Meshes/Builders/index.js';
 import '@babylonjs/core/Collisions/index.js';
 import '@babylonjs/core/Gamepads/index.js';
+// For packages/nature: its ground, weathering and stones.
+export { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase.js';
+export { MaterialDefines } from '@babylonjs/core/Materials/materialDefines.js';
+import '@babylonjs/core/Meshes/thinInstanceMesh.js';

@@ -367,7 +367,7 @@ function palmFrond(scene) {
   VertexData.ComputeNormals(p, idx, nr);
   Object.assign(vd, { positions: p, indices: idx, normals: nr }); vd.applyToMesh(m);
   const mt = new StandardMaterial('palm-frond', scene);
-  mt.diffuseColor = Color3.FromHexString('#5f7237'); mt.specularColor = new Color3(0.05, 0.05, 0.05); mt.backFaceCulling = false; mt.twoSidedLighting = true;
+  mt.diffuseColor = Color3.FromHexString('#66703f'); mt.specularColor = new Color3(0.05, 0.05, 0.05); mt.backFaceCulling = false; mt.twoSidedLighting = true;
   m.material = mt; m.isPickable = false;
   return m;
 }

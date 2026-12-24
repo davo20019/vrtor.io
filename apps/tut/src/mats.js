@@ -1,6 +1,7 @@
 // Materials. The textures are drawn (assets-src/tut/textures.py); colours are from the cards and Lucas's chemistry:
 // white limestone, grey gypsum plaster, gold leaf on gesso, black resin, white paint, calcite, ebony.
 import { Color3, PBRMaterial, Texture } from '@babylonjs/core';
+import { layGround, weather } from '@vrtor/nature';
 import { dusty } from './dust.js';
 
 const BASE = import.meta.env.BASE_URL;
@@ -16,7 +17,7 @@ export function createMaterials(scene) {
   const ready = [];
   // On a slow line the order matters: what you see at the top of the steps loads first, its relief next, then the
   // rest (passage, doors below, the room) while you look round and walk down.
-  const FIRST = ['gravel_albedo', 'cliff_albedo', 'rock_albedo', 'door4_albedo'];
+  const FIRST = ['cliff_albedo', 'rock_albedo', 'door4_albedo'];
   const SECOND = ['plaster_albedo', 'gravel_normal', 'cliff_normal', 'rock_normal', 'door4_normal', 'plaster_normal'];
   const later = [[], []];
   const names = new Set();
@@ -49,7 +50,7 @@ export function createMaterials(scene) {
     stepRepaired: pbr('step-repaired', { color: '#d9d3c8', rough: 0.9, albedo: 'plaster_albedo', normal: 'plaster_normal', level: 1 }),
     jamb: pbr('jamb', { color: '#ddd6cb', rough: 0.9, albedo: 'plaster_albedo', normal: 'plaster_normal', level: 1 }),
     cliff: pbr('cliff', { color: '#f4e2c6', rough: 1, albedo: 'cliff_albedo', normal: 'cliff_normal', level: 1.3 }),
-    ground: pbr('ground', { color: '#fff4e4', rough: 1, albedo: 'gravel_albedo', normal: 'gravel_normal', level: 1 }),
+    ground: pbr('ground', { color: '#fff4e4', rough: 1, normal: 'gravel_normal', level: 0.35 }),
     chips: pbr('chips', { color: '#ffffff', rough: 0.95, albedo: 'chips_albedo', normal: 'chips_normal', level: 1.2 }),
     // Gypsum plaster: "a light-coloured grey plaster ... the grey colour is due to the presence of a little unburned fuel".
     plaster: pbr('plaster', { color: '#e6e1d8', rough: 0.88, albedo: 'plaster_albedo', normal: 'plaster_normal', level: 0.8 }),
@@ -88,6 +89,10 @@ export function createMaterials(scene) {
     wax: pbr('wax', { color: '#efe7d4', rough: 0.5, emissive: '#2a1d10' }),
     tin: pbr('tin', { color: '#8c8a86', metal: 1, rough: 0.35 }),
   };
+  // The wadi's floor: pale dust and limestone chips, trodden and swept in drifts, not one gravel repeated to the cliffs.
+  layGround(M.ground, { amount: 1.7, bare: '#cdb691', size: 2.4, strength: 0.9 });
+  weather(M.ground, { stains: 0.5, runs: 0, grain: 0, stain: '#c9b7a0' });
+  weather(M.rockOut, { stains: 0.35, runs: 0.08, grain: 0.1, stain: '#c4ac8a' });
   // The passage's rock is the same stone, kept as its own mesh so lights can tell the rooms apart.
   // No environment map: fully metallic gold would read black except where a lamp glints. Gold leaf on gesso still
   // scatters some light, so let half of it through as diffuse.

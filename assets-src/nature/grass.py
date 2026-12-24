@@ -37,3 +37,21 @@ a = np.asarray(im).astype(float); al = a[..., 3]
 ij = ndimage.distance_transform_edt(al < 200, return_distances=False, return_indices=True)
 rgb = a[..., :3][ij[0], ij[1]]
 Image.fromarray(np.dstack([rgb, al]).clip(0, 255).astype('uint8')).save(ROOT / 'packages/nature/src/grass.webp', quality=86, exact=True)
+
+# The same tuft in a Judean or Galilean spring: crown anemones, chamomile and a few yellow daisies among the blades.
+big = Image.fromarray(np.dstack([rgb, al]).clip(0, 255).astype('uint8')).resize((N * K, N * K), Image.LANCZOS)
+for colour, eye, n, size in (((186, 34, 36), (26, 20, 30), 4, 25), ((232, 228, 214), (206, 168, 52), 9, 13), ((214, 178, 44), (170, 116, 26), 5, 15)):
+    for _ in range(n):
+        x, y = N * K * (.5 + rng.normal(0, .17)), N * K * rng.uniform(.18, .62); petals = 6 if size > 20 else 11
+        tilt = rng.uniform(.45, .95); f = Image.new('RGBA', (size * 4, size * 4)); g = ImageDraw.Draw(f)
+        d = ImageDraw.Draw(big); d.line([(x, y), (x + (N * K / 2 - x) * .4, N * K * .9)], fill=(92, 104, 54, 255), width=4)
+        for k in range(petals):
+            a = k / petals * math.tau + rng.uniform(-.1, .1); shade = rng.uniform(.72, 1.05); w = size * (.62 if petals == 6 else .26)
+            cx, cy = size * 2 + math.cos(a) * size * .58, size * 2 + math.sin(a) * size * .58
+            petal = Image.new('RGBA', f.size); ImageDraw.Draw(petal).ellipse([cx - size * .5, cy - w * .6, cx + size * .5, cy + w * .6], fill=tuple(int(c * shade) for c in colour) + (255,))
+            f.alpha_composite(petal.rotate(-math.degrees(a), Image.BICUBIC, center=(cx, cy)))
+        g = ImageDraw.Draw(f); g.ellipse([size * 1.72, size * 1.72, size * 2.28, size * 2.28], fill=eye + (255,))
+        f = f.resize((f.width, max(1, int(f.height * tilt))), Image.LANCZOS); big.alpha_composite(f, (max(0, int(x - f.width / 2)), max(0, int(y - f.height / 2))))
+a = np.asarray(big.resize((N, N), Image.LANCZOS)).astype(float); al = a[..., 3]
+ij = ndimage.distance_transform_edt(al < 200, return_distances=False, return_indices=True)
+Image.fromarray(np.dstack([a[..., :3][ij[0], ij[1]], al]).clip(0, 255).astype('uint8')).save(ROOT / 'packages/nature/src/flowers.webp', quality=86, exact=True)

@@ -7,6 +7,7 @@
 //
 // Frame: metres, up +y, the wall's face at z = 0, the viewer starting at +z looking at -z, the floor at y = 0.
 import { Color3, DynamicTexture, MeshBuilder, PBRMaterial, StandardMaterial, Texture, Vector3 } from '@babylonjs/core';
+import { parquetUrl } from '@vrtor/nature';
 
 export const CASE = { width: 2.2, height: 4.6, depth: 0.6, out: 0.15, bottom: 0.25 };
 // The middle of the panel, inside the case: "high on a separate wall" (Louvre). Height estimated from photos.
@@ -127,7 +128,7 @@ export function createRoom(scene) {
   const floor = MeshBuilder.CreateGround('floor', { width: 26, height: 26 }, scene);
   floor.position.z = 12.9;
   const fm = new PBRMaterial('floor', scene);
-  fm.albedoTexture = parquetTexture(scene);
+  fm.albedoTexture = new Texture(parquetUrl, scene);
   fm.albedoTexture.uScale = 13;
   fm.albedoTexture.vScale = 13;
   fm.albedoTexture.anisotropicFilteringLevel = 8; // seen at a glancing angle: without it the boards shimmer
@@ -215,36 +216,6 @@ function plasterTexture(scene) {
   t.update();
   t.uScale = 4;
   t.vScale = 3;
-  t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
-  return t;
-}
-
-/** Waxed oak parquet in straight courses of boards, one repeat per 2 m. */
-function parquetTexture(scene) {
-  const S = 1024;
-  const t = new DynamicTexture('parquet', { width: S, height: S }, scene, true);
-  const g = t.getContext();
-  // The joints, only a little darker than the boards: near-black lines this thin would sparkle in a headset.
-  g.fillStyle = '#4a3520';
-  g.fillRect(0, 0, S, S);
-  const rows = 16;
-  const B = S / rows;
-  let seed = 3;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let r = 0; r < rows; r++) {
-    let x = -rnd() * 300;
-    while (x < S) {
-      const L = 220 + rnd() * 200;
-      const l = 70 + rnd() * 30;
-      g.fillStyle = `rgb(${l + 34},${l + 14},${l - 12})`;
-      g.fillRect(x + 1, r * B + 1, L - 2, B - 2);
-      g.globalAlpha = 0.07;
-      for (let k = 0; k < 8; k++) { g.fillStyle = rnd() > 0.5 ? '#000' : '#fff'; g.fillRect(x, r * B + rnd() * B, L, 1 + rnd() * 2); }
-      g.globalAlpha = 1;
-      x += L;
-    }
-  }
-  t.update();
   t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
   return t;
 }

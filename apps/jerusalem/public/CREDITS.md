@@ -54,3 +54,5 @@ Recordings from freesound.org (numbers are freesound.org/s/<n>), cut, looped and
 | 60612 footsteps on gravel | dobroide | CC BY 4.0 |
 | 246406 donkeys braying | felix.blume | CC0 |
 | 223368 shofar | Sauron974 | CC0 |
+
+Trees, grass, ground, stones, floors and weathering shared with other places: `packages/nature/CREDITS.md` (Poly Haven and ambientCG, CC0).

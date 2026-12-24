@@ -5,7 +5,8 @@
 // the skylight are estimated (assets-src/sacre/spec.md).
 //
 // Frame: metres, up +y, the wall's face at z = 0, the viewer starting at +z looking at -z, the floor at y = 0.
-import { Color3, DynamicTexture, MeshBuilder, PBRMaterial, StandardMaterial, Texture, Vector3 } from '@babylonjs/core';
+import { Color3, MeshBuilder, PBRMaterial, StandardMaterial, Texture, Vector3 } from '@babylonjs/core';
+import { parquetUrl, weather } from '@vrtor/nature';
 
 // The canvas: 9.79 x 6.21 m (Louvre); the frame shows 9.756 x 6.176 m of it and stands 115 mm out from the wall.
 export const SIGHT = { width: 9.756, height: 6.176 };
@@ -21,7 +22,8 @@ export function createRoom(scene) {
   wallMat.albedoColor = Color3.FromHexString('#6a2c20');
   wallMat.metallic = 0;
   wallMat.roughness = 0.95;
-  wallMat.albedoTexture = paintTexture(scene);
+  // Matte paint on an old wall: nearly even, a little uneven where rollers and repairs have been.
+  weather(wallMat, { stains: 0.16, runs: 0, grain: 0.035, stain: '#d8cfc8' });
 
   const { width: RW, depth: RD, height: RH } = ROOM;
   // The room as a box seen from inside; its floor 10 cm under the parquet so the two never share a plane.
@@ -80,7 +82,8 @@ export function createRoom(scene) {
   const floor = MeshBuilder.CreateGround('floor', { width: RW, height: RD }, scene);
   floor.position.z = RD / 2;
   const fm = new PBRMaterial('floor', scene);
-  fm.albedoTexture = parquetTexture(scene);
+  fm.albedoTexture = new Texture(parquetUrl, scene);
+  fm.albedoColor = new Color3(0.62, 0.60, 0.62);
   fm.albedoTexture.uScale = RW / 2;
   fm.albedoTexture.vScale = RD / 2;
   fm.albedoTexture.anisotropicFilteringLevel = 8; // seen at a glancing angle: without it the boards shimmer
@@ -151,62 +154,4 @@ function sag(x0, x1, y, z, depth) {
     pts.push(new Vector3(x0 + (x1 - x0) * t, y - depth * 4 * t * (1 - t), z));
   }
   return pts;
-}
-
-/** Matte paint: faint mottling and the roller's soft streaks. */
-function paintTexture(scene) {
-  const t = new DynamicTexture('paint', { width: 512, height: 512 }, scene, true);
-  const g = t.getContext();
-  const img = g.createImageData(512, 512);
-  let seed = 11;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 512 * 512; i++) {
-    const v = 232 + rnd() * 23;
-    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
-    img.data[i * 4 + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
-  for (let k = 0; k < 40; k++) {
-    const x = rnd() * 512, y = rnd() * 512, r = 30 + rnd() * 90;
-    const gr = g.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, 'rgba(0,0,0,0.04)');
-    gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr;
-    g.fillRect(x - r, y - r, 2 * r, 2 * r);
-  }
-  t.update();
-  t.uScale = 8;
-  t.vScale = 4;
-  t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
-  return t;
-}
-
-/** Waxed oak parquet in straight courses of boards, one repeat per 2 m. */
-function parquetTexture(scene) {
-  const S = 1024;
-  const t = new DynamicTexture('parquet', { width: S, height: S }, scene, true);
-  const g = t.getContext();
-  // The joints, only a little darker than the boards: near-black lines this thin would sparkle in a headset.
-  g.fillStyle = '#4a3520';
-  g.fillRect(0, 0, S, S);
-  const rows = 16;
-  const B = S / rows;
-  let seed = 3;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let r = 0; r < rows; r++) {
-    let x = -rnd() * 300;
-    while (x < S) {
-      const L = 220 + rnd() * 200;
-      const l = 70 + rnd() * 30;
-      g.fillStyle = `rgb(${l + 34},${l + 14},${l - 12})`;
-      g.fillRect(x + 1, r * B + 1, L - 2, B - 2);
-      g.globalAlpha = 0.07;
-      for (let k = 0; k < 8; k++) { g.fillStyle = rnd() > 0.5 ? '#000' : '#fff'; g.fillRect(x, r * B + rnd() * B, L, 1 + rnd() * 2); }
-      g.globalAlpha = 1;
-      x += L;
-    }
-  }
-  t.update();
-  t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
-  return t;
 }

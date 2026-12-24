@@ -1,6 +1,11 @@
 // Materials. Photographed surfaces (CC0, prepared by assets-src/pomp/prepare_textures.py) where there are files;
 // painted schemes that are patterns of their own (zebra socles, painted ashlar) are drawn here.
 import { Color3, Constants, DynamicTexture, StandardMaterial, Texture } from '@babylonjs/core';
+import { weather } from '@vrtor/nature';
+import { M } from './vettii-plan.js';
+
+/** The brothers had just had their house painted: no plaster is off it. [x, z, radius] */
+const VETTII = [...M(560, 640), 27];
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -17,7 +22,7 @@ export function createMaterials(scene, { notices } = {}) {
     made[name] = m;
     return m;
   };
-  const SAME = { lava: 'paving', kerb: 'paving', roofcap: 'tiles', stucco: 'stucco_col', portico: 'opus' };
+  const SAME = { lava: 'paving', kerb: 'paving', roofcap: 'tiles', stucco: 'plaster', portico: 'opus' };
   const photo = (name0) => {
     const name = SAME[name0] ?? name0;
     if (!PHOTO[name]) return null;
@@ -124,6 +129,16 @@ export function createMaterials(scene, { notices } = {}) {
     m.transparencyMode = Constants.MATERIAL_ALPHATEST; m.alphaCutOff = 0.4;
     m.castShadows = false; m.zOffset = -2;
   }
+  // Nothing here is new: sun, rain and carts on every wall, and plaster still off since the earthquake of 62.
+  for (const [names, o] of [
+    [['plaster', 'tragic', 'ashlar', 'panels', 'zebra'], { stains: 0.34, runs: 0.17, grain: 0.10, fallen: 0.86, under: '#a3937c', whole: VETTII }],
+    [['stucco', 'stucco_col', 'capital'], { stains: 0.30, runs: 0.16, grain: 0.08, fallen: 0.98, under: '#a99a84', whole: VETTII }],
+    [['marble'], { stains: 0.26, runs: 0.13, grain: 0.05, calm: 0.62, stain: '#c9bda6' }],
+    [['tufa', 'opus', 'kerb', 'lava'], { stains: 0.32, runs: 0.18, grain: 0.08, stain: '#a89a86' }],
+    [['tiles', 'roofcap'], { stains: 0.6, runs: 0, grain: 0.18, stain: '#8f8a78' }],
+    [['forum', 'sidewalk', 'paving'], { stains: 0.38, runs: 0, grain: 0.06, stain: '#b3a48c' }],
+    [['wood', 'door'], { stains: 0.4, runs: 0.4, grain: 0.12, stain: '#a29582' }],
+  ]) for (const n of names) if (made[n]) weather(made[n], o);
   made.default = made.plaster;
   return made;
 }
