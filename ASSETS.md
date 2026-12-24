@@ -44,6 +44,7 @@ overview.
 | The storm on the Sea of Galilee | [apps/galilee/public/CREDITS.md](apps/galilee/public/CREDITS.md) |
 | Jerusalem, the last week | [apps/jerusalem/public/CREDITS.md](apps/jerusalem/public/CREDITS.md) |
 | Lombard Street | [apps/lombard/public/CREDITS.md](apps/lombard/public/CREDITS.md) |
+| Trees, shrubs and ground shared by several places (`packages/nature`) | [packages/nature/CREDITS.md](packages/nature/CREDITS.md) |
 | Cybertruck | `apps/cyb/public/models/cybertruck.json`, `apps/cyb/public/bigsur/bigsur.json` |
 | People and animals of Galilee and Jerusalem | [assets-src/people/CREDITS.md](assets-src/people/CREDITS.md), [SOURCES.md](assets-src/people/SOURCES.md) |
 

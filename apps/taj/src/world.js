@@ -6,6 +6,7 @@ import {
   LoadAssetContainerAsync, Matrix, Mesh, MeshBuilder, PBRMaterial, Quaternion, ReflectionProbe, RenderTargetTexture, Scene,
   ShadowGenerator, StandardMaterial, Texture, Vector3, VertexBuffer, VertexData,
 } from "@babylonjs/core";
+import { broadleaf, cypress as growCypress, dice, farTree, layGround, plantMaterial, scatter, wearLeaves } from "@vrtor/nature";
 import { createSoftLines } from "@vrtor/xr-shell";
 import "@babylonjs/loaders/glTF";
 
@@ -45,7 +46,7 @@ export async function buildWorld(engine, onProgress) {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.75, 0.84, 0.9, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
-  scene.fogDensity = 0.0008;
+  scene.fogDensity = 0.0011; // the plain's haze
   scene.fogColor = Color3.FromHexString("#cfdbe2").toLinearSpace();
   const ip = scene.imageProcessingConfiguration;
   ip.toneMappingEnabled = true;
@@ -95,7 +96,7 @@ export async function buildWorld(engine, onProgress) {
   container.meshes.find((m) => m.name === "__root__")?.dispose();
 
   // ---- the garden
-  const { cypresses, below } = plant(scene);
+  const { cypresses, below, sunOn } = plant(scene);
   const country = farGround(scene);
   for (const m of [...cypresses, ...country]) m.isPickable = false;
   for (const m of below) reflected.push(m);
@@ -137,6 +138,7 @@ export async function buildWorld(engine, onProgress) {
     hemi.diffuse = hemiBelow.diffuse = Color3.FromHexString(light ? "#d9dcec" : "#e6eef7");
     hemi.intensity = light ? 0.8 : 0.95;
     hemiBelow.intensity = hemi.intensity * 0.8;
+    sunOn(sun.direction);
     settle();
     return light ? "Late afternoon" : "Morning";
   }
@@ -178,6 +180,10 @@ function dress(list, scene, onTextures) {
       m.alphaCutOff = 0.35;
       m.forceDepthWrite = true;
       m.unlit = true;
+    } else if (name === "grass") {
+      layGround(m, { lush: "#4b5a2c", dry: "#6a6f3c", bare: "#7d6f52", amount: 0.17, size: 1.5 });
+      m.roughness = 1;
+      m.specularIntensity = 0.15;
     } else {
       m.albedoTexture = texture(name);
       m.roughness = STONE[name] ?? PHOTO[name] ?? 0.6;
@@ -294,111 +300,57 @@ function fountains(scene) {
   head.freezeWorldMatrix();
 }
 
-/** Repeatable random numbers. */
-function dice(seed) {
-  return () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-}
-/** A leafy shape: a rounded form pushed in and out, darker underneath and in its hollows. */
-function foliage(scene, name, blobs, seed, tone) {
-  const rand = dice(seed);
-  const parts = blobs.map(([x, y, z, r, tall]) => {
-    const s = MeshBuilder.CreateSphere(name, { diameter: 2, segments: 2, updatable: true }, scene);
-    const p = s.getVerticesData(VertexBuffer.PositionKind), col = [];
-    const a = rand() * 9, b = rand() * 9;
-    for (let i = 0; i < p.length; i += 3) {
-      const [u, v, w] = [p[i], p[i + 1], p[i + 2]];
-      const n = Math.sin(u * 5 + a) * Math.sin(v * 6 + b) * Math.sin(w * 5 + a - b) * 0.5 + Math.sin(u * 13 + b) * Math.sin(v * 11 + a) * Math.sin(w * 12) * 0.5;
-      const k = r * (1 + n * 0.34);
-      p[i] = x + u * k; p[i + 1] = y + v * k * tall; p[i + 2] = z + w * k;
-      const l = (0.6 + 0.34 * v + n * 0.5) * (0.92 + rand() * 0.16);
-      col.push(tone[0] * l, tone[1] * l, tone[2] * l, 1);
-    }
-    s.setVerticesData(VertexBuffer.PositionKind, p);
-    // Its normals stay a ball's: soft, not faceted.
-    s.setVerticesData(VertexBuffer.ColorKind, col);
-    s.setVerticesData(VertexBuffer.UVKind, s.getVerticesData(VertexBuffer.UVKind).map((t) => t * r * 1.6));
-    return s;
-  });
-  return Mesh.MergeMeshes(parts, true, true);
-}
-
+/**
+ * The garden's trees and the woods round it. Cypress-like evergreens in rows along the water, clipped narrow; broad trees
+ * back from it, thickest by the walls, as the gardens are now; and beyond the walls the trees of the Taj's nature walk,
+ * the town and the far bank.
+ */
 function plant(scene) {
-  const mat = new StandardMaterial("leaves", scene);
-  mat.specularColor = Color3.Black();
-  mat.diffuseTexture = new Texture(`${BASE}tex/leaf.webp`, scene);
-  // Cypress-like evergreens, clipped narrow, in rows along the water.
-  const shape = [[0.1, 0], [0.11, 0.4], [0.42, 0.5]];
-  for (let i = 1; i <= 9; i++) {
-    const t = i / 9;
-    shape.push([0.8 * Math.pow(Math.sin(Math.PI * (0.16 + 0.84 * Math.pow(t, 0.8))), 0.75) + 0.005, 0.5 + 4.9 * t]);
-  }
-  const cypress = MeshBuilder.CreateLathe("cypress", { shape: shape.map(([x, y]) => V(x, y, 0)), tessellation: 11 }, scene);
-  {
-    const p = cypress.getVerticesData(VertexBuffer.PositionKind), col = [], uv = [];
-    for (let i = 0; i < p.length; i += 3) {
-      const a = Math.atan2(p[i + 2], p[i]), y = p[i + 1];
-      const n = Math.sin(a * 5 + y * 3.1) * 0.5 + Math.sin(a * 3 - y * 7.3) * 0.3 + Math.sin(a * 9 + y * 12) * 0.4;
-      if (y > 0.45) { p[i] *= 1 + n * 0.13; p[i + 2] *= 1 + n * 0.13; }
-      const l = y < 0.45 ? 0.35 : 0.62 + 0.07 * y + n * 0.22;
-      col.push(0.5 * l, 0.72 * l, 0.36 * l, 1);
-      uv.push(((a + 6.2832) % 6.2832) * 0.48, y * 0.9);
-    }
-    const normals = [];
-    for (let i = 0; i < p.length; i += 3) {
-      const r = Math.hypot(p[i], p[i + 2]) || 1, up = 0.25 + 0.12 * Math.max(0, p[i + 1] - 1.5), l = Math.hypot(1, up);
-      normals.push(p[i] / r / l, up / l, p[i + 2] / r / l);
-    }
-    cypress.setVerticesData(VertexBuffer.PositionKind, p);
-    cypress.setVerticesData(VertexBuffer.NormalKind, normals);
-    cypress.setVerticesData(VertexBuffer.ColorKind, col);
-    cypress.setVerticesData(VertexBuffer.UVKind, uv);
-  }
-  const broad = [0, 1].map((k) => {
-    const rand = dice(90 + k), blobs = [[0, 1.6, 0, 0.28, 8]];
-    for (let i = 0; i < 11; i++) {
-      const turn = i * 2.4, out = i < 8 ? 1.7 + rand() * 1.1 : 0.7 * rand();
-      blobs.push([Math.cos(turn) * out, (i < 8 ? 3.4 + rand() * 2.6 : 6.2 + rand() * 1.2) + k, Math.sin(turn) * out, 1.5 + rand() * 0.6, 1 + 0.2 * k]);
-    }
-    return foliage(scene, `tree-${k}`, blobs, 11 + k, [0.62, 0.8, 0.4]);
-  });
-  for (const m of [cypress, ...broad]) m.material = mat;
-  const at = (list, x, z, size, turn, stretch = 1) => list.push(
-    Matrix.Compose(V(size, size * stretch, size), Quaternion.RotationAxis(Vector3.Up(), turn), V(x, 0, z)));
-  const rand = dice(1632), rows = [], groves = [[], []];
+  const leaves = plantMaterial(scene), mirrored = plantMaterial(scene);
+  const rand = dice(1632), rows = [[], []], groves = [[], [], []], far = [[], []];
+  const tint = () => { const l = 0.85 + rand() * 0.3; return [l * (0.94 + rand() * 0.16), l, l * (0.9 + rand() * 0.14)]; };
+  let n = 0;
+  const row = (x, z) => rows[n++ % 2].push({ x, z, size: 0.92 + rand() * 0.16, turn: rand() * 6.3, tint: tint() });
   for (let d = 21; d < 140; d += 5.6)
     for (const s of [-1, 1])
       for (const side of [-8.2, 8.2]) {
-        at(rows, side, POOL_Z + s * d, 0.92 + rand() * 0.16, rand() * 6);
-        if (d < 133) at(rows, s * d, POOL_Z + side, 0.92 + rand() * 0.16, rand() * 6);
+        row(side, POOL_Z + s * d);
+        if (d < 133) row(s * d, POOL_Z + side);
       }
-  // Broad trees back from the water, thickest by the walls, as the gardens are now.
-  for (let i = 0; i < 420 && groves[0].length + groves[1].length < 110; i++) {
+  for (let i = 0, k = 0; i < 420 && k < 110; i++) {
     const x = (rand() < 0.5 ? -1 : 1) * (34 + 106 * Math.pow(rand(), 0.75)), z = POOL_Z - 138 + rand() * 272;
     const ax = Math.abs(x), az = Math.abs(z - POOL_Z);
     if (az < 20 || (ax > 74 && ax < 86) || (az > 73 && az < 86)) continue;
-    at(groves[i % 2], x, z, 0.75 + rand() * 0.5, rand() * 6, 0.9 + rand() * 0.3);
+    groves[k++ % 3].push({ x, z, size: 0.75 + rand() * 0.5, turn: rand() * 6.3, stretch: 0.9 + rand() * 0.3, tint: tint() });
   }
-  for (let i = 0; i < 44; i++) at(groves[i % 2], (rand() < 0.5 ? -1 : 1) * (162 + rand() * 130), 30 - rand() * 430, 0.9 + rand() * 0.6, rand() * 6);
-  const grow = (mesh, list) => {
-    const b = new Float32Array(list.length * 16);
-    list.forEach((m, i) => m.copyToArray(b, i * 16));
-    mesh.thinInstanceSetBuffer("matrix", b, 16, true);
-    mesh.thinInstanceRefreshBoundingInfo();
-    mesh.freezeWorldMatrix();
+  // Outside, clumped as woods are, thinning away from the walls; none in the river or on its sands.
+  const wood = (count, x0, x1, z0, z1, y, keep) => {
+    for (let i = 0, tries = 0; i < count && tries < count * 12; tries++) {
+      const x = x0 + rand() * (x1 - x0), z = z0 + rand() * (z1 - z0);
+      const clump = Math.sin(x * 0.021 + 1.3) * Math.sin(z * 0.017 + 0.4) + 0.6 * Math.sin(x * 0.053 - z * 0.041);
+      if (rand() > keep(x, z) * (0.35 + 0.65 * Math.max(0, Math.min(1, clump + 0.5)))) continue;
+      far[i++ % 2].push({ x, y, z, size: 0.8 + rand() * 0.9, turn: rand() * 6.3, stretch: 0.8 + rand() * 0.45, tint: tint() });
+    }
   };
+  for (const s of [-1, 1]) wood(700, s * 158, s * 760, -620, 34, -0.1, (x) => 1 - Math.max(0, Math.abs(x) - 360) / 700);
+  wood(480, -720, 720, -980, -400, -0.1, () => 1);
+  wood(800, -1300, 1300, 306, 760, -7.3, (x, z) => 1 - (z - 306) / 700);
+  const grow = (mesh, list, material = leaves, extra) => scatter(wearLeaves(mesh, material), list, extra);
+  const green = [0.95, 1.0, 0.95];
+  const kinds = [21, 22].map((seed) => growCypress(scene, { seed, tint: green }));
   // The rows' reflections, upside down under the water.
-  const below = cypress.clone("below-cypress");
-  below.makeGeometryUnique();
   const flip = Matrix.Scaling(1, -1, 1).multiply(Matrix.Translation(0, 2 * WATER_Y, 0));
-  grow(below, rows.map((m) => m.multiply(flip)));
-  below.sideOrientation = Mesh.BACKSIDE;
-  below.isPickable = false;
-  grow(cypress, rows);
-  broad.forEach((m, i) => grow(m, groves[i]));
-  return { cypresses: [cypress, ...broad], below: [below] };
+  const below = kinds.map((k, i) => {
+    const m = k.clone(`below-cypress-${i}`);
+    m.makeGeometryUnique();
+    return grow(m, rows[i], mirrored, flip);
+  });
+  const trees = [
+    ...kinds.map((m, i) => grow(m, rows[i])),
+    ...[[31, 9.5, 8.5], [32, 8, 7.5], [33, 11, 8]].map(([seed, height, spread], i) => grow(broadleaf(scene, { seed, height, spread, sprays: 190, size: spread * 0.225, tint: [0.9, 0.9, 0.92] }), groves[i])),
+    ...[41, 42].map((seed, i) => grow(farTree(scene, { seed, tint: [1.0, 0.95, 0.9] }), far[i])),
+  ];
+  return { cypresses: trees, below, sunOn: (d) => { leaves.setSun(d); mirrored.setSun(V(d.x, -d.y, d.z)); } };
 }
 
 /** Beyond the walls: flat country, and the Yamuna to the north. */
@@ -409,7 +361,10 @@ function farGround(scene) {
     m.specularColor = Color3.Black();
     return m;
   };
-  const land = flat("country", "#a3a284"), bed = flat("river-sand", "#b3a685");
+  const land = flat("country", "#ffffff"), bed = flat("river-sand", "#ffffff");
+  land.diffuseColor = bed.diffuseColor = Color3.White();
+  layGround(land, { lush: "#4d5a2c", dry: "#7a7748", bare: "#94815f", amount: 0.46, size: 2.6 });
+  layGround(bed, { lush: "#6d7043", dry: "#93885f", bare: "#a89a78", amount: 0.72, size: 3.2 });
   const river = new PBRMaterial("river", scene);
   river.albedoColor = Color3.FromHexString("#5d6f6c").toLinearSpace();
   river.metallic = 0;

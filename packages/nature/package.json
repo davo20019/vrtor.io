@@ -1,0 +1,12 @@
+{
+  "name": "@vrtor/nature",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "peerDependencies": {
+    "@babylonjs/core": "^9.40.0",
+    "@vrtor/xr-shell": "*"
+  }
+}

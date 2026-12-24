@@ -17,6 +17,7 @@ vec3 sky(vec3 d) {
   return c + vec3(1.0, 0.86, 0.66) * (pow(s, 8.0) * 0.16 + pow(s, 900.0) * 14.0);
 }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float soft2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 // Clear air near by, sea haze further off, and the summer fog lying over the Golden Gate to the west and north-west.
 vec3 through(vec3 c, vec3 p) {
   vec3 v = p - eye; float d = length(v); vec3 dir = v / max(d, 0.001);
@@ -104,6 +105,28 @@ void main() {
   vec3 x = textureGrad(tex, t, gx * ${TEXTURE_SPREAD.toFixed(3)}, gy * ${TEXTURE_SPREAD.toFixed(3)}).rgb;
   a *= x * x * GAIN;
 #endif
+#ifdef PAVER
+  a *= vec3(0.72, 0.62, 0.56) * (0.88 + 0.24 * soft2(vP.xz * 0.9)) * (0.86 + 0.28 * soft2(vP.xz * 0.17 + 4.0)); // worn, stained and sooted by a century of cars
+#endif
+#ifdef ROAD
+  a *= 0.74 * (0.84 + 0.32 * soft2(vP.xz * 0.23)) * (0.92 + 0.16 * soft2(vP.xz * 1.3));
+#endif
+#ifdef PAINT
+  // Road paint, the only paint that lies flat: worn through to the stones by tyres.
+  if (n.y > 0.8) { float gone = smoothstep(0.50, 0.80, soft2(vP.xz * 1.1) * 0.40 + soft2(vP.xz * mat2(0.8, -0.6, 0.6, 0.8) * 13.0) * 0.25 + soft2(vP.xz * mat2(0.6, 0.8, -0.8, 0.6) * 47.0) * 0.25 + soft2(vP.xz * 120.0) * 0.15); a = mix(a * vec3(0.80, 0.79, 0.76), vec3(0.085), gone * 0.85 * smoothstep(60.0, 8.0, d) + 0.12); }
+#endif
+#if defined(LEAF) && !defined(BLOOM)
+  // The greens measured in the photographs are of leaves in full sun: in a crown, most aren't.
+  { float l = dot(a, vec3(0.30, 0.59, 0.11)); a = mix(vec3(l), a, 0.80) * vec3(0.80, 0.72, 0.72); }
+#endif
+#ifdef RAGGED
+  // A crown's outline is leaves, not a line.
+  if (d < 900.0 && dot(n, v) < 0.62 * (1.0 - smoothstep(0.35, 0.75, x.g)) ) discard;
+#endif
+#ifdef LAND
+  // Yards and slopes beyond the survey's streets: scrub, earth and roofs, by the metre near by.
+  { float g = soft2(vP.xz * 0.11) * 0.5 + soft2(vP.xz * 0.47) * 0.3 + soft2(vP.xz * 2.3) * 0.2, near = smoothstep(420.0, 60.0, d) * smoothstep(0.97, 0.88, n.y); a = mix(a, mix(vec3(0.060, 0.075, 0.030), vec3(0.150, 0.125, 0.085), smoothstep(0.35, 0.68, g)) * (0.7 + 0.6 * soft2(vP.xz * 6.0)), near); }
+#endif
 #ifdef BED
   a = mix(a, vec3(0.10, 0.165, 0.040), smoothstep(4.0, 24.0, d) * 0.65);
 #endif
@@ -162,9 +185,9 @@ void main() { vec3 d = normalize(vD); vec3 c = sky(d);
 
 /** kind -> [defines, texture, metres per tile, gain] */
 const KINDS = {
-  brick: [['GROUND'], 'brick', 1.7, 1.02], stepbrick: [[], 'stepbrick', 1.4, 1.15], concrete: [['GROUND'], 'concrete', 2.4, 1.7], asphalt: [['GROUND'], 'asphalt', 2.2, 1.7], soil: [['GROUND', 'BED'], 'soil', 1.5, 1.9],
-  paint: [[]], stucco: [[], 'stucco', 2.6, 1.65], siding: [[], 'siding', 1.6, 1.6], slate: [[], 'siding', 2.0, 1.5], roof: [[], 'concrete', 3.2, 1.6], tile: [['SHINE']], blind: [[]], glass: [['GLASS']], metal: [['SHINE']], wire: [['WIRE']],
-  bark: [[], 'bark', 0.7, 1.6], leaf: [['LEAF', 'THIN']], foliage: [['LEAF'], 'foliage', 1.5, 2.3], hedge: [['LEAF'], 'foliage', 0.75, 2.3], land: [['LAND']], landfar: [['LAND']], citytree: [['LEAF']], bank: [[], 'soil', 1.5, 1.9], city: [['CITY']], cityroof: [[]], plain: [[]], water: [['WATER']], sprig: [['LEAF', 'THIN', 'PLANTS', 'PETAL', 'SPRIG']], flower: [['LEAF', 'THIN', 'PLANTS', 'PETAL', 'BLOOM']], bush: [['LEAF', 'THIN', 'PLANTS', 'BUSH']],
+  brick: [['GROUND', 'PAVER'], 'brick', 1.7, 1.02], stepbrick: [[], 'stepbrick', 1.4, 1.15], concrete: [['GROUND'], 'concrete', 2.4, 1.7], asphalt: [['GROUND', 'ROAD'], 'asphalt', 2.2, 2.0], soil: [['GROUND', 'BED'], 'soil', 1.5, 1.9],
+  paint: [['PAINT']], stucco: [[], 'stucco', 2.6, 1.65], siding: [[], 'siding', 1.6, 1.6], slate: [[], 'siding', 2.0, 1.5], roof: [[], 'concrete', 3.2, 1.6], tile: [['SHINE']], blind: [[]], glass: [['GLASS']], metal: [['SHINE']], wire: [['WIRE']],
+  bark: [[], 'bark', 0.7, 1.6], leaf: [['LEAF', 'THIN']], foliage: [['LEAF', 'RAGGED'], 'foliage', 1.5, 2.6], hedge: [['LEAF'], 'foliage', 0.75, 2.6], land: [['LAND']], landfar: [['LAND']], citytree: [['LEAF', 'RAGGED'], 'foliage', 3.0, 2.6], bank: [[], 'soil', 1.5, 1.9], city: [['CITY']], cityroof: [[]], plain: [[]], water: [['WATER']], sprig: [['LEAF', 'THIN', 'PLANTS', 'PETAL', 'SPRIG']], flower: [['LEAF', 'THIN', 'PLANTS', 'PETAL', 'BLOOM']], bush: [['LEAF', 'THIN', 'PLANTS', 'BUSH']],
 };
 export function createMaterials(scene, base) {
   const all = {}, textures = {}, baked = new Texture(`${base}data/ground-light.png`, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE); baked.wrapU = baked.wrapV = Texture.CLAMP_ADDRESSMODE;

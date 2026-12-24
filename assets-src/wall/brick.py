@@ -19,13 +19,23 @@ dx, dy = X % bw, Y % ch
 wear = rng.beta(1.3, 5, (NY, NX))                          # how eroded each brick is
 edge = np.minimum(np.minimum(dx, bw - dx), np.minimum(dy, ch - dy)) - wear[row, col] * (5 + 4 * mid)
 joint = 1 / (1 + np.exp(np.clip((edge - 6 - mid * 1.4) / 1.5, -30, 30)))
+def scan(k, seed):
+    """Poly Haven's rock_boulder_dry (CC0, as Machu Picchu has it) as a surface: 1 on average, everywhere. k photographs across."""
+    a = Image.open(Path(__file__).resolve().parents[2] / 'apps/mpc/public/materials/site-rock-albedo.jpg').convert('L')
+    n = W // k; a = np.asarray(a.resize((n, n), Image.LANCZOS)).astype(np.float32) / 255
+    a = a / gaussian_filter(a, n / 14, mode='wrap')
+    return np.tile(np.roll(a, seed * 97, (0, 1)), (H // n + 1, k))[:H, :W]
 tones = np.array([[150, 126, 99], [166, 143, 114], [132, 108, 84], [122, 108, 92], [176, 157, 130], [140, 127, 110], [152, 116, 88]], np.float32)
 c = (tones[rng.integers(0, 7, (NY, NX))] * rng.uniform(.82, 1.12, (NY, NX, 1)).astype(np.float32))[row, col]
+# Each brick is its own piece of clay, but they came out of the same kilns: nearly one colour, with a few burnt or pale.
+c = c * .5 + tones.mean(0) * .5
+stone = scan(4, 1) * .5 + scan(8, 2) * .5
+c = c * (stone ** 1.5)[..., None]; h_scan = (stone - 1) * 9
 c = c * (1 + .06 * grit + .06 * mid + .05 * big + .03 * fine)[..., None]
-h = (1 - joint) * 7 + grit * .7 + mid * 1.2 + rng.uniform(-1.6, 1.6, (NY, NX))[row, col]
+h = (1 - joint) * 7 + grit * .7 + mid * 1.2 + rng.uniform(-1.6, 1.6, (NY, NX))[row, col] + h_scan
 pit = np.clip((mid + grit * .5 - 1.5) * .8, 0, 1) * (1 - joint)
 c *= (1 - .38 * pit)[..., None]; h -= pit * 4
-mortar = np.array([226, 218, 203], np.float32) * (1 + .06 * grit + .06 * mid)[..., None]
+mortar = np.array([186, 175, 156], np.float32) * (scan(8, 3) ** 1.3)[..., None] * (1 + .1 * big[..., None]) * (1 + .06 * grit + .06 * mid)[..., None]
 gone = np.clip(noise(5) - .9, 0, 1) * joint                # mortar fallen out
 img = c * (1 - joint[..., None]) + mortar * joint[..., None]
 img *= (1 - .62 * gone)[..., None]; h -= gone * 7

@@ -1,10 +1,10 @@
 // Huanghuacheng, north of Beijing: the ridge, the hills out to 20 km, and the wall along them.
 import {
-  Color3, DirectionalLight, HemisphericLight, ImageProcessingConfiguration, Matrix, Mesh, MeshBuilder, Quaternion,
+  Color3, DirectionalLight, HemisphericLight, ImageProcessingConfiguration, Mesh, MeshBuilder,
   RenderTargetTexture, Scene, ShadowGenerator, StandardMaterial, Texture, Vector3, VertexBuffer, VertexData,
 } from '@babylonjs/core';
 import { buildSkyline, buildWall, createPath, SIZE } from './wall.js';
-import { softLeaves } from './leaves.js';
+import { farTree, plantMaterial, scatter, shrub, wearLeaves } from '@vrtor/nature';
 import { createSky } from './sky.js';
 
 const BASE = import.meta.env.BASE_URL;
@@ -61,7 +61,7 @@ export async function buildWorld(engine, onProgress) {
   // head moves (1.66% of the stair view; 0.75% at half, which still reads as relief).
   brick.bumpTexture.level = 0.5;
   const floor = matte('paving', { diffuseTexture: tex('tex/paving_albedo.jpg', 6.16 / 3.2, 3.52 / 3.2), bumpTexture: tex('tex/paving_normal.jpg', 6.16 / 3.2, 3.52 / 3.2), backFaceCulling: false });
-  const skylineMat = matte('skyline', { diffuseColor: Color3.FromHexString('#5a4d3a'), backFaceCulling: false });
+  const skylineMat = matte('skyline', { diffuseColor: Color3.FromHexString('#454036'), backFaceCulling: false });
 
   // The wall.
   const way = site.walls.find((w) => w.id === WALK);
@@ -93,7 +93,7 @@ export async function buildWorld(engine, onProgress) {
     const tint = [];
     for (let i = 0; i < p.length; i += 3) {
       const k = Math.max(0, Math.min(1, (0.84 - n[i + 1] + rough(p[i] * 3, p[i + 2] * 3) * 0.06) * 5));
-      tint.push(1 + 0.75 * k, 1 + 0.45 * k, 1 + 0.95 * k, 1);
+      tint.push(1 + 0.62 * k, 1 + 0.5 * k, 1 + 0.52 * k, 1);
     }
     m.setVerticesData(VertexBuffer.ColorKind, tint);
     m.material = leafy(file, extent);
@@ -119,37 +119,27 @@ export async function buildWorld(engine, onProgress) {
     m.material = leafy('near.jpg', site.near.extent); m.isPickable = false; m.freezeWorldMatrix(); m.receiveShadows = true;
   }
 
-  // Shrubs on the slopes: one mesh, thin instances.
+  // Shrubs on the slopes and small trees among them: photographed leaves (packages/nature), one draw for each kind.
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const bush = new Mesh('shrub', scene), card = new VertexData();
-  Object.assign(card, { positions: [], normals: [], uvs: [], indices: [] });
-  // Four leaf cards crossing, lit as the hillside is, from above.
-  for (let k = 0; k < 4; k++) {
-    const a = k * Math.PI / 4 + 0.2, c = Math.cos(a), q = Math.sin(a), n = card.positions.length / 3;
-    for (const [x, y] of [[-1, 0], [1, 0], [1, 2], [-1, 2]]) { card.positions.push(x * c, y - 0.2, x * q); card.normals.push(x * c * 0.5, 0.85, x * q * 0.5); card.uvs.push((x + 1) / 2, y / 2); }
-    card.indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
-  }
-  card.applyToMesh(bush);
-  const leaves = tex('tex/shrub.png'); leaves.hasAlpha = true; leaves.wrapU = leaves.wrapV = Texture.CLAMP_ADDRESSMODE;
-  bush.material = matte('leaves', { diffuseTexture: leaves, backFaceCulling: false, alphaCutOff: 0.15 });
-  softLeaves(bush);
-  bush.isPickable = false; bush.alwaysSelectAsActiveMesh = true;
-  const M = [], C = [];
-  for (let k = 0; k < 5200; k++) {
+  const leaves = plantMaterial(scene, sun.direction, { glow: 0.7 });
+  const green = [1.0, 0.98, 0.86];
+  const kinds = [shrub(scene, { seed: 3, sprays: 11, tint: green }), shrub(scene, { seed: 8, sprays: 9, tall: 1.3, tint: green }), farTree(scene, { seed: 5, sprays: 12, tint: green })];
+  for (const m of kinds) { wearLeaves(m, leaves); m.alwaysSelectAsActiveMesh = true; }
+  const plants = [[], [], []];
+  const shade = () => { const g = 0.82 + rnd() * 0.36; return [g * (0.92 + rnd() * 0.2), g, g * (0.85 + rnd() * 0.2)]; };
+  for (let k = 0; k < 4600; k++) {
     const s = from + rnd() * (to - from), off = (4.6 + 56 * rnd() ** 1.5) * (rnd() < 0.5 ? -1 : 1), [x, y, zz] = bank(s, off), r = 0.6 + rnd() * 1.5;
-    // Low enough by the wall not to hide it.
-    const h = r * (Math.abs(off) < 9 ? 0.55 : 0.75 + rnd() * 0.45);
-    M.push(...Matrix.Compose(V(r, h, r), Quaternion.RotationAxis(V(0, 1, 0), rnd() * 6.3), V(x, y, zz)).asArray());
-    const g = 0.8 + rnd() * 0.4; C.push(g * (0.62 + rnd() * 0.22), g * 0.7, g * 0.66, 1);
+    // Trees stand off from the wall, and nothing by it is high enough to hide it.
+    if (Math.abs(off) > 13 && rnd() < 0.16) { plants[2].push({ x, y: y - 0.3, z: zz, size: 0.45 + rnd() * 0.4, turn: rnd() * 6.3, stretch: 0.8 + rnd() * 0.4, tint: shade() }); continue; }
+    plants[k % 2].push({ x, y: y - 0.15, z: zz, size: r, turn: rnd() * 6.3, stretch: Math.abs(off) < 9 ? 0.55 : 0.75 + rnd() * 0.45, tint: shade() });
   }
-  // And on the walkway itself, along the parapets.
+  // And on the walkway itself, along the parapets: weeds in the joints, dry at the tips, and now and then a bush.
   for (let s = from + 2; s < to - 2; s += 0.55 + rnd() * 1.1) {
     if (path.towers.some((t) => Math.abs(t.s - s) < 6)) continue;
-    const p = path.at(s), off = (1.15 + rnd() * 0.5) * (rnd() < 0.5 ? -1 : 1), r = rnd() < 0.1 ? 0.45 + rnd() * 0.3 : 0.09 + rnd() * 0.16;
-    M.push(...Matrix.Compose(V(r, r * (0.8 + rnd() * 0.5), r), Quaternion.RotationAxis(V(0, 1, 0), rnd() * 6.3), V(p.x + p.tz * off, p.y, p.z - p.tx * off)).asArray());
-    const g = 0.85 + rnd() * 0.4; C.push(g * 0.9, g * 0.78, g * 0.6, 1);
+    const p = path.at(s), off = (1.15 + rnd() * 0.5) * (rnd() < 0.5 ? -1 : 1), r = rnd() < 0.07 ? 0.3 + rnd() * 0.25 : 0.07 + rnd() * 0.12, g = shade();
+    plants[rnd() < 0.5 ? 0 : 1].push({ x: p.x + p.tz * off, y: p.y - r * 0.12, z: p.z - p.tx * off, size: r, turn: rnd() * 6.3, stretch: 0.7 + rnd() * 0.5, tint: [g[0] * 1.12, g[1], g[2] * 0.9] });
   }
-  bush.thinInstanceSetBuffer('matrix', new Float32Array(M), 16, true); bush.thinInstanceSetBuffer('color', new Float32Array(C), 4, true);
+  kinds.forEach((m, i) => scatter(m, plants[i]));
 
   // One shadow map round the viewer, drawn again only as they move.
   const shadows = new ShadowGenerator(2048, sun);
