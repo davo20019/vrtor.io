@@ -23,6 +23,7 @@ export function dice(seed) {
 
 class LeafDefines extends MaterialDefines {
   PLANTS = false;
+  PLANTSWHOLE = false;
 }
 class LeafPlugin extends MaterialPluginBase {
   constructor(material, glow) {
@@ -30,21 +31,37 @@ class LeafPlugin extends MaterialPluginBase {
     this.glow = glow;
     this._enable(true);
   }
-  prepareDefines(defines) { defines.PLANTS = true; }
+  prepareDefines(defines) { defines.PLANTS = true; defines.PLANTSWHOLE = !!this.whole; }
   getClassName() { return 'PlantsPlugin'; }
   getUniforms() { return { ubo: [{ name: 'plantGlow', size: 4, type: 'vec4' }], fragment: 'uniform vec4 plantGlow;' }; }
   bindForSubMesh(buffer) { const g = this.glow; buffer.updateFloat4('plantGlow', g.x, g.y, g.z, g.w); }
   getCustomCode(type) {
     if (type === 'vertex') return null;
     return {
+      // How far off a spray is, by the pixels it covers: at 60 it's leaves, at 18 only a patch of the crown.
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
+        #ifdef DIFFUSE
+        vec2 sprayPx = fwidth(vDiffuseUV);
+        #ifndef PLANTSWHOLE
+        sprayPx *= 3.0;                                                    // a spray is a third of the atlas
+        #endif
+        float sprayFar = 1.0 - smoothstep(18.0, 60.0, 1.0 / max(max(sprayPx.x, sprayPx.y), 1e-5));
+        baseColor.rgb = texture2D(diffuseSampler, vDiffuseUV, 1.5 * sprayFar).rgb * vDiffuseInfos.y;
+        #if defined(VERTEXCOLOR) || defined(INSTANCESCOLOR) && defined(INSTANCES)
+        baseColor.rgb *= vColor.rgb;
+        #endif
+        #endif`,
       // Cut out by the eye buffer's MSAA rather than all or nothing, or leaves sparkle as your head moves. Far off, where
       // the texture is a blur, the cut gives way so that crowns don't thin out to nothing.
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
         #ifdef DIFFUSE
-        float leaf = texture2D(diffuseSampler, vDiffuseUV).a, soft = max(fwidth(leaf), 1e-3);
+        // Far off the cut reads a softer mipmap: single leaves a pixel wide only sparkle.
+        float leaf = texture2D(diffuseSampler, vDiffuseUV, 2.0 * sprayFar).a, soft = max(fwidth(leaf), 1e-3);
         color.a = leaf < 0.06 ? 0.0 : clamp((leaf - mix(0.42, 0.22, clamp(soft * 3.0, 0.0, 1.0))) / soft + 0.5, 0.0, 1.0);
         // A card seen edge on is a streak, not leaves: it goes as it turns. (The atlas's lower row is solid.)
         if (vDiffuseUV.y > 0.5) color.a *= smoothstep(0.08, 0.34, abs(dot(normalize(cross(dFdx(vPositionW), dFdy(vPositionW))), normalize(vPositionW - vEyePosition.xyz))));
+        // Alpha to coverage dithers whatever is neither leaf nor sky, and that crawls: far off there's no in between.
+        color.a = mix(color.a, step(0.3, leaf), smoothstep(0.5, 1.0, sprayFar));
         // Leaves between you and the sun let its light through, yellower than they reflect it.
         float through = pow(max(dot(normalize(vPositionW - vEyePosition.xyz), -plantGlow.xyz), 0.0), 5.0);
         color.rgb *= 1.0 + plantGlow.w * through * vec3(1.0, 0.95, 0.35);
@@ -197,14 +214,14 @@ export function tuft(scene, { seed = 1, blades = 4, tint = [1, 1, 1] } = {}) {
   return m;
 }
 
-/** Trees too far off to walk to: a few cards of leaves apiece, a crown 6 m across and 7 high (scale it). */
+/** Trees too far off to walk to: a few cards of leaves apiece, close in tone (cards a few pixels wide that differ only sparkle), a crown 6 m across and 7 high (scale it). */
 export function farTree(scene, { seed = 1, sprays = 9, tint = [1, 1, 1] } = {}) {
   const rnd = dice(seed * 3571), out = new Shape();
   out.limb(new Vector3(0, -0.5, 0), new Vector3(0, 3, 0), 0.2, 0.14, 3, 0.7);
   for (let i = 0; i < sprays; i++) {
     const a = i * 2.4 + rnd(), top = i % 3 === 0, r = top ? 0.5 : 1.5 + rnd() * 0.5, c = new Vector3(Math.cos(a) * r, top ? 5.3 + rnd() * 0.6 : 3.4 + rnd() * 1.3, Math.sin(a) * r);
-    const out2 = new Vector3(Math.cos(a), 0.1, Math.sin(a)), l = (0.5 + 0.12 * (c.y - 2)) * (0.86 + rnd() * 0.28), s = 3.1 + rnd() * 1.1;
-    out.card(c, out2.add(ball(rnd).scale(0.35)).normalize(), ball(rnd), s, s, 'cluster', new Vector3(out2.x, top ? 1 : 0.45, out2.z).normalize(), tint.map((x) => x * l));
+    const out2 = new Vector3(Math.cos(a), 0.1, Math.sin(a)), l = (0.66 + 0.045 * (c.y - 2)) * (0.96 + rnd() * 0.08), s = 3.1 + rnd() * 1.1;
+    out.card(c, out2.add(ball(rnd).scale(0.35)).normalize(), ball(rnd), s, s, 'cluster', new Vector3(out2.x * 0.55, 1, out2.z * 0.55).normalize(), tint.map((x) => x * l));
   }
   return out.mesh('far-tree', scene);
 }

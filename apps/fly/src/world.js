@@ -236,6 +236,6 @@ function duneGrass(scene) {
     lists[i % 3].push({ x, y: heightAt(x, z) - 0.04, z, size: 0.7 + roll() * 0.6, stretch: 0.6 + roll() * 0.35, turn: roll() * 6.3, tint: [l * 1.9, l * 1.6, l * 2.1] });
   }
   const t = new Texture(grassUrl, scene); t.hasAlpha = true; t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
-  const m = plantMaterial(scene); m.diffuseTexture = t;
+  const m = plantMaterial(scene); m.diffuseTexture = t; m.plants.whole = true;
   lists.forEach((list, i) => { const g = tuft(scene, { seed: i + 1, blades: 3 }); g.isPickable = false; wearLeaves(g, m); scatter(g, list); });
 }

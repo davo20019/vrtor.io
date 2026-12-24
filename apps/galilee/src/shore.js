@@ -82,10 +82,13 @@ export function createShore(scene, land, air, root, [cx, cz]) {
           vec4 t = texture2D(uMap, vU, 0.5);
           vec3 v = vP - uEye, n = normalize(vN); float dist = length(v), alpha = 1.0;
           ${leaf ? `
-          float soft = max(fwidth(t.a), 1e-3);
-          alpha = t.a < 0.06 ? 0.0 : clamp((t.a - mix(0.42, 0.22, clamp(soft * 3.0, 0.0, 1.0))) / soft + 0.5, 0.0, 1.0);
+          vec2 px = fwidth(vU) * ${name === 'shore-grass' ? '1.0' : '3.0'};
+          float far = 1.0 - smoothstep(18.0, 60.0, 1.0 / max(max(px.x, px.y), 1e-5)), cut = texture2D(uMap, vU, 2.0 * far).a, soft = max(fwidth(cut), 1e-3);
+          alpha = cut < 0.06 ? 0.0 : clamp((cut - mix(0.42, 0.22, clamp(soft * 3.0, 0.0, 1.0))) / soft + 0.5, 0.0, 1.0);
           alpha *= smoothstep(0.08, 0.34, abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), v / dist)));
+          alpha = mix(alpha, step(0.3, cut), smoothstep(0.5, 1.0, far));               // far off no in between: it dithers, and crawls
           if (alpha < 0.12) discard;
+          t.rgb = texture2D(uMap, vU, 0.5 + far).rgb;
           vec3 alb = pow(t.rgb, vec3(2.2)) * vC * 1.5;
           float through = pow(max(dot(v / dist, uSunDir), 0.0), 5.0) * 0.3;` : `
           vec3 alb = vC * pow(t.r * 2.0, 1.6); float through = 0.0;
