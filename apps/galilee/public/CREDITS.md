@@ -10,6 +10,7 @@ Accessed December 2026.
 | The boat's lines and construction (`boat/boat.glb`) | J. Richard Steffy's lines and reports of the Galilee boat (INA Newsletter 18.3, 1991; 'Atiqot 19, 1990; *Wooden Ship Building*, 1994); S. Wachsmann's reports; the Migdal boat mosaic | Facts from the publications; the model is made here |
 | `boat/wood.jpg`, `boat/pitch.jpg`, `boat/pitch_n.png` | ambientCG Wood049, Wood066, recoloured | CC0 |
 | `boat/linen.jpg` | drawn here | CC0 |
+| The shore's stones, scrub, grass and ground | `packages/nature/CREDITS.md`: Poly Haven and ambientCG | CC0 |
 | Gospel text | World English Bible | Public domain |
 | People (`people/*.glb`) | VRtor's people workshop (`assets-src/people`) | Made for VRtor |
 | `sound/bed_calm` | "Rowing boat, wooden, small waves lapping against the boat, holding still on a lake", YleArkisto, freesound.org/s/361112 | CC BY 4.0 |

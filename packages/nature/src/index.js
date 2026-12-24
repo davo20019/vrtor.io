@@ -177,6 +177,24 @@ export function shrub(scene, { seed = 1, sprays = 14, size = 1.15, tint = [1, 1,
   return out.mesh('shrub', scene);
 }
 
+/** Tall grass: upright cards crossed on one root, about 1 m across and high; scale it to a tuft. It wears grass.webp. */
+export function tuft(scene, { seed = 1, blades = 4, tint = [1, 1, 1] } = {}) {
+  const rnd = dice(seed * 6151), d = { positions: [], normals: [], uvs: [], colors: [], indices: [] };
+  for (let i = 0; i < blades; i++) {
+    const a = (i / blades) * Math.PI + rnd() * 0.5, c = Math.cos(a), s = Math.sin(a), h = 0.7 + rnd() * 0.45, lean = (rnd() - 0.5) * 0.5, off = (rnd() - 0.5) * 0.3, f = i * 4;
+    for (const [x, y] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) {
+      d.positions.push(c * x - s * (off + lean * y), y * h - 0.03, s * x + c * (off + lean * y));
+      d.normals.push(c * x * 0.5, 0.9, s * x * 0.5);
+      d.uvs.push(x + 0.5, 0.01 + y * 0.98);
+      const l = 0.8 + 0.3 * y; d.colors.push(tint[0] * l, tint[1] * l, tint[2] * l, 1);
+    }
+    d.indices.push(f, f + 1, f + 2, f, f + 2, f + 3);
+  }
+  const m = new Mesh('tuft', scene), v = new VertexData();
+  Object.assign(v, d); v.applyToMesh(m);
+  return m;
+}
+
 /** Trees too far off to walk to: a few cards of leaves apiece, a crown 6 m across and 7 high (scale it). */
 export function farTree(scene, { seed = 1, sprays = 9, tint = [1, 1, 1] } = {}) {
   const rnd = dice(seed * 3571), out = new Shape();
@@ -205,3 +223,9 @@ export function scatter(mesh, list, extra = null) {
   return mesh;
 }
 export { layGround } from './ground.js';
+export { default as stones } from './stones.json';
+export { default as stonesUrl } from './stones.webp?url';
+export { default as plantsUrl } from './plants.webp?url';
+export { default as turfUrl } from './turf.webp?url';
+export { default as earthUrl } from './earth.webp?url';
+export { default as grassUrl } from './grass.webp?url';

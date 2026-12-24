@@ -6,6 +6,7 @@ import { createLand, lakeMask, loadSite } from './land.js';
 import { createBilge, createLake, createSea } from './water.js';
 import { DRAUGHT, createBoat, loadBoat } from './boat.js';
 import { createPeople, crewFor } from './people.js';
+import { createShore } from './shore.js';
 import { createTowns } from './towns.js';
 import { ROUTE, STOPS } from './story.js';
 import { createCaptions } from './captions.js';
@@ -68,7 +69,7 @@ function geography() {
   const along = (t) => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
   return { harbour, arbel, along, from, to };
 }
-let geo;
+let geo, shore;
 
 // ---- the card
 const PLACES = STOPS.map((s, i) => [i, s.label]);
@@ -141,6 +142,7 @@ async function goTo(i) {
   level.bilge = s.key === 'calm' ? Math.max(level.bilge, 0.28) : s.key === 'storm' ? 0.03 : 0;
   air.cloud = s.key === 'calm' ? 0.68 : 0; level.sun = undefined;
   wet = s.key === 'calm' ? 1 : 0;
+  shore.show(s.key === 'harbour');
   placeBoats(s, i);
   await people.arrange(s.key);
   // you: on the shore at Capernaum, on Arbel's top, otherwise in the bow
@@ -384,6 +386,7 @@ async function start() {
   hemi = new HemisphericLight('sky', V(0, 1, 0), scene); hemi.specular = Color3.Black();
   sun = new DirectionalLight('sun', V(0, -1, 0), scene);
   geo = geography();
+  shore = createShore(scene, land, air, root, geo.harbour.stand);
   walker = new UniversalCamera('walk', V(0, 2, 0), scene);
   Object.assign(walker, { minZ: 0.08, maxZ: 150000, fov: 0.9, angularSensibility: 2200, inertia: 0, keysUp: [], keysDown: [], keysLeft: [], keysRight: [] });
   scene.activeCamera = walker; walker.attachControl($('#scene'), true);

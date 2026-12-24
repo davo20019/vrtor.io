@@ -3,6 +3,7 @@
 // z north, y up from the AD 30 water level. `root` carries it into the rendered world (the floating origin).
 import { Mesh, RawTexture, Ray, ShaderMaterial, Texture, Vector3, VertexData } from '@babylonjs/core';
 import { AIR_UNIFORMS } from './sky.js';
+import { earthUrl, turfUrl } from '@vrtor/nature';
 import { TEXTURE_SPREAD } from '@vrtor/xr-shell';
 
 const BASE = import.meta.env.BASE_URL;
@@ -64,7 +65,7 @@ export function createLand(scene, site, air, root) {
       void main() { vP = position; vN = normal; vC = color; gl_Position = viewProjection * world * vec4(position, 1.0); }`,
     fragmentSource: /* glsl */ `precision highp float;
       varying vec3 vP, vN; varying vec4 vC;
-      uniform sampler2D uGround, uShadow;
+      uniform sampler2D uGround, uShadow, uTurf, uEarth;
       uniform vec4 uBox; uniform vec3 uEye; uniform float uSpread;
       #include<galileeAir>
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -72,6 +73,7 @@ export function createLand(scene, site, air, root) {
         return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
       // noise faded to its mean as a cycle nears a pixel (flicker rule)
       float keep(vec2 p, float scale) { float w = fwidth(p.x / scale) * uSpread + fwidth(p.y / scale) * uSpread; return mix(vnoise(p / scale), 0.5, smoothstep(0.25, 0.8, w)); }
+      vec3 photo(sampler2D s, vec2 uv) { vec3 c = textureGrad(s, uv, dFdx(uv) * uSpread, dFdy(uv) * uSpread).rgb; return c * c * (0.7 + 0.3 * c) * 4.0; }
       void main() {
         vec3 n = normalize(vN);
         vec2 uv = vec2((vP.x - uBox.x) / (uBox.y - uBox.x), (uBox.w - vP.z) / (uBox.w - uBox.z));
@@ -81,21 +83,31 @@ export function createLand(scene, site, air, root) {
         // detail: grass tufts, stones and bare patches a few metres across
         float d1 = keep(vP.xz, 23.0), d2 = keep(vP.xz, 6.0), d3 = keep(vP.xz, 1.7);
         alb *= 0.78 + 0.22 * d1 + 0.18 * (d2 - 0.5) + 0.12 * (d3 - 0.5);
+        // Close by, photographed turf and earth in the slope's own colour, and the shingle at the water's edge.
+        vec3 v = vP - uEye;
+        float dist = length(v), close = smoothstep(260.0, 30.0, dist);
+        if (close > 0.0) {
+          vec3 t = photo(uTurf, vP.xz / 1.7) * mix(vec3(1.0), photo(uTurf, mat2(0.8, -0.6, 0.6, 0.8) * vP.xz / 7.3), 0.6), e = photo(uEarth, vP.xz / 2.1) * mix(vec3(1.0), photo(uEarth, mat2(0.6, -0.8, 0.8, 0.6) * vP.xz / 9.1), 0.6);
+          float bare = smoothstep(0.42, 0.66, d1 * 0.5 + d2 * 0.35 + d3 * 0.15), beach = smoothstep(1.3, 0.35, vP.y + (d3 - 0.5) * 0.5 + (d2 - 0.5) * 0.5);
+          vec3 grass = mix(alb, vec3(dot(alb, vec3(0.333))) * vec3(1.18, 1.05, 0.62), 0.30 + 0.45 * d2) * mix(vec3(dot(t, vec3(0.333))), t, 0.4);
+          vec3 soil = vec3(0.105, 0.080, 0.056) * e, shingle = vec3(0.115, 0.104, 0.092) * mix(vec3(dot(e, vec3(0.333))), e, 0.3) * 1.15;
+          shingle *= mix(0.5, 1.0, smoothstep(0.02, 0.28, vP.y));   // wet where the water reaches
+          alb = mix(alb, mix(mix(grass, soil, bare * 0.75), shingle, beach), close);
+        }
         float steep = 1.0 - n.y;
         alb = mix(alb, alb * vec3(0.92, 0.88, 0.84), smoothstep(0.25, 0.5, steep) * d2);
         float sh = inBox ? texture2D(uShadow, uv).r : 1.0;
         float ndl = max(dot(n, uSunDir), 0.0);
         vec3 lit = alb * (uSunCol * ndl * sh + uAmb * (0.55 + 0.45 * n.y) + uAmb * 0.15 * vec3(0.9, 0.8, 0.6));
-        vec3 v = vP - uEye;
-        float dist = length(v);
         gl_FragColor = vec4(toScreen(airOver(lit, v / dist, dist)), 1.0);
       }`,
   }, {
     attributes: ['position', 'normal', 'color'],
     uniforms: ['world', 'viewProjection', 'uBox', 'uEye', 'uSpread', ...AIR_UNIFORMS],
-    samplers: ['uGround', 'uShadow'],
+    samplers: ['uGround', 'uShadow', 'uTurf', 'uEarth'],
   });
   mat.setTexture('uGround', ground);
+  for (const [name, url] of [['uTurf', turfUrl], ['uEarth', earthUrl]]) { const t = new Texture(url, scene); t.anisotropicFilteringLevel = 8; mat.setTexture(name, t); }
   mat.setTexture('uShadow', shadow);
   mat.setFloat('uSpread', TEXTURE_SPREAD ?? 1);
   mat.onBindObservable.add(() => {
