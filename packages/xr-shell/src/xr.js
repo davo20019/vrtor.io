@@ -18,6 +18,8 @@
 //     click (worse as you move your head), so buttons missed. Cards draw in the scene until
 //     that is fixed.
 import { Color3, MeshBuilder, Ray, StandardMaterial, Vector3, WebXRFeatureName, WebXRState } from '@babylonjs/core';
+import { RegisterMathColor } from '@babylonjs/core/Maths/math.color.pure.js';
+import { RegisterMathVector } from '@babylonjs/core/Maths/math.vector.pure.js';
 import { WebXRWebGLLayerWrapper } from '@babylonjs/core/XR/webXRWebGLLayer.js';
 import { cardParts } from './card.js';
 import { FrameRateGovernor } from './frameRate.js';
@@ -30,6 +32,11 @@ import { enableWalking } from './walk.js';
 import { createComfort } from './comfort.js';
 import { hideVrProblem, showVrProblem } from './vrProblem.js';
 import { headsetLogging, headsetNote, startHeadsetLog } from './headsetLog.js';
+
+// From 9.39 Babylon registers its colours and vectors by name in modules a production build drops. The hands' material is
+// read from a file that names them, so without this its colours are undefined and the first hand seen stops all drawing.
+RegisterMathColor();
+RegisterMathVector();
 
 /** Eye-buffer scale over the browser's default known to work on a Quest 3 (Acento ships it). */
 export const RESOLUTION_SCALE = 1.25;

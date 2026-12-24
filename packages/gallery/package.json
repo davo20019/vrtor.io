@@ -10,8 +10,8 @@
     "@vrtor/xr-shell": "*"
   },
   "peerDependencies": {
-    "@babylonjs/core": "^9.0.0",
-    "@babylonjs/gui": "^9.0.0",
-    "@babylonjs/loaders": "^9.0.0"
+    "@babylonjs/core": "^9.40.0",
+    "@babylonjs/gui": "^9.40.0",
+    "@babylonjs/loaders": "^9.40.0"
   }
 }

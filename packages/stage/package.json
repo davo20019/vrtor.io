@@ -8,9 +8,9 @@
     "./style.css": "./src/style.css"
   },
   "peerDependencies": {
-    "@babylonjs/core": "^9.29.0",
-    "@babylonjs/gui": "^9.29.0",
-    "@babylonjs/loaders": "^9.29.0",
+    "@babylonjs/core": "^9.40.0",
+    "@babylonjs/gui": "^9.40.0",
+    "@babylonjs/loaders": "^9.40.0",
     "@vrtor/xr-shell": "*"
   }
 }
