@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-XH9FQG8X8F"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+
+    gtag('config', 'G-XH9FQG8X8F');
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Lombard Street, San Francisco · VRtor</title>
+  <meta name="description" content="Walk or run down the crooked block of Lombard Street in San Francisco, rebuilt from a laser survey and photographs. Free in your VR headset's browser." />
+  <link rel="canonical" href="https://vrtor.io/lombard/" />
+  <meta name="theme-color" content="#101b22" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta property="og:title" content="Lombard Street, San Francisco · VRtor" />
+  <meta property="og:description" content="Walk or run down San Francisco's crooked street. Free educational VR." />
+  <meta property="og:url" content="https://vrtor.io/lombard/" />
+</head>
+<body>
+  <canvas id="scene" tabindex="0" aria-label="Lombard Street in 3D"></canvas>
+  <header class="top"><a class="brand" href="/">VRtor<span>Lombard Street</span></a><span class="place">SAN FRANCISCO</span></header>
+  <div class="loading" role="status"><p>Climbing Russian Hill…</p><p class="loading-pct">0%</p><button class="btn" data-retry hidden>Try again</button></div>
+  <section class="card" aria-live="polite" hidden><button class="card-close" type="button" aria-label="Close card">×</button><p class="card-kicker"></p><h1 class="card-title"></h1><p class="card-body"></p><p class="card-fact"></p><div class="card-actions"></div></section>
+  <button class="vr-cta" type="button" data-enter-vr hidden><span class="vr-cta-text"><strong>Enter VR</strong><small>Stand at the top of the bends</small></span></button>
+  <nav class="bar" aria-label="Experience controls"><button class="btn" type="button" data-learn disabled>Learn</button><div class="presence-controls"></div><p class="hint" hidden>Drag to look · WASD to walk · Shift to run</p><button class="btn" type="button" data-sound aria-pressed="true" hidden>Sound</button></nav>
+  <nav class="walk-pad" aria-label="Walking controls"><button class="btn" data-move="w" aria-label="Walk forward">↑</button><button class="btn" data-move="a" aria-label="Walk left">←</button><button class="btn" data-move="s" aria-label="Walk backward">↓</button><button class="btn" data-move="d" aria-label="Walk right">→</button></nav>
+  <details class="credits"><summary>About this experience</summary>
+    <p>The hill, the road, the steps and the height of every house come from the US Geological Survey's 2023 laser scan of San Francisco (public domain). House outlines are <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> (ODbL); the rest of the city is the City of San Francisco's building footprints (public domain). The far hills and their colours are USGS elevation and aerial photographs (public domain).</p>
+    <p>The bends, flower beds, windows and colours were measured in photographs, above all the 2020 drone series by Christopher Michel on Wikimedia Commons (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>). No photograph is shown here.</p>
+    <p>What is filled in: windows on walls no photograph shows, the backs of the houses, each single plant, and the windows of the city beyond the block. Cars, people and the cable car are left out.</p>
+    <p>Sounds are recordings from freesound.org. Full list: <a href="CREDITS.md" target="_blank" rel="noopener">CREDITS.md</a>.</p>
+    <p id="credits-more"></p>
+    <p>This educational experience is free, without ads, subscriptions or paid-product promotion.</p>
+  </details>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
