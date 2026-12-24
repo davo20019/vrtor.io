@@ -20,6 +20,7 @@ export const ROOMS = [
   { code: 'giza', name: 'Great Pyramid', group: 'far' },
   { code: 'mpc', name: 'Machu Picchu', group: 'far' },
   { code: 'taj', name: 'Taj Mahal', group: 'far' },
+  { code: 'lombard', name: 'Lombard Street', group: 'far' },
   { code: 'ecl', name: 'Total eclipse', group: 'far' },
   { code: 'deep', name: 'Deep sea', group: 'far' },
   { code: 'gal', name: 'Galápagos', group: 'far' },

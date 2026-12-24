@@ -43,6 +43,7 @@ overview.
 | The first Ninth | [apps/nine/public/CREDITS.md](apps/nine/public/CREDITS.md) |
 | The storm on the Sea of Galilee | [apps/galilee/public/CREDITS.md](apps/galilee/public/CREDITS.md) |
 | Jerusalem, the last week | [apps/jerusalem/public/CREDITS.md](apps/jerusalem/public/CREDITS.md) |
+| Lombard Street | [apps/lombard/public/CREDITS.md](apps/lombard/public/CREDITS.md) |
 | Cybertruck | `apps/cyb/public/models/cybertruck.json`, `apps/cyb/public/bigsur/bigsur.json` |
 | People and animals of Galilee and Jerusalem | [assets-src/people/CREDITS.md](assets-src/people/CREDITS.md), [SOURCES.md](assets-src/people/SOURCES.md) |
 
@@ -65,7 +66,7 @@ from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-019621
 alongside).
 
 **CC BY 4.0**: reuse with attribution.
-The Terracotta Army's armoured body (th1ng) and face (pixelmitherer), both scans from Sketchfab; HHMI Janelia's OpenOrganelle scan of a macrophage (the cell); BodyParts3D (human body, heart, the head in the Sound Lab, the guardian statues' bodies in Tutankhamun's tomb); the Rodero et al. average-heart CT; the real heart (Human Organ Atlas, donor LADAF-2021-17, doi:10.15151/ESRF-DC-1634390196); Ministerio de Cultura Perú's Pompeii's sounds: recordings on freesound.org by Metzik, lefthandwinnie, YleArkisto, dobroide, MichiJung, klankbeeld, leonseptavaux, Garuda1982 and Artninja (CC BY 4.0) and GuntherDorksen (CC BY 3.0), listed in apps/pomp/public/CREDITS.md. Tenochtitlan's sounds: recordings on freesound.org by Benboncan, imagefilm.berlin, dobroide and YleArkisto (CC BY 4.0), listed in apps/teno/public/CREDITS.md. Tenochtitlan's horses: "The horse" by Carlos Villalba (Sketchfab), listed in apps/teno/public/CREDITS.md. The first Ninth's house sounds: recordings on freesound.org by joedeshon, andrew1280, kevp888, Garuda1982, iainmccurdy, reinsamba, Jormarp and InspectorJ (CC BY 4.0) and driet (CC BY 3.0), listed in apps/nine/public/CREDITS.md.
+The Terracotta Army's armoured body (th1ng) and face (pixelmitherer), both scans from Sketchfab; HHMI Janelia's OpenOrganelle scan of a macrophage (the cell); BodyParts3D (human body, heart, the head in the Sound Lab, the guardian statues' bodies in Tutankhamun's tomb); the Rodero et al. average-heart CT; the real heart (Human Organ Atlas, donor LADAF-2021-17, doi:10.15151/ESRF-DC-1634390196); Ministerio de Cultura Perú's Pompeii's sounds: recordings on freesound.org by Metzik, lefthandwinnie, YleArkisto, dobroide, MichiJung, klankbeeld, leonseptavaux, Garuda1982 and Artninja (CC BY 4.0) and GuntherDorksen (CC BY 3.0), listed in apps/pomp/public/CREDITS.md. Lombard Street reuses Pompeii's birds, dogs, air and steps, listed in apps/lombard/public/CREDITS.md. Tenochtitlan's sounds: recordings on freesound.org by Benboncan, imagefilm.berlin, dobroide and YleArkisto (CC BY 4.0), listed in apps/teno/public/CREDITS.md. Tenochtitlan's horses: "The horse" by Carlos Villalba (Sketchfab), listed in apps/teno/public/CREDITS.md. The first Ninth's house sounds: recordings on freesound.org by joedeshon, andrew1280, kevp888, Garuda1982, iainmccurdy, reinsamba, Jormarp and InspectorJ (CC BY 4.0) and driet (CC BY 3.0), listed in apps/nine/public/CREDITS.md.
 Machu Picchu model; the Taj Mahal's cenotaph photograph (Wellcome Collection); "EC135" by NG; the Cafe-Misti and
 Keynote hall venues; Solar System Scope's Saturn, Venus, Neptune and cloud maps; Sentinel-2 cloudless 2016 imagery by EOX.
 MBARI's scans of the Octopus Garden, a whale fall and its robot (deep sea); the Colossi of Memnon scan by INSIGHT (total eclipse); DESI Data Release 1, Cosmicflows-4, the
@@ -90,7 +91,7 @@ GLO-30, the same notice); attribution required.
 **CC BY-SA 4.0**: the House of the Vettii's paintings in Pompeii (`apps/pomp/public/fresco/`), straightened from photographs on Wikimedia Commons; share-alike for the images.
 
 **ODbL**: OpenStreetMap-derived data (`apps/mpc/public/models/citadel-*.json`,
-`apps/cyb/public/bigsur/map.json`, `apps/soar/public/terrain/falls.json` and `river.json`, `apps/wall/public/site/site.json`, `apps/pomp/public/site/site.json`, `apps/giza/public/site`, whose buildings are Microsoft's); share-alike for derived databases.
+`apps/cyb/public/bigsur/map.json`, `apps/soar/public/terrain/falls.json` and `river.json`, `apps/wall/public/site/site.json`, `apps/pomp/public/site/site.json`, `apps/lombard/public/data/block.*`, `apps/giza/public/site`, whose buildings are Microsoft's); share-alike for derived databases.
 
 **swisstopo free geodata (OGD)**: Parachute terrain, imagery and buildings, and the trees found in its aerial photos; the Lauterbrunnen valley's terrain and imagery in Fly like a bird; attribution required.
 
