@@ -31,6 +31,8 @@ sys.path.insert(0, HERE)
 # Pillow for Blender's own Python: pip install --target ~/vrtor-data/teno/pylib pillow
 sys.path.insert(0, os.path.expanduser('~/vrtor-data/teno/pylib'))
 import people_rig as P  # noqa: E402
+import cloth as CL  # noqa: E402
+from cloth import METRES  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(REPO, 'apps/teno/public/people')
@@ -38,18 +40,26 @@ BVH = os.path.expanduser('~/vrtor-data/teno/dl/cmu-mocap-bvh')
 WORK = os.path.expanduser('~/vrtor-data/teno/people')
 os.makedirs(OUT, exist_ok=True); os.makedirs(WORK, exist_ok=True)
 
-AMER = {'asian': 0.85, 'caucasian': 0.05, 'african': 0.1}
+AMER = {'asian': 0.72, 'caucasian': 0.14, 'african': 0.14}
 IBER = {'asian': 0.0, 'caucasian': 0.95, 'african': 0.05}
+# Faces of the Valley of Mexico rather than the morph's average: a strong nose, broad at the wings, and wide cheekbones.
+NAHUA = {'nose/nose-hump-incr': 0.45, 'nose/nose-scale-depth-incr': 0.35, 'nose/nose-width3-incr': 0.4, 'nose/nose-scale-vert-incr': 0.25,
+         'cheek/l-cheek-bones-incr': 0.5, 'cheek/r-cheek-bones-incr': 0.5}
+NAHUA_F = {'nose/nose-hump-incr': 0.2, 'nose/nose-scale-depth-incr': 0.2, 'nose/nose-width3-incr': 0.35, 'cheek/l-cheek-bones-incr': 0.5, 'cheek/r-cheek-bones-incr': 0.5}
 # Bodies: heights from skeletons (Mexica men about 1.60 m, women 1.50 m; Spaniards about 1.65 m).
 BODIES = {
-    'mex-m': dict(gender=1, age=0.42, muscle=0.62, weight=0.42, height=0.3, proportions=0.6, race=AMER, proxy='male1591', hair='bob02', brows='eyebrow001', tall=1.60),
-    'mex-f': dict(gender=0, age=0.4, muscle=0.5, weight=0.5, height=0.3, proportions=0.6, race=AMER, proxy='female1605', hair='braid01', brows='eyebrow002', tall=1.50),
-    'sp': dict(gender=1, age=0.5, muscle=0.6, weight=0.5, height=0.45, proportions=0.6, race=IBER, proxy='male1591', hair='short02', brows='eyebrow001', tall=1.66),
+    'mex-m': dict(gender=1, age=0.5, muscle=0.66, weight=0.42, height=0.3, proportions=0.6, race=AMER, proxy='male1591', hair='bob02', brows='eyebrow001', tall=1.60, face=NAHUA),
+    'mex-m2': dict(gender=1, age=0.72, muscle=0.58, weight=0.56, height=0.3, proportions=0.5, race=AMER, proxy='male1591', hair='bob02', brows='eyebrow001', tall=1.57,
+                   face={**NAHUA, 'nose/nose-hump-incr': 0.75, 'nose/nose-point-down': 0.5, 'cheek/l-cheek-bones-incr': 0.8, 'cheek/r-cheek-bones-incr': 0.8, 'chin/chin-width-incr': 0.3}),
+    'mex-f': dict(gender=0, age=0.45, muscle=0.5, weight=0.52, height=0.3, proportions=0.6, race=AMER, proxy='female1605', hair='braid01', brows='eyebrow002', tall=1.50, face=NAHUA_F),
+    'mex-f2': dict(gender=0, age=0.68, muscle=0.48, weight=0.64, height=0.3, proportions=0.45, race=AMER, proxy='female1605', hair='long01', brows='eyebrow002', tall=1.48,
+                   face={**NAHUA_F, 'nose/nose-width2-incr': 0.5, 'nose/nose-hump-incr': 0.4}),
+    'sp': dict(gender=1, age=0.55, muscle=0.6, weight=0.5, height=0.45, proportions=0.6, race=IBER, proxy='male1591', hair='short02', brows='eyebrow001', tall=1.66),
 }
-SKIN = {'mex-m': 'young_asian_male', 'mex-f': 'young_asian_female', 'sp': 'middleage_caucasian_male'}
+SKIN = {'mex-m': 'young_asian_male', 'mex-m2': 'middleage_asian_male', 'mex-f': 'young_asian_female', 'mex-f2': 'middleage_asian_female', 'sp': 'middleage_caucasian_male'}
 # Skin tones (sRGB) the textures are brought to: Indigenous Mexican skin; a campaign-browned Castilian.
-TONE = {'mex-m': (128, 92, 70), 'mex-f': (136, 98, 76), 'sp': (186, 142, 118)}
-HAIR = {'mex-m': (14, 11, 9), 'mex-f': (14, 11, 9), 'sp': (52, 36, 24)}
+TONE = {'mex-m': (134, 92, 66), 'mex-m2': (122, 82, 59), 'mex-f': (134, 92, 68), 'mex-f2': (130, 89, 65), 'sp': (180, 134, 108)}
+HAIR = {'mex-m': (30, 25, 23), 'mex-m2': (38, 33, 31), 'mex-f': (29, 24, 22), 'mex-f2': (42, 37, 35), 'sp': (62, 44, 31)}
 
 # Each type: its body, what it wears and carries, its clips.
 TYPES = {
@@ -60,10 +70,13 @@ TYPES = {
     'tlax': dict(body='mex-m', wear=['maxtlatl', 'ichcahuipilli', 'headband', 'spear', 'shield'], clips=['walk', 'idle']),
     'paddler': dict(body='mex-m', wear=['maxtlatl', 'paddle'], clips=['paddle']),
     'woman': dict(body='mex-f', wear=['cueitl', 'huipil'], clips=['walk', 'idle']),
-    'sword': dict(body='sp', wear=['hose', 'boots', 'doublet', 'cuirass', 'helmet', 'beard', 'sword', 'rodela'], clips=['walk', 'idle', 'ride']),
+    # Other faces and builds for the crowd: the page deals them out among 'man' and 'woman'.
+    'man2': dict(body='mex-m2', wear=['maxtlatl', 'tilma'], clips=['walk', 'idle']),
+    'woman2': dict(body='mex-f2', wear=['cueitl', 'huipil'], clips=['walk', 'idle']),
+    'sword': dict(body='sp', wear=['hose', 'boots', 'doublet', 'sayo', 'cuirass', 'helmet', 'beard', 'sword', 'rodela'], clips=['walk', 'idle', 'ride']),
     'pike': dict(body='sp', wear=['hose', 'boots', 'doublet', 'escaupil', 'helmet', 'beard', 'pike'], clips=['walk', 'idle']),
     'bow': dict(body='sp', wear=['hose', 'boots', 'doublet', 'escaupil', 'helmet', 'beard', 'crossbow'], clips=['walk', 'idle']),
-    'cortes': dict(body='sp', wear=['hose', 'boots', 'doublet', 'beard', 'sword'], clips=['idle']),
+    'cortes': dict(body='sp', wear=['hose', 'boots', 'doublet', 'sayo', 'cape', 'cap', 'beard', 'sword'], clips=['idle']),
 }
 def ride(rot):
     """In the saddle (a la jineta, short stirrups): thighs forward, knees bent, feet level; forearms forward to the
@@ -86,14 +99,44 @@ def ride(rot):
     for n in ('LHipJoint', 'RHipJoint'): rot[n] = yaw
 
 
+def hang(rot, keep):
+    """Arms down at the sides, elbows a little bent, keeping `keep` of the clip's own movement."""
+    from mathutils import Quaternion
+    yaw = Quaternion((0, 0, 1), rot['Hips'].to_euler('XYZ').z)
+    for side, s in (('Left', 1), ('Right', -1)):
+        turn = lambda v: yaw @ Vector((s, 0, 0)).rotation_difference(Vector(v).normalized())
+        upper, fore = turn((0.17 * s, 0.05, -1)), turn((0.06 * s, -0.24, -1))
+        rot[f'{side}Arm'] = upper.slerp(rot[f'{side}Arm'], keep)
+        for b in (f'{side}ForeArm', f'{side}Hand'): rot[b] = fore.slerp(rot[b], keep)
+        for b in ('LThumb', 'LeftFingerBase', 'LeftHandFinger1') if s > 0 else ('RThumb', 'RightFingerBase', 'RightHandFinger1'):
+            if b in rot: rot[b] = fore.copy()
+    return yaw
+
+
+def stand(rot):
+    """Standing at ease: the clip was taken from a man braced to move, so his crouch goes and only his sway stays."""
+    from mathutils import Quaternion
+    yaw = hang(rot, 0.12)
+    for b in ('Hips', 'LowerBack', 'Spine', 'Spine1', 'Neck', 'Neck1', 'Head', 'LHipJoint', 'RHipJoint', 'LeftShoulder', 'RightShoulder'):
+        if b in rot: rot[b] = yaw.slerp(rot[b], 0.3)
+    for side, s in (('Left', 1), ('Right', -1)):
+        out = Quaternion((0, 1, 0), math.radians(-3.0 * s))
+        for b in (f'{side}UpLeg', f'{side}Leg'): rot[b] = (yaw @ out).slerp(rot[b], 0.12)
+        for b in (f'{side}Foot', f'{side}ToeBase'): rot[b] = yaw @ Quaternion((0, 0, 1), math.radians(11 * s))
+
+
+def stroll(rot):
+    hang(rot, 0.5)
+
+
 CLIPS = {
-    'walk': dict(file='35_01', loop=(100, 170), after=40),
-    'idle': dict(file='77_02', loop=(420, 600), after=100, fade=10, head_keep=0.6),
+    'walk': dict(file='35_01', loop=(100, 170), after=40, pose=stroll),
+    'idle': dict(file='77_02', loop=(420, 600), after=100, fade=10, head_keep=0.5, pose=stand, stand=True),
     'ride': dict(file='77_02', loop=(420, 600), after=100, fade=10, head_keep=0.6, pose=ride),
     'paddle': dict(file='79_95', loop=(100, 260), after=100, fade=6, head_keep=0.4),
 }
 FPS = 30
-LODS = [1.0, 0.3, 0.12, 0.05, 0.022]
+LODS = [9000, 2000, 560, 200, 100]     # triangles, at most, at each level
 
 # --- Atlas: 2048 x 1024. Skin on the left half; hair, eyes, brows and cloth swatches on the right. ---
 AW, AH = 2048, 1024
@@ -116,6 +159,7 @@ class Part:
     """Triangles with per-corner uv and flags, per-vertex position and bone weights (dict name -> w)."""
     def __init__(self):
         self.pos, self.wts, self.tris, self.uv, self.flag = [], [], [], [], []
+        self.open = None        # how much of the sky each vertex sees (cloth.openness)
 
     def vert(self, p, w):
         self.pos.append(Vector(p)); self.wts.append(dict(w)); return len(self.pos) - 1
@@ -226,6 +270,10 @@ class Body:
         return (cx, cy), r
 
 
+# Cloth the page weaves itself (bodies.js), its uvs in metres: the third flag says which.
+WOVEN = {'maguey': 255, 'cotton': 204, 'quilted': 153, 'skirt': 102, 'broadcloth': 190}
+
+
 def swatch_uv(rect, s, t):
     x0, y0, w, h = RECT[rect]
     s = min(max(s, 0.02), 0.98); t = min(max(t, 0.02), 0.98)
@@ -259,11 +307,14 @@ def tube(body, z_top, z_bot, rings, seg, off, swatch, a0=-math.pi, a1=math.pi, f
             row.append(part.vert(q, w))
         grid.append(row)
     fl = flag or ((255 if swatch in TINTED else 0), 255)
+    if swatch in WOVEN: fl = (*fl[:2], WOVEN[swatch])
+    girth = sum(prev[1]) / len(prev[1]) * (a1 - a0)
+    metric = lambda ii, kk: (kk / seg * girth / METRES, (1 - ii / (rings - 1)) * (z_top - z_bot) / METRES)
     L = (a1 - a0) / (2 * math.pi)
     for i in range(rings - 1):
         for k in range(seg):
             a, b, c2, d = grid[i][k], grid[i][k + 1], grid[i + 1][k + 1], grid[i + 1][k]
-            uv = lambda ii, kk: swatch_uv(swatch, ((kk / seg) * L * tile[0]) % 1, ((ii / (rings - 1)) * tile[1]) % 1)
+            uv = metric if swatch in WOVEN else lambda ii, kk: swatch_uv(swatch, ((kk / seg) * L * tile[0]) % 1, ((ii / (rings - 1)) * tile[1]) % 1)
             # Outward faces (counter-clockwise seen from outside).
             part.tri(a, d, c2, [uv(i, k), uv(i + 1, k), uv(i + 1, k + 1)], fl)
             part.tri(a, c2, b, [uv(i, k), uv(i + 1, k + 1), uv(i, k + 1)], fl)
@@ -346,7 +397,90 @@ def bone_tail(rig, name): return rig.matrix_world @ rig.data.bones[name].tail_lo
 
 
 # ---------- What they wear ----------
-def dress(kind, body, rig, H, wear=()):
+def hung(kind, body, rig, H, under):
+    """A garment settled on the standing body by the cloth solver (cloth.py). `under`: what is already on (Parts)."""
+    names, M = body.stand
+    posed = lambda q: CL.pose_points(q.pos, q.wts, names, M)
+    bv = posed(body.p); solid = [bv]; faces = [t for t in body.p.tris]; n = len(bv)
+    for q in under:
+        solid.append(posed(q)); faces += [(a + n, b + n, c + n) for a, b, c in q.tris]; n += len(q.pos)
+    solid = np.concatenate(solid)
+    at = lambda b: np.array((Matrix(M[names.index(b)]) @ bone_head(rig, b)))[:3]
+    neck, sh = at('Neck1') if 'Neck1' in names else at('Neck'), (at('LeftArm') + at('RightArm')) / 2
+    near = bv[(bv[:, 2] > sh[2] - 0.35 * H / 1.6) & (bv[:, 2] < sh[2])]
+    cx, cy = sh[0], (near[:, 1].min() + near[:, 1].max()) / 2
+    wx, wy = np.abs(near[:, 0] - cx).max() + 0.025, (near[:, 1].max() - near[:, 1].min()) / 2 + 0.03
+    k = H / 1.6
+    if kind == 'cueitl':
+        wz = 0.6 * H
+        band = bv[(np.abs(bv[:, 2] - wz) < 0.02 * k) & (np.abs(bv[:, 0] - cx) < 0.17 * k)]
+        rx, ry = np.abs(band[:, 0] - cx).max() + 0.014, (band[:, 1].max() - band[:, 1].min()) / 2 + 0.014
+        by = (band[:, 1].max() + band[:, 1].min()) / 2
+        hips = bv[(bv[:, 2] > 0.4 * H) & (bv[:, 2] < 0.55 * H) & (np.abs(bv[:, 0] - cx) < 0.2 * k)]
+        hx, hy = np.abs(hips[:, 0] - cx).max() + 0.03, (hips[:, 1].max() - hips[:, 1].min()) / 2 + 0.03
+        V, F, U, rows, n0 = CL.rings((cx, by, rx, ry, wz), (cx, by, hx, hy, 0.5 * H), (cx, by, hx * 1.16, hy * 1.3, 0.1 * H), 0.4 * H, 84, wave=0.05)
+        pins = [i for i, q in enumerate(V) if q[2] > wz - 0.012]
+        sw, flag = 'skirt', (255, 255)
+    elif kind == 'sayo':
+        # The skirted coat of the 1510s: close in the body, belted, its skirts in pleats to above the knee. (The sleeves
+        # are the doublet's.)
+        def girdle(z, out):
+            q = bv[(np.abs(bv[:, 2] - z) < 0.02 * k) & (np.abs(bv[:, 0] - cx) < 0.18 * k)]
+            return np.abs(q[:, 0] - cx).max() + out, (q[:, 1].max() - q[:, 1].min()) / 2 + out, (q[:, 1].max() + q[:, 1].min()) / 2
+        zb, zt = 0.6 * H, sh[2] - 0.075 * k
+        chest = [i for i, w in enumerate(body.p.wts) if armness(w) < 0.3]
+        tv = bv[chest]; band = tv[np.abs(tv[:, 2] - zt) < 0.025 * k]
+        tx, ty, tc = np.abs(band[:, 0] - cx).max() + 0.016, (band[:, 1].max() - band[:, 1].min()) / 2 + 0.018, (band[:, 1].max() + band[:, 1].min()) / 2
+        rx, ry, by = girdle(zb, 0.016)
+        V, F, U, rows, n0 = CL.rings((cx, tc, tx, ty, zt), (cx, by, rx, ry, zb), (cx, by, rx * 1.75, ry * 2.1, 0.36 * H), 0.24 * H, 96, wave=0.12)
+        pins = [i for i, q in enumerate(V) if q[2] > zb - 0.012]
+        sw, flag = 'broadcloth', (255, 255)
+    elif kind == 'cape':
+        top = (cx, cy + 0.01, 0.1 * k, 0.1 * k, neck[2] + 0.02)
+        V, F, U, rows, n0 = CL.rings(top, (cx, cy + 0.02, wx * 0.98, wy + 0.02, sh[2] + 0.02), (cx, cy + 0.05, wx * 1.25, wy * 1.7, 0.4 * H), sh[2] + 0.02 - 0.4 * H, 104, start=1.5 * math.pi, wave=0.06)
+        # Open down the front, and thrown back off the arms.
+        an = np.arctan2(V[:, 1] - cy, V[:, 0] - cx); cut = {i for i in range(len(V)) if abs(an[i] + math.pi / 2) < 0.95}
+        keep = [not any(i in cut for i in f) for f in F]; F = [f for f, q in zip(F, keep) if q]; U = [u for u, q in zip(U, keep) if q]
+        used = sorted({i for f in F for i in f}); re_ = {i: j for j, i in enumerate(used)}
+        V = V[used]; F = [tuple(re_[i] for i in f) for f in F]
+        pins = [i for i, q in enumerate(V) if q[2] > neck[2] - 0.005]
+        sw, flag = 'broadcloth', (255, 255)
+    else:
+        long, blouse = kind == 'tilma-long', kind == 'huipil'
+        hem = {'tilma': 0.33, 'tilma-long': 0.1, 'huipil': 0.42}[kind] * H
+        # A tilma is one cloth round the body, knotted on the right shoulder and open below the knot; a huipil has its
+        # neck in the middle and the arms come out at its sides.
+        top = (cx + (0.0 if blouse else 0.012), cy - 0.005, 0.088 * k, 0.095 * k, neck[2] + 0.015)
+        flare = 1.12 if blouse else 1.2
+        V, F, U, rows, n0 = CL.rings(top, (cx, cy, wx, wy, sh[2] + 0.02), (cx, cy, wx * flare, wy * (1.5 if blouse else 1.65), hem), sh[2] + 0.02 - hem, 104,
+                                     slits=(0.0, math.pi) if blouse else (math.pi,), slit_from=0.24 * k if blouse else 0.03, corner=0.0 if blouse else 0.1 * k, wave=0.05)
+        knot = np.array([cx - wx * 0.62, cy, sh[2] + 0.05])
+        pins = [] if blouse else [int(i) for i in np.argsort(np.linalg.norm(V - knot, axis=1))[:5]]
+        sw, flag = ('maguey' if kind == 'tilma' else 'cotton'), (255, 255)
+    X = CL.settle(V, F, solid, faces, pins, bend=0.35 if kind != 'tilma' else 0.9)
+    X = CL.smooth(X, F, 3)
+    W = CL.worn_weights(X, F, solid[:len(bv)], body.p.wts)
+    if kind == 'cueitl':        # held at the waist, and both legs push it together
+        W = [{**{b: w * 0.65 for b, w in x.items()}, 'Hips': x.get('Hips', 0) * 0.65 + 0.35} for x in W]
+    R = CL.unpose_points(X, W, names, M)
+    out = Part()
+    for q, w in zip(R, W): out.vert(q, w)
+    fl = (*flag, WOVEN[sw])
+    for f, u in zip(F, U):
+        u = [(a / METRES, b / METRES) for a, b in u]
+        # Wound to face outwards.
+        out.tri(f[0], f[1], f[2], [u[0], u[1], u[2]], fl); out.tri(f[0], f[2], f[3], [u[0], u[2], u[3]], fl)
+    if kind in ('tilma', 'tilma-long'):
+        q = X[pins].mean(0); c = CL.unpose_points(q[None] + [[0, 0, 0.012]], [W[pins[0]]], names, M)[0]
+        for d, rr in (((0, 0, 0), 0.02), ((-0.016, -0.02, -0.012), 0.013), ((-0.014, 0.02, -0.014), 0.012)):
+            b = box_part(c + np.array(d), (rr * 2, rr * 2.1, rr * 1.6), 'cotton', 'Spine1', rot=Matrix.Rotation(0.6 + rr * 40, 3, 'X') @ Matrix.Rotation(0.5, 3, 'Z'), flag=(255, 255))
+            b.wts = [dict(W[pins[0]]) for _ in b.pos]
+            out = merge(out, b)
+    out.settled = True
+    return out
+
+
+def dress(kind, body, rig, H, wear=(), under=()):
     """Parts for one item of dress or kit, fitted to this body."""
     z = lambda f: f * H
     hips = bone_head(rig, 'Hips')
@@ -371,33 +505,44 @@ def dress(kind, body, rig, H, wear=()):
             q.tri(ids[0], ids[1], ids[2], uvq[:3], (0, 255)); q.tri(ids[0], ids[2], ids[3], [uvq[0], uvq[2], uvq[3]], (0, 255))
             p = merge(p, q)
         return p
-    if kind in ('tilma', 'tilma-long'):
-        # A cloak knotted at the shoulder: it lies over both shoulders and the back, and hangs from the shoulder blades.
-        bot = z(0.33) if kind == 'tilma' else z(0.07)
-        cy = body.ring(z(0.7), 0.025, 48)[0][1]
-        sw = 'maguey' if kind == 'tilma' else 'cotton'
-        top = shell(body, tilma_top(H, sh, cy), 0.018, sw)
-        hang = tube(body, z(0.6), bot, 12 if kind == 'tilma' else 16, 36, 0.03, sw,
-                    a0=-0.12 * math.pi, a1=1.12 * math.pi, flare=0.06 if kind == 'tilma' else 0.12, rigid=0.6, rigid_bone='Spine1',
-                    ring_from=lambda zz: max(zz, z(0.66)), folds=0.035)
-        return merge(top, hang)
-    if kind == 'huipil':
-        # Woven in one piece, doubled over the shoulders: it covers them and the upper arms, and hangs to the hips.
-        top = shell(body, huipil_top(H, sh), 0.016, 'cotton')
-        hem = tube(body, z(0.54), z(0.41), 6, 36, 0.03, 'cotton', flare=0.05, rigid=0.5, rigid_bone='Hips', folds=0.03)
-        return merge(top, hem)
-    if kind == 'cueitl':
-        return tube(body, z(0.57), z(0.12), 12, 36, 0.012, 'cotton', flare=0.07, rigid=0.55, ring_from=lambda zz: max(zz, z(0.46)), flag=(255, 255), folds=0.03)
+    if kind in ('tilma', 'tilma-long', 'huipil', 'cueitl', 'sayo', 'cape'):
+        return hung(kind, body, rig, H, under)
     if kind == 'ichcahuipilli':
         return tube(body, sh + 0.005, z(0.45), 10, 26, 0.03, 'quilted', flare=0.03, rigid=0.35, rigid_bone='Spine', flag=(0, 255))
     if kind == 'escaupil':
         return tube(body, sh + 0.005, z(0.46), 10, 26, 0.03, 'quilted', flare=0.03, rigid=0.35, rigid_bone='Spine', flag=(0, 255))
+    if kind == 'boots':
+        # Riding boots to the knee, turned over at the top; one shape for the toes.
+        q = shell(body, lambda c, w: c.z < z(0.25), 0.013, 'leather', flag=(0, 255))
+        P_ = np.array([v[:] for v in q.pos]); foot = P_[:, 2] < z(0.075)
+        S_ = P_.copy()
+        nb = [set() for _ in P_]
+        for a, b, c in q.tris: nb[a] |= {b, c}; nb[b] |= {a, c}; nb[c] |= {a, b}
+        for _ in range(10): S_ = np.where(foot[:, None], 0.4 * S_ + 0.6 * np.array([S_[list(n)].mean(0) for n in nb]), S_)
+        c0 = S_[foot].mean(0) * [0, 1, 1]
+        S_[foot, 1] = c0[1] + (S_[foot, 1] - c0[1]) * 1.1
+        S_[foot, 2] = np.maximum(S_[foot, 2], -0.006)
+        q.pos = [Vector(v) for v in S_]
+        for s_ in (-1, 1):
+            leg = [i for i in body.trunk if abs(body.p.pos[i].z - z(0.265)) < 0.02 and body.p.pos[i].x * s_ > 0]
+            cx = sum(body.p.pos[i].x for i in leg) / len(leg); cy = sum(body.p.pos[i].y for i in leg) / len(leg)
+            rr = max(math.hypot(body.p.pos[i].x - cx, body.p.pos[i].y - cy) for i in leg)
+            bone = 'LeftLeg' if s_ > 0 else 'RightLeg'
+            q = merge(q, cyl_part((cx, cy, z(0.235)), (cx, cy, z(0.285)), rr + 0.015, rr + 0.02, 16, 'leather', bone, cap=False, flag=(0, 255)))
+        return q
+    if kind == 'cap':
+        # A flat cap of black velvet.
+        c = Vector((hc.x, hc.y + 0.01, head_top - hr * 0.42))
+        side = cyl_part(c + Vector((0, 0, -0.035)), c, hr + 0.012, hr + 0.022, 20, 'obsidian', 'Head', cap=False, flag=(0, 255))
+        crown = cyl_part(c, c + Vector((0.012, 0.008, 0.032)), hr + 0.026, hr * 0.72, 20, 'obsidian', 'Head', flag=(0, 255))
+        brim = cyl_part(c + Vector((0, 0, -0.03)), c + Vector((0, 0, -0.022)), hr + 0.012, hr + 0.026, 20, 'obsidian', 'Head', cap=False, flag=(0, 255))
+        return merge(side, crown, brim)
     if kind == 'cuirass':
-        return shell(body, lambda c, w: z(0.54) < c.z < sh - 0.02 and armness(w) < 0.2, 0.028, 'steel')
+        return shell(body, lambda c, w: z(0.58) < c.z < sh - 0.02 and armness(w) < 0.2, 0.034, 'steel')
     if kind == 'doublet':
         # Painted on the skin (see paint_body); nothing to add.
         return None
-    if kind in ('hose', 'boots', 'beard', 'sandals'):
+    if kind in ('hose', 'beard', 'sandals'):
         return None
     if kind == 'helmet':
         # An open helmet (capacete): a round skull with a narrow brim.
@@ -486,8 +631,10 @@ def dress(kind, body, rig, H, wear=()):
 
 def merge(*parts):
     out = Part()
+    if all(p is None or p.open is not None for p in parts): out.open = []
     for p in parts:
         if p is None: continue
+        if out.open is not None: out.open += list(p.open)
         base = len(out.pos)
         out.pos += p.pos; out.wts += p.wts
         out.tris += [(a + base, b + base, c + base) for a, b, c in p.tris]
@@ -534,8 +681,7 @@ def swatch_img(name, seed):
     warp = 0.5 + 0.5 * np.sin(x * math.pi / 2.0); weft = 0.5 + 0.5 * np.sin(y * math.pi / 2.0)
     slub = noise((n, n), 24, seed + 5)
     if name == 'cotton':
-        img = rgb((238, 234, 224), 0.84 + 0.07 * warp * weft + 0.05 * (warp + weft) * 0.5 + 0.05 * slub + 0.05 * f)
-        img = np.where(((y % 64) < 5)[..., None], img * 0.88, img)
+        img = rgb((192, 182, 160), 0.9 + 0.03 * slub + 0.04 * f)
     elif name == 'maguey':
         open_ = (0.5 + 0.5 * np.sin(x * math.pi / 3.0)) * (0.5 + 0.5 * np.sin(y * math.pi / 3.0))
         img = rgb((232, 224, 204), 0.66 + 0.2 * open_ + 0.12 * noise((n, n), 1, seed + 3) + 0.1 * slub)
@@ -599,7 +745,27 @@ def build_atlas(group, body_part, body_obj_parts, rig, H):
     spec = BODIES[group]
     hair_dir = os.path.join(D, 'hair', spec['hair'])
     put('hair', os.path.join(hair_dir, [f for f in os.listdir(hair_dir) if f.endswith('diffuse.png')][0]), HAIR[group])
+    # Hair is strands: streaks down its length, lighter where they catch the sky, and a ragged edge rather than a cut one.
+    x0, y0, w, h = RECT['hair']
+    H_ = atlas[y0:y0 + h, x0:x0 + w].copy()
+    rng = np.random.default_rng(11)
+    def streaks(n, seed):
+        a = np.random.default_rng(seed).random((6, n)).astype(np.float32)
+        return np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)).astype(np.float32) / 255
+    st = streaks(w, 3) * 0.6 + streaks(w // 2, 4) * 0.3 + streaks(w // 12, 5) * 0.1
+    st = np.clip((st - 0.5) * 2.2 + 0.5, 0, 1)[..., None]
+    H_[..., :3] = np.clip(np.asarray(HAIR[group], np.float32) * (0.72 + 0.62 * st ** 1.4), 0, 255)
+    drop = (rng.random(w) ** 2 * 22).astype(int)
+    for c in range(w):
+        a = H_[:, c, 3]; m = a.copy()
+        if drop[c]: m[:-drop[c]] = np.minimum(a[:-drop[c]], a[drop[c]:])
+        H_[:, c, 3] = m
+    atlas[y0:y0 + h, x0:x0 + w] = H_
     put('eyes', os.path.join(D, 'eyes/materials/brown_eye.png'))
+    x0, y0, w, h = RECT['eyes']; e = atlas[y0:y0 + h, x0:x0 + w, :3]
+    iris = np.clip((e[..., 0:1] - e[..., 2:3]) / 40, 0, 1)      # the brown eye is a red one: darker, and browner
+    e[:] = e * (1 - iris) + (e.mean(-1, keepdims=True) * np.array([1.0, 0.66, 0.42]) * 0.8) * iris
+    e *= np.array([0.86, 0.83, 0.79])
     put('brows', os.path.join(D, f"eyebrows/{spec['brows']}/{spec['brows']}.png"), HAIR[group])
     for i, s in enumerate(SWATCHES):
         x0, y0, w, h = RECT[s]
@@ -657,11 +823,12 @@ def to_blender_obj(part, name, rig):
     me = bpy.data.meshes.new(name)
     me.from_pydata([tuple(p) for p in part.pos], [], [tuple(t) for t in part.tris])
     uvl = me.uv_layers.new(name='UVMap')
-    col = me.color_attributes.new('flag', 'BYTE_COLOR', 'CORNER')
+    col = me.color_attributes.new('flag', 'FLOAT_COLOR', 'CORNER')
     for t, poly in enumerate(me.polygons):
         for k, li in enumerate(poly.loop_indices):
             uvl.data[li].uv = part.uv[t][k]
-            col.data[li].color = (part.flag[t][0] / 255, part.flag[t][1] / 255, 0, 1)
+            fl = part.flag[t]
+            col.data[li].color = (fl[0] / 255, fl[1] / 255, (fl[2] if len(fl) > 2 else 0) / 255, part.open[part.tris[t][k]] if part.open else 1)
     me.shade_smooth()
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
@@ -705,7 +872,7 @@ def arrays(ob, rig, scale):
         for li, vi in zip(t.loops, t.vertices):
             v = me.vertices[vi]
             u = tuple(round(x, 5) for x in uvl[li].uv)
-            c = tuple(round(x * 255) for x in col[li].color[:2])
+            c = tuple(min(255, max(0, round(x * 255))) for x in col[li].color[:3]) + (min(63, max(0, round(col[li].color[3] * 63))) * 4,)
             n = (nrm[li].vector if nrm is not None else v.normal)
             k = (vi, u, c, tuple(round(x, 2) for x in n))
             if k not in key:
@@ -715,7 +882,7 @@ def arrays(ob, rig, scale):
                 p = C @ (v.co * scale).to_4d()
                 nn = (C.to_3x3() @ n).normalized()
                 key[k] = len(V)
-                V.append((p.x, p.y, p.z, nn.x, nn.y, nn.z, u[0], u[1], c[0], c[1], [j for _, j in ws], [w for w, _ in ws]))
+                V.append((p.x, p.y, p.z, nn.x, nn.y, nn.z, u[0], u[1], c, None, [j for _, j in ws], [w for w, _ in ws]))
             tri.append(key[k])
         # The mirror flips the winding; put it back.
         I += [tri[0], tri[2], tri[1]]
@@ -729,7 +896,7 @@ def pack_lod(V, I):
     nr = np.clip(np.round(np.array([v[3:6] for v in V]) * 127), -127, 127).astype(np.int8)
     nr = np.concatenate([nr, np.zeros((n, 1), np.int8)], 1)
     uv = np.clip(np.round(np.array([v[6:8] for v in V]) * 65535), 0, 65535).astype(np.uint16)
-    fl = np.array([[v[8], v[9], 0, 0] for v in V], np.uint8)
+    fl = np.array([(*v[8][:3], min(255, v[8][3])) if isinstance(v[8], tuple) else (v[8], v[9], 0, 255) for v in V], np.uint8)
     jo = np.array([v[10] for v in V], np.uint8)
     wq = np.array([v[11] for v in V], np.float32)
     wb = np.round(wq * 255).astype(np.int32)
@@ -761,6 +928,9 @@ def bake_vat(rig, clips, scale):
     return np.array(rows, np.float16), frame0, info
 
 
+STANDING = {}      # each body's bone matrices as it stands
+
+
 def build_type(name, spec, vats):
     clean_scene()
     group = spec['body']
@@ -772,11 +942,34 @@ def build_type(name, spec, vats):
     H = max(p.z for p in body.pos)
     scale = bspec['tall'] / H
     B = Body(body, H)
+    # Motion first: the clothes are hung on the body as it stands.
+    if group not in vats or group not in STANDING:
+        rig.data.pose_position = 'POSE'
+        clips = {}
+        for c in [c for t in TYPES.values() if t['body'] == group for c in t['clips']]:
+            if c in clips: continue
+            cs = CLIPS[c]
+            f = os.path.join(BVH, cs['file'] + '.bvh')
+            loop = P.find_loop(f, *cs['loop'], after=cs['after'])
+            clips[c] = P.retarget(rig, f, c, loop[0], loop[1], fps_out=FPS, fade=cs.get('fade', 0), head_keep=cs.get('head_keep', 0.25), pose_fn=cs.get('pose'), stand=cs.get('stand', False))
+        vat, frames, cinfo = bake_vat(rig, clips, scale)
+        with gzip.open(os.path.join(OUT, f'{group}.vat.gz'), 'wb', 9) as fo: fo.write(vat.tobytes())
+        vats[group] = dict(bones=len(rig.data.bones), frames=frames, clips=cinfo)
+        rig.animation_data.action = clips['idle'][0]
+        bpy.context.scene.frame_set(0)
+        W_ = rig.matrix_world
+        STANDING[group] = ([b.name for b in rig.data.bones],
+                           np.array([np.array(W_ @ rig.pose.bones[b.name].matrix @ b.matrix_local.inverted() @ W_.inverted()) for b in rig.data.bones]))
+        rig.animation_data.action = None
+        rig.data.pose_position = 'REST'
+        bpy.context.view_layer.update()
+    B.stand = STANDING[group]
     eyes = mesh_part(parts['eyes'], RECT['eyes'])
     brows = mesh_part(parts['brows'], RECT['brows'], flag=(0, 254))
     hair = mesh_part(parts['hair'], RECT['hair'], flag=(0, 254))
     wear = spec['wear']
-    worn = [dress(k, B, rig, H, wear) for k in wear]
+    worn = []
+    for k in wear: worn.append(dress(k, B, rig, H, wear, [w for w in worn if w is not None]))
     # The atlas for this body (shared by all its types; each type paints its own tight clothes into its own copy).
     atlas = build_atlas(group, body, parts, rig, H)
     tints = paint_body(atlas, body, wear, H, rig)
@@ -790,10 +983,7 @@ def build_type(name, spec, vats):
     under = {'ichcahuipilli': (0.48 * H, sh - 0.05), 'escaupil': (0.49 * H, sh - 0.05),
              'cueitl': (0.16 * H, 0.55 * H)}
     spans = [under[k] for k in wear if k in under]
-    covered = huipil_top(H, sh, margin=0.02) if 'huipil' in wear else None
-    if 'tilma' in wear or 'tilma-long' in wear:
-        cy = B.ring(0.7 * H, 0.025, 48)[0][1]
-        covered = tilma_top(H, sh, cy, margin=0.02)
+    covered = None
     if spans or covered:
         keep = []
         for t, (a, b, c) in enumerate(body.tris):
@@ -803,30 +993,36 @@ def build_type(name, spec, vats):
         body.tris = [t for t, k in zip(body.tris, keep) if k]
         body.uv = [u for u, k in zip(body.uv, keep) if k]
         body.flag = [f for f, k in zip(body.flag, keep) if k]
-    whole = merge(body, eyes, *[w for w in worn if w is not None])
+    # How much sky each part of the standing, dressed person sees; what sees none, under the clothes, isn't drawn.
+    every = [body, eyes, *[w for w in worn if w is not None]]
+    names, M = B.stand
+    posed = [CL.pose_points(q.pos, q.wts, names, M) for q in every]
+    hp_ = CL.pose_points(hair.pos, hair.wts, names, M)
+    allv, allt = [], []
+    for q, v in zip(every + [hair], posed + [hp_]):
+        o = sum(len(a) for a in allv); allv.append(v); allt += [(a + o, b + o, c + o) for a, b, c in q.tris]
+    allv = np.concatenate(allv)
+    for q, v in zip(every + [hair, brows], posed + [hp_, CL.pose_points(brows.pos, brows.wts, names, M)]):
+        if q is brows or q is eyes: q.open = [1.0] * len(q.pos); continue
+        nn = CL.vertex_normals(v, q.tris); a = CL.openness(v, nn, allt, V_all=allv)
+        # Things made of one sheet (a flap, a helmet) may be wound either way: the side that sees more is the outside.
+        if q is not body and q is not hair and not getattr(q, 'settled', False): a = np.maximum(a, CL.openness(v, -nn, allt, V_all=allv))
+        q.open = list(a)
+    trunk = [armness(w) < 0.1 and w.get('Head', 0) + w.get('Neck1', 0) < 0.1 for w in body.wts]
+    if any(k in wear for k in ('tilma', 'tilma-long', 'huipil')):
+        keep = [not all(body.open[i] < 0.1 and trunk[i] for i in t) for t in body.tris]
+        body.tris = [t for t, k in zip(body.tris, keep) if k]; body.uv = [u for u, k in zip(body.uv, keep) if k]; body.flag = [f for f, k in zip(body.flag, keep) if k]
+    whole = merge(*every)
     obj = to_blender_obj(whole, f'{name}-whole', rig)
     hob = to_blender_obj(merge(hair, brows), f'{name}-hair', rig)
     lods = []
-    for k, r in enumerate(LODS):
-        o = decimated(obj, r)
+    for k, most in enumerate(LODS):
+        o = decimated(obj, min(1.0, most / len(whole.tris)))
         V, I = arrays(o, rig, scale)
         if k < 3:
-            hv, hi = arrays(decimated(hob, (0.6, 0.6, 0.1)[k]), rig, scale)  # (the braid falls apart below 0.6)
+            hv, hi = arrays(decimated(hob, (0.6, 0.45, 0.1)[k]), rig, scale)  # (the braid falls apart below 0.6)
             I += [i + len(V) for i in hi]; V += hv
         lods.append((V, I))
-    # Motion, once per body: every clip its types use, back to back in one texture of skinning matrices.
-    if group not in vats:
-        rig.data.pose_position = 'POSE'
-        clips = {}
-        for c in [c for t in TYPES.values() if t['body'] == group for c in t['clips']]:
-            if c in clips: continue
-            cs = CLIPS[c]
-            f = os.path.join(BVH, cs['file'] + '.bvh')
-            loop = P.find_loop(f, *cs['loop'], after=cs['after'])
-            clips[c] = P.retarget(rig, f, c, loop[0], loop[1], fps_out=FPS, fade=cs.get('fade', 0), head_keep=cs.get('head_keep', 0.25), pose_fn=cs.get('pose'))
-        vat, frames, cinfo = bake_vat(rig, clips, scale)
-        with gzip.open(os.path.join(OUT, f'{group}.vat.gz'), 'wb', 9) as fo: fo.write(vat.tobytes())
-        vats[group] = dict(bones=len(rig.data.bones), frames=frames, clips=cinfo)
     # Write.
     bufs, meta = [], dict(lods=[])
     for V, I in lods:

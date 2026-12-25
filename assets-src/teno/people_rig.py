@@ -23,6 +23,9 @@ def human(spec):
         if k in spec: m[k] = spec[k]
     m['race'] = spec.get('race', m['race'])
     base = HumanService.create_human(macro_detail_dict=m, scale=0.1)
+    # What makes a face this one's and not the average: MakeHuman's own detail targets, {'nose/nose-hump-incr': 0.4}.
+    for name, w in spec.get('face', {}).items():
+        TargetService.load_target(base, os.path.join(SYS, 'targets', name + '.target.gz'), weight=w, name=name.split('/')[-1])
     HumanService.add_builtin_rig(base, 'cmu_mb')
     rig = base.parent
     add = lambda path, kind: HumanService.add_mhclo_asset(os.path.join(DATA, path), base, asset_type=kind, subdiv_levels=0, material_type='MAKESKIN')
@@ -62,11 +65,11 @@ def _clear(rig):
     bpy.context.view_layer.update()
 
 
-def retarget(rig, bvh, name, start, end, fps_out=30, in_place=True, fade=0, head_keep=0.25, pose_fn=None):
+def retarget(rig, bvh, name, start, end, fps_out=30, in_place=True, fade=0, head_keep=0.25, pose_fn=None, stand=False):
     """Clip `name` on rig from frames start..end (the BVH's own 120 fps frames), sampled at fps_out. Each bone takes
     the source bone's turn away from its T-pose, applied to the target's own T-pose. The hips' travel is scaled by
     the legs' length; `in_place` takes out the forward progress (returned as speed, m/s). `fade` frames at the end
-    are blended back towards the start so the loop closes."""
+    are blended back towards the start so the loop closes. `stand` keeps the lower foot on the ground."""
     scene = bpy.context.scene
     before = set(bpy.data.objects)
     bpy.ops.import_anim.bvh(filepath=bvh, axis_forward='-Z', axis_up='Y', rotate_mode='NATIVE', update_scene_fps=False, update_scene_duration=False)
@@ -113,30 +116,31 @@ def retarget(rig, bvh, name, start, end, fps_out=30, in_place=True, fade=0, head
             rot, hp = samples[i]
             r0, h0 = samples[0]
             samples[i] = ({n: rot[n].slerp(r0[n], w) for n in names}, hp.lerp(h0, w))
+    feet = [b for b in ('LeftToeBase', 'RightToeBase') if b in rig.pose.bones]
+    low = lambda: min((rig.matrix_world @ rig.pose.bones[b].matrix).translation.z for b in feet)
+    _clear(rig); _tpose(rig); floor = low()
+    def put(rot, hp):
+        for n in names:
+            pb = rig.pose.bones[n]
+            head = (rig.matrix_world @ pb.matrix).translation if n != 'Hips' else hips_t0 + hp
+            pb.matrix = rig.matrix_world.inverted() @ Matrix.LocRotScale(head, rot[n] @ T0[n], Vector((1, 1, 1)))
+            bpy.context.view_layer.update()
     # Write keys.
     act = bpy.data.actions.new(name)
     rig.animation_data_create(); rig.animation_data.action = act
     for i, (rot, hp) in enumerate(samples):
         _clear(rig)
-        for n in names:
-            pb = rig.pose.bones[n]
-            W = rot[n] @ T0[n]
-            head = (rig.matrix_world @ pb.matrix).translation if n != 'Hips' else hips_t0 + hp
-            M = Matrix.LocRotScale(head, W, Vector((1, 1, 1)))
-            pb.matrix = rig.matrix_world.inverted() @ M
-            bpy.context.view_layer.update()
+        put(rot, hp)
+        if stand:
+            hp.z += floor - low()
+            _clear(rig); put(rot, hp)
         for n in names:
             pb = rig.pose.bones[n]
             pb.keyframe_insert('rotation_quaternion', frame=i)
             if n == 'Hips': pb.keyframe_insert('location', frame=i)
     # Close the loop: frame n_out equals frame 0.
     _clear(rig)
-    rot, hp = samples[0]
-    for n in names:
-        pb = rig.pose.bones[n]
-        head = (rig.matrix_world @ pb.matrix).translation if n != 'Hips' else hips_t0 + hp
-        pb.matrix = rig.matrix_world.inverted() @ Matrix.LocRotScale(head, rot[n] @ T0[n], Vector((1, 1, 1)))
-        bpy.context.view_layer.update()
+    put(*samples[0])
     for n in names:
         pb = rig.pose.bones[n]
         pb.keyframe_insert('rotation_quaternion', frame=n_out)
